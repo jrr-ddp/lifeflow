@@ -1,0 +1,55 @@
+import 'package:isar/isar.dart';
+
+part 'transaction.g.dart';
+
+enum TransactionType { expense, income }
+
+enum TransactionScope { personal, business }
+
+@Collection(accessor: 'transactions')
+class Transaction {
+  Id id = Isar.autoIncrement;
+
+  @Index(unique: true, replace: true)
+  @Name('u')
+  late String uid;
+
+  @enumerated
+  @Index()
+  @Name('t')
+  late TransactionType type;
+
+  @Index()
+  @Name('d')
+  late DateTime date;
+
+  @Name('a')
+  late double amount;
+
+  @Name('c')
+  late String currency;
+
+  @Index()
+  @Name('ci')
+  late int categoryId;
+
+  @enumerated
+  @Index()
+  @Name('s')
+  late TransactionScope scope;
+
+  @Name('n')
+  String? note;
+
+  /// 🔧 changed from Id? to int?
+  @Name('lt')
+  int? linkedTaskId;
+
+  @Index()
+  @Name('ca')
+  late DateTime createdAt;
+
+  @Index()
+  @Name('ua')
+  late DateTime updatedAt;
+}

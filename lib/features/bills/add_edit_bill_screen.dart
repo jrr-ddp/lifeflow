@@ -1,0 +1,253 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../data/models/bill.dart';
+import '../../data/models/category.dart';
+import '../../data/repositories/bill_repository.dart';
+import '../../data/repositories/category_repository.dart';
+
+class AddEditBillScreen extends ConsumerStatefulWidget {
+  final Bill? bill;
+
+  const AddEditBillScreen({super.key, this.bill});
+
+  @override
+  ConsumerState<AddEditBillScreen> createState() => _AddEditBillScreenState();
+}
+
+class _AddEditBillScreenState extends ConsumerState<AddEditBillScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _nameController = TextEditingController();
+  final _amountController = TextEditingController();
+
+  BillRecurrence _recurrence = BillRecurrence.monthly;
+  DateTime _dueDate = DateTime.now();
+  Category? _selectedCategory;
+  List<Category> _categories = [];
+  bool _loading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCategories();
+
+    if (widget.bill != null) {
+      _nameController.text = widget.bill!.name;
+      _amountController.text = widget.bill!.amount.toString();
+      _recurrence = widget.bill!.recurrence;
+      _dueDate = widget.bill!.dueDate;
+    }
+  }
+
+  Future<void> _loadCategories() async {
+    final categories = await CategoryRepository().getByType(CategoryType.bill);
+    setState(() {
+      _categories = categories;
+      if (_categories.isNotEmpty) {
+        _selectedCategory = widget.bill != null
+            ? _categories.firstWhere(
+                (c) => c.id == widget.bill!.categoryId,
+                orElse: () => _categories.first,
+              )
+            : _categories.first;
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _amountController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _saveBill() async {
+    if (!_formKey.currentState!.validate()) return;
+    if (_selectedCategory == null) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Please select a category')));
+      return;
+    }
+
+    setState(() => _loading = true);
+
+    try {
+      final bill = widget.bill ?? Bill();
+      bill
+        ..name = _nameController.text
+        ..amount = double.parse(_amountController.text)
+        ..currency = 'AED'
+        ..categoryId = _selectedCategory!.id
+        ..dueDate = _dueDate
+        ..recurrence = _recurrence
+        ..status = BillStatus.pending
+        ..nextDueDate = _dueDate;
+
+      if (widget.bill == null) {
+        await BillRepository().create(bill);
+      } else {
+        await BillRepository().update(bill);
+      }
+
+      if (!mounted) return;
+      Navigator.pop(context, true);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Error: $e')));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isEdit = widget.bill != null;
+
+    return Scaffold(
+      appBar: AppBar(title: Text(isEdit ? 'Edit Bill' : 'Add Bill')),
+      body: _categories.isEmpty
+          ? const Center(child: CircularProgressIndicator())
+          : SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // Bill name
+                    TextFormField(
+                      controller: _nameController,
+                      decoration: const InputDecoration(
+                        labelText: 'Bill Name',
+                        hintText: 'e.g., Rent, Electricity, Netflix',
+                        border: OutlineInputBorder(),
+                      ),
+                      validator: (value) {
+                        if (value == null || value.isEmpty) {
+                          return 'Please enter bill name';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Amount
+                    TextFormField(
+                      controller: _amountController,
+                      decoration: const InputDecoration(
+                        labelText: 'Amount',
+                        prefixText: 'AED ',
+                        border: OutlineInputBorder(),
+                      ),
+                      keyboardType: TextInputType.number,
+                      validator: (value) {
+                        if (value == null || value.isEmpty) {
+                          return 'Please enter amount';
+                        }
+                        if (double.tryParse(value) == null) {
+                          return 'Please enter valid number';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Category
+                    DropdownButtonFormField<Category>(
+                      initialValue: _selectedCategory,
+                      decoration: const InputDecoration(
+                        labelText: 'Category',
+                        border: OutlineInputBorder(),
+                      ),
+                      items: _categories.map((category) {
+                        return DropdownMenuItem(
+                          value: category,
+                          child: Text(category.name),
+                        );
+                      }).toList(),
+                      onChanged: (category) {
+                        setState(() => _selectedCategory = category);
+                      },
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Due date
+                    ListTile(
+                      title: const Text('Due Date'),
+                      subtitle: Text(
+                        '${_dueDate.day}/${_dueDate.month}/${_dueDate.year}',
+                      ),
+                      trailing: const Icon(Icons.calendar_today),
+                      onTap: () async {
+                        final date = await showDatePicker(
+                          context: context,
+                          initialDate: _dueDate,
+                          firstDate: DateTime.now(),
+                          lastDate: DateTime.now().add(
+                            const Duration(days: 365),
+                          ),
+                        );
+                        if (date != null) {
+                          setState(() => _dueDate = date);
+                        }
+                      },
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        side: BorderSide(
+                          color: Theme.of(context).colorScheme.outline,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Recurrence
+                    const Text(
+                      'Recurrence',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    SegmentedButton<BillRecurrence>(
+                      segments: const [
+                        ButtonSegment(
+                          value: BillRecurrence.oneTime,
+                          label: Text('One-time'),
+                        ),
+                        ButtonSegment(
+                          value: BillRecurrence.monthly,
+                          label: Text('Monthly'),
+                        ),
+                        ButtonSegment(
+                          value: BillRecurrence.yearly,
+                          label: Text('Yearly'),
+                        ),
+                      ],
+                      selected: {_recurrence},
+                      onSelectionChanged: (Set<BillRecurrence> selection) {
+                        setState(() => _recurrence = selection.first);
+                      },
+                    ),
+                    const SizedBox(height: 24),
+
+                    // Save button
+                    FilledButton(
+                      onPressed: _loading ? null : _saveBill,
+                      child: _loading
+                          ? const SizedBox(
+                              height: 20,
+                              width: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : Text(isEdit ? 'Update Bill' : 'Save Bill'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+    );
+  }
+}
