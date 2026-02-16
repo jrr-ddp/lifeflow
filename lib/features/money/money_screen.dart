@@ -4,6 +4,8 @@ import 'package:lifeflow/features/dashboard/dashboard_conroller.dart';
 import 'money_controller.dart';
 import 'add_transaction_screen.dart';
 import '../../data/models/transaction.dart';
+import 'package:fl_chart/fl_chart.dart';
+import 'reports_screen.dart';
 
 class MoneyScreen extends ConsumerStatefulWidget {
   const MoneyScreen({super.key});
@@ -19,7 +21,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
+    _tabController = TabController(length: 3, vsync: this);
 
     // Load data on init
     Future.microtask(() {
@@ -45,6 +47,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
           tabs: const [
             Tab(text: 'Expenses'),
             Tab(text: 'Income'),
+            Tab(text: 'Reports'),
           ],
         ),
       ),
@@ -62,6 +65,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                     children: [
                       _buildTransactionList(state.expenses),
                       _buildTransactionList(state.income),
+                      const ReportsScreen(),
                     ],
                   ),
                 ),

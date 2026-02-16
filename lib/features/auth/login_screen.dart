@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lifeflow/features/main_navigation.dart';
 import '../../data/repositories/auth_repository.dart';
-import '../../app/app.dart'; // Import for provider
+import '../../services/security/secure_storage_service.dart';
+import '../../app/app.dart';
+import 'pin_setup_screen.dart';
+import 'pin_verification_screen.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -13,27 +15,34 @@ class LoginScreen extends ConsumerStatefulWidget {
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
   bool _loading = false;
+  final _storage = SecureStorageService.instance;
 
   Future<void> _continue() async {
     setState(() => _loading = true);
     try {
       await AuthRepository().login();
-
-      // Invalidate the login provider to trigger rebuild
       ref.invalidate(isLoggedInProvider);
 
       if (!mounted) return;
 
-      // Navigate to main navigation
-      Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(builder: (context) => const MainNavigation()),
-        (route) => false,
-      );
-      // // Navigate to dashboard
-      // Navigator.of(context).pushAndRemoveUntil(
-      //   MaterialPageRoute(builder: (context) => const DashboardScreen()),
-      //   (route) => false,
-      // );
+      // Check if PIN is setup
+      final isPinSetup = await _storage.isPinSetup();
+
+      if (isPinSetup) {
+        // PIN exists, go to verification
+        Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(
+            builder: (context) => const PinVerificationScreen(),
+          ),
+          (route) => false,
+        );
+      } else {
+        // No PIN, go to setup
+        Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(builder: (context) => const PinSetupScreen()),
+          (route) => false,
+        );
+      }
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(
@@ -57,6 +66,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  const Icon(
+                    Icons.account_balance_wallet,
+                    size: 80,
+                    color: Colors.blue,
+                  ),
+                  const SizedBox(height: 24),
                   Text(
                     'LifeFlow',
                     style:
@@ -72,15 +87,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   ),
                   const SizedBox(height: 10),
                   Text(
-                    'Login to continue',
+                    'Manage your money, tasks & life',
                     style:
                         Theme.of(context).textTheme.bodyLarge ??
                         const TextStyle(fontSize: 16),
                     textAlign: TextAlign.center,
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 48),
                   FilledButton(
                     onPressed: _loading ? null : _continue,
+                    style: FilledButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                    ),
                     child: _loading
                         ? const SizedBox(
                             height: 18,
@@ -90,7 +108,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               color: Colors.white,
                             ),
                           )
-                        : const Text('Continue'),
+                        : const Text('Get Started'),
                   ),
                 ],
               ),

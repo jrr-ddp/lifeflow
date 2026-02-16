@@ -140,7 +140,7 @@ class _AddEditServiceScreenState extends ConsumerState<AddEditServiceScreen> {
             children: [
               // Asset selector
               DropdownButtonFormField<Asset>(
-                value: _selectedAsset,
+                initialValue: _selectedAsset,
                 decoration: const InputDecoration(
                   labelText: 'Asset',
                   border: OutlineInputBorder(),
