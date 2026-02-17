@@ -93,9 +93,12 @@ class _AddEditBillScreenState extends ConsumerState<AddEditBillScreen> {
       Navigator.pop(context, true);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Error: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Failed to save bill. Please try again.'),
+          backgroundColor: Colors.red,
+        ),
+      );
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -146,8 +149,15 @@ class _AddEditBillScreenState extends ConsumerState<AddEditBillScreen> {
                         if (value == null || value.isEmpty) {
                           return 'Please enter amount';
                         }
-                        if (double.tryParse(value) == null) {
+                        final amount = double.tryParse(value);
+                        if (amount == null) {
                           return 'Please enter valid number';
+                        }
+                        if (amount <= 0) {
+                          return 'Amount must be greater than 0';
+                        }
+                        if (amount > 999999999) {
+                          return 'Amount is too large';
                         }
                         return null;
                       },

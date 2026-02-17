@@ -13,7 +13,7 @@ class BiometricService {
     try {
       return await _auth.isDeviceSupported();
     } catch (e) {
-      print('Error checking device support: $e');
+      // print('Error checking device support: $e');
       return false;
     }
   }
@@ -23,7 +23,7 @@ class BiometricService {
     try {
       return await _auth.canCheckBiometrics;
     } catch (e) {
-      print('Error checking biometrics: $e');
+      //print('Error checking biometrics: $e');
       return false;
     }
   }
@@ -33,7 +33,7 @@ class BiometricService {
     try {
       return await _auth.getAvailableBiometrics();
     } catch (e) {
-      print('Error getting available biometrics: $e');
+      //print('Error getting available biometrics: $e');
       return [];
     }
   }
@@ -43,17 +43,17 @@ class BiometricService {
     try {
       final isSupported = await isDeviceSupported();
       if (!isSupported) {
-        print('Biometric not supported on this device');
+        //print('Biometric not supported on this device');
         return BiometricAuthResult.notSupported;
       }
 
       final canCheck = await canCheckBiometrics();
       if (!canCheck) {
-        print('No biometrics enrolled');
+        // print('No biometrics enrolled');
         return BiometricAuthResult.notEnrolled;
       }
 
-      print('Attempting biometric authentication...');
+      // print('Attempting biometric authentication...');
 
       final authenticated = await _auth.authenticate(
         localizedReason: 'Please authenticate to access LifeFlow',
@@ -65,13 +65,13 @@ class BiometricService {
         ),
       );
 
-      print('Authentication result: $authenticated');
+      // print('Authentication result: $authenticated');
 
       return authenticated
           ? BiometricAuthResult.success
           : BiometricAuthResult.failed;
     } on PlatformException catch (e) {
-      print('PlatformException: ${e.code} - ${e.message}');
+      // print('PlatformException: ${e.code} - ${e.message}');
 
       if (e.code == auth_error.notAvailable) {
         return BiometricAuthResult.notAvailable;
@@ -85,7 +85,7 @@ class BiometricService {
       }
       return BiometricAuthResult.failed;
     } catch (e) {
-      print('General error: $e');
+      // print('General error: $e');
       return BiometricAuthResult.failed;
     }
   }

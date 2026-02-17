@@ -45,8 +45,19 @@ class _PinSetupScreenState extends State<PinSetupScreen> {
     final pin = _pinController.text;
     final confirmPin = _confirmPinController.text;
 
-    if (pin.length < 4) {
-      _showError('PIN must be at least 4 digits');
+    // validation
+    if (pin.isEmpty) {
+      _showError('Please enter a PIN');
+      return;
+    }
+
+    if (pin.length < 4 || pin.length > 6) {
+      _showError('PIN must be 4-6 digits');
+      return;
+    }
+
+    if (confirmPin.isEmpty) {
+      _showError('Please confirm your PIN');
       return;
     }
 

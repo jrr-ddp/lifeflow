@@ -88,7 +88,7 @@ class BillsController extends StateNotifier<BillsState> {
         }
       }
       // Reload if we updated any bills
-      final finalBills = needsUpdate ? await _billRepo.getAll() : bills;
+      // final finalBills = needsUpdate ? await _billRepo.getAll() : bills;
 
       state = state.copyWith(
         bills: bills,

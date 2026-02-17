@@ -35,27 +35,27 @@ class _PinVerificationScreenState extends State<PinVerificationScreen> {
 
   Future<void> _authenticateWithBiometric() async {
     try {
-      print('🔐 Starting biometric authentication...');
+      // print('🔐 Starting biometric authentication...');
       final result = await _biometric.authenticate();
-      print('🔐 Biometric result: $result');
+      // print('🔐 Biometric result: $result');
 
       switch (result) {
         case BiometricAuthResult.success:
-          print('✅ Authentication successful!');
+          // print('✅ Authentication successful!');
           _navigateToMain();
           break;
         case BiometricAuthResult.failed:
-          print('❌ Authentication failed');
+          // print('❌ Authentication failed');
           _showError('Authentication failed. Please try again or use PIN.');
           break;
         case BiometricAuthResult.notSupported:
-          print('⚠️ Not supported');
+          // print('⚠️ Not supported');
           _showError('Biometric authentication not supported on this device');
           setState(() => _biometricEnabled = false);
           await _storage.setBiometricEnabled(false);
           break;
         case BiometricAuthResult.notEnrolled:
-          print('⚠️ Not enrolled');
+          // print('⚠️ Not enrolled');
           _showError(
             'No fingerprint enrolled. Please setup fingerprint in device settings.',
           );
@@ -63,18 +63,18 @@ class _PinVerificationScreenState extends State<PinVerificationScreen> {
           await _storage.setBiometricEnabled(false);
           break;
         case BiometricAuthResult.notAvailable:
-          print('⚠️ Not available');
+          // print('⚠️ Not available');
           _showError('Biometric not available. Please use PIN.');
           break;
         case BiometricAuthResult.lockedOut:
-          print('🔒 Locked out');
+          // print('🔒 Locked out');
           _showError(
             'Too many failed attempts. Biometric locked. Use PIN instead.',
           );
           break;
       }
     } catch (e) {
-      print('💥 Exception during biometric auth: $e');
+      // print('💥 Exception during biometric auth: $e');
       _showError('Error: $e');
     }
   }
@@ -131,32 +131,32 @@ class _PinVerificationScreenState extends State<PinVerificationScreen> {
     );
   }
 
-  Future<void> _showBiometricDebugInfo() async {
-    final supported = await _biometric.isDeviceSupported();
-    final canCheck = await _biometric.canCheckBiometrics();
-    final available = await _biometric.getAvailableBiometrics();
+  // Future<void> _showBiometricDebugInfo() async {
+  //   final supported = await _biometric.isDeviceSupported();
+  //   final canCheck = await _biometric.canCheckBiometrics();
+  //   final available = await _biometric.getAvailableBiometrics();
 
-    if (!mounted) return;
+  //   if (!mounted) return;
 
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Biometric Debug Info'),
-        content: SelectableText(
-          'Device Supported: $supported\n'
-          'Can Check Biometrics: $canCheck\n'
-          'Available Types: $available\n'
-          'Biometric Enabled in App: $_biometricEnabled',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('OK'),
-          ),
-        ],
-      ),
-    );
-  }
+  //   showDialog(
+  //     context: context,
+  //     builder: (context) => AlertDialog(
+  //       title: const Text('Biometric Debug Info'),
+  //       content: SelectableText(
+  //         'Device Supported: $supported\n'
+  //         'Can Check Biometrics: $canCheck\n'
+  //         'Available Types: $available\n'
+  //         'Biometric Enabled in App: $_biometricEnabled',
+  //       ),
+  //       actions: [
+  //         TextButton(
+  //           onPressed: () => Navigator.pop(context),
+  //           child: const Text('OK'),
+  //         ),
+  //       ],
+  //     ),
+  //   );
+  // }
 
   @override
   void dispose() {

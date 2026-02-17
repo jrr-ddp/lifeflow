@@ -107,9 +107,12 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
       Navigator.pop(context, true);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Error: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Failed to save transaction. Please try again.'),
+          backgroundColor: Colors.red,
+        ),
+      );
     } finally {
       if (mounted) {
         setState(() => _loading = false);
@@ -168,8 +171,15 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                         if (value == null || value.isEmpty) {
                           return 'Please enter amount';
                         }
-                        if (double.tryParse(value) == null) {
+                        final amount = double.tryParse(value);
+                        if (amount == null) {
                           return 'Please enter valid number';
+                        }
+                        if (amount <= 0) {
+                          return 'Amount must be greater than 0';
+                        }
+                        if (amount > 999999999) {
+                          return 'Amount is too large';
                         }
                         return null;
                       },
@@ -178,7 +188,8 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
 
                     // Category dropdown
                     DropdownButtonFormField<Category>(
-                      value: _selectedCategory,
+                      initialValue: _selectedCategory,
+                      initialValue: _selectedCategory,
                       decoration: const InputDecoration(
                         labelText: 'Category',
                         border: OutlineInputBorder(),

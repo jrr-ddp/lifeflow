@@ -68,7 +68,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(dashboardProvider);
-
     return Scaffold(
       appBar: AppBar(
         title: const Text('Dashboard'),
@@ -123,32 +122,86 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                     _buildQuickActions(),
                     const SizedBox(height: 24),
 
-                    // Upcoming bills
-                    if (state.upcomingBills.isNotEmpty) ...[
-                      _buildSectionHeader('Upcoming Bills'),
-                      const SizedBox(height: 8),
+                    // UPCOMING BILLS - Always show
+                    _buildSectionHeader('Upcoming Bills (Next 7 Days)'),
+                    const SizedBox(height: 8),
+                    if (state.upcomingBills.isEmpty)
+                      Card(
+                        child: ListTile(
+                          leading: Icon(Icons.receipt_long, color: Colors.grey),
+                          title: const Text(
+                            'No upcoming bills',
+                            style: TextStyle(color: Colors.grey),
+                          ),
+                          subtitle: Text(
+                            'Bills due in the next 7 days will appear here',
+                            style: TextStyle(
+                              color: Colors.grey.shade600,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                      )
+                    else
                       ...state.upcomingBills.map(
                         (bill) => _buildBillCard(bill),
                       ),
-                      const SizedBox(height: 24),
-                    ],
+                    const SizedBox(height: 24),
 
-                    // Today's tasks
-                    if (state.todayTasks.isNotEmpty) ...[
-                      _buildSectionHeader('Today\'s Tasks'),
-                      const SizedBox(height: 8),
+                    // TODAY'S TASKS - Always show
+                    _buildSectionHeader('Today\'s Tasks'),
+                    const SizedBox(height: 8),
+                    if (state.todayTasks.isEmpty)
+                      Card(
+                        child: ListTile(
+                          leading: Icon(
+                            Icons.check_circle_outline,
+                            color: Colors.grey,
+                          ),
+                          title: const Text(
+                            'No tasks for today',
+                            style: TextStyle(color: Colors.grey),
+                          ),
+                          subtitle: Text(
+                            'Tasks due today will appear here',
+                            style: TextStyle(
+                              color: Colors.grey.shade600,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                      )
+                    else
                       ...state.todayTasks.map((task) => _buildTaskCard(task)),
-                      const SizedBox(height: 24),
-                    ],
+                    const SizedBox(height: 24),
 
-                    // Upcoming services
-                    if (state.upcomingServices.isNotEmpty) ...[
-                      _buildSectionHeader('Service Reminders'),
-                      const SizedBox(height: 8),
+                    // SERVICE REMINDERS - Always show
+                    _buildSectionHeader('Service Reminders (Next 30 Days)'),
+                    const SizedBox(height: 8),
+                    if (state.upcomingServices.isEmpty)
+                      Card(
+                        child: ListTile(
+                          leading: Icon(
+                            Icons.build_circle_outlined,
+                            color: Colors.grey,
+                          ),
+                          title: const Text(
+                            'No services due soon',
+                            style: TextStyle(color: Colors.grey),
+                          ),
+                          subtitle: Text(
+                            'Services due in the next 30 days will appear here',
+                            style: TextStyle(
+                              color: Colors.grey.shade600,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                      )
+                    else
                       ...state.upcomingServices.map(
                         (service) => _buildServiceCard(service),
                       ),
-                    ],
                   ],
                 ),
               ),

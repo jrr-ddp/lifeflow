@@ -28,6 +28,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       // Check if PIN is setup
       final isPinSetup = await _storage.isPinSetup();
 
+      if (!mounted) return;
+
       if (isPinSetup) {
         // PIN exists, go to verification
         Navigator.of(context).pushAndRemoveUntil(

@@ -20,9 +20,9 @@ class AuthRepository {
       });
 
       return fresh;
-    } catch (e, st) {
-      print('Error in getSession: $e');
-      print(st);
+    } catch (e) {
+      // print('Error in getSession: $e');
+      //print(st);
       rethrow;
     }
   }
@@ -44,9 +44,9 @@ class AuthRepository {
       await isar.writeTxn(() async {
         await isar.sessions.put(s);
       });
-    } catch (e, st) {
-      print('Error in login: $e');
-      print(st);
+    } catch (e) {
+      //print('Error in login: $e');
+      //print(st);
       rethrow;
     }
   }
@@ -62,9 +62,9 @@ class AuthRepository {
       await isar.writeTxn(() async {
         await isar.sessions.put(s);
       });
-    } catch (e, st) {
-      print('Error in logout: $e');
-      print(st);
+    } catch (e) {
+      //print('Error in logout: $e');
+      //print(st);
       rethrow;
     }
   }

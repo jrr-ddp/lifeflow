@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'money_controller.dart';
-import '../../data/models/transaction.dart';
+//import '../../data/models/transaction.dart';
 
 class ReportsScreen extends ConsumerWidget {
   const ReportsScreen({super.key});

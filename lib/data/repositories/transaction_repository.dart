@@ -15,7 +15,7 @@ class TransactionRepository {
     final isar = IsarService.db;
     final start = DateTime(month.year, month.month, 1);
     final end = DateTime(month.year, month.month + 1, 0, 23, 59, 59);
-    
+
     return await isar.transactions
         .filter()
         .dateBetween(start, end)
@@ -45,11 +45,18 @@ class TransactionRepository {
   }
 
   Future<void> create(Transaction transaction) async {
+    if (transaction.amount <= 0) {
+      throw ArgumentError('Amount must be greater than 0');
+    }
+    if (transaction.categoryId <= 0) {
+      throw ArgumentError('Invalid category');
+    }
+
     final isar = IsarService.db;
     transaction.uid = _uuid.v4();
     transaction.createdAt = DateTime.now();
     transaction.updatedAt = DateTime.now();
-    
+
     await isar.writeTxn(() async {
       await isar.transactions.put(transaction);
     });
@@ -58,7 +65,7 @@ class TransactionRepository {
   Future<void> update(Transaction transaction) async {
     final isar = IsarService.db;
     transaction.updatedAt = DateTime.now();
-    
+
     await isar.writeTxn(() async {
       await isar.transactions.put(transaction);
     });

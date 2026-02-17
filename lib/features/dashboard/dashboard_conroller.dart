@@ -81,22 +81,60 @@ class DashboardController extends StateNotifier<DashboardState> {
         currentMonth,
       );
 
-      // Load upcoming bills (next 7 days)
-      final bills = await _billRepo.getUpcoming(7);
+      // Load upcoming bills (next 7 days from TODAY, not selected month)
+      final now = DateTime.now();
+      final nextWeek = now.add(const Duration(days: 7));
+
+      final allBills = await _billRepo.getAll();
+      final upcomingBills =
+          allBills
+              .where(
+                (bill) =>
+                    bill.status != BillStatus.paid &&
+                    bill.nextDueDate.isAfter(now) &&
+                    bill.nextDueDate.isBefore(nextWeek),
+              )
+              .toList()
+            ..sort((a, b) => a.nextDueDate.compareTo(b.nextDueDate));
 
       // Load today's tasks
-      final tasks = await _taskRepo.getToday();
+      final allTasks = await _taskRepo.getAll();
+      final today = DateTime(now.year, now.month, now.day);
+      final tomorrow = today.add(const Duration(days: 1));
+
+      final todayTasks = allTasks
+          .where(
+            (task) =>
+                !task.isCompleted &&
+                task.dueDate != null &&
+                task.dueDate!.isAfter(
+                  today.subtract(const Duration(seconds: 1)),
+                ) &&
+                task.dueDate!.isBefore(tomorrow),
+          )
+          .toList();
 
       // Load upcoming services (next 30 days)
-      final services = await _serviceRepo.getUpcoming(30);
+      final next30Days = now.add(const Duration(days: 30));
+
+      final allServices = await _serviceRepo.getAll();
+      final upcomingServices =
+          allServices
+              .where(
+                (service) =>
+                    service.nextDueDate.isAfter(now) &&
+                    service.nextDueDate.isBefore(next30Days),
+              )
+              .toList()
+            ..sort((a, b) => a.nextDueDate.compareTo(b.nextDueDate));
 
       state = state.copyWith(
         totalIncome: income,
         totalExpense: expense,
         balance: income - expense,
-        upcomingBills: bills,
-        todayTasks: tasks,
-        upcomingServices: services,
+        upcomingBills: upcomingBills,
+        todayTasks: todayTasks,
+        upcomingServices: upcomingServices,
         isLoading: false,
       );
     } catch (e) {
