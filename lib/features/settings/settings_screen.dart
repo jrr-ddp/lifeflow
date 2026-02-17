@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lifeflow/app/theme/theme_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../data/repositories/auth_repository.dart';
 import '../../services/security/secure_storage_service.dart';
 import '../../services/security/biometric_service.dart';
 import '../../app/app.dart';
+import '../../app/theme/theme_provider.dart';
 import '../auth/login_screen.dart';
 import '../auth/pin_setup_screen.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -124,6 +126,70 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
+  String _getThemeLabel(ThemeMode mode) {
+    switch (mode) {
+      case ThemeMode.light:
+        return 'Light Mode';
+      case ThemeMode.dark:
+        return 'Dark Mode';
+      case ThemeMode.system:
+        return 'System Default';
+    }
+  }
+
+  // Add this method
+  void _showThemeDialog() {
+    final currentTheme = ref.read(themeProvider);
+
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Choose Theme'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            RadioListTile<ThemeMode>(
+              title: const Text('Light'),
+              subtitle: const Text('Always use light theme'),
+              value: ThemeMode.light,
+              groupValue: currentTheme,
+              onChanged: (value) {
+                if (value != null) {
+                  ref.read(themeProvider.notifier).setTheme(value);
+                  Navigator.pop(context);
+                }
+              },
+            ),
+            RadioListTile<ThemeMode>(
+              title: const Text('Dark'),
+              subtitle: const Text('Always use dark theme'),
+              value: ThemeMode.dark,
+              groupValue: currentTheme,
+              onChanged: (value) {
+                if (value != null) {
+                  ref.read(themeProvider.notifier).setTheme(value);
+                  Navigator.pop(context);
+                }
+              },
+            ),
+            RadioListTile<ThemeMode>(
+              title: const Text('System'),
+              subtitle: const Text('Follow device settings'),
+              value: ThemeMode.system,
+              groupValue: currentTheme,
+              onChanged: (value) {
+                if (value != null) {
+                  ref.read(themeProvider.notifier).setTheme(value);
+                  Navigator.pop(context);
+                }
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -135,12 +201,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           _buildListTile(
             icon: Icons.palette_outlined,
             title: 'Theme',
-            subtitle: 'Light Mode',
-            onTap: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Theme settings coming soon!')),
-              );
-            },
+            subtitle: _getThemeLabel(ref.watch(themeProvider)),
+            onTap: () => _showThemeDialog(),
           ),
           _buildListTile(
             icon: Icons.language,

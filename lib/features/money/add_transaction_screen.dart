@@ -189,7 +189,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                     // Category dropdown
                     DropdownButtonFormField<Category>(
                       initialValue: _selectedCategory,
-                      initialValue: _selectedCategory,
+                      value: _selectedCategory,
                       decoration: const InputDecoration(
                         labelText: 'Category',
                         border: OutlineInputBorder(),

@@ -3,12 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../features/auth/login_screen.dart';
 import '../features/main_navigation.dart';
 import '../data/repositories/auth_repository.dart';
-import 'theme/theme.dart';
+import 'theme/app_theme.dart';
+import 'theme/theme_provider.dart';
 
-// Provider to check login status
+// Check if user is logged in
 final isLoggedInProvider = FutureProvider<bool>((ref) async {
-  final authRepo = AuthRepository();
-  return await authRepo.isLoggedIn();
+  return await AuthRepository().isLoggedIn();
 });
 
 class LifeFlowApp extends ConsumerWidget {
@@ -16,24 +16,26 @@ class LifeFlowApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final themeMode = ref.watch(themeProvider);
     final isLoggedInAsync = ref.watch(isLoggedInProvider);
 
     return MaterialApp(
       title: 'LifeFlow',
-      theme: buildAppTheme(),
+      debugShowCheckedModeBanner: false,
+
+      // Theme configuration
+      theme: AppTheme.lightTheme,
+      darkTheme: AppTheme.darkTheme,
+      themeMode: themeMode,
+
       home: isLoggedInAsync.when(
         data: (isLoggedIn) {
           return isLoggedIn ? const MainNavigation() : const LoginScreen();
         },
         loading: () =>
             const Scaffold(body: Center(child: CircularProgressIndicator())),
-        error: (error, stack) =>
-            Scaffold(body: Center(child: Text('Error: $error'))),
+        error: (_, __) => const LoginScreen(),
       ),
-      routes: {
-        '/login': (context) => const LoginScreen(),
-        '/main': (context) => const MainNavigation(),
-      },
     );
   }
 }
