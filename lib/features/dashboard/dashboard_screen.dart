@@ -1,11 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lifeflow/features/dashboard/dashboard_conroller.dart';
-import 'package:lifeflow/features/money/add_transaction_screen.dart';
-import 'package:lifeflow/features/settings/settings_screen.dart';
+import 'dashboard_conroller.dart';
+import '../money/add_transaction_screen.dart';
+import '../bills/add_edit_bill_screen.dart';
+import '../tasks/add_edit_task_screen.dart';
+import '../services/add_edit_service_screen.dart';
+import '../services/add_edit_asset_screen.dart';
+import '../../data/repositories/service_repository.dart';
+import '../../data/models/transaction.dart';
+import '../../data/models/bill.dart';
+import '../../data/models/task_item.dart';
+import '../../data/models/service_record.dart';
 import '../../data/repositories/auth_repository.dart';
 import '../auth/login_screen.dart';
 import '../../app/app.dart';
+import '../settings/settings_screen.dart';
 
 class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
@@ -25,18 +34,35 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   }
 
   Future<void> _logout(BuildContext context) async {
-    await AuthRepository().logout();
-
-    // Invalidate the login provider
-    ref.invalidate(isLoggedInProvider);
-
-    if (!context.mounted) return;
-
-    // Navigate to login
-    Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute(builder: (context) => const LoginScreen()),
-      (route) => false,
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Logout'),
+        content: const Text('Are you sure you want to logout?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Logout'),
+          ),
+        ],
+      ),
     );
+
+    if (confirm == true) {
+      await AuthRepository().logout();
+      ref.invalidate(isLoggedInProvider);
+
+      if (!mounted) return;
+
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (context) => const LoginScreen()),
+        (route) => false,
+      );
+    }
   }
 
   @override
@@ -75,48 +101,64 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           // ),
         ],
       ),
-      body: state.isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : RefreshIndicator(
-              onRefresh: () =>
-                  ref.read(dashboardProvider.notifier).loadDashboard(),
-              child: SingleChildScrollView(
+      body: RefreshIndicator(
+        onRefresh: () => ref.read(dashboardProvider.notifier).loadDashboard(),
+        child: state.isLoading
+            ? const Center(child: CircularProgressIndicator())
+            : SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.all(16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Month Selector
+                    // Month header with navigation
                     _buildMonthHeader(),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 16),
 
-                    // Summary Cards
+                    // Summary cards
                     _buildSummaryCards(state),
                     const SizedBox(height: 24),
 
-                    // Quick Actions
+                    // Quick actions
                     _buildQuickActions(),
                     const SizedBox(height: 24),
 
-                    // Upcoming Bills
-                    _buildUpcomingBills(state),
-                    const SizedBox(height: 24),
+                    // Upcoming bills
+                    if (state.upcomingBills.isNotEmpty) ...[
+                      _buildSectionHeader('Upcoming Bills'),
+                      const SizedBox(height: 8),
+                      ...state.upcomingBills.map(
+                        (bill) => _buildBillCard(bill),
+                      ),
+                      const SizedBox(height: 24),
+                    ],
 
-                    // Today's Tasks
-                    _buildTodayTasks(state),
-                    const SizedBox(height: 24),
+                    // Today's tasks
+                    if (state.todayTasks.isNotEmpty) ...[
+                      _buildSectionHeader('Today\'s Tasks'),
+                      const SizedBox(height: 8),
+                      ...state.todayTasks.map((task) => _buildTaskCard(task)),
+                      const SizedBox(height: 24),
+                    ],
 
-                    // Service Reminders
-                    _buildServiceReminders(state),
+                    // Upcoming services
+                    if (state.upcomingServices.isNotEmpty) ...[
+                      _buildSectionHeader('Service Reminders'),
+                      const SizedBox(height: 8),
+                      ...state.upcomingServices.map(
+                        (service) => _buildServiceCard(service),
+                      ),
+                    ],
                   ],
                 ),
               ),
-            ),
+      ),
     );
   }
 
   Widget _buildMonthHeader() {
-    final now = DateTime.now();
+    final state = ref.watch(dashboardProvider);
+    final now = state.selectedMonth ?? DateTime.now();
     final monthYear = '${_getMonthName(now.month)} ${now.year}';
 
     return Row(
@@ -126,14 +168,45 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           monthYear,
           style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
         ),
-        IconButton(
-          icon: const Icon(Icons.calendar_today),
-          onPressed: () {
-            // TODO: Show month picker
-          },
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IconButton(
+              icon: const Icon(Icons.chevron_left),
+              tooltip: 'Previous Month',
+              onPressed: () {
+                final previousMonth = DateTime(now.year, now.month - 1);
+                ref.read(dashboardProvider.notifier).changeMonth(previousMonth);
+              },
+            ),
+            IconButton(
+              icon: const Icon(Icons.calendar_today),
+              tooltip: 'Select Month',
+              onPressed: () => _showMonthPicker(now),
+            ),
+            IconButton(
+              icon: const Icon(Icons.chevron_right),
+              tooltip: 'Next Month',
+              onPressed: () {
+                final nextMonth = DateTime(now.year, now.month + 1);
+                ref.read(dashboardProvider.notifier).changeMonth(nextMonth);
+              },
+            ),
+          ],
         ),
       ],
     );
+  }
+
+  Future<void> _showMonthPicker(DateTime currentMonth) async {
+    final selected = await showDialog<DateTime>(
+      context: context,
+      builder: (context) => _MonthPickerDialog(initialDate: currentMonth),
+    );
+
+    if (selected != null) {
+      ref.read(dashboardProvider.notifier).changeMonth(selected);
+    }
   }
 
   Widget _buildSummaryCards(DashboardState state) {
@@ -143,8 +216,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           child: _SummaryCard(
             title: 'Income',
             amount: state.totalIncome,
-            color: Colors.green,
             icon: Icons.arrow_downward,
+            color: Colors.green,
           ),
         ),
         const SizedBox(width: 12),
@@ -152,8 +225,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           child: _SummaryCard(
             title: 'Expense',
             amount: state.totalExpense,
-            color: Colors.red,
             icon: Icons.arrow_upward,
+            color: Colors.red,
           ),
         ),
         const SizedBox(width: 12),
@@ -161,8 +234,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           child: _SummaryCard(
             title: 'Balance',
             amount: state.balance,
-            color: state.balance >= 0 ? Colors.blue : Colors.orange,
             icon: Icons.account_balance_wallet,
+            color: Colors.blue,
           ),
         ),
       ],
@@ -178,18 +251,22 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 12),
+
+        // Row 1: Income & Expense
         Row(
           children: [
             Expanded(
               child: _QuickActionButton(
-                label: 'Add Expense',
-                icon: Icons.remove_circle_outline,
-                color: Colors.red,
+                label: 'Add Income',
+                icon: Icons.add_circle_outline,
+                color: Colors.green,
                 onTap: () async {
                   final result = await Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (context) => const AddTransactionScreen(),
+                      builder: (context) => const AddTransactionScreen(
+                        initialType: TransactionType.income,
+                      ),
                     ),
                   );
                   if (result == true) {
@@ -201,158 +278,202 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             const SizedBox(width: 12),
             Expanded(
               child: _QuickActionButton(
-                label: 'Add Bill',
-                icon: Icons.receipt_long,
-                color: Colors.orange,
-                onTap: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Bills module coming soon!')),
+                label: 'Add Expense',
+                icon: Icons.remove_circle_outline,
+                color: Colors.red,
+                onTap: () async {
+                  final result = await Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const AddTransactionScreen(
+                        initialType: TransactionType.expense,
+                      ),
+                    ),
                   );
+                  if (result == true) {
+                    ref.read(dashboardProvider.notifier).loadDashboard();
+                  }
                 },
               ),
             ),
           ],
         ),
         const SizedBox(height: 12),
+
+        // Row 2: Bill & Task
         Row(
           children: [
             Expanded(
               child: _QuickActionButton(
-                label: 'Add Task',
-                icon: Icons.check_circle_outline,
-                color: Colors.blue,
-                onTap: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Tasks module coming soon!')),
+                label: 'Add Bill',
+                icon: Icons.receipt_long,
+                color: Colors.orange,
+                onTap: () async {
+                  final result = await Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const AddEditBillScreen(),
+                    ),
                   );
+                  if (result == true) {
+                    ref.read(dashboardProvider.notifier).loadDashboard();
+                  }
                 },
               ),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: _QuickActionButton(
-                label: 'Add Service',
-                icon: Icons.build_circle_outlined,
-                color: Colors.purple,
-                onTap: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Services module coming soon!'),
+                label: 'Add Task',
+                icon: Icons.check_circle_outline,
+                color: Colors.blue,
+                onTap: () async {
+                  final result = await Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const AddEditTaskScreen(),
                     ),
                   );
+                  if (result == true) {
+                    ref.read(dashboardProvider.notifier).loadDashboard();
+                  }
                 },
               ),
             ),
+          ],
+        ),
+        const SizedBox(height: 12),
+
+        // Row 3: Service
+        Row(
+          children: [
+            Expanded(
+              child: _QuickActionButton(
+                label: 'Add Service',
+                icon: Icons.build_circle_outlined,
+                color: Colors.purple,
+                onTap: () async {
+                  // Check if there are any assets first
+                  final assets = await AssetRepository().getAll();
+
+                  if (assets.isEmpty) {
+                    if (!mounted) return;
+
+                    // Show dialog to create asset first
+                    final createAsset = await showDialog<bool>(
+                      context: context,
+                      builder: (context) => AlertDialog(
+                        title: const Text('No Assets'),
+                        content: const Text(
+                          'You need to create an asset first before adding a service.\n\n'
+                          'Would you like to create an asset now?',
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.pop(context, false),
+                            child: const Text('Cancel'),
+                          ),
+                          FilledButton(
+                            onPressed: () => Navigator.pop(context, true),
+                            child: const Text('Create Asset'),
+                          ),
+                        ],
+                      ),
+                    );
+
+                    if (createAsset == true && mounted) {
+                      await Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const AddEditAssetScreen(),
+                        ),
+                      );
+                    }
+                  } else {
+                    // Has assets, go to add service
+                    final result = await Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => const AddEditServiceScreen(),
+                      ),
+                    );
+                    if (result == true) {
+                      ref.read(dashboardProvider.notifier).loadDashboard();
+                    }
+                  }
+                },
+              ),
+            ),
+            const SizedBox(width: 12),
+            const Expanded(child: SizedBox()), // Empty space
           ],
         ),
       ],
     );
   }
 
-  Widget _buildUpcomingBills(DashboardState state) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          'Upcoming Bills (Next 7 Days)',
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 12),
-        if (state.upcomingBills.isEmpty)
-          const Card(
-            child: Padding(
-              padding: EdgeInsets.all(16),
-              child: Center(child: Text('No upcoming bills')),
-            ),
-          )
-        else
-          ...state.upcomingBills.map(
-            (bill) => Card(
-              child: ListTile(
-                leading: const Icon(Icons.receipt),
-                title: Text(bill.name),
-                subtitle: Text(
-                  'Due: ${bill.nextDueDate.day}/${bill.nextDueDate.month}/${bill.nextDueDate.year}',
-                ),
-                trailing: Text(
-                  '${bill.currency} ${bill.amount.toStringAsFixed(2)}',
-                  style: const TextStyle(fontWeight: FontWeight.bold),
-                ),
-              ),
-            ),
-          ),
-      ],
+  Widget _buildSectionHeader(String title) {
+    return Text(
+      title,
+      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
     );
   }
 
-  Widget _buildTodayTasks(DashboardState state) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          "Today's Tasks",
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 12),
-        if (state.todayTasks.isEmpty)
-          const Card(
-            child: Padding(
-              padding: EdgeInsets.all(16),
-              child: Center(child: Text('No tasks for today')),
-            ),
-          )
-        else
-          ...state.todayTasks.map(
-            (task) => Card(
-              child: ListTile(
-                leading: Checkbox(
-                  value: task.isCompleted,
-                  onChanged: (val) {
-                    // TODO: Toggle task completion
-                  },
-                ),
-                title: Text(task.title),
-                subtitle: task.description != null
-                    ? Text(task.description!)
-                    : null,
-              ),
-            ),
+  Widget _buildBillCard(Bill bill) {
+    final daysUntil = bill.nextDueDate.difference(DateTime.now()).inDays;
+    final isOverdue = daysUntil < 0;
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: ListTile(
+        leading: CircleAvatar(
+          backgroundColor: isOverdue
+              ? Colors.red.withOpacity(0.2)
+              : Colors.orange.withOpacity(0.2),
+          child: Icon(
+            Icons.receipt,
+            color: isOverdue ? Colors.red : Colors.orange,
           ),
-      ],
+        ),
+        title: Text(bill.name),
+        subtitle: Text(
+          'Due: ${bill.nextDueDate.day}/${bill.nextDueDate.month}',
+        ),
+        trailing: Text(
+          '${bill.currency} ${bill.amount.toStringAsFixed(2)}',
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+            color: isOverdue ? Colors.red : null,
+          ),
+        ),
+      ),
     );
   }
 
-  Widget _buildServiceReminders(DashboardState state) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          'Upcoming Service Reminders',
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+  Widget _buildTaskCard(TaskItem task) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: ListTile(
+        leading: Checkbox(value: task.isCompleted, onChanged: (_) {}),
+        title: Text(task.title),
+        subtitle: task.description != null ? Text(task.description!) : null,
+      ),
+    );
+  }
+
+  Widget _buildServiceCard(ServiceRecord service) {
+    final daysUntil = service.nextDueDate.difference(DateTime.now()).inDays;
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: ListTile(
+        leading: const CircleAvatar(
+          backgroundColor: Colors.purple,
+          child: Icon(Icons.build, color: Colors.white),
         ),
-        const SizedBox(height: 12),
-        if (state.upcomingServices.isEmpty)
-          const Card(
-            child: Padding(
-              padding: EdgeInsets.all(16),
-              child: Center(child: Text('No upcoming services')),
-            ),
-          )
-        else
-          ...state.upcomingServices
-              .take(3)
-              .map(
-                (service) => Card(
-                  child: ListTile(
-                    leading: const Icon(Icons.build),
-                    title: Text(service.serviceType),
-                    subtitle: Text(
-                      'Due: ${service.nextDueDate.day}/${service.nextDueDate.month}/${service.nextDueDate.year}',
-                    ),
-                  ),
-                ),
-              ),
-      ],
+        title: Text(service.serviceType),
+        subtitle: Text('Due in $daysUntil days'),
+      ),
     );
   }
 
@@ -379,14 +500,14 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 class _SummaryCard extends StatelessWidget {
   final String title;
   final double amount;
-  final Color color;
   final IconData icon;
+  final Color color;
 
   const _SummaryCard({
     required this.title,
     required this.amount,
-    required this.color,
     required this.icon,
+    required this.color,
   });
 
   @override
@@ -396,14 +517,17 @@ class _SummaryCard extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         child: Column(
           children: [
-            Icon(icon, color: color, size: 28),
+            Icon(icon, color: color, size: 24),
             const SizedBox(height: 8),
-            Text(title, style: const TextStyle(fontSize: 12)),
+            Text(
+              title,
+              style: const TextStyle(fontSize: 12, color: Colors.grey),
+            ),
             const SizedBox(height: 4),
             Text(
               amount.toStringAsFixed(2),
               style: TextStyle(
-                fontSize: 18,
+                fontSize: 16,
                 fontWeight: FontWeight.bold,
                 color: color,
               ),
@@ -451,5 +575,146 @@ class _QuickActionButton extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+// Month Picker Dialog
+class _MonthPickerDialog extends StatefulWidget {
+  final DateTime initialDate;
+
+  const _MonthPickerDialog({required this.initialDate});
+
+  @override
+  State<_MonthPickerDialog> createState() => _MonthPickerDialogState();
+}
+
+class _MonthPickerDialogState extends State<_MonthPickerDialog> {
+  late int selectedYear;
+  late int selectedMonth;
+
+  @override
+  void initState() {
+    super.initState();
+    selectedYear = widget.initialDate.year;
+    selectedMonth = widget.initialDate.month;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Select Month'),
+      content: SizedBox(
+        width: 300,
+        height: 400,
+        child: Column(
+          children: [
+            // Year selector
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                IconButton(
+                  icon: const Icon(Icons.chevron_left),
+                  onPressed: () {
+                    setState(() => selectedYear--);
+                  },
+                ),
+                Text(
+                  selectedYear.toString(),
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.chevron_right),
+                  onPressed: () {
+                    setState(() => selectedYear++);
+                  },
+                ),
+              ],
+            ),
+            const Divider(),
+
+            // Month grid
+            Expanded(
+              child: GridView.builder(
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 3,
+                  childAspectRatio: 2,
+                  crossAxisSpacing: 8,
+                  mainAxisSpacing: 8,
+                ),
+                itemCount: 12,
+                itemBuilder: (context, index) {
+                  final month = index + 1;
+                  final isSelected = month == selectedMonth;
+
+                  return InkWell(
+                    onTap: () {
+                      setState(() => selectedMonth = month);
+                    },
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: isSelected
+                            ? Theme.of(context).colorScheme.primaryContainer
+                            : null,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: isSelected
+                              ? Theme.of(context).colorScheme.primary
+                              : Colors.grey.shade300,
+                        ),
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        _getMonthShortName(month),
+                        style: TextStyle(
+                          fontWeight: isSelected
+                              ? FontWeight.bold
+                              : FontWeight.normal,
+                          color: isSelected
+                              ? Theme.of(context).colorScheme.primary
+                              : null,
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () {
+            Navigator.pop(context, DateTime(selectedYear, selectedMonth));
+          },
+          child: const Text('Select'),
+        ),
+      ],
+    );
+  }
+
+  String _getMonthShortName(int month) {
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    return months[month - 1];
   }
 }

@@ -185,6 +185,19 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                 : Colors.red,
           ),
         ),
+        onTap: () async {
+          // Edit transaction
+          final result = await Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) =>
+                  AddTransactionScreen(transaction: transaction),
+            ),
+          );
+          if (result == true) {
+            ref.read(moneyProvider.notifier).loadData();
+          }
+        },
         onLongPress: () {
           _showDeleteDialog(transaction);
         },

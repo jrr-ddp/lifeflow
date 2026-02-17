@@ -6,7 +6,10 @@ import '../../data/repositories/transaction_repository.dart';
 import '../../data/repositories/category_repository.dart';
 
 class AddTransactionScreen extends ConsumerStatefulWidget {
-  const AddTransactionScreen({super.key});
+  final Transaction? transaction; // For editing
+  final TransactionType? initialType; // For quick action
+
+  const AddTransactionScreen({super.key, this.transaction, this.initialType});
 
   @override
   ConsumerState<AddTransactionScreen> createState() =>
@@ -28,6 +31,19 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
   @override
   void initState() {
     super.initState();
+
+    // Set initial type from quick action or default to expense
+    if (widget.initialType != null) {
+      _type = widget.initialType!;
+    } else if (widget.transaction != null) {
+      // Editing existing transaction
+      _type = widget.transaction!.type;
+      _amountController.text = widget.transaction!.amount.toString();
+      _noteController.text = widget.transaction!.note ?? '';
+      _scope = widget.transaction!.scope;
+      _selectedDate = widget.transaction!.date;
+    }
+
     _loadCategories();
   }
 
@@ -36,7 +52,16 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
     setState(() {
       _categories = categories;
       if (_categories.isNotEmpty) {
-        _selectedCategory = _categories.first;
+        if (widget.transaction != null) {
+          // Editing: select the transaction's category
+          _selectedCategory = _categories.firstWhere(
+            (c) => c.id == widget.transaction!.categoryId,
+            orElse: () => _categories.first,
+          );
+        } else {
+          // New: select first category
+          _selectedCategory = _categories.first;
+        }
       }
     });
   }
@@ -60,7 +85,8 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
     setState(() => _loading = true);
 
     try {
-      final transaction = Transaction()
+      final transaction = widget.transaction ?? Transaction();
+      transaction
         ..type = _type
         ..amount = double.parse(_amountController.text)
         ..currency = 'AED'
@@ -69,24 +95,36 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
         ..date = _selectedDate
         ..note = _noteController.text.isEmpty ? null : _noteController.text;
 
-      await TransactionRepository().create(transaction);
+      if (widget.transaction == null) {
+        // Create new
+        await TransactionRepository().create(transaction);
+      } else {
+        // Update existing
+        await TransactionRepository().update(transaction);
+      }
 
       if (!mounted) return;
-      Navigator.pop(context, true); // Return true to indicate success
+      Navigator.pop(context, true);
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text('Error: $e')));
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) {
+        setState(() => _loading = false);
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final isEdit = widget.transaction != null;
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Add Transaction')),
+      appBar: AppBar(
+        title: Text(isEdit ? 'Edit Transaction' : 'Add Transaction'),
+      ),
       body: _categories.isEmpty
           ? const Center(child: CircularProgressIndicator())
           : SingleChildScrollView(
@@ -140,7 +178,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
 
                     // Category dropdown
                     DropdownButtonFormField<Category>(
-                      initialValue: _selectedCategory,
+                      value: _selectedCategory,
                       decoration: const InputDecoration(
                         labelText: 'Category',
                         border: OutlineInputBorder(),
@@ -223,7 +261,11 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                               width: 20,
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
-                          : const Text('Save Transaction'),
+                          : Text(
+                              isEdit
+                                  ? 'Update Transaction'
+                                  : 'Save Transaction',
+                            ),
                     ),
                   ],
                 ),

@@ -17,6 +17,7 @@ class DashboardState {
   final List<ServiceRecord> upcomingServices;
   final bool isLoading;
   final String? error;
+  final DateTime? selectedMonth;
 
   DashboardState({
     this.totalIncome = 0.0,
@@ -27,6 +28,7 @@ class DashboardState {
     this.upcomingServices = const [],
     this.isLoading = false,
     this.error,
+    this.selectedMonth,
   });
 
   DashboardState copyWith({
@@ -38,6 +40,7 @@ class DashboardState {
     List<ServiceRecord>? upcomingServices,
     bool? isLoading,
     String? error,
+    DateTime? selectedMonth,
   }) {
     return DashboardState(
       totalIncome: totalIncome ?? this.totalIncome,
@@ -48,12 +51,13 @@ class DashboardState {
       upcomingServices: upcomingServices ?? this.upcomingServices,
       isLoading: isLoading ?? this.isLoading,
       error: error,
+      selectedMonth: selectedMonth ?? this.selectedMonth,
     );
   }
 }
 
 class DashboardController extends StateNotifier<DashboardState> {
-  DashboardController() : super(DashboardState());
+  DashboardController() : super(DashboardState(selectedMonth: DateTime.now()));
 
   final _transactionRepo = TransactionRepository();
   final _billRepo = BillRepository();
@@ -64,10 +68,10 @@ class DashboardController extends StateNotifier<DashboardState> {
     state = state.copyWith(isLoading: true, error: null);
 
     try {
-      final now = DateTime.now();
-      final currentMonth = DateTime(now.year, now.month, 1);
+      final month = state.selectedMonth ?? DateTime.now();
+      final currentMonth = DateTime(month.year, month.month, 1);
 
-      // Load monthly totals
+      // Load monthly totals for selected month
       final income = await _transactionRepo.getTotalByType(
         TransactionType.income,
         currentMonth,
@@ -98,6 +102,11 @@ class DashboardController extends StateNotifier<DashboardState> {
     } catch (e) {
       state = state.copyWith(isLoading: false, error: e.toString());
     }
+  }
+
+  void changeMonth(DateTime month) {
+    state = state.copyWith(selectedMonth: month);
+    loadDashboard();
   }
 }
 
