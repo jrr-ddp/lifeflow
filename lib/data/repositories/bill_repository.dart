@@ -2,6 +2,7 @@ import 'package:isar/isar.dart';
 import 'package:uuid/uuid.dart';
 import '../local/isar_service.dart';
 import '../models/bill.dart';
+import '../../services/notifications/notification_service.dart';
 
 class BillRepository {
   final _uuid = const Uuid();
@@ -37,7 +38,7 @@ class BillRepository {
     return await isar.bills.get(id);
   }
 
-  Future<void> create(Bill bill) async {
+  Future<Bill> create(Bill bill) async {
     final isar = IsarService.db;
     bill.uid = _uuid.v4();
     bill.createdAt = DateTime.now();
@@ -49,49 +50,33 @@ class BillRepository {
     await isar.writeTxn(() async {
       await isar.bills.put(bill);
     });
+
+    // Schedule notification for new bill
+    if (bill.status != BillStatus.paid &&
+        bill.nextDueDate.isAfter(DateTime.now())) {
+      await NotificationService.instance.scheduleBillReminder(bill);
+    }
+
+    return bill;
   }
 
-  Future<void> update(Bill bill) async {
+  Future<Bill> update(Bill bill) async {
     final isar = IsarService.db;
     bill.updatedAt = DateTime.now();
 
     await isar.writeTxn(() async {
       await isar.bills.put(bill);
     });
+
+    // Reschedule notification
+    await NotificationService.instance.cancelNotification(bill.id);
+    if (bill.status != BillStatus.paid &&
+        bill.nextDueDate.isAfter(DateTime.now())) {
+      await NotificationService.instance.scheduleBillReminder(bill);
+    }
+
+    return bill;
   }
-
-  // Future<void> markAsPaid(int id) async {
-  //   final isar = IsarService.db;
-  //   final bill = await getById(id);
-  //   if (bill == null) return;
-
-  //   bill.status = BillStatus.paid;
-  //   bill.lastPaidAt = DateTime.now();
-
-  //   // Calculate next due date for recurring bills
-  //   if (bill.recurrence == BillRecurrence.monthly) {
-  //     final nextMonth = DateTime(
-  //       bill.nextDueDate.year,
-  //       bill.nextDueDate.month + 1,
-  //       bill.nextDueDate.day,
-  //     );
-  //     bill.nextDueDate = nextMonth;
-  //     bill.status = BillStatus.pending; // Reset to pending for next month
-  //   } else if (bill.recurrence == BillRecurrence.yearly) {
-  //     final nextYear = DateTime(
-  //       bill.nextDueDate.year + 1,
-  //       bill.nextDueDate.month,
-  //       bill.nextDueDate.day,
-  //     );
-  //     bill.nextDueDate = nextYear;
-  //     bill.status = BillStatus.pending; // Reset to pending for next year
-  //   }
-  //   // For one-time bills, keep status as paid
-
-  //   await isar.writeTxn(() async {
-  //     await isar.bills.put(bill);
-  //   });
-  // }
 
   Future<void> markAsPaid(int id) async {
     final isar = IsarService.db;
@@ -100,6 +85,9 @@ class BillRepository {
 
     // Record the payment
     bill.lastPaidAt = DateTime.now();
+
+    // Cancel current notification
+    await NotificationService.instance.cancelNotification(id);
 
     if (bill.recurrence == BillRecurrence.oneTime) {
       // For one-time bills, just mark as paid
@@ -120,6 +108,11 @@ class BillRepository {
         );
       }
       bill.status = BillStatus.pending;
+
+      // Schedule notification for next occurrence
+      if (bill.nextDueDate.isAfter(DateTime.now())) {
+        await NotificationService.instance.scheduleBillReminder(bill);
+      }
     }
 
     await isar.writeTxn(() async {
@@ -132,5 +125,8 @@ class BillRepository {
     await isar.writeTxn(() async {
       await isar.bills.delete(id);
     });
+
+    // Cancel notification
+    await NotificationService.instance.cancelNotification(id);
   }
 }

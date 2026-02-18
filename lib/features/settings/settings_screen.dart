@@ -10,6 +10,7 @@ import '../../app/theme/theme_provider.dart';
 import '../auth/login_screen.dart';
 import '../auth/pin_setup_screen.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import '../../services/notifications/notification_service.dart';
 
 // Rest of your settings_screen.dart stays the same
 
@@ -190,6 +191,30 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
+  Future<void> _testNotification() async {
+    try {
+      await NotificationService.instance.showTestNotification();
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            '✅ Test notification sent! Check your notification tray.',
+          ),
+          backgroundColor: Colors.green,
+          duration: Duration(seconds: 2),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('❌ Failed: $e'), backgroundColor: Colors.red),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -288,6 +313,28 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
           // Notifications Section
           _buildSectionHeader('Notifications'),
+
+          Card(
+            margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            color: Colors.blue.withOpacity(0.1),
+            child: ListTile(
+              leading: const Icon(
+                Icons.notifications_active,
+                color: Colors.blue,
+              ),
+              title: const Text(
+                'Test Notifications',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+              subtitle: const Text('Send a test notification now'),
+              trailing: ElevatedButton(
+                onPressed: _testNotification,
+                child: const Text('Test'),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+
           _buildListTile(
             icon: Icons.notifications_outlined,
             title: 'Bill Reminders',

@@ -2,6 +2,7 @@ import 'package:isar/isar.dart';
 import 'package:uuid/uuid.dart';
 import '../local/isar_service.dart';
 import '../models/task_item.dart';
+import '../../services/notifications/notification_service.dart';
 
 class TaskRepository {
   final _uuid = const Uuid();
@@ -48,7 +49,7 @@ class TaskRepository {
     return await isar.taskItems.get(id);
   }
 
-  Future<void> create(TaskItem task) async {
+  Future<TaskItem> create(TaskItem task) async {
     final isar = IsarService.db;
     task.uid = _uuid.v4();
     task.createdAt = DateTime.now();
@@ -58,15 +59,34 @@ class TaskRepository {
     await isar.writeTxn(() async {
       await isar.taskItems.put(task);
     });
+
+    // Schedule notification if task has due date
+    if (task.dueDate != null &&
+        !task.isCompleted &&
+        task.dueDate!.isAfter(DateTime.now())) {
+      await NotificationService.instance.scheduleTaskReminder(task);
+    }
+
+    return task;
   }
 
-  Future<void> update(TaskItem task) async {
+  Future<TaskItem> update(TaskItem task) async {
     final isar = IsarService.db;
     task.updatedAt = DateTime.now();
 
     await isar.writeTxn(() async {
       await isar.taskItems.put(task);
     });
+
+    // Reschedule notification
+    await NotificationService.instance.cancelNotification(task.id + 20000);
+    if (task.dueDate != null &&
+        !task.isCompleted &&
+        task.dueDate!.isAfter(DateTime.now())) {
+      await NotificationService.instance.scheduleTaskReminder(task);
+    }
+
+    return task;
   }
 
   Future<void> toggleComplete(int id) async {
@@ -75,7 +95,20 @@ class TaskRepository {
 
     task.isCompleted = !task.isCompleted;
     task.completedAt = task.isCompleted ? DateTime.now() : null;
-    await update(task);
+    task.updatedAt = DateTime.now();
+
+    final isar = IsarService.db;
+    await isar.writeTxn(() async {
+      await isar.taskItems.put(task);
+    });
+
+    // Cancel/reschedule notification
+    await NotificationService.instance.cancelNotification(id + 20000);
+    if (!task.isCompleted &&
+        task.dueDate != null &&
+        task.dueDate!.isAfter(DateTime.now())) {
+      await NotificationService.instance.scheduleTaskReminder(task);
+    }
   }
 
   Future<void> delete(int id) async {
@@ -83,5 +116,8 @@ class TaskRepository {
     await isar.writeTxn(() async {
       await isar.taskItems.delete(id);
     });
+
+    // Cancel notification
+    await NotificationService.instance.cancelNotification(id + 20000);
   }
 }

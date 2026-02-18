@@ -1,8 +1,13 @@
 import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:lifeflow/core/utils/encryption_service.dart';
+import 'package:lifeflow/data/models/bill.dart';
 import '../data/local/isar_service.dart';
 import '../data/repositories/category_repository.dart';
+import '../services/notifications/notification_service.dart';
+import '../data/repositories/bill_repository.dart';
+import '../data/repositories/task_repository.dart';
+import '../data/repositories/service_repository.dart';
 
 Future<void> bootstrap(FutureOr<Widget> Function() builder) async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -15,6 +20,52 @@ Future<void> bootstrap(FutureOr<Widget> Function() builder) async {
   // Seed default categories on first run
   await CategoryRepository().seedDefaultCategories();
 
+  // Initialize notifications
+  await NotificationService.instance.initialize();
+
+  // Reschedule all notifications on app start
+  await _rescheduleAllNotifications();
+
   // Now build and run the app
   runApp(await builder());
+}
+
+// Reschedule all pending notifications
+Future<void> _rescheduleAllNotifications() async {
+  try {
+    final billRepo = BillRepository();
+    final taskRepo = TaskRepository();
+    final serviceRepo = ServiceRepository();
+
+    // Get all pending bills
+    final bills = await billRepo.getAll();
+    for (final bill in bills) {
+      if (bill.status != BillStatus.paid &&
+          bill.nextDueDate.isAfter(DateTime.now())) {
+        await NotificationService.instance.scheduleBillReminder(bill);
+      }
+    }
+
+    // Get all incomplete tasks
+    final tasks = await taskRepo.getAll();
+    for (final task in tasks) {
+      if (!task.isCompleted &&
+          task.dueDate != null &&
+          task.dueDate!.isAfter(DateTime.now())) {
+        await NotificationService.instance.scheduleTaskReminder(task);
+      }
+    }
+
+    // Get all upcoming services
+    final services = await serviceRepo.getAll();
+    for (final service in services) {
+      if (service.nextDueDate.isAfter(DateTime.now())) {
+        await NotificationService.instance.scheduleServiceReminder(service);
+      }
+    }
+
+    print('✅ Rescheduled all notifications on app start');
+  } catch (e) {
+    print('⚠️ Error rescheduling notifications: $e');
+  }
 }

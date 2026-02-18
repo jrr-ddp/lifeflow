@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lifeflow/app/theme/theme_provider.dart';
 import 'dashboard_conroller.dart';
@@ -16,6 +17,7 @@ import '../../data/repositories/auth_repository.dart';
 import '../auth/login_screen.dart';
 import '../../app/app.dart';
 import '../settings/settings_screen.dart';
+import '../../services/notifications/notification_service.dart';
 
 class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
@@ -218,6 +220,13 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 ),
               ),
       ),
+
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _testBillNotification,
+        icon: const Icon(Icons.notification_add),
+        label: const Text('Test Bill Reminder'),
+        backgroundColor: Colors.orange,
+      ),
     );
   }
 
@@ -271,6 +280,40 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
     if (selected != null) {
       ref.read(dashboardProvider.notifier).changeMonth(selected);
+    }
+  }
+
+  Future<void> _testBillNotification() async {
+    try {
+      await NotificationService.instance.initialize();
+
+      // Create a notification that fires in 10 seconds
+      final testTime = DateTime.now().add(const Duration(seconds: 10));
+
+      await NotificationService.instance.scheduleImmediateBillTest(
+        'Test Bill',
+        100.0,
+        'AED',
+        testTime,
+      );
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            '✅ Bill notification will appear in 10 seconds! Check your notification tray.',
+          ),
+          backgroundColor: Colors.green,
+          duration: Duration(seconds: 3),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('❌ Failed: $e'), backgroundColor: Colors.red),
+      );
     }
   }
 
