@@ -10,33 +10,48 @@ part of 'category.dart';
 // ignore_for_file: duplicate_ignore, non_constant_identifier_names, constant_identifier_names, invalid_use_of_protected_member, unnecessary_cast, prefer_const_constructors, lines_longer_than_80_chars, require_trailing_commas, inference_failure_on_function_invocation, unnecessary_parenthesis, unnecessary_raw_strings, unnecessary_null_checks, join_return_with_assignment, prefer_final_locals, avoid_js_rounded_ints, avoid_positional_boolean_parameters, always_specify_types
 
 extension GetCategoryCollection on Isar {
-  IsarCollection<Category> get categories => this.collection();
+  IsarCollection<Category> get categorys => this.collection();
 }
 
 const CategorySchema = CollectionSchema(
   name: r'Category',
   id: 5751694338128944171,
   properties: {
-    r'd': PropertySchema(
+    r'colorValue': PropertySchema(
       id: 0,
-      name: r'd',
+      name: r'colorValue',
+      type: IsarType.long,
+    ),
+    r'createdAt': PropertySchema(
+      id: 1,
+      name: r'createdAt',
+      type: IsarType.dateTime,
+    ),
+    r'iconKey': PropertySchema(
+      id: 2,
+      name: r'iconKey',
+      type: IsarType.string,
+    ),
+    r'isCustom': PropertySchema(
+      id: 3,
+      name: r'isCustom',
       type: IsarType.bool,
     ),
-    r'i': PropertySchema(
-      id: 1,
-      name: r'i',
+    r'name': PropertySchema(
+      id: 4,
+      name: r'name',
       type: IsarType.string,
     ),
-    r'n': PropertySchema(
-      id: 2,
-      name: r'n',
-      type: IsarType.string,
-    ),
-    r't': PropertySchema(
-      id: 3,
-      name: r't',
+    r'type': PropertySchema(
+      id: 5,
+      name: r'type',
       type: IsarType.byte,
       enumMap: _CategorytypeEnumValueMap,
+    ),
+    r'updatedAt': PropertySchema(
+      id: 6,
+      name: r'updatedAt',
+      type: IsarType.dateTime,
     )
   },
   estimateSize: _categoryEstimateSize,
@@ -44,47 +59,7 @@ const CategorySchema = CollectionSchema(
   deserialize: _categoryDeserialize,
   deserializeProp: _categoryDeserializeProp,
   idName: r'id',
-  indexes: {
-    r'n': IndexSchema(
-      id: -3771184802297902326,
-      name: r'n',
-      unique: false,
-      replace: false,
-      properties: [
-        IndexPropertySchema(
-          name: r'n',
-          type: IndexType.hash,
-          caseSensitive: true,
-        )
-      ],
-    ),
-    r't': IndexSchema(
-      id: 8503709266395068717,
-      name: r't',
-      unique: false,
-      replace: false,
-      properties: [
-        IndexPropertySchema(
-          name: r't',
-          type: IndexType.value,
-          caseSensitive: false,
-        )
-      ],
-    ),
-    r'd': IndexSchema(
-      id: 5041782483466037194,
-      name: r'd',
-      unique: false,
-      replace: false,
-      properties: [
-        IndexPropertySchema(
-          name: r'd',
-          type: IndexType.value,
-          caseSensitive: false,
-        )
-      ],
-    )
-  },
+  indexes: {},
   links: {},
   embeddedSchemas: {},
   getId: _categoryGetId,
@@ -99,12 +74,7 @@ int _categoryEstimateSize(
   Map<Type, List<int>> allOffsets,
 ) {
   var bytesCount = offsets.last;
-  {
-    final value = object.iconKey;
-    if (value != null) {
-      bytesCount += 3 + value.length * 3;
-    }
-  }
+  bytesCount += 3 + object.iconKey.length * 3;
   bytesCount += 3 + object.name.length * 3;
   return bytesCount;
 }
@@ -115,10 +85,13 @@ void _categorySerialize(
   List<int> offsets,
   Map<Type, List<int>> allOffsets,
 ) {
-  writer.writeBool(offsets[0], object.isDefault);
-  writer.writeString(offsets[1], object.iconKey);
-  writer.writeString(offsets[2], object.name);
-  writer.writeByte(offsets[3], object.type.index);
+  writer.writeLong(offsets[0], object.colorValue);
+  writer.writeDateTime(offsets[1], object.createdAt);
+  writer.writeString(offsets[2], object.iconKey);
+  writer.writeBool(offsets[3], object.isCustom);
+  writer.writeString(offsets[4], object.name);
+  writer.writeByte(offsets[5], object.type.index);
+  writer.writeDateTime(offsets[6], object.updatedAt);
 }
 
 Category _categoryDeserialize(
@@ -128,12 +101,15 @@ Category _categoryDeserialize(
   Map<Type, List<int>> allOffsets,
 ) {
   final object = Category();
-  object.isDefault = reader.readBool(offsets[0]);
-  object.iconKey = reader.readStringOrNull(offsets[1]);
+  object.colorValue = reader.readLongOrNull(offsets[0]);
+  object.createdAt = reader.readDateTime(offsets[1]);
+  object.iconKey = reader.readString(offsets[2]);
   object.id = id;
-  object.name = reader.readString(offsets[2]);
-  object.type = _CategorytypeValueEnumMap[reader.readByteOrNull(offsets[3])] ??
+  object.isCustom = reader.readBool(offsets[3]);
+  object.name = reader.readString(offsets[4]);
+  object.type = _CategorytypeValueEnumMap[reader.readByteOrNull(offsets[5])] ??
       CategoryType.money;
+  object.updatedAt = reader.readDateTime(offsets[6]);
   return object;
 }
 
@@ -145,14 +121,20 @@ P _categoryDeserializeProp<P>(
 ) {
   switch (propertyId) {
     case 0:
-      return (reader.readBool(offset)) as P;
+      return (reader.readLongOrNull(offset)) as P;
     case 1:
-      return (reader.readStringOrNull(offset)) as P;
+      return (reader.readDateTime(offset)) as P;
     case 2:
       return (reader.readString(offset)) as P;
     case 3:
+      return (reader.readBool(offset)) as P;
+    case 4:
+      return (reader.readString(offset)) as P;
+    case 5:
       return (_CategorytypeValueEnumMap[reader.readByteOrNull(offset)] ??
           CategoryType.money) as P;
+    case 6:
+      return (reader.readDateTime(offset)) as P;
     default:
       throw IsarError('Unknown property with id $propertyId');
   }
@@ -160,13 +142,15 @@ P _categoryDeserializeProp<P>(
 
 const _CategorytypeEnumValueMap = {
   'money': 0,
-  'bill': 1,
-  'service': 2,
+  'bills': 1,
+  'tasks': 2,
+  'services': 3,
 };
 const _CategorytypeValueEnumMap = {
   0: CategoryType.money,
-  1: CategoryType.bill,
-  2: CategoryType.service,
+  1: CategoryType.bills,
+  2: CategoryType.tasks,
+  3: CategoryType.services,
 };
 
 Id _categoryGetId(Category object) {
@@ -185,22 +169,6 @@ extension CategoryQueryWhereSort on QueryBuilder<Category, Category, QWhere> {
   QueryBuilder<Category, Category, QAfterWhere> anyId() {
     return QueryBuilder.apply(this, (query) {
       return query.addWhereClause(const IdWhereClause.any());
-    });
-  }
-
-  QueryBuilder<Category, Category, QAfterWhere> anyType() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(
-        const IndexWhereClause.any(indexName: r't'),
-      );
-    });
-  }
-
-  QueryBuilder<Category, Category, QAfterWhere> anyIsDefault() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(
-        const IndexWhereClause.any(indexName: r'd'),
-      );
     });
   }
 }
@@ -270,222 +238,140 @@ extension CategoryQueryWhere on QueryBuilder<Category, Category, QWhereClause> {
       ));
     });
   }
-
-  QueryBuilder<Category, Category, QAfterWhereClause> nameEqualTo(String name) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.equalTo(
-        indexName: r'n',
-        value: [name],
-      ));
-    });
-  }
-
-  QueryBuilder<Category, Category, QAfterWhereClause> nameNotEqualTo(
-      String name) {
-    return QueryBuilder.apply(this, (query) {
-      if (query.whereSort == Sort.asc) {
-        return query
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'n',
-              lower: [],
-              upper: [name],
-              includeUpper: false,
-            ))
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'n',
-              lower: [name],
-              includeLower: false,
-              upper: [],
-            ));
-      } else {
-        return query
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'n',
-              lower: [name],
-              includeLower: false,
-              upper: [],
-            ))
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'n',
-              lower: [],
-              upper: [name],
-              includeUpper: false,
-            ));
-      }
-    });
-  }
-
-  QueryBuilder<Category, Category, QAfterWhereClause> typeEqualTo(
-      CategoryType type) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.equalTo(
-        indexName: r't',
-        value: [type],
-      ));
-    });
-  }
-
-  QueryBuilder<Category, Category, QAfterWhereClause> typeNotEqualTo(
-      CategoryType type) {
-    return QueryBuilder.apply(this, (query) {
-      if (query.whereSort == Sort.asc) {
-        return query
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r't',
-              lower: [],
-              upper: [type],
-              includeUpper: false,
-            ))
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r't',
-              lower: [type],
-              includeLower: false,
-              upper: [],
-            ));
-      } else {
-        return query
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r't',
-              lower: [type],
-              includeLower: false,
-              upper: [],
-            ))
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r't',
-              lower: [],
-              upper: [type],
-              includeUpper: false,
-            ));
-      }
-    });
-  }
-
-  QueryBuilder<Category, Category, QAfterWhereClause> typeGreaterThan(
-    CategoryType type, {
-    bool include = false,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.between(
-        indexName: r't',
-        lower: [type],
-        includeLower: include,
-        upper: [],
-      ));
-    });
-  }
-
-  QueryBuilder<Category, Category, QAfterWhereClause> typeLessThan(
-    CategoryType type, {
-    bool include = false,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.between(
-        indexName: r't',
-        lower: [],
-        upper: [type],
-        includeUpper: include,
-      ));
-    });
-  }
-
-  QueryBuilder<Category, Category, QAfterWhereClause> typeBetween(
-    CategoryType lowerType,
-    CategoryType upperType, {
-    bool includeLower = true,
-    bool includeUpper = true,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.between(
-        indexName: r't',
-        lower: [lowerType],
-        includeLower: includeLower,
-        upper: [upperType],
-        includeUpper: includeUpper,
-      ));
-    });
-  }
-
-  QueryBuilder<Category, Category, QAfterWhereClause> isDefaultEqualTo(
-      bool isDefault) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.equalTo(
-        indexName: r'd',
-        value: [isDefault],
-      ));
-    });
-  }
-
-  QueryBuilder<Category, Category, QAfterWhereClause> isDefaultNotEqualTo(
-      bool isDefault) {
-    return QueryBuilder.apply(this, (query) {
-      if (query.whereSort == Sort.asc) {
-        return query
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'd',
-              lower: [],
-              upper: [isDefault],
-              includeUpper: false,
-            ))
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'd',
-              lower: [isDefault],
-              includeLower: false,
-              upper: [],
-            ));
-      } else {
-        return query
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'd',
-              lower: [isDefault],
-              includeLower: false,
-              upper: [],
-            ))
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'd',
-              lower: [],
-              upper: [isDefault],
-              includeUpper: false,
-            ));
-      }
-    });
-  }
 }
 
 extension CategoryQueryFilter
     on QueryBuilder<Category, Category, QFilterCondition> {
-  QueryBuilder<Category, Category, QAfterFilterCondition> isDefaultEqualTo(
-      bool value) {
+  QueryBuilder<Category, Category, QAfterFilterCondition> colorValueIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNull(
+        property: r'colorValue',
+      ));
+    });
+  }
+
+  QueryBuilder<Category, Category, QAfterFilterCondition>
+      colorValueIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNotNull(
+        property: r'colorValue',
+      ));
+    });
+  }
+
+  QueryBuilder<Category, Category, QAfterFilterCondition> colorValueEqualTo(
+      int? value) {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'd',
+        property: r'colorValue',
         value: value,
       ));
     });
   }
 
-  QueryBuilder<Category, Category, QAfterFilterCondition> iconKeyIsNull() {
+  QueryBuilder<Category, Category, QAfterFilterCondition> colorValueGreaterThan(
+    int? value, {
+    bool include = false,
+  }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(const FilterCondition.isNull(
-        property: r'i',
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        include: include,
+        property: r'colorValue',
+        value: value,
       ));
     });
   }
 
-  QueryBuilder<Category, Category, QAfterFilterCondition> iconKeyIsNotNull() {
+  QueryBuilder<Category, Category, QAfterFilterCondition> colorValueLessThan(
+    int? value, {
+    bool include = false,
+  }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(const FilterCondition.isNotNull(
-        property: r'i',
+      return query.addFilterCondition(FilterCondition.lessThan(
+        include: include,
+        property: r'colorValue',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<Category, Category, QAfterFilterCondition> colorValueBetween(
+    int? lower,
+    int? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.between(
+        property: r'colorValue',
+        lower: lower,
+        includeLower: includeLower,
+        upper: upper,
+        includeUpper: includeUpper,
+      ));
+    });
+  }
+
+  QueryBuilder<Category, Category, QAfterFilterCondition> createdAtEqualTo(
+      DateTime value) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'createdAt',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<Category, Category, QAfterFilterCondition> createdAtGreaterThan(
+    DateTime value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        include: include,
+        property: r'createdAt',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<Category, Category, QAfterFilterCondition> createdAtLessThan(
+    DateTime value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.lessThan(
+        include: include,
+        property: r'createdAt',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<Category, Category, QAfterFilterCondition> createdAtBetween(
+    DateTime lower,
+    DateTime upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.between(
+        property: r'createdAt',
+        lower: lower,
+        includeLower: includeLower,
+        upper: upper,
+        includeUpper: includeUpper,
       ));
     });
   }
 
   QueryBuilder<Category, Category, QAfterFilterCondition> iconKeyEqualTo(
-    String? value, {
+    String value, {
     bool caseSensitive = true,
   }) {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'i',
+        property: r'iconKey',
         value: value,
         caseSensitive: caseSensitive,
       ));
@@ -493,14 +379,14 @@ extension CategoryQueryFilter
   }
 
   QueryBuilder<Category, Category, QAfterFilterCondition> iconKeyGreaterThan(
-    String? value, {
+    String value, {
     bool include = false,
     bool caseSensitive = true,
   }) {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.greaterThan(
         include: include,
-        property: r'i',
+        property: r'iconKey',
         value: value,
         caseSensitive: caseSensitive,
       ));
@@ -508,14 +394,14 @@ extension CategoryQueryFilter
   }
 
   QueryBuilder<Category, Category, QAfterFilterCondition> iconKeyLessThan(
-    String? value, {
+    String value, {
     bool include = false,
     bool caseSensitive = true,
   }) {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.lessThan(
         include: include,
-        property: r'i',
+        property: r'iconKey',
         value: value,
         caseSensitive: caseSensitive,
       ));
@@ -523,15 +409,15 @@ extension CategoryQueryFilter
   }
 
   QueryBuilder<Category, Category, QAfterFilterCondition> iconKeyBetween(
-    String? lower,
-    String? upper, {
+    String lower,
+    String upper, {
     bool includeLower = true,
     bool includeUpper = true,
     bool caseSensitive = true,
   }) {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.between(
-        property: r'i',
+        property: r'iconKey',
         lower: lower,
         includeLower: includeLower,
         upper: upper,
@@ -547,7 +433,7 @@ extension CategoryQueryFilter
   }) {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.startsWith(
-        property: r'i',
+        property: r'iconKey',
         value: value,
         caseSensitive: caseSensitive,
       ));
@@ -560,7 +446,7 @@ extension CategoryQueryFilter
   }) {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.endsWith(
-        property: r'i',
+        property: r'iconKey',
         value: value,
         caseSensitive: caseSensitive,
       ));
@@ -572,7 +458,7 @@ extension CategoryQueryFilter
       {bool caseSensitive = true}) {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.contains(
-        property: r'i',
+        property: r'iconKey',
         value: value,
         caseSensitive: caseSensitive,
       ));
@@ -584,7 +470,7 @@ extension CategoryQueryFilter
       {bool caseSensitive = true}) {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.matches(
-        property: r'i',
+        property: r'iconKey',
         wildcard: pattern,
         caseSensitive: caseSensitive,
       ));
@@ -594,7 +480,7 @@ extension CategoryQueryFilter
   QueryBuilder<Category, Category, QAfterFilterCondition> iconKeyIsEmpty() {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'i',
+        property: r'iconKey',
         value: '',
       ));
     });
@@ -603,7 +489,7 @@ extension CategoryQueryFilter
   QueryBuilder<Category, Category, QAfterFilterCondition> iconKeyIsNotEmpty() {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.greaterThan(
-        property: r'i',
+        property: r'iconKey',
         value: '',
       ));
     });
@@ -661,13 +547,23 @@ extension CategoryQueryFilter
     });
   }
 
+  QueryBuilder<Category, Category, QAfterFilterCondition> isCustomEqualTo(
+      bool value) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'isCustom',
+        value: value,
+      ));
+    });
+  }
+
   QueryBuilder<Category, Category, QAfterFilterCondition> nameEqualTo(
     String value, {
     bool caseSensitive = true,
   }) {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'n',
+        property: r'name',
         value: value,
         caseSensitive: caseSensitive,
       ));
@@ -682,7 +578,7 @@ extension CategoryQueryFilter
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.greaterThan(
         include: include,
-        property: r'n',
+        property: r'name',
         value: value,
         caseSensitive: caseSensitive,
       ));
@@ -697,7 +593,7 @@ extension CategoryQueryFilter
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.lessThan(
         include: include,
-        property: r'n',
+        property: r'name',
         value: value,
         caseSensitive: caseSensitive,
       ));
@@ -713,7 +609,7 @@ extension CategoryQueryFilter
   }) {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.between(
-        property: r'n',
+        property: r'name',
         lower: lower,
         includeLower: includeLower,
         upper: upper,
@@ -729,7 +625,7 @@ extension CategoryQueryFilter
   }) {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.startsWith(
-        property: r'n',
+        property: r'name',
         value: value,
         caseSensitive: caseSensitive,
       ));
@@ -742,7 +638,7 @@ extension CategoryQueryFilter
   }) {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.endsWith(
-        property: r'n',
+        property: r'name',
         value: value,
         caseSensitive: caseSensitive,
       ));
@@ -754,7 +650,7 @@ extension CategoryQueryFilter
       {bool caseSensitive = true}) {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.contains(
-        property: r'n',
+        property: r'name',
         value: value,
         caseSensitive: caseSensitive,
       ));
@@ -766,7 +662,7 @@ extension CategoryQueryFilter
       {bool caseSensitive = true}) {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.matches(
-        property: r'n',
+        property: r'name',
         wildcard: pattern,
         caseSensitive: caseSensitive,
       ));
@@ -776,7 +672,7 @@ extension CategoryQueryFilter
   QueryBuilder<Category, Category, QAfterFilterCondition> nameIsEmpty() {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'n',
+        property: r'name',
         value: '',
       ));
     });
@@ -785,7 +681,7 @@ extension CategoryQueryFilter
   QueryBuilder<Category, Category, QAfterFilterCondition> nameIsNotEmpty() {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.greaterThan(
-        property: r'n',
+        property: r'name',
         value: '',
       ));
     });
@@ -795,7 +691,7 @@ extension CategoryQueryFilter
       CategoryType value) {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.equalTo(
-        property: r't',
+        property: r'type',
         value: value,
       ));
     });
@@ -808,7 +704,7 @@ extension CategoryQueryFilter
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.greaterThan(
         include: include,
-        property: r't',
+        property: r'type',
         value: value,
       ));
     });
@@ -821,7 +717,7 @@ extension CategoryQueryFilter
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.lessThan(
         include: include,
-        property: r't',
+        property: r'type',
         value: value,
       ));
     });
@@ -835,7 +731,60 @@ extension CategoryQueryFilter
   }) {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.between(
-        property: r't',
+        property: r'type',
+        lower: lower,
+        includeLower: includeLower,
+        upper: upper,
+        includeUpper: includeUpper,
+      ));
+    });
+  }
+
+  QueryBuilder<Category, Category, QAfterFilterCondition> updatedAtEqualTo(
+      DateTime value) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'updatedAt',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<Category, Category, QAfterFilterCondition> updatedAtGreaterThan(
+    DateTime value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        include: include,
+        property: r'updatedAt',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<Category, Category, QAfterFilterCondition> updatedAtLessThan(
+    DateTime value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.lessThan(
+        include: include,
+        property: r'updatedAt',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<Category, Category, QAfterFilterCondition> updatedAtBetween(
+    DateTime lower,
+    DateTime upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.between(
+        property: r'updatedAt',
         lower: lower,
         includeLower: includeLower,
         upper: upper,
@@ -852,78 +801,126 @@ extension CategoryQueryLinks
     on QueryBuilder<Category, Category, QFilterCondition> {}
 
 extension CategoryQuerySortBy on QueryBuilder<Category, Category, QSortBy> {
-  QueryBuilder<Category, Category, QAfterSortBy> sortByIsDefault() {
+  QueryBuilder<Category, Category, QAfterSortBy> sortByColorValue() {
     return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'd', Sort.asc);
+      return query.addSortBy(r'colorValue', Sort.asc);
     });
   }
 
-  QueryBuilder<Category, Category, QAfterSortBy> sortByIsDefaultDesc() {
+  QueryBuilder<Category, Category, QAfterSortBy> sortByColorValueDesc() {
     return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'd', Sort.desc);
+      return query.addSortBy(r'colorValue', Sort.desc);
+    });
+  }
+
+  QueryBuilder<Category, Category, QAfterSortBy> sortByCreatedAt() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'createdAt', Sort.asc);
+    });
+  }
+
+  QueryBuilder<Category, Category, QAfterSortBy> sortByCreatedAtDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'createdAt', Sort.desc);
     });
   }
 
   QueryBuilder<Category, Category, QAfterSortBy> sortByIconKey() {
     return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'i', Sort.asc);
+      return query.addSortBy(r'iconKey', Sort.asc);
     });
   }
 
   QueryBuilder<Category, Category, QAfterSortBy> sortByIconKeyDesc() {
     return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'i', Sort.desc);
+      return query.addSortBy(r'iconKey', Sort.desc);
+    });
+  }
+
+  QueryBuilder<Category, Category, QAfterSortBy> sortByIsCustom() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'isCustom', Sort.asc);
+    });
+  }
+
+  QueryBuilder<Category, Category, QAfterSortBy> sortByIsCustomDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'isCustom', Sort.desc);
     });
   }
 
   QueryBuilder<Category, Category, QAfterSortBy> sortByName() {
     return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'n', Sort.asc);
+      return query.addSortBy(r'name', Sort.asc);
     });
   }
 
   QueryBuilder<Category, Category, QAfterSortBy> sortByNameDesc() {
     return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'n', Sort.desc);
+      return query.addSortBy(r'name', Sort.desc);
     });
   }
 
   QueryBuilder<Category, Category, QAfterSortBy> sortByType() {
     return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r't', Sort.asc);
+      return query.addSortBy(r'type', Sort.asc);
     });
   }
 
   QueryBuilder<Category, Category, QAfterSortBy> sortByTypeDesc() {
     return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r't', Sort.desc);
+      return query.addSortBy(r'type', Sort.desc);
+    });
+  }
+
+  QueryBuilder<Category, Category, QAfterSortBy> sortByUpdatedAt() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'updatedAt', Sort.asc);
+    });
+  }
+
+  QueryBuilder<Category, Category, QAfterSortBy> sortByUpdatedAtDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'updatedAt', Sort.desc);
     });
   }
 }
 
 extension CategoryQuerySortThenBy
     on QueryBuilder<Category, Category, QSortThenBy> {
-  QueryBuilder<Category, Category, QAfterSortBy> thenByIsDefault() {
+  QueryBuilder<Category, Category, QAfterSortBy> thenByColorValue() {
     return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'd', Sort.asc);
+      return query.addSortBy(r'colorValue', Sort.asc);
     });
   }
 
-  QueryBuilder<Category, Category, QAfterSortBy> thenByIsDefaultDesc() {
+  QueryBuilder<Category, Category, QAfterSortBy> thenByColorValueDesc() {
     return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'd', Sort.desc);
+      return query.addSortBy(r'colorValue', Sort.desc);
+    });
+  }
+
+  QueryBuilder<Category, Category, QAfterSortBy> thenByCreatedAt() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'createdAt', Sort.asc);
+    });
+  }
+
+  QueryBuilder<Category, Category, QAfterSortBy> thenByCreatedAtDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'createdAt', Sort.desc);
     });
   }
 
   QueryBuilder<Category, Category, QAfterSortBy> thenByIconKey() {
     return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'i', Sort.asc);
+      return query.addSortBy(r'iconKey', Sort.asc);
     });
   }
 
   QueryBuilder<Category, Category, QAfterSortBy> thenByIconKeyDesc() {
     return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'i', Sort.desc);
+      return query.addSortBy(r'iconKey', Sort.desc);
     });
   }
 
@@ -939,56 +936,98 @@ extension CategoryQuerySortThenBy
     });
   }
 
+  QueryBuilder<Category, Category, QAfterSortBy> thenByIsCustom() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'isCustom', Sort.asc);
+    });
+  }
+
+  QueryBuilder<Category, Category, QAfterSortBy> thenByIsCustomDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'isCustom', Sort.desc);
+    });
+  }
+
   QueryBuilder<Category, Category, QAfterSortBy> thenByName() {
     return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'n', Sort.asc);
+      return query.addSortBy(r'name', Sort.asc);
     });
   }
 
   QueryBuilder<Category, Category, QAfterSortBy> thenByNameDesc() {
     return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r'n', Sort.desc);
+      return query.addSortBy(r'name', Sort.desc);
     });
   }
 
   QueryBuilder<Category, Category, QAfterSortBy> thenByType() {
     return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r't', Sort.asc);
+      return query.addSortBy(r'type', Sort.asc);
     });
   }
 
   QueryBuilder<Category, Category, QAfterSortBy> thenByTypeDesc() {
     return QueryBuilder.apply(this, (query) {
-      return query.addSortBy(r't', Sort.desc);
+      return query.addSortBy(r'type', Sort.desc);
+    });
+  }
+
+  QueryBuilder<Category, Category, QAfterSortBy> thenByUpdatedAt() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'updatedAt', Sort.asc);
+    });
+  }
+
+  QueryBuilder<Category, Category, QAfterSortBy> thenByUpdatedAtDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'updatedAt', Sort.desc);
     });
   }
 }
 
 extension CategoryQueryWhereDistinct
     on QueryBuilder<Category, Category, QDistinct> {
-  QueryBuilder<Category, Category, QDistinct> distinctByIsDefault() {
+  QueryBuilder<Category, Category, QDistinct> distinctByColorValue() {
     return QueryBuilder.apply(this, (query) {
-      return query.addDistinctBy(r'd');
+      return query.addDistinctBy(r'colorValue');
+    });
+  }
+
+  QueryBuilder<Category, Category, QDistinct> distinctByCreatedAt() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'createdAt');
     });
   }
 
   QueryBuilder<Category, Category, QDistinct> distinctByIconKey(
       {bool caseSensitive = true}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addDistinctBy(r'i', caseSensitive: caseSensitive);
+      return query.addDistinctBy(r'iconKey', caseSensitive: caseSensitive);
+    });
+  }
+
+  QueryBuilder<Category, Category, QDistinct> distinctByIsCustom() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'isCustom');
     });
   }
 
   QueryBuilder<Category, Category, QDistinct> distinctByName(
       {bool caseSensitive = true}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addDistinctBy(r'n', caseSensitive: caseSensitive);
+      return query.addDistinctBy(r'name', caseSensitive: caseSensitive);
     });
   }
 
   QueryBuilder<Category, Category, QDistinct> distinctByType() {
     return QueryBuilder.apply(this, (query) {
-      return query.addDistinctBy(r't');
+      return query.addDistinctBy(r'type');
+    });
+  }
+
+  QueryBuilder<Category, Category, QDistinct> distinctByUpdatedAt() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'updatedAt');
     });
   }
 }
@@ -1001,27 +1040,45 @@ extension CategoryQueryProperty
     });
   }
 
-  QueryBuilder<Category, bool, QQueryOperations> isDefaultProperty() {
+  QueryBuilder<Category, int?, QQueryOperations> colorValueProperty() {
     return QueryBuilder.apply(this, (query) {
-      return query.addPropertyName(r'd');
+      return query.addPropertyName(r'colorValue');
     });
   }
 
-  QueryBuilder<Category, String?, QQueryOperations> iconKeyProperty() {
+  QueryBuilder<Category, DateTime, QQueryOperations> createdAtProperty() {
     return QueryBuilder.apply(this, (query) {
-      return query.addPropertyName(r'i');
+      return query.addPropertyName(r'createdAt');
+    });
+  }
+
+  QueryBuilder<Category, String, QQueryOperations> iconKeyProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'iconKey');
+    });
+  }
+
+  QueryBuilder<Category, bool, QQueryOperations> isCustomProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'isCustom');
     });
   }
 
   QueryBuilder<Category, String, QQueryOperations> nameProperty() {
     return QueryBuilder.apply(this, (query) {
-      return query.addPropertyName(r'n');
+      return query.addPropertyName(r'name');
     });
   }
 
   QueryBuilder<Category, CategoryType, QQueryOperations> typeProperty() {
     return QueryBuilder.apply(this, (query) {
-      return query.addPropertyName(r't');
+      return query.addPropertyName(r'type');
+    });
+  }
+
+  QueryBuilder<Category, DateTime, QQueryOperations> updatedAtProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'updatedAt');
     });
   }
 }

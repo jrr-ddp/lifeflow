@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/widgets/icon_picker.dart';
 import '../../data/models/bill.dart';
 import '../../data/models/category.dart';
 import '../../data/repositories/bill_repository.dart';
@@ -39,7 +40,7 @@ class _AddEditBillScreenState extends ConsumerState<AddEditBillScreen> {
   }
 
   Future<void> _loadCategories() async {
-    final categories = await CategoryRepository().getByType(CategoryType.bill);
+    final categories = await CategoryRepository().getByType(CategoryType.money);
     setState(() {
       _categories = categories;
       if (_categories.isNotEmpty) {
@@ -164,22 +165,51 @@ class _AddEditBillScreenState extends ConsumerState<AddEditBillScreen> {
                     ),
                     const SizedBox(height: 16),
 
-                    // Category
-                    DropdownButtonFormField<Category>(
-                      initialValue: _selectedCategory,
+                    // Category dropdown - FIXED VERSION
+                    InputDecorator(
                       decoration: const InputDecoration(
                         labelText: 'Category',
                         border: OutlineInputBorder(),
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
                       ),
-                      items: _categories.map((category) {
-                        return DropdownMenuItem(
-                          value: category,
-                          child: Text(category.name),
-                        );
-                      }).toList(),
-                      onChanged: (category) {
-                        setState(() => _selectedCategory = category);
-                      },
+                      child: DropdownButtonHideUnderline(
+                        child: DropdownButton<Category>(
+                          value: _selectedCategory,
+                          isExpanded: true,
+                          icon: const Icon(Icons.arrow_drop_down),
+                          items: _categories.map((category) {
+                            return DropdownMenuItem<Category>(
+                              value: category,
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    IconPicker.getIcon(category.iconKey),
+                                    size: 20,
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.primary,
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Text(
+                                      category.name,
+                                      style: const TextStyle(fontSize: 16),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          }).toList(),
+                          onChanged: (Category? value) {
+                            setState(() {
+                              _selectedCategory = value;
+                            });
+                          },
+                        ),
+                      ),
                     ),
                     const SizedBox(height: 16),
 

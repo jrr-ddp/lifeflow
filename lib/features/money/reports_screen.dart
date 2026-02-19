@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'money_controller.dart';
 //import '../../data/models/transaction.dart';
+import '../../core/widgets/icon_picker.dart';
 
 class ReportsScreen extends ConsumerWidget {
   const ReportsScreen({super.key});
@@ -242,15 +243,19 @@ class ReportsScreen extends ConsumerWidget {
     return colors[categoryId % colors.length];
   }
 
-  IconData _getCategoryIcon(String? iconKey) {
-    final iconMap = {
-      'restaurant': Icons.restaurant,
-      'directions_car': Icons.directions_car,
-      'shopping_cart': Icons.shopping_cart,
-      'movie': Icons.movie,
-      'local_hospital': Icons.local_hospital,
-      'account_balance_wallet': Icons.account_balance_wallet,
-    };
-    return iconMap[iconKey] ?? Icons.category;
+  IconData _getCategoryIcon(String iconKey) {
+    return IconPicker.getIcon(iconKey);
   }
+
+  // IconData _getCategoryIcon(String? iconKey) {
+  //   final iconMap = {
+  //     'restaurant': Icons.restaurant,
+  //     'directions_car': Icons.directions_car,
+  //     'shopping_cart': Icons.shopping_cart,
+  //     'movie': Icons.movie,
+  //     'local_hospital': Icons.local_hospital,
+  //     'account_balance_wallet': Icons.account_balance_wallet,
+  //   };
+  //   return iconMap[iconKey] ?? Icons.category;
+  // }
 }

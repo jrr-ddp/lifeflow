@@ -8,6 +8,7 @@ import '../services/notifications/notification_service.dart';
 import '../data/repositories/bill_repository.dart';
 import '../data/repositories/task_repository.dart';
 import '../data/repositories/service_repository.dart';
+//import '../data/local/migrate_categories.dart';
 
 Future<void> bootstrap(FutureOr<Widget> Function() builder) async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -19,6 +20,12 @@ Future<void> bootstrap(FutureOr<Widget> Function() builder) async {
 
   // Seed default categories on first run
   await CategoryRepository().seedDefaultCategories();
+
+  // Run migration once
+  //await CategoryMigration.addDefaultCategories();
+
+  // Fix orphaned categories (run this to clean up existing data)
+  //await CategoryRepository().fixOrphanedCategories();
 
   // Initialize notifications
   await NotificationService.instance.initialize();
@@ -64,8 +71,8 @@ Future<void> _rescheduleAllNotifications() async {
       }
     }
 
-    print('✅ Rescheduled all notifications on app start');
+    //print('✅ Rescheduled all notifications on app start');
   } catch (e) {
-    print('⚠️ Error rescheduling notifications: $e');
+    // print('⚠️ Error rescheduling notifications: $e');
   }
 }

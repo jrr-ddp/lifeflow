@@ -6,6 +6,7 @@ import 'add_transaction_screen.dart';
 import '../../data/models/transaction.dart';
 //import 'package:fl_chart/fl_chart.dart';
 import 'reports_screen.dart';
+import '../../core/widgets/icon_picker.dart';
 
 class MoneyScreen extends ConsumerStatefulWidget {
   const MoneyScreen({super.key});
@@ -232,15 +233,19 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
     );
   }
 
-  IconData _getCategoryIcon(String? iconKey) {
-    final iconMap = {
-      'restaurant': Icons.restaurant,
-      'directions_car': Icons.directions_car,
-      'shopping_cart': Icons.shopping_cart,
-      'movie': Icons.movie,
-      'local_hospital': Icons.local_hospital,
-      'account_balance_wallet': Icons.account_balance_wallet,
-    };
-    return iconMap[iconKey] ?? Icons.category;
+  IconData _getCategoryIcon(String iconKey) {
+    return IconPicker.getIcon(iconKey);
   }
+
+  // IconData _getCategoryIcon(String? iconKey) {
+  //   final iconMap = {
+  //     'restaurant': Icons.restaurant,
+  //     'directions_car': Icons.directions_car,
+  //     'shopping_cart': Icons.shopping_cart,
+  //     'movie': Icons.movie,
+  //     'local_hospital': Icons.local_hospital,
+  //     'account_balance_wallet': Icons.account_balance_wallet,
+  //   };
+  //   return iconMap[iconKey] ?? Icons.category;
+  // }
 }

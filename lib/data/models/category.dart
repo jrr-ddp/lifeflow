@@ -2,26 +2,23 @@ import 'package:isar/isar.dart';
 
 part 'category.g.dart';
 
-enum CategoryType { money, bill, service }
-
-@Collection(accessor: 'categories')
+@collection
 class Category {
   Id id = Isar.autoIncrement;
 
-  @Index()
-  @Name('n')
   late String name;
+  late String
+  iconKey; // Material icon key (e.g., 'fastfood', 'local_gas_station')
 
   @enumerated
-  @Index()
-  @Name('t')
-  late CategoryType type;
+  late CategoryType type; // Money, Bills, etc.
 
-  /// Map this key to your chosen icon set
-  @Name('i')
-  String? iconKey;
+  late bool isCustom; // True if user-created, false if default
 
-  @Index()
-  @Name('d')
-  late bool isDefault;
+  int? colorValue; // Optional: Store color as int (Color.value)
+
+  late DateTime createdAt;
+  late DateTime updatedAt;
 }
+
+enum CategoryType { money, bills, tasks, services }

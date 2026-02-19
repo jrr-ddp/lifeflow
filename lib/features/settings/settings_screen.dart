@@ -11,6 +11,7 @@ import '../auth/login_screen.dart';
 import '../auth/pin_setup_screen.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import '../../services/notifications/notification_service.dart';
+import '../categories/categories_screen.dart';
 
 // Rest of your settings_screen.dart stays the same
 
@@ -228,6 +229,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             title: 'Theme',
             subtitle: _getThemeLabel(ref.watch(themeProvider)),
             onTap: () => _showThemeDialog(),
+          ),
+          // Manage Categories
+          _buildListTile(
+            icon: Icons.category,
+            title: 'Manage Categories',
+            subtitle: 'Add and edit custom categories',
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const CategoriesScreen(),
+                ),
+              );
+            },
           ),
           _buildListTile(
             icon: Icons.language,

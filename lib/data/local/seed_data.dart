@@ -1,5 +1,4 @@
 import 'package:isar/isar.dart';
-
 import '../../core/constants/defaults.dart';
 import '../models/app_settings.dart';
 import '../models/category.dart';
@@ -24,67 +23,93 @@ class SeedData {
       }
 
       // 2) Categories (seed only if none exist)
-      final count = await isar.categories.count();
+      final count = await isar.categorys.count();
       if (count == 0) {
+        final now = DateTime.now();
         final categories = <Category>[
-          // Money (expenses)
+          // Default Money categories (these are built-in)
           Category()
-            ..name = 'Food'
+            ..name = 'Food & Dining'
             ..type = CategoryType.money
-            ..iconKey = 'food'
-            ..isDefault = true,
-          Category()
-            ..name = 'Rent'
-            ..type = CategoryType.money
-            ..iconKey = 'home'
-            ..isDefault = true,
-          Category()
-            ..name = 'Fuel'
-            ..type = CategoryType.money
-            ..iconKey = 'fuel'
-            ..isDefault = true,
-          Category()
-            ..name = 'Office'
-            ..type = CategoryType.money
-            ..iconKey = 'office'
-            ..isDefault = true,
+            ..iconKey = 'restaurant'
+            ..isCustom = false
+            ..createdAt = now
+            ..updatedAt = now,
 
-          // Bills
           Category()
-            ..name = 'Utilities'
-            ..type = CategoryType.bill
-            ..iconKey = 'bolt'
-            ..isDefault = true,
-          Category()
-            ..name = 'Internet'
-            ..type = CategoryType.bill
-            ..iconKey = 'wifi'
-            ..isDefault = true,
-          Category()
-            ..name = 'Subscriptions'
-            ..type = CategoryType.bill
-            ..iconKey = 'repeat'
-            ..isDefault = true,
+            ..name = 'Transportation'
+            ..type = CategoryType.money
+            ..iconKey = 'directions_car'
+            ..isCustom = false
+            ..createdAt = now
+            ..updatedAt = now,
 
-          // Services
           Category()
-            ..name = 'Car'
-            ..type = CategoryType.service
-            ..iconKey = 'car'
-            ..isDefault = true,
+            ..name = 'Shopping'
+            ..type = CategoryType.money
+            ..iconKey = 'shopping_bag'
+            ..isCustom = false
+            ..createdAt = now
+            ..updatedAt = now,
+
           Category()
-            ..name = 'Insurance'
-            ..type = CategoryType.service
-            ..iconKey = 'shield'
-            ..isDefault = true,
+            ..name = 'Entertainment'
+            ..type = CategoryType.money
+            ..iconKey = 'movie'
+            ..isCustom = false
+            ..createdAt = now
+            ..updatedAt = now,
+
           Category()
-            ..name = 'Maintenance'
-            ..type = CategoryType.service
-            ..iconKey = 'wrench'
-            ..isDefault = true,
+            ..name = 'Bills & Utilities'
+            ..type = CategoryType.money
+            ..iconKey = 'receipt'
+            ..isCustom = false
+            ..createdAt = now
+            ..updatedAt = now,
+
+          Category()
+            ..name = 'Healthcare'
+            ..type = CategoryType.money
+            ..iconKey = 'local_hospital'
+            ..isCustom = false
+            ..createdAt = now
+            ..updatedAt = now,
+
+          Category()
+            ..name = 'Education'
+            ..type = CategoryType.money
+            ..iconKey = 'school'
+            ..isCustom = false
+            ..createdAt = now
+            ..updatedAt = now,
+
+          Category()
+            ..name = 'Personal Care'
+            ..type = CategoryType.money
+            ..iconKey = 'spa'
+            ..isCustom = false
+            ..createdAt = now
+            ..updatedAt = now,
+
+          Category()
+            ..name = 'Salary'
+            ..type = CategoryType.money
+            ..iconKey = 'work'
+            ..isCustom = false
+            ..createdAt = now
+            ..updatedAt = now,
+
+          Category()
+            ..name = 'Other'
+            ..type = CategoryType.money
+            ..iconKey = 'more_horiz'
+            ..isCustom = false
+            ..createdAt = now
+            ..updatedAt = now,
         ];
 
-        await isar.categories.putAll(categories);
+        await isar.categorys.putAll(categories);
       }
     });
   }

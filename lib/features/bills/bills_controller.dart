@@ -73,7 +73,7 @@ class BillsController extends StateNotifier<BillsState> {
 
     try {
       final bills = await _billRepo.getAll();
-      final categories = await _categoryRepo.getByType(CategoryType.bill);
+      final categories = await _categoryRepo.getByType(CategoryType.money);
 
       // Update overdue status for all pending bills
       final now = DateTime.now();

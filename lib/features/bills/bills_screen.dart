@@ -5,6 +5,7 @@ import 'bills_controller.dart';
 import 'add_edit_bill_screen.dart';
 import '../../data/models/bill.dart';
 import '../dashboard/dashboard_conroller.dart';
+import '../../core/widgets/icon_picker.dart';
 
 class BillsScreen extends ConsumerStatefulWidget {
   const BillsScreen({super.key});
@@ -167,8 +168,8 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
           state.categories.isNotEmpty ? state.categories.first : Category()
             ..id = 0
             ..name = 'Unknown'
-            ..type = CategoryType.bill
-            ..isDefault = false,
+            ..type = CategoryType.money
+            ..isCustom = false,
     );
 
     return Card(
@@ -262,8 +263,8 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
           state.categories.isNotEmpty ? state.categories.first : Category()
             ..id = 0
             ..name = 'Unknown'
-            ..type = CategoryType.bill
-            ..isDefault = false,
+            ..type = CategoryType.money
+            ..isCustom = false,
     );
 
     final isOverdue = bill.status == BillStatus.overdue;
@@ -494,8 +495,8 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
           state.categories.isNotEmpty ? state.categories.first : Category()
             ..id = 0
             ..name = 'Unknown'
-            ..type = CategoryType.bill
-            ..isDefault = false,
+            ..type = CategoryType.money
+            ..isCustom = false,
     );
 
     showModalBottomSheet(
@@ -640,14 +641,18 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
   }
 
   IconData _getCategoryIcon(String? iconKey) {
-    final iconMap = {
-      'home': Icons.home,
-      'electrical_services': Icons.electrical_services,
-      'wifi': Icons.wifi,
-      'subscriptions': Icons.subscriptions,
-    };
-    return iconMap[iconKey] ?? Icons.receipt;
+    return IconPicker.getIcon(iconKey ?? 'receipt');
   }
+
+  // IconData _getCategoryIcon(String? iconKey) {
+  //   final iconMap = {
+  //     'home': Icons.home,
+  //     'electrical_services': Icons.electrical_services,
+  //     'wifi': Icons.wifi,
+  //     'subscriptions': Icons.subscriptions,
+  //   };
+  //   return iconMap[iconKey] ?? Icons.receipt;
+  // }
 }
 
 class _DetailRow extends StatelessWidget {

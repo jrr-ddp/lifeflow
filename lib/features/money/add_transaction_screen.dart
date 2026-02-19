@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/widgets/icon_picker.dart';
 import '../../data/models/transaction.dart';
 import '../../data/models/category.dart';
 import '../../data/repositories/transaction_repository.dart';
 import '../../data/repositories/category_repository.dart';
 
 class AddTransactionScreen extends ConsumerStatefulWidget {
-  final Transaction? transaction; // For editing
-  final TransactionType? initialType; // For quick action
+  final Transaction? transaction;
+  final TransactionType? initialType;
 
   const AddTransactionScreen({super.key, this.transaction, this.initialType});
 
@@ -32,11 +33,9 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
   void initState() {
     super.initState();
 
-    // Set initial type from quick action or default to expense
     if (widget.initialType != null) {
       _type = widget.initialType!;
     } else if (widget.transaction != null) {
-      // Editing existing transaction
       _type = widget.transaction!.type;
       _amountController.text = widget.transaction!.amount.toString();
       _noteController.text = widget.transaction!.note ?? '';
@@ -53,13 +52,11 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
       _categories = categories;
       if (_categories.isNotEmpty) {
         if (widget.transaction != null) {
-          // Editing: select the transaction's category
           _selectedCategory = _categories.firstWhere(
             (c) => c.id == widget.transaction!.categoryId,
             orElse: () => _categories.first,
           );
         } else {
-          // New: select first category
           _selectedCategory = _categories.first;
         }
       }
@@ -96,10 +93,8 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
         ..note = _noteController.text.isEmpty ? null : _noteController.text;
 
       if (widget.transaction == null) {
-        // Create new
         await TransactionRepository().create(transaction);
       } else {
-        // Update existing
         await TransactionRepository().update(transaction);
       }
 
@@ -186,23 +181,51 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                     ),
                     const SizedBox(height: 16),
 
-                    // Category dropdown
-                    DropdownButtonFormField<Category>(
-                      initialValue: _selectedCategory,
-                      value: _selectedCategory,
+                    // Category dropdown - FIXED VERSION
+                    InputDecorator(
                       decoration: const InputDecoration(
                         labelText: 'Category',
                         border: OutlineInputBorder(),
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
                       ),
-                      items: _categories.map((category) {
-                        return DropdownMenuItem(
-                          value: category,
-                          child: Text(category.name),
-                        );
-                      }).toList(),
-                      onChanged: (category) {
-                        setState(() => _selectedCategory = category);
-                      },
+                      child: DropdownButtonHideUnderline(
+                        child: DropdownButton<Category>(
+                          value: _selectedCategory,
+                          isExpanded: true,
+                          icon: const Icon(Icons.arrow_drop_down),
+                          items: _categories.map((category) {
+                            return DropdownMenuItem<Category>(
+                              value: category,
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    IconPicker.getIcon(category.iconKey),
+                                    size: 20,
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.primary,
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Text(
+                                      category.name,
+                                      style: const TextStyle(fontSize: 16),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          }).toList(),
+                          onChanged: (Category? value) {
+                            setState(() {
+                              _selectedCategory = value;
+                            });
+                          },
+                        ),
+                      ),
                     ),
                     const SizedBox(height: 16),
 
