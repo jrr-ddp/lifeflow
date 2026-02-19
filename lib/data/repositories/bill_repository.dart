@@ -120,6 +120,47 @@ class BillRepository {
     });
   }
 
+  Future<void> markAsUnpaid(int id) async {
+    final isar = IsarService.db;
+    final bill = await getById(id);
+    if (bill == null) return;
+
+    // Reset payment status
+    bill.status = BillStatus.pending;
+    bill.lastPaidAt = null;
+
+    // Restore the previous due date based on recurrence
+    if (bill.recurrence == BillRecurrence.oneTime) {
+      // For one-time bills, restore to original due date
+      bill.nextDueDate = bill.dueDate;
+    } else {
+      // For recurring bills, go back one cycle from current nextDueDate
+      if (bill.recurrence == BillRecurrence.monthly) {
+        bill.nextDueDate = DateTime(
+          bill.nextDueDate.year,
+          bill.nextDueDate.month - 1,
+          bill.nextDueDate.day,
+        );
+      } else if (bill.recurrence == BillRecurrence.yearly) {
+        bill.nextDueDate = DateTime(
+          bill.nextDueDate.year - 1,
+          bill.nextDueDate.month,
+          bill.nextDueDate.day,
+        );
+      }
+    }
+
+    await isar.writeTxn(() async {
+      await isar.bills.put(bill);
+    });
+
+    // Reschedule notification
+    await NotificationService.instance.cancelNotification(id);
+    if (bill.nextDueDate.isAfter(DateTime.now())) {
+      await NotificationService.instance.scheduleBillReminder(bill);
+    }
+  }
+
   Future<void> delete(int id) async {
     final isar = IsarService.db;
     await isar.writeTxn(() async {

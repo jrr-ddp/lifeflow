@@ -74,10 +74,21 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
             ),
       floatingActionButton: FloatingActionButton(
         onPressed: () async {
+          // Determine initial type based on current tab
+          TransactionType? initialType;
+          if (_tabController.index == 0) {
+            // Expenses tab
+            initialType = TransactionType.expense;
+          } else if (_tabController.index == 1) {
+            // Income tab
+            initialType = TransactionType.income;
+          }
+
           final result = await Navigator.push(
             context,
             MaterialPageRoute(
-              builder: (context) => const AddTransactionScreen(),
+              builder: (context) =>
+                  AddTransactionScreen(initialType: initialType),
             ),
           );
 

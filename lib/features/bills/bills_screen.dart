@@ -35,6 +35,34 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
     super.dispose();
   }
 
+  void _showMarkAsUnpaidDialog(Bill bill) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Mark as Unpaid'),
+        content: Text(
+          'Mark "${bill.name}" as unpaid?\n\n'
+          'This will reset the payment status.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              ref.read(billsProvider.notifier).markAsUnpaid(bill.id);
+              ref.read(dashboardProvider.notifier).loadDashboard();
+              Navigator.pop(context);
+            },
+            style: FilledButton.styleFrom(backgroundColor: Colors.orange),
+            child: const Text('Mark as Unpaid'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(billsProvider);
@@ -570,19 +598,63 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
                       ),
                     ),
                     const SizedBox(width: 12),
-                    if (bill.status != BillStatus.paid)
-                      Expanded(
-                        child: FilledButton.icon(
-                          onPressed: () {
-                            Navigator.pop(context);
-                            _showMarkAsPaidDialog(bill);
-                          },
-                          icon: const Icon(Icons.check),
-                          label: const Text('Mark Paid'),
-                        ),
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: () async {
+                          Navigator.pop(context); // Close detail sheet
+
+                          // Navigate to edit screen
+                          final result = await Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) =>
+                                  AddEditBillScreen(bill: bill),
+                            ),
+                          );
+
+                          if (result == true) {
+                            ref.read(billsProvider.notifier).loadData();
+                            ref
+                                .read(dashboardProvider.notifier)
+                                .loadDashboard();
+                          }
+                        },
+                        icon: const Icon(Icons.edit),
+                        label: const Text('Edit'),
                       ),
+                    ),
                   ],
                 ),
+                const SizedBox(height: 12),
+
+                // Add Mark Paid/Unpaid button
+                if (bill.lastPaidAt != null)
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: () {
+                        Navigator.pop(context);
+                        _showMarkAsUnpaidDialog(bill);
+                      },
+                      icon: const Icon(Icons.replay),
+                      label: const Text('Mark as Unpaid'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.orange,
+                      ),
+                    ),
+                  )
+                else
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: () {
+                        Navigator.pop(context);
+                        _showMarkAsPaidDialog(bill);
+                      },
+                      icon: const Icon(Icons.check),
+                      label: const Text('Mark Paid'),
+                    ),
+                  ),
                 const SizedBox(height: 16),
               ],
             ),

@@ -109,6 +109,15 @@ class BillsController extends StateNotifier<BillsState> {
     }
   }
 
+  Future<void> markAsUnpaid(int id) async {
+    try {
+      await _billRepo.markAsUnpaid(id);
+      await loadData();
+    } catch (e) {
+      state = state.copyWith(error: e.toString());
+    }
+  }
+
   Future<void> deleteBill(int id) async {
     try {
       await _billRepo.delete(id);
