@@ -94,16 +94,38 @@ class BillRepository {
       bill.status = BillStatus.paid;
     } else {
       // For recurring bills, calculate next due date and keep as pending
-      if (bill.recurrence == BillRecurrence.monthly) {
+      int monthsToAdd = 0;
+      switch (bill.recurrence) {
+        case BillRecurrence.monthly:
+          monthsToAdd = 1;
+          break;
+        case BillRecurrence.everyTwoMonths:
+          monthsToAdd = 2;
+          break;
+        case BillRecurrence.everyThreeMonths:
+          monthsToAdd = 3;
+          break;
+        case BillRecurrence.everyFourMonths:
+          monthsToAdd = 4;
+          break;
+        case BillRecurrence.everySixMonths:
+          monthsToAdd = 6;
+          break;
+        case BillRecurrence.yearly:
+          bill.nextDueDate = DateTime(
+            bill.nextDueDate.year + 1,
+            bill.nextDueDate.month,
+            bill.nextDueDate.day,
+          );
+          break;
+        case BillRecurrence.oneTime:
+          break;
+      }
+
+      if (monthsToAdd > 0) {
         bill.nextDueDate = DateTime(
           bill.nextDueDate.year,
-          bill.nextDueDate.month + 1,
-          bill.nextDueDate.day,
-        );
-      } else if (bill.recurrence == BillRecurrence.yearly) {
-        bill.nextDueDate = DateTime(
-          bill.nextDueDate.year + 1,
-          bill.nextDueDate.month,
+          bill.nextDueDate.month + monthsToAdd,
           bill.nextDueDate.day,
         );
       }
@@ -135,16 +157,38 @@ class BillRepository {
       bill.nextDueDate = bill.dueDate;
     } else {
       // For recurring bills, go back one cycle from current nextDueDate
-      if (bill.recurrence == BillRecurrence.monthly) {
+      int monthsToSubtract = 0;
+      switch (bill.recurrence) {
+        case BillRecurrence.monthly:
+          monthsToSubtract = 1;
+          break;
+        case BillRecurrence.everyTwoMonths:
+          monthsToSubtract = 2;
+          break;
+        case BillRecurrence.everyThreeMonths:
+          monthsToSubtract = 3;
+          break;
+        case BillRecurrence.everyFourMonths:
+          monthsToSubtract = 4;
+          break;
+        case BillRecurrence.everySixMonths:
+          monthsToSubtract = 6;
+          break;
+        case BillRecurrence.yearly:
+          bill.nextDueDate = DateTime(
+            bill.nextDueDate.year - 1,
+            bill.nextDueDate.month,
+            bill.nextDueDate.day,
+          );
+          break;
+        case BillRecurrence.oneTime:
+          break;
+      }
+
+      if (monthsToSubtract > 0) {
         bill.nextDueDate = DateTime(
           bill.nextDueDate.year,
-          bill.nextDueDate.month - 1,
-          bill.nextDueDate.day,
-        );
-      } else if (bill.recurrence == BillRecurrence.yearly) {
-        bill.nextDueDate = DateTime(
-          bill.nextDueDate.year - 1,
-          bill.nextDueDate.month,
+          bill.nextDueDate.month - monthsToSubtract,
           bill.nextDueDate.day,
         );
       }

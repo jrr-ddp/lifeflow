@@ -409,9 +409,7 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Text(
-                            bill.recurrence == BillRecurrence.monthly
-                                ? 'Monthly'
-                                : 'Yearly',
+                            _getRecurrenceShortName(bill.recurrence),
                             style: const TextStyle(
                               fontSize: 10,
                               color: Colors.blue,
@@ -670,6 +668,33 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
         return 'One-time';
       case BillRecurrence.monthly:
         return 'Monthly';
+      case BillRecurrence.everyTwoMonths:
+        return 'Every 2 Months';
+      case BillRecurrence.everyThreeMonths:
+        return 'Every 3 Months (Quarterly)';
+      case BillRecurrence.everyFourMonths:
+        return 'Every 4 Months';
+      case BillRecurrence.everySixMonths:
+        return 'Every 6 Months (Semi-annually)';
+      case BillRecurrence.yearly:
+        return 'Yearly';
+    }
+  }
+
+  String _getRecurrenceShortName(BillRecurrence recurrence) {
+    switch (recurrence) {
+      case BillRecurrence.oneTime:
+        return 'One-time';
+      case BillRecurrence.monthly:
+        return 'Monthly';
+      case BillRecurrence.everyTwoMonths:
+        return 'Every 2 Mo';
+      case BillRecurrence.everyThreeMonths:
+        return 'Quarterly';
+      case BillRecurrence.everyFourMonths:
+        return 'Every 4 Mo';
+      case BillRecurrence.everySixMonths:
+        return 'Semi-annual';
       case BillRecurrence.yearly:
         return 'Yearly';
     }

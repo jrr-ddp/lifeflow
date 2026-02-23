@@ -6,7 +6,6 @@ import '../../data/repositories/auth_repository.dart';
 import '../../services/security/secure_storage_service.dart';
 import '../../services/security/biometric_service.dart';
 import '../../app/app.dart';
-import '../../app/theme/theme_provider.dart';
 import '../auth/login_screen.dart';
 import '../auth/pin_setup_screen.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -216,6 +215,61 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
+  Future<void> _showNotificationDiagnostics() async {
+    try {
+      final enabled = await NotificationService.instance
+          .areNotificationsEnabled();
+      final pending = await NotificationService.instance
+          .getPendingNotifications();
+
+      if (!mounted) return;
+
+      showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Notification Diagnostics'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Status: ${enabled ? "✅ Enabled" : "❌ Disabled"}'),
+                const SizedBox(height: 8),
+                Text('Pending notifications: ${pending.length}'),
+                const SizedBox(height: 16),
+                if (pending.isNotEmpty) ...[
+                  const Text(
+                    'Scheduled notifications:',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 8),
+                  ...pending.map(
+                    (n) => Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Text('• ID ${n.id}: ${n.title}'),
+                    ),
+                  ),
+                ] else
+                  const Text('No notifications scheduled'),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Close'),
+            ),
+          ],
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -345,6 +399,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               trailing: ElevatedButton(
                 onPressed: _testNotification,
                 child: const Text('Test'),
+              ),
+            ),
+          ),
+          Card(
+            margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            color: Colors.orange.withOpacity(0.1),
+            child: ListTile(
+              leading: const Icon(Icons.bug_report, color: Colors.orange),
+              title: const Text(
+                'Notification Diagnostics',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+              subtitle: const Text('View notification status and pending'),
+              trailing: ElevatedButton(
+                onPressed: _showNotificationDiagnostics,
+                child: const Text('View'),
               ),
             ),
           ),

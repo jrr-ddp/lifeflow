@@ -10,8 +10,8 @@
     <application
         android:label="lifeflow"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
-        android:usesCleartextTraffic="false"
+        android:icon="@mipmap/ic_launcher"
+        android:usesCleartextTraffic="false">
 
         <!-- Receiver for notifications -->
     <receiver android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver"

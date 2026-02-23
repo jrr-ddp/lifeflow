@@ -242,34 +242,58 @@ class _AddEditBillScreenState extends ConsumerState<AddEditBillScreen> {
                     ),
                     const SizedBox(height: 16),
 
-                    // Recurrence
-                    const Text(
-                      'Recurrence',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w500,
+                    // Recurrence dropdown
+                    InputDecorator(
+                      decoration: const InputDecoration(
+                        labelText: 'Recurrence',
+                        border: OutlineInputBorder(),
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                    SegmentedButton<BillRecurrence>(
-                      segments: const [
-                        ButtonSegment(
-                          value: BillRecurrence.oneTime,
-                          label: Text('One-time'),
+                      child: DropdownButtonHideUnderline(
+                        child: DropdownButton<BillRecurrence>(
+                          value: _recurrence,
+                          isExpanded: true,
+                          icon: const Icon(Icons.arrow_drop_down),
+                          items: const [
+                            DropdownMenuItem(
+                              value: BillRecurrence.oneTime,
+                              child: Text('One-time'),
+                            ),
+                            DropdownMenuItem(
+                              value: BillRecurrence.monthly,
+                              child: Text('Monthly'),
+                            ),
+                            DropdownMenuItem(
+                              value: BillRecurrence.everyTwoMonths,
+                              child: Text('Every 2 Months'),
+                            ),
+                            DropdownMenuItem(
+                              value: BillRecurrence.everyThreeMonths,
+                              child: Text('Every 3 Months (Quarterly)'),
+                            ),
+                            DropdownMenuItem(
+                              value: BillRecurrence.everyFourMonths,
+                              child: Text('Every 4 Months'),
+                            ),
+                            DropdownMenuItem(
+                              value: BillRecurrence.everySixMonths,
+                              child: Text('Every 6 Months (Semi-annually)'),
+                            ),
+                            DropdownMenuItem(
+                              value: BillRecurrence.yearly,
+                              child: Text('Yearly'),
+                            ),
+                          ],
+                          onChanged: (BillRecurrence? value) {
+                            if (value != null) {
+                              setState(() => _recurrence = value);
+                            }
+                          },
                         ),
-                        ButtonSegment(
-                          value: BillRecurrence.monthly,
-                          label: Text('Monthly'),
-                        ),
-                        ButtonSegment(
-                          value: BillRecurrence.yearly,
-                          label: Text('Yearly'),
-                        ),
-                      ],
-                      selected: {_recurrence},
-                      onSelectionChanged: (Set<BillRecurrence> selection) {
-                        setState(() => _recurrence = selection.first);
-                      },
+                      ),
                     ),
                     const SizedBox(height: 24),
 

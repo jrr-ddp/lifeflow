@@ -2,7 +2,15 @@ import 'package:isar/isar.dart';
 
 part 'bill.g.dart';
 
-enum BillRecurrence { oneTime, monthly, yearly }
+enum BillRecurrence {
+  oneTime,
+  monthly,
+  everyTwoMonths,
+  everyThreeMonths,
+  everyFourMonths,
+  everySixMonths,
+  yearly,
+}
 
 enum BillStatus { pending, paid, overdue }
 

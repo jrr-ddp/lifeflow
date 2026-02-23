@@ -316,12 +316,20 @@ P _billDeserializeProp<P>(
 const _BillrecurrenceEnumValueMap = {
   'oneTime': 0,
   'monthly': 1,
-  'yearly': 2,
+  'everyTwoMonths': 2,
+  'everyThreeMonths': 3,
+  'everyFourMonths': 4,
+  'everySixMonths': 5,
+  'yearly': 6,
 };
 const _BillrecurrenceValueEnumMap = {
   0: BillRecurrence.oneTime,
   1: BillRecurrence.monthly,
-  2: BillRecurrence.yearly,
+  2: BillRecurrence.everyTwoMonths,
+  3: BillRecurrence.everyThreeMonths,
+  4: BillRecurrence.everyFourMonths,
+  5: BillRecurrence.everySixMonths,
+  6: BillRecurrence.yearly,
 };
 const _BillstatusEnumValueMap = {
   'pending': 0,
