@@ -26,6 +26,35 @@ class TaskRepository {
         .findAll();
   }
 
+  Future<List<TaskItem>> getUpcoming() async {
+    final isar = IsarService.db;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final tomorrow = today.add(const Duration(days: 1));
+
+    return await isar.taskItems
+        .filter()
+        .isCompletedEqualTo(false)
+        .dueDateIsNotNull()
+        .dueDateGreaterThan(tomorrow)
+        .sortByDueDateDesc()
+        .findAll();
+  }
+
+  Future<List<TaskItem>> getOverdue() async {
+    final isar = IsarService.db;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+
+    return await isar.taskItems
+        .filter()
+        .isCompletedEqualTo(false)
+        .dueDateIsNotNull()
+        .dueDateLessThan(today)
+        .sortByDueDateDesc()
+        .findAll();
+  }
+
   Future<List<TaskItem>> getPending() async {
     final isar = IsarService.db;
     return await isar.taskItems
