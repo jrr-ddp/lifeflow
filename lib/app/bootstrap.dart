@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:lifeflow/core/utils/encryption_service.dart';
 import 'package:lifeflow/data/models/bill.dart';
+import 'package:lifeflow/data/repositories/recurring_transaction_repository.dart';
 import '../data/local/isar_service.dart';
 import '../data/repositories/category_repository.dart';
 import '../services/notifications/notification_service.dart';
@@ -32,6 +33,9 @@ Future<void> bootstrap(FutureOr<Widget> Function() builder) async {
 
   // Reschedule all notifications on app start
   await _rescheduleAllNotifications();
+
+  // ✅ Auto-generate due recurring transactions
+  await _generateRecurringTransactions();
 
   // Now build and run the app
   runApp(await builder());
@@ -74,5 +78,18 @@ Future<void> _rescheduleAllNotifications() async {
     //print('✅ Rescheduled all notifications on app start');
   } catch (e) {
     // print('⚠️ Error rescheduling notifications: $e');
+  }
+}
+
+// Generate due recurring transactions
+Future<void> _generateRecurringTransactions() async {
+  try {
+    final recurringRepo = RecurringTransactionRepository();
+    final count = await recurringRepo.generateDueTransactions();
+    if (count > 0) {
+      print('✅ Auto-generated $count recurring transaction(s)');
+    }
+  } catch (e) {
+    print('⚠️ Failed to generate recurring transactions: $e');
   }
 }

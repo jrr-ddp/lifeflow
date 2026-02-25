@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lifeflow/app/theme/theme_provider.dart';
+import 'package:lifeflow/features/recurring/recurring_screen.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../data/repositories/auth_repository.dart';
 import '../../services/security/secure_storage_service.dart';
@@ -11,6 +12,7 @@ import '../auth/pin_setup_screen.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import '../../services/notifications/notification_service.dart';
 import '../categories/categories_screen.dart';
+import 'help_screen.dart';
 
 // Rest of your settings_screen.dart stays the same
 
@@ -344,6 +346,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           // Data Section
           _buildSectionHeader('Data & Privacy'),
           _buildListTile(
+            icon: Icons.repeat,
+            title: 'Recurring Transactions',
+            subtitle: 'Manage automatic transactions',
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const RecurringScreen(),
+                ),
+              );
+            },
+          ),
+          _buildListTile(
             icon: Icons.backup_outlined,
             title: 'Backup Data',
             subtitle: 'Export your data',
@@ -471,8 +486,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           // About Section
           _buildSectionHeader('About'),
           _buildListTile(
+            icon: Icons.help_outline,
+            title: 'Help & Support',
+            subtitle: 'User guide and tutorials',
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (context) => const HelpScreen()),
+              );
+            },
+          ),
+          _buildListTile(
             icon: Icons.info_outline,
             title: 'App Version',
+            //subtitle: 'Version 1.0',
             subtitle: _appVersion.isEmpty ? 'Loading...' : _appVersion,
           ),
           _buildListTile(
@@ -497,9 +524,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           _buildListTile(
             icon: Icons.help_outline,
             title: 'Help & Support',
+            subtitle: 'User guide and tutorials',
             onTap: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Help & support coming soon!')),
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (context) => const HelpScreen()),
               );
             },
           ),

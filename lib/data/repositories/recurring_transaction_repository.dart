@@ -1,0 +1,160 @@
+import 'package:isar/isar.dart';
+import 'package:uuid/uuid.dart';
+import '../local/isar_service.dart';
+import '../models/recurring_transaction.dart';
+import '../models/transaction.dart';
+import 'transaction_repository.dart';
+
+class RecurringTransactionRepository {
+  final _uuid = const Uuid();
+  final _transactionRepo = TransactionRepository();
+
+  // Get all recurring transactions
+  Future<List<RecurringTransaction>> getAll() async {
+    final isar = IsarService.db;
+    return await isar.recurringTransactions
+        .where()
+        .sortByNextDueDate()
+        .findAll();
+  }
+
+  // Get active recurring transactions
+  Future<List<RecurringTransaction>> getActive() async {
+    final isar = IsarService.db;
+    return await isar.recurringTransactions
+        .filter()
+        .isActiveEqualTo(true)
+        .sortByNextDueDate()
+        .findAll();
+  }
+
+  // Get by ID
+  Future<RecurringTransaction?> getById(int id) async {
+    final isar = IsarService.db;
+    return await isar.recurringTransactions.get(id);
+  }
+
+  // Create recurring transaction
+  Future<RecurringTransaction> create(RecurringTransaction recurring) async {
+    final isar = IsarService.db;
+    recurring.uid = _uuid.v4();
+    recurring.createdAt = DateTime.now();
+    recurring.updatedAt = DateTime.now();
+    recurring.isActive = true;
+    recurring.nextDueDate = recurring.startDate;
+
+    await isar.writeTxn(() async {
+      await isar.recurringTransactions.put(recurring);
+    });
+
+    return recurring;
+  }
+
+  // Update recurring transaction
+  Future<RecurringTransaction> update(RecurringTransaction recurring) async {
+    final isar = IsarService.db;
+    recurring.updatedAt = DateTime.now();
+
+    await isar.writeTxn(() async {
+      await isar.recurringTransactions.put(recurring);
+    });
+
+    return recurring;
+  }
+
+  // Delete recurring transaction
+  Future<void> delete(int id) async {
+    final isar = IsarService.db;
+    await isar.writeTxn(() async {
+      await isar.recurringTransactions.delete(id);
+    });
+  }
+
+  // Toggle active/inactive
+  Future<void> toggleActive(int id) async {
+    final recurring = await getById(id);
+    if (recurring == null) return;
+
+    recurring.isActive = !recurring.isActive;
+    await update(recurring);
+  }
+
+  // Calculate next due date based on frequency
+  DateTime calculateNextDueDate(
+    DateTime current,
+    RecurringFrequency frequency,
+  ) {
+    switch (frequency) {
+      case RecurringFrequency.daily:
+        return DateTime(current.year, current.month, current.day + 1);
+      case RecurringFrequency.weekly:
+        return DateTime(current.year, current.month, current.day + 7);
+      case RecurringFrequency.biWeekly:
+        return DateTime(current.year, current.month, current.day + 14);
+      case RecurringFrequency.monthly:
+        return DateTime(current.year, current.month + 1, current.day);
+      case RecurringFrequency.quarterly:
+        return DateTime(current.year, current.month + 3, current.day);
+      case RecurringFrequency.semiAnnually:
+        return DateTime(current.year, current.month + 6, current.day);
+      case RecurringFrequency.yearly:
+        return DateTime(current.year + 1, current.month, current.day);
+    }
+  }
+
+  // Auto-generate due transactions
+  Future<int> generateDueTransactions() async {
+    final activeRecurring = await getActive();
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    int generatedCount = 0;
+
+    for (var recurring in activeRecurring) {
+      // Check if we need to generate
+      if (recurring.nextDueDate == null) continue;
+
+      // Normalize nextDueDate to start of day for comparison
+      final nextDue = DateTime(
+        recurring.nextDueDate!.year,
+        recurring.nextDueDate!.month,
+        recurring.nextDueDate!.day,
+      );
+
+      if (nextDue.isAfter(today)) continue;
+
+      // Check if end date passed
+      if (recurring.endDate != null && nextDue.isAfter(recurring.endDate!)) {
+        recurring.isActive = false;
+        await update(recurring);
+        continue;
+      }
+
+      // Generate transaction
+      final transaction = Transaction()
+        ..type = recurring.type
+        ..amount = recurring.amount
+        ..currency = recurring.currency
+        ..categoryId = recurring.categoryId
+        ..scope = recurring.scope
+        ..date =
+            nextDue // ✅ Fixed: Use normalized date
+        ..note = recurring.note != null
+            ? '${recurring.note} (Auto-generated)'
+            : '${recurring.title} (Auto-generated)';
+
+      await _transactionRepo.create(transaction);
+      generatedCount++;
+
+      // Update next due date
+      recurring.lastGeneratedDate = nextDue;
+      recurring.nextDueDate = calculateNextDueDate(
+        nextDue,
+        recurring.frequency,
+      );
+
+      await update(recurring);
+    }
+
+    return generatedCount;
+  }
+}

@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lifeflow/app/theme/theme_provider.dart';
+import 'package:lifeflow/features/onboarding/quick_start_dialog.dart';
+import 'package:lifeflow/features/settings/help_screen.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'dashboard_conroller.dart';
 import '../money/add_transaction_screen.dart';
 import '../bills/add_edit_bill_screen.dart';
@@ -32,7 +35,24 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     // Load dashboard data on init
     Future.microtask(() {
       ref.read(dashboardProvider.notifier).loadDashboard();
+      //First Launch Tutorial dialog
+      _checkFirstLaunch();
     });
+  }
+
+  Future<void> _checkFirstLaunch() async {
+    final prefs = await SharedPreferences.getInstance();
+    final isFirstLaunch = prefs.getBool('first_launch') ?? true;
+
+    if (isFirstLaunch && mounted) {
+      // Show after a short delay
+      Future.delayed(Duration(milliseconds: 800), () {
+        if (mounted) {
+          QuickStartDialog.show(context);
+          prefs.setBool('first_launch', false);
+        }
+      });
+    }
   }
 
   Future<void> _logout(BuildContext context) async {
@@ -123,6 +143,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    //Need Help
+                    _buildHelpCard(),
+                    const SizedBox(height: 16),
+
                     // Month header with navigation
                     _buildMonthHeader(),
                     const SizedBox(height: 16),
@@ -220,11 +244,74 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
               ),
       ),
 
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _testBillNotification,
-        icon: const Icon(Icons.notification_add),
-        label: const Text('Test Bill Reminder'),
-        backgroundColor: Colors.orange,
+      // floatingActionButton: FloatingActionButton.extended(
+      //   onPressed: _testBillNotification,
+      //   icon: const Icon(Icons.notification_add),
+      //   label: const Text('Test Bill Reminder'),
+      //   backgroundColor: Colors.orange,
+      // ),
+    );
+  }
+
+  // Help Card Widget
+  Widget _buildHelpCard() {
+    return Card(
+      elevation: 2,
+      color: Colors.blue.withOpacity(0.1),
+      child: InkWell(
+        onTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (context) => const HelpScreen()),
+          );
+        },
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              // Icon
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.blue,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(
+                  Icons.help_outline,
+                  color: Colors.white,
+                  size: 28,
+                ),
+              ),
+              const SizedBox(width: 16),
+
+              // Text
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Need Help?',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.blue,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Learn how to use LifeFlow effectively',
+                      style: TextStyle(fontSize: 14, color: Colors.grey[700]),
+                    ),
+                  ],
+                ),
+              ),
+
+              // Arrow
+              const Icon(Icons.arrow_forward_ios, size: 16, color: Colors.blue),
+            ],
+          ),
+        ),
       ),
     );
   }

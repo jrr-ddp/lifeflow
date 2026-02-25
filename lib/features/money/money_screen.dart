@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lifeflow/features/dashboard/dashboard_conroller.dart';
+import 'package:lifeflow/features/money/recurring_transactions_tab.dart';
+import 'package:lifeflow/features/recurring/add_recurring_screen.dart';
 import 'money_controller.dart';
 import 'add_transaction_screen.dart';
 import '../../data/models/transaction.dart';
@@ -22,7 +24,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
+    _tabController = TabController(length: 4, vsync: this);
 
     // Load data on init
     Future.microtask(() {
@@ -45,10 +47,17 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
         title: const Text('Money'),
         bottom: TabBar(
           controller: _tabController,
+          isScrollable: false,
+          tabAlignment: TabAlignment.fill,
           tabs: const [
-            Tab(text: 'Expenses'),
-            Tab(text: 'Income'),
-            Tab(text: 'Reports'),
+            Tab(text: 'Expenses', icon: Icon(Icons.remove_circle_outline)),
+            Tab(text: 'Income', icon: Icon(Icons.add_circle_outline)),
+            Tab(text: 'Reports', icon: Icon(Icons.bar_chart)),
+            Tab(text: 'Recurring', icon: Icon(Icons.repeat)),
+            // Tab(text: 'Expenses'),
+            // Tab(text: 'Income'),
+            // Tab(text: 'Reports'),
+            // Tab(text: 'Recurring'),
           ],
         ),
       ),
@@ -67,6 +76,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                       _buildTransactionList(state.expenses),
                       _buildTransactionList(state.income),
                       const ReportsScreen(),
+                      const RecurringTransactionsTab(),
                     ],
                   ),
                 ),
@@ -82,6 +92,18 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
           } else if (_tabController.index == 1) {
             // Income tab
             initialType = TransactionType.income;
+          } else if (_tabController.index == 3) {
+            // Navigate to add recurring screen
+            final result = await Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => const AddRecurringScreen(),
+              ),
+            );
+            if (result == true) {
+              // Refresh data
+            }
+            return;
           }
 
           final result = await Navigator.push(

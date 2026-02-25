@@ -1,0 +1,502 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lifeflow/data/models/transaction.dart';
+import 'recurring_controller.dart';
+import 'add_recurring_screen.dart';
+import '../../data/models/recurring_transaction.dart';
+import '../../core/widgets/icon_picker.dart';
+import '../../data/repositories/category_repository.dart';
+import '../../data/models/category.dart';
+
+class RecurringScreen extends ConsumerStatefulWidget {
+  const RecurringScreen({super.key});
+
+  @override
+  ConsumerState<RecurringScreen> createState() => _RecurringScreenState();
+}
+
+class _RecurringScreenState extends ConsumerState<RecurringScreen>
+    with SingleTickerProviderStateMixin {
+  late TabController _tabController;
+  final _categoryRepo = CategoryRepository();
+  Map<int, Category> _categoryCache = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(length: 2, vsync: this);
+    _loadCategories();
+
+    Future.microtask(() {
+      ref.read(recurringProvider.notifier).loadData();
+    });
+  }
+
+  Future<void> _loadCategories() async {
+    final categories = await _categoryRepo.getAll();
+    setState(() {
+      _categoryCache = {for (var cat in categories) cat.id: cat};
+    });
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = ref.watch(recurringProvider);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Recurring Transactions'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            onPressed: () async {
+              final count = await ref
+                  .read(recurringProvider.notifier)
+                  .generateDueTransactions();
+
+              if (!mounted) return;
+
+              if (count > 0) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('Generated $count transaction(s)'),
+                    backgroundColor: Colors.green,
+                  ),
+                );
+              } else {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('No transactions due')),
+                );
+              }
+            },
+            tooltip: 'Generate Due Transactions',
+          ),
+        ],
+        bottom: TabBar(
+          controller: _tabController,
+          tabs: [
+            Tab(
+              text: 'Active',
+              icon: Badge(
+                label: Text('${state.activeRecurring.length}'),
+                child: const Icon(Icons.check_circle),
+              ),
+            ),
+            Tab(
+              text: 'Inactive',
+              icon: Badge(
+                label: Text('${state.inactiveRecurring.length}'),
+                child: const Icon(Icons.pause_circle),
+              ),
+            ),
+          ],
+        ),
+      ),
+      body: state.isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : TabBarView(
+              controller: _tabController,
+              children: [
+                _buildRecurringList(state.activeRecurring, true),
+                _buildRecurringList(state.inactiveRecurring, false),
+              ],
+            ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: () async {
+          final result = await Navigator.push(
+            context,
+            MaterialPageRoute(builder: (context) => const AddRecurringScreen()),
+          );
+
+          if (result == true) {
+            ref.read(recurringProvider.notifier).loadData();
+          }
+        },
+        child: const Icon(Icons.add),
+      ),
+    );
+  }
+
+  Widget _buildRecurringList(
+    List<RecurringTransaction> recurring,
+    bool isActive,
+  ) {
+    if (recurring.isEmpty) {
+      return Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              isActive ? Icons.repeat : Icons.pause_circle,
+              size: 64,
+              color: Colors.grey,
+            ),
+            const SizedBox(height: 16),
+            Text(
+              isActive
+                  ? 'No active recurring transactions'
+                  : 'No inactive recurring transactions',
+              style: const TextStyle(color: Colors.grey),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: () => ref.read(recurringProvider.notifier).loadData(),
+      child: ListView.builder(
+        padding: const EdgeInsets.all(8),
+        itemCount: recurring.length,
+        itemBuilder: (context, index) {
+          final item = recurring[index];
+          return _buildRecurringCard(item);
+        },
+      ),
+    );
+  }
+
+  Widget _buildRecurringCard(RecurringTransaction recurring) {
+    final category = _categoryCache[recurring.categoryId];
+    final isIncome = recurring.type == TransactionType.income;
+
+    return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      child: InkWell(
+        onTap: () => _showRecurringDetails(recurring),
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            children: [
+              // Icon
+              CircleAvatar(
+                backgroundColor: isIncome
+                    ? Colors.green.withOpacity(0.2)
+                    : Colors.red.withOpacity(0.2),
+                child: Icon(
+                  category != null
+                      ? IconPicker.getIcon(category.iconKey)
+                      : (isIncome ? Icons.add : Icons.remove),
+                  color: isIncome ? Colors.green : Colors.red,
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 12),
+
+              // Content
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Title
+                    Text(
+                      recurring.title,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 4),
+
+                    // Category
+                    if (category != null)
+                      Text(
+                        category.name,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Colors.grey,
+                        ),
+                      ),
+                    const SizedBox(height: 4),
+
+                    // Frequency & Next Due
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.blue.withOpacity(0.1),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            _getFrequencyName(recurring.frequency),
+                            style: const TextStyle(
+                              fontSize: 10,
+                              color: Colors.blue,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        if (recurring.nextDueDate != null)
+                          Text(
+                            'Next: ${_formatDate(recurring.nextDueDate!)}',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: Colors.grey,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+
+              // Amount
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    recurring.currency,
+                    style: const TextStyle(fontSize: 10, color: Colors.grey),
+                  ),
+                  Text(
+                    recurring.amount.toStringAsFixed(2),
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: isIncome ? Colors.green : Colors.red,
+                    ),
+                  ),
+                  // Active/Inactive toggle
+                  Switch(
+                    value: recurring.isActive,
+                    onChanged: (value) {
+                      ref
+                          .read(recurringProvider.notifier)
+                          .toggleActive(recurring.id);
+                    },
+                    activeColor: Colors.green,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showRecurringDetails(RecurringTransaction recurring) {
+    final category = _categoryCache[recurring.categoryId];
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (context) => DraggableScrollableSheet(
+        initialChildSize: 0.6,
+        minChildSize: 0.4,
+        maxChildSize: 0.9,
+        expand: false,
+        builder: (context, scrollController) => SingleChildScrollView(
+          controller: scrollController,
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  recurring.title,
+                  style: const TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                _DetailRow(
+                  icon: Icons.category,
+                  label: 'Category',
+                  value: category?.name ?? 'Unknown',
+                ),
+                _DetailRow(
+                  icon: Icons.attach_money,
+                  label: 'Amount',
+                  value:
+                      '${recurring.currency} ${recurring.amount.toStringAsFixed(2)}',
+                ),
+                _DetailRow(
+                  icon: Icons.repeat,
+                  label: 'Frequency',
+                  value: _getFrequencyName(recurring.frequency),
+                ),
+                _DetailRow(
+                  icon: Icons.calendar_today,
+                  label: 'Start Date',
+                  value: _formatDate(recurring.startDate),
+                ),
+                if (recurring.endDate != null)
+                  _DetailRow(
+                    icon: Icons.event,
+                    label: 'End Date',
+                    value: _formatDate(recurring.endDate!),
+                  ),
+                if (recurring.nextDueDate != null)
+                  _DetailRow(
+                    icon: Icons.upcoming,
+                    label: 'Next Due',
+                    value: _formatDate(recurring.nextDueDate!),
+                  ),
+                if (recurring.lastGeneratedDate != null)
+                  _DetailRow(
+                    icon: Icons.history,
+                    label: 'Last Generated',
+                    value: _formatDate(recurring.lastGeneratedDate!),
+                  ),
+                _DetailRow(
+                  icon: Icons.info,
+                  label: 'Status',
+                  value: recurring.isActive ? 'Active' : 'Inactive',
+                ),
+                const SizedBox(height: 24),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () {
+                          Navigator.pop(context);
+                          _showDeleteDialog(recurring);
+                        },
+                        icon: const Icon(Icons.delete),
+                        label: const Text('Delete'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: () async {
+                          Navigator.pop(context);
+                          final result = await Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) =>
+                                  AddRecurringScreen(recurring: recurring),
+                            ),
+                          );
+                          if (result == true) {
+                            ref.read(recurringProvider.notifier).loadData();
+                          }
+                        },
+                        icon: const Icon(Icons.edit),
+                        label: const Text('Edit'),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showDeleteDialog(RecurringTransaction recurring) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete Recurring Transaction'),
+        content: Text(
+          'Are you sure you want to delete "${recurring.title}"?\n\n'
+          'This will not delete already generated transactions.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () {
+              ref
+                  .read(recurringProvider.notifier)
+                  .deleteRecurring(recurring.id);
+              Navigator.pop(context);
+            },
+            child: const Text('Delete', style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _getFrequencyName(RecurringFrequency frequency) {
+    switch (frequency) {
+      case RecurringFrequency.daily:
+        return 'Daily';
+      case RecurringFrequency.weekly:
+        return 'Weekly';
+      case RecurringFrequency.biWeekly:
+        return 'Bi-weekly';
+      case RecurringFrequency.monthly:
+        return 'Monthly';
+      case RecurringFrequency.quarterly:
+        return 'Quarterly';
+      case RecurringFrequency.semiAnnually:
+        return 'Semi-annually';
+      case RecurringFrequency.yearly:
+        return 'Yearly';
+    }
+  }
+
+  String _formatDate(DateTime date) {
+    return '${date.day}/${date.month}/${date.year}';
+  }
+}
+
+class _DetailRow extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String value;
+
+  const _DetailRow({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 20, color: Colors.grey),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: const TextStyle(fontSize: 12, color: Colors.grey),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  value,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
