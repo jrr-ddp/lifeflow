@@ -521,18 +521,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               );
             },
           ),
-          _buildListTile(
-            icon: Icons.help_outline,
-            title: 'Help & Support',
-            subtitle: 'User guide and tutorials',
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (context) => const HelpScreen()),
-              );
-            },
-          ),
 
+          // _buildListTile(
+          //   icon: Icons.help_outline,
+          //   title: 'Help & Support',
+          //   subtitle: 'User guide and tutorials',
+          //   onTap: () {
+          //     Navigator.push(
+          //       context,
+          //       MaterialPageRoute(builder: (context) => const HelpScreen()),
+          //     );
+          //   },
+          // ),
           const Divider(height: 32),
 
           // Logout

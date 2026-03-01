@@ -263,7 +263,7 @@ class _AddRecurringScreenState extends ConsumerState<AddRecurringScreen> {
                     ),
                     const SizedBox(height: 8),
                     DropdownButtonFormField<RecurringFrequency>(
-                      value: _frequency,
+                      initialValue: _frequency,
                       decoration: const InputDecoration(
                         border: OutlineInputBorder(),
                         prefixIcon: Icon(Icons.repeat),

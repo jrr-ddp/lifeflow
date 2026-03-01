@@ -1,4 +1,6 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 /// Help & Support screen with comprehensive user guide
 /// File: lib/features/settings/help_screen.dart
@@ -238,26 +240,81 @@ class HelpScreen extends StatelessWidget {
                     style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 12),
-                  const Text(
-                    'Contact us at: jrr_ddp@yahoo.com',
-                    style: TextStyle(fontSize: 14),
+                  RichText(
+                    text: TextSpan(
+                      style: const TextStyle(
+                        fontSize: 14,
+                        color: Colors.blueGrey,
+                      ),
+                      children: [
+                        const TextSpan(text: 'Contact us at: '),
+                        TextSpan(
+                          text: 'jrr_ddp@yahoo.com',
+                          style: const TextStyle(
+                            color: Colors.blue,
+                            decoration: TextDecoration.underline,
+                          ),
+                          recognizer: TapGestureRecognizer()
+                            ..onTap = () async {
+                              final emailUri = Uri(
+                                scheme: 'mailto',
+                                path: 'jrr_ddp@yahoo.com',
+                              );
+                              await launchUrl(emailUri);
+                            },
+                        ),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 8),
-                  const Text(
-                    'Visit: www.lifeflow.app',
-                    style: TextStyle(fontSize: 14),
+                  RichText(
+                    text: TextSpan(
+                      style: const TextStyle(
+                        fontSize: 14,
+                        color: Colors.blueGrey,
+                      ),
+                      children: [
+                        const TextSpan(text: 'Visit: '),
+                        TextSpan(
+                          text: 'https://watermelontech.netlify.app/',
+                          style: const TextStyle(
+                            color: Colors.blue,
+                            decoration: TextDecoration.underline,
+                          ),
+                          recognizer: TapGestureRecognizer()
+                            ..onTap = () async {
+                              final url = Uri.parse(
+                                'https://watermelontech.netlify.app/',
+                              );
+                              await launchUrl(
+                                url,
+                                mode: LaunchMode.externalApplication,
+                              );
+                            },
+                        ),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 16),
                   Row(
                     children: [
                       const Text(
-                        'Version 1.0',
+                        'Version 1.0 [Pilot]',
                         style: TextStyle(fontSize: 12, color: Colors.grey),
                       ),
                       const Spacer(),
                       TextButton(
-                        onPressed: () {
-                          // TODO: Open feedback form or email
+                        onPressed: () async {
+                          final Uri emailUri = Uri(
+                            scheme: 'mailto',
+                            path: 'jrr_ddp@yahoo.com',
+                            query:
+                                'subject=LifeFlow App Feedback'
+                                '&body=Hi Team,%0D%0A%0D%0A'
+                                'I would like to share the following feedback:%0D%0A',
+                          );
+
+                          await launchUrl(emailUri);
                         },
                         child: const Text('Send Feedback'),
                       ),

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'money_controller.dart';
-//import '../../data/models/transaction.dart';
 import '../../core/widgets/icon_picker.dart';
 
 class ReportsScreen extends ConsumerWidget {
@@ -20,10 +19,18 @@ class ReportsScreen extends ConsumerWidget {
             Icon(Icons.insert_chart, size: 64, color: Colors.grey),
             SizedBox(height: 16),
             Text('No data to display', style: TextStyle(color: Colors.grey)),
+            SizedBox(height: 8),
+            Text(
+              'Add some transactions to see reports',
+              style: TextStyle(color: Colors.grey, fontSize: 12),
+            ),
           ],
         ),
       );
     }
+
+    // Check if selected month has any expenses
+    final hasExpenses = state.expenses.isNotEmpty;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
@@ -34,17 +41,44 @@ class ReportsScreen extends ConsumerWidget {
           _buildSummaryCards(state),
           const SizedBox(height: 24),
 
-          // Category breakdown (Pie Chart)
-          const Text(
-            'Expenses by Category',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 16),
-          _buildPieChart(state, context),
-          const SizedBox(height: 32),
+          // Expense breakdown section
+          if (hasExpenses) ...[
+            // Category breakdown (Pie Chart)
+            const Text(
+              'Expenses by Category',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 16),
+            _buildPieChart(state, context),
+            const SizedBox(height: 32),
 
-          // Category list with amounts
-          _buildCategoryList(state, context),
+            // Category list with amounts
+            _buildCategoryList(state, context),
+          ] else ...[
+            // No expenses for this month
+            Center(
+              child: Column(
+                children: [
+                  const SizedBox(height: 32),
+                  Icon(
+                    Icons.pie_chart_outline,
+                    size: 64,
+                    color: Colors.grey[400],
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    'No expenses this month',
+                    style: TextStyle(color: Colors.grey[600], fontSize: 16),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Add expenses to see category breakdown',
+                    style: TextStyle(color: Colors.grey[500], fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -56,78 +90,91 @@ class ReportsScreen extends ConsumerWidget {
         ? (balance / state.totalIncome * 100)
         : 0.0;
 
-    return Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          child: Card(
-            color: Colors.green.withOpacity(0.1),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                children: [
-                  const Icon(Icons.trending_up, color: Colors.green),
-                  const SizedBox(height: 8),
-                  const Text('Income', style: TextStyle(fontSize: 12)),
-                  Text(
-                    state.totalIncome.toStringAsFixed(2),
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.green,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+        const Text(
+          'Monthly Summary',
+          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
         ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Card(
-            color: Colors.red.withOpacity(0.1),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                children: [
-                  const Icon(Icons.trending_down, color: Colors.red),
-                  const SizedBox(height: 8),
-                  const Text('Expenses', style: TextStyle(fontSize: 12)),
-                  Text(
-                    state.totalExpense.toStringAsFixed(2),
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.red,
-                    ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: Card(
+                color: Colors.green.withOpacity(0.1),
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    children: [
+                      const Icon(Icons.trending_up, color: Colors.green),
+                      const SizedBox(height: 8),
+                      const Text('Income', style: TextStyle(fontSize: 12)),
+                      const SizedBox(height: 4),
+                      Text(
+                        state.totalIncome.toStringAsFixed(0),
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.green,
+                        ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
-          ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Card(
-            color: Colors.blue.withOpacity(0.1),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                children: [
-                  const Icon(Icons.savings, color: Colors.blue),
-                  const SizedBox(height: 8),
-                  const Text('Savings', style: TextStyle(fontSize: 12)),
-                  Text(
-                    '${savingsRate.toStringAsFixed(0)}%',
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.blue,
-                    ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Card(
+                color: Colors.red.withOpacity(0.1),
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    children: [
+                      const Icon(Icons.trending_down, color: Colors.red),
+                      const SizedBox(height: 8),
+                      const Text('Expenses', style: TextStyle(fontSize: 12)),
+                      const SizedBox(height: 4),
+                      Text(
+                        state.totalExpense.toStringAsFixed(0),
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.red,
+                        ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
-          ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Card(
+                color: Colors.blue.withOpacity(0.1),
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    children: [
+                      const Icon(Icons.savings, color: Colors.blue),
+                      const SizedBox(height: 8),
+                      const Text('Savings', style: TextStyle(fontSize: 12)),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${savingsRate.toStringAsFixed(0)}%',
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.blue,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ],
     );
@@ -195,15 +242,18 @@ class ReportsScreen extends ConsumerWidget {
               leading: CircleAvatar(
                 backgroundColor: _getCategoryColor(entry.key).withOpacity(0.2),
                 child: Icon(
-                  _getCategoryIcon(category.iconKey),
+                  IconPicker.getIcon(category.iconKey),
                   color: _getCategoryColor(entry.key),
                   size: 20,
                 ),
               ),
-              title: Text(category.name),
+              title: Text(
+                category.name,
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
               subtitle: Text('${percentage.toStringAsFixed(1)}%'),
               trailing: Text(
-                'AED ${entry.value.toStringAsFixed(2)}',
+                'AED ${entry.value.toStringAsFixed(0)}',
                 style: const TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 16,
@@ -242,20 +292,4 @@ class ReportsScreen extends ConsumerWidget {
     ];
     return colors[categoryId % colors.length];
   }
-
-  IconData _getCategoryIcon(String iconKey) {
-    return IconPicker.getIcon(iconKey);
-  }
-
-  // IconData _getCategoryIcon(String? iconKey) {
-  //   final iconMap = {
-  //     'restaurant': Icons.restaurant,
-  //     'directions_car': Icons.directions_car,
-  //     'shopping_cart': Icons.shopping_cart,
-  //     'movie': Icons.movie,
-  //     'local_hospital': Icons.local_hospital,
-  //     'account_balance_wallet': Icons.account_balance_wallet,
-  //   };
-  //   return iconMap[iconKey] ?? Icons.category;
-  // }
 }

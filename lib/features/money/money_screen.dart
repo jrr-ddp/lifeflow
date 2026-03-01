@@ -9,6 +9,8 @@ import '../../data/models/transaction.dart';
 //import 'package:fl_chart/fl_chart.dart';
 import 'reports_screen.dart';
 import '../../core/widgets/icon_picker.dart';
+import '../../data/repositories/category_repository.dart';
+import '../../data/models/category.dart';
 
 class MoneyScreen extends ConsumerStatefulWidget {
   const MoneyScreen({super.key});
@@ -20,6 +22,8 @@ class MoneyScreen extends ConsumerStatefulWidget {
 class _MoneyScreenState extends ConsumerState<MoneyScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
+  final _categoryRepo = CategoryRepository();
+  Map<int, Category> _categoryCache = {};
 
   @override
   void initState() {
@@ -49,15 +53,53 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
           controller: _tabController,
           isScrollable: false,
           tabAlignment: TabAlignment.fill,
-          tabs: const [
-            Tab(text: 'Expenses', icon: Icon(Icons.remove_circle_outline)),
-            Tab(text: 'Income', icon: Icon(Icons.add_circle_outline)),
-            Tab(text: 'Reports', icon: Icon(Icons.bar_chart)),
-            Tab(text: 'Recurring', icon: Icon(Icons.repeat)),
-            // Tab(text: 'Expenses'),
-            // Tab(text: 'Income'),
-            // Tab(text: 'Reports'),
-            // Tab(text: 'Recurring'),
+          tabs: [
+            Tab(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Badge(
+                    label: Text('${state.expenses.length}'),
+                    child: const Icon(Icons.remove_circle_outline),
+                  ),
+                  const SizedBox(height: 4),
+                  const Text('Expenses', style: TextStyle(fontSize: 11)),
+                ],
+              ),
+            ),
+            Tab(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Badge(
+                    label: Text('${state.incomes.length}'),
+                    child: const Icon(Icons.add_circle_outline),
+                  ),
+                  const SizedBox(height: 4),
+                  const Text('Income', style: TextStyle(fontSize: 11)),
+                ],
+              ),
+            ),
+            const Tab(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.bar_chart),
+                  SizedBox(height: 4),
+                  Text('Reports', style: TextStyle(fontSize: 11)),
+                ],
+              ),
+            ),
+            const Tab(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.repeat),
+                  SizedBox(height: 4),
+                  Text('Recurring', style: TextStyle(fontSize: 11)),
+                ],
+              ),
+            ),
           ],
         ),
       ),
@@ -65,16 +107,43 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
           ? const Center(child: CircularProgressIndicator())
           : Column(
               children: [
-                // Month summary header
-                _buildMonthSummary(state),
+                // ✅ Month Header - FIXED: Only show on first 3 tabs, stays fixed
+                AnimatedBuilder(
+                  animation: _tabController,
+                  builder: (context, child) {
+                    // Show month header on Expenses, Income, Reports tabs only
+                    if (_tabController.index < 3) {
+                      return _buildMonthHeader(state);
+                    }
+                    return const SizedBox.shrink();
+                  },
+                ),
 
-                // Tabs content
+                // ✅ Month Summary - FIXED: Only show on Expenses and Income tabs
+                AnimatedBuilder(
+                  animation: _tabController,
+                  builder: (context, child) {
+                    // Show summary on Expenses and Income tabs only
+                    if (_tabController.index < 2) {
+                      return _buildMonthSummary(state);
+                    }
+                    return const SizedBox.shrink();
+                  },
+                ),
+
+                // ✅ Tab Content
                 Expanded(
                   child: TabBarView(
                     controller: _tabController,
                     children: [
-                      _buildTransactionList(state.expenses),
-                      _buildTransactionList(state.income),
+                      _buildTransactionsList(
+                        state.expenses,
+                        TransactionType.expense,
+                      ),
+                      _buildTransactionsList(
+                        state.incomes,
+                        TransactionType.income,
+                      ),
                       const ReportsScreen(),
                       const RecurringTransactionsTab(),
                     ],
@@ -84,16 +153,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
             ),
       floatingActionButton: FloatingActionButton(
         onPressed: () async {
-          // Determine initial type based on current tab
-          TransactionType? initialType;
-          if (_tabController.index == 0) {
-            // Expenses tab
-            initialType = TransactionType.expense;
-          } else if (_tabController.index == 1) {
-            // Income tab
-            initialType = TransactionType.income;
-          } else if (_tabController.index == 3) {
-            // Navigate to add recurring screen
+          if (_tabController.index == 3) {
             final result = await Navigator.push(
               context,
               MaterialPageRoute(
@@ -101,9 +161,16 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
               ),
             );
             if (result == true) {
-              // Refresh data
+              // Refresh recurring if needed
             }
             return;
+          }
+
+          TransactionType? initialType;
+          if (_tabController.index == 0) {
+            initialType = TransactionType.expense;
+          } else if (_tabController.index == 1) {
+            initialType = TransactionType.income;
           }
 
           final result = await Navigator.push(
@@ -115,12 +182,62 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
           );
 
           if (result == true) {
-            // Refresh data after adding
-            ref.read(moneyProvider.notifier).loadData();
-            ref.read(dashboardProvider.notifier).loadDashboard();
+            _loadData();
           }
         },
         child: const Icon(Icons.add),
+      ),
+    );
+  }
+
+  // NEW: Month Header with Navigation
+  Widget _buildMonthHeader(MoneyState state) {
+    final monthNames = [
+      'January',
+      'February',
+      'March',
+      'April',
+      'May',
+      'June',
+      'July',
+      'August',
+      'September',
+      'October',
+      'November',
+      'December',
+    ];
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          IconButton(
+            icon: const Icon(Icons.chevron_left),
+            onPressed: () {
+              final newMonth = DateTime(
+                state.selectedMonth.year,
+                state.selectedMonth.month - 1,
+              );
+              ref.read(moneyProvider.notifier).changeMonth(newMonth);
+            },
+          ),
+          Text(
+            '${monthNames[state.selectedMonth.month - 1]} ${state.selectedMonth.year}',
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          ),
+          IconButton(
+            icon: const Icon(Icons.chevron_right),
+            onPressed: () {
+              final newMonth = DateTime(
+                state.selectedMonth.year,
+                state.selectedMonth.month + 1,
+              );
+              ref.read(moneyProvider.notifier).changeMonth(newMonth);
+            },
+          ),
+        ],
       ),
     );
   }
@@ -161,14 +278,43 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
     );
   }
 
-  Widget _buildTransactionList(List<Transaction> transactions) {
+  Future<void> _loadData() async {
+    await ref.read(moneyProvider.notifier).loadData();
+    await ref.read(dashboardProvider.notifier).loadDashboard();
+  }
+
+  Widget _buildTransactionsList(
+    List<Transaction> transactions,
+    TransactionType type,
+  ) {
     if (transactions.isEmpty) {
-      return const Center(child: Text('No transactions yet'));
+      return Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              type == TransactionType.expense
+                  ? Icons.remove_circle_outline
+                  : Icons.add_circle_outline,
+              size: 64,
+              color: Colors.grey,
+            ),
+            const SizedBox(height: 16),
+            Text(
+              type == TransactionType.expense
+                  ? 'No expenses this month'
+                  : 'No income this month',
+              style: const TextStyle(color: Colors.grey),
+            ),
+          ],
+        ),
+      );
     }
 
     return RefreshIndicator(
-      onRefresh: () => ref.read(moneyProvider.notifier).loadData(),
+      onRefresh: _loadData,
       child: ListView.builder(
+        padding: const EdgeInsets.all(8),
         itemCount: transactions.length,
         itemBuilder: (context, index) {
           final transaction = transactions[index];

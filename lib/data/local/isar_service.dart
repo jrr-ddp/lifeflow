@@ -9,9 +9,7 @@ import '../models/asset.dart';
 import '../models/service_record.dart';
 import '../models/category.dart';
 import '../models/app_settings.dart';
-import '../models/asset.dart';
 import '../models/recurring_transaction.dart';
-import 'seed_data.dart';
 
 class IsarService {
   IsarService._();

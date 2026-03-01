@@ -278,7 +278,7 @@ class _RecurringScreenState extends ConsumerState<RecurringScreen>
                           .read(recurringProvider.notifier)
                           .toggleActive(recurring.id);
                     },
-                    activeColor: Colors.green,
+                    activeThumbColor: Colors.green,
                   ),
                 ],
               ),

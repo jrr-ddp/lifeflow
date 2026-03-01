@@ -35,16 +35,76 @@ class MoneyState {
     );
   }
 
-  double get totalIncome => transactions
-      .where((t) => t.type == TransactionType.income)
-      .fold(0.0, (sum, t) => sum + t.amount);
+  // Get expenses for selected month
+  List<Transaction> get expenses {
+    final startOfMonth = DateTime(selectedMonth.year, selectedMonth.month, 1);
+    final endOfMonth = DateTime(
+      selectedMonth.year,
+      selectedMonth.month + 1,
+      0,
+      23,
+      59,
+      59,
+    );
 
-  double get totalExpense => transactions
-      .where((t) => t.type == TransactionType.expense)
-      .fold(0.0, (sum, t) => sum + t.amount);
+    return transactions
+        .where(
+          (t) =>
+              t.type == TransactionType.expense &&
+              !t.date.isBefore(startOfMonth) &&
+              !t.date.isAfter(endOfMonth),
+        )
+        .toList()
+      ..sort((a, b) => b.date.compareTo(a.date));
+  }
 
-  List<Transaction> get expenses =>
-      transactions.where((t) => t.type == TransactionType.expense).toList();
+  // Get incomes for selected month
+  List<Transaction> get incomes {
+    final startOfMonth = DateTime(selectedMonth.year, selectedMonth.month, 1);
+    final endOfMonth = DateTime(
+      selectedMonth.year,
+      selectedMonth.month + 1,
+      0,
+      23,
+      59,
+      59,
+    );
+
+    return transactions
+        .where(
+          (t) =>
+              t.type == TransactionType.income &&
+              !t.date.isBefore(startOfMonth) &&
+              !t.date.isAfter(endOfMonth),
+        )
+        .toList()
+      ..sort((a, b) => b.date.compareTo(a.date));
+  }
+
+  // Total income for selected month
+  double get totalIncome {
+    return incomes.fold(0, (sum, t) => sum + t.amount);
+  }
+
+  // Total expense for selected month
+  double get totalExpense {
+    return expenses.fold(0, (sum, t) => sum + t.amount);
+  }
+
+  // Balance for selected month
+  double get balance {
+    return totalIncome - totalExpense;
+  }
+  // double get totalIncome => transactions
+  //     .where((t) => t.type == TransactionType.income)
+  //     .fold(0.0, (sum, t) => sum + t.amount);
+
+  // double get totalExpense => transactions
+  //     .where((t) => t.type == TransactionType.expense)
+  //     .fold(0.0, (sum, t) => sum + t.amount);
+
+  // List<Transaction> get expenses =>
+  //     transactions.where((t) => t.type == TransactionType.expense).toList();
 
   List<Transaction> get income =>
       transactions.where((t) => t.type == TransactionType.income).toList();
@@ -60,10 +120,8 @@ class MoneyController extends StateNotifier<MoneyState> {
     state = state.copyWith(isLoading: true, error: null);
 
     try {
-      final transactions = await _transactionRepo.getByMonth(
-        state.selectedMonth,
-      );
-      final categories = await _categoryRepo.getByType(CategoryType.money);
+      final transactions = await _transactionRepo.getAll();
+      final categories = await _categoryRepo.getAll();
 
       state = state.copyWith(
         transactions: transactions,
@@ -75,6 +133,11 @@ class MoneyController extends StateNotifier<MoneyState> {
     }
   }
 
+  //Change selected month
+  void changeMonth(DateTime month) {
+    state = state.copyWith(selectedMonth: month);
+  }
+
   Future<void> deleteTransaction(int id) async {
     try {
       await _transactionRepo.delete(id);
@@ -84,10 +147,10 @@ class MoneyController extends StateNotifier<MoneyState> {
     }
   }
 
-  void changeMonth(DateTime month) {
-    state = state.copyWith(selectedMonth: month);
-    loadData();
-  }
+  // void changeMonth(DateTime month) {
+  //   state = state.copyWith(selectedMonth: month);
+  //   loadData();
+  // }
 }
 
 final moneyProvider = StateNotifierProvider<MoneyController, MoneyState>(
