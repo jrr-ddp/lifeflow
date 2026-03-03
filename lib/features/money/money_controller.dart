@@ -108,6 +108,28 @@ class MoneyState {
 
   List<Transaction> get income =>
       transactions.where((t) => t.type == TransactionType.income).toList();
+
+  // Get recent unique transactions (last 5 different categories)
+  List<Transaction> get recentTransactions {
+    // Get all transactions, sorted by date (newest first)
+    final allTransactions = [...transactions]
+      ..sort((a, b) => b.date.compareTo(a.date));
+
+    // Track seen categories to avoid duplicates
+    final seenCategories = <int>{};
+    final recent = <Transaction>[];
+
+    for (final transaction in allTransactions) {
+      if (!seenCategories.contains(transaction.categoryId) &&
+          recent.length < 5) {
+        seenCategories.add(transaction.categoryId);
+        recent.add(transaction);
+      }
+      if (recent.length >= 5) break;
+    }
+
+    return recent;
+  }
 }
 
 class MoneyController extends StateNotifier<MoneyState> {

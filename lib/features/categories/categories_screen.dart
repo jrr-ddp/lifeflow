@@ -249,14 +249,28 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
             ? Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  // ✅ Favorite toggle
                   IconButton(
-                    icon: const Icon(Icons.edit),
-                    onPressed: () => _editCategory(category),
+                    icon: Icon(
+                      category.isFavorite ? Icons.star : Icons.star_border,
+                      color: category.isFavorite ? Colors.orange : Colors.grey,
+                    ),
+                    onPressed: () async {
+                      await _categoryRepo.toggleFavorite(category.id);
+                      _loadCategories();
+                    },
                   ),
-                  IconButton(
-                    icon: const Icon(Icons.delete, color: Colors.red),
-                    onPressed: () => _deleteCategory(category),
-                  ),
+                  // Existing edit/delete buttons
+                  if (category.isCustom) ...[
+                    IconButton(
+                      icon: const Icon(Icons.edit),
+                      onPressed: () => _editCategory(category),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.delete),
+                      onPressed: () => _deleteCategory(category),
+                    ),
+                  ],
                 ],
               )
             : null,

@@ -54,6 +54,30 @@ class HelpScreen extends StatelessWidget {
                     'Go to Money tab → tap + → select Income or Expense → fill details → Save',
               ),
               _HelpItem(
+                icon: Icons.bolt,
+                title: '⚡ Quick Add (Time Saver!)',
+                description:
+                    'Repeat recent transactions with 1 tap! See "Quick Add" section at top of Expenses/Income tabs. Tap + on any recent transaction to duplicate it instantly. Saves 80% of time!',
+              ),
+              _HelpItem(
+                icon: Icons.copy,
+                title: '📋 Copy Transaction',
+                description:
+                    'Tap any transaction → tap Copy button → form opens pre-filled → adjust if needed → Save. Perfect for similar purchases or regular expenses.',
+              ),
+              _HelpItem(
+                icon: Icons.calendar_today,
+                title: '📅 Smart Date Picker',
+                description:
+                    'Use Today/Yesterday buttons for quick date selection instead of opening calendar. Saves 70% of time!',
+              ),
+              _HelpItem(
+                icon: Icons.star,
+                title: '⭐ Favorite Categories',
+                description:
+                    'Go to Settings → Manage Categories → tap star on your most-used categories. Favorites appear at top of lists for faster access.',
+              ),
+              _HelpItem(
                 icon: Icons.category,
                 title: 'Categories',
                 description:
@@ -176,6 +200,18 @@ class HelpScreen extends StatelessWidget {
                 title: 'Record Daily',
                 description:
                     'Log transactions as they happen to keep accurate records.',
+              ),
+              _HelpItem(
+                icon: Icons.bolt,
+                title: 'Use Quick Add',
+                description:
+                    'Save 80% of time by using Quick Add for repeated transactions like coffee, groceries, or fuel.',
+              ),
+              _HelpItem(
+                icon: Icons.star,
+                title: 'Favorite Your Top Categories',
+                description:
+                    'Star your 3 most-used categories (e.g., Food, Transport, Salary) for instant access.',
               ),
               _HelpItem(
                 icon: Icons.note,

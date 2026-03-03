@@ -9,8 +9,14 @@ import '../../data/repositories/category_repository.dart';
 class AddTransactionScreen extends ConsumerStatefulWidget {
   final Transaction? transaction;
   final TransactionType? initialType;
+  final Map<String, dynamic>? prefilledData;
 
-  const AddTransactionScreen({super.key, this.transaction, this.initialType});
+  const AddTransactionScreen({
+    super.key,
+    this.transaction,
+    this.initialType,
+    this.prefilledData,
+  });
 
   @override
   ConsumerState<AddTransactionScreen> createState() =>
@@ -32,28 +38,55 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
   @override
   void initState() {
     super.initState();
+    _loadCategories();
 
-    if (widget.initialType != null) {
-      _type = widget.initialType!;
-    } else if (widget.transaction != null) {
-      _type = widget.transaction!.type;
+    if (widget.transaction != null) {
       _amountController.text = widget.transaction!.amount.toString();
       _noteController.text = widget.transaction!.note ?? '';
+      _type = widget.transaction!.type;
       _scope = widget.transaction!.scope;
       _selectedDate = widget.transaction!.date;
     }
+    // NEW: Prefilled data logic
+    else if (widget.prefilledData != null) {
+      _amountController.text = widget.prefilledData!['amount'] ?? '';
+      _noteController.text = widget.prefilledData!['note'] ?? '';
+      _scope = widget.prefilledData!['scope'] ?? TransactionScope.personal;
 
-    _loadCategories();
+      // IMPORTANT: Set type from initialType if provided
+      if (widget.initialType != null) {
+        _type = widget.initialType!;
+      }
+    }
+    // Initial type from parameter (new transaction)
+    else if (widget.initialType != null) {
+      _type = widget.initialType!;
+    }
   }
 
   Future<void> _loadCategories() async {
     final categories = await CategoryRepository().getByType(CategoryType.money);
+
+    // Sort: Favorites first, then alphabetically
+    categories.sort((a, b) {
+      if (a.isFavorite && !b.isFavorite) return -1;
+      if (!a.isFavorite && b.isFavorite) return 1;
+      return a.name.compareTo(b.name);
+    });
+
     setState(() {
       _categories = categories;
       if (_categories.isNotEmpty) {
         if (widget.transaction != null) {
           _selectedCategory = _categories.firstWhere(
             (c) => c.id == widget.transaction!.categoryId,
+            orElse: () => _categories.first,
+          );
+        } //NEW: Set category from prefilled data
+        else if (widget.prefilledData != null &&
+            widget.prefilledData!['categoryId'] != null) {
+          _selectedCategory = _categories.firstWhere(
+            (c) => c.id == widget.prefilledData!['categoryId'],
             orElse: () => _categories.first,
           );
         } else {
@@ -201,6 +234,14 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                               value: category,
                               child: Row(
                                 children: [
+                                  if (category.isFavorite)
+                                    const Icon(
+                                      Icons.star,
+                                      size: 16,
+                                      color: Colors.orange,
+                                    ),
+                                  if (category.isFavorite)
+                                    const SizedBox(width: 4),
                                   Icon(
                                     IconPicker.getIcon(category.iconKey),
                                     size: 20,
@@ -230,31 +271,96 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                     const SizedBox(height: 16),
 
                     // Date picker
-                    ListTile(
-                      title: const Text('Date'),
-                      subtitle: Text(
-                        '${_selectedDate.day}/${_selectedDate.month}/${_selectedDate.year}',
-                      ),
-                      trailing: const Icon(Icons.calendar_today),
-                      onTap: () async {
-                        final date = await showDatePicker(
-                          context: context,
-                          initialDate: _selectedDate,
-                          firstDate: DateTime(2020),
-                          lastDate: DateTime.now(),
-                        );
-                        if (date != null) {
-                          setState(() => _selectedDate = date);
-                        }
-                      },
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        side: BorderSide(
-                          color: Theme.of(context).colorScheme.outline,
-                        ),
+                    // Replace existing date picker ListTile with this:
+                    const SizedBox(height: 16),
+                    const Text(
+                      'Date',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 8),
+
+                    //Smart Date Buttons
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () {
+                              setState(() => _selectedDate = DateTime.now());
+                            },
+                            style: OutlinedButton.styleFrom(
+                              backgroundColor: _isToday(_selectedDate)
+                                  ? Theme.of(
+                                      context,
+                                    ).colorScheme.primaryContainer
+                                  : null,
+                            ),
+                            child: const Text('Today'),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () {
+                              setState(() {
+                                _selectedDate = DateTime.now().subtract(
+                                  const Duration(days: 1),
+                                );
+                              });
+                            },
+                            style: OutlinedButton.styleFrom(
+                              backgroundColor: _isYesterday(_selectedDate)
+                                  ? Theme.of(
+                                      context,
+                                    ).colorScheme.primaryContainer
+                                  : null,
+                            ),
+                            child: const Text('Yesterday'),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () async {
+                              final date = await showDatePicker(
+                                context: context,
+                                initialDate: _selectedDate,
+                                firstDate: DateTime(2020),
+                                lastDate: DateTime.now().add(
+                                  const Duration(days: 365),
+                                ),
+                              );
+                              if (date != null) {
+                                setState(() => _selectedDate = date);
+                              }
+                            },
+                            child: const Text('Pick Date'),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Theme.of(
+                          context,
+                        ).colorScheme.surfaceContainerHighest,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.calendar_today, size: 16),
+                          const SizedBox(width: 8),
+                          Text(
+                            'Selected: ${_formatDate(_selectedDate)}',
+                            style: const TextStyle(fontWeight: FontWeight.w500),
+                          ),
+                        ],
+                      ),
+                    ),
 
                     // Scope selector
                     SegmentedButton<TransactionScope>(
@@ -307,4 +413,23 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
             ),
     );
   }
+}
+
+// helper methods
+bool _isToday(DateTime date) {
+  final now = DateTime.now();
+  return date.year == now.year &&
+      date.month == now.month &&
+      date.day == now.day;
+}
+
+bool _isYesterday(DateTime date) {
+  final yesterday = DateTime.now().subtract(const Duration(days: 1));
+  return date.year == yesterday.year &&
+      date.month == yesterday.month &&
+      date.day == yesterday.day;
+}
+
+String _formatDate(DateTime date) {
+  return '${date.day}/${date.month}/${date.year}';
 }

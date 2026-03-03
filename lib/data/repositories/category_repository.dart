@@ -291,4 +291,30 @@ class CategoryRepository {
     //   );
     // }
   }
+
+  // Toggle favorite status
+  Future<void> toggleFavorite(int id) async {
+    final isar = IsarService.db;
+    final category = await getById(id);
+
+    if (category == null) return;
+
+    category.isFavorite = !category.isFavorite;
+    category.updatedAt = DateTime.now();
+
+    await isar.writeTxn(() async {
+      await isar.categorys.put(category);
+    });
+  }
+
+  // Get favorite categories
+  Future<List<Category>> getFavorites(CategoryType type) async {
+    final isar = IsarService.db;
+    return await isar.categorys
+        .filter()
+        .typeEqualTo(type)
+        .isFavoriteEqualTo(true)
+        .sortByName()
+        .findAll();
+  }
 }

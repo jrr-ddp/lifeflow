@@ -14,6 +14,7 @@ class Category {
   late CategoryType type; // Money, Bills, etc.
 
   late bool isCustom; // True if user-created, false if default
+  late bool isFavorite;
 
   int? colorValue; // Optional: Store color as int (Color.value)
 

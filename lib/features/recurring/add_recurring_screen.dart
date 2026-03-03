@@ -291,7 +291,8 @@ class _AddRecurringScreenState extends ConsumerState<AddRecurringScreen> {
                         final date = await showDatePicker(
                           context: context,
                           initialDate: _startDate,
-                          firstDate: DateTime.now(),
+                          // firstDate: DateTime.now(),
+                          firstDate: DateTime(2020),
                           lastDate: DateTime.now().add(
                             const Duration(days: 3650),
                           ),

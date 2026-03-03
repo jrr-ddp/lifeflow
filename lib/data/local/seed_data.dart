@@ -33,6 +33,7 @@ class SeedData {
             ..type = CategoryType.money
             ..iconKey = 'restaurant'
             ..isCustom = false
+            ..isFavorite = false
             ..createdAt = now
             ..updatedAt = now,
 
@@ -41,6 +42,7 @@ class SeedData {
             ..type = CategoryType.money
             ..iconKey = 'directions_car'
             ..isCustom = false
+            ..isFavorite = false
             ..createdAt = now
             ..updatedAt = now,
 
@@ -49,6 +51,7 @@ class SeedData {
             ..type = CategoryType.money
             ..iconKey = 'shopping_bag'
             ..isCustom = false
+            ..isFavorite = false
             ..createdAt = now
             ..updatedAt = now,
 
@@ -57,6 +60,7 @@ class SeedData {
             ..type = CategoryType.money
             ..iconKey = 'movie'
             ..isCustom = false
+            ..isFavorite = false
             ..createdAt = now
             ..updatedAt = now,
 
@@ -65,6 +69,7 @@ class SeedData {
             ..type = CategoryType.money
             ..iconKey = 'receipt'
             ..isCustom = false
+            ..isFavorite = false
             ..createdAt = now
             ..updatedAt = now,
 
@@ -73,6 +78,7 @@ class SeedData {
             ..type = CategoryType.money
             ..iconKey = 'local_hospital'
             ..isCustom = false
+            ..isFavorite = false
             ..createdAt = now
             ..updatedAt = now,
 
@@ -81,6 +87,7 @@ class SeedData {
             ..type = CategoryType.money
             ..iconKey = 'school'
             ..isCustom = false
+            ..isFavorite = false
             ..createdAt = now
             ..updatedAt = now,
 
@@ -89,6 +96,7 @@ class SeedData {
             ..type = CategoryType.money
             ..iconKey = 'spa'
             ..isCustom = false
+            ..isFavorite = false
             ..createdAt = now
             ..updatedAt = now,
 
@@ -97,6 +105,7 @@ class SeedData {
             ..type = CategoryType.money
             ..iconKey = 'work'
             ..isCustom = false
+            ..isFavorite = false
             ..createdAt = now
             ..updatedAt = now,
 
@@ -105,6 +114,7 @@ class SeedData {
             ..type = CategoryType.money
             ..iconKey = 'more_horiz'
             ..isCustom = false
+            ..isFavorite = false
             ..createdAt = now
             ..updatedAt = now,
         ];

@@ -137,7 +137,7 @@ class RecurringTransactionRepository {
         ..categoryId = recurring.categoryId
         ..scope = recurring.scope
         ..date =
-            nextDue // ✅ Fixed: Use normalized date
+            nextDue //Fixed: Use normalized date
         ..note = recurring.note != null
             ? '${recurring.note} (Auto-generated)'
             : '${recurring.title} (Auto-generated)';

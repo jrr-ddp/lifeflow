@@ -12,6 +12,9 @@ class CategoryMigration {
         .isCustomEqualTo(false)
         .count();
 
+    // Get all categories
+    final categories = await isar.categorys.where().findAll();
+
     if (defaultCount > 0) {
       print('Default categories already exist, skipping migration');
       return;
@@ -96,8 +99,13 @@ class CategoryMigration {
 
     await isar.writeTxn(() async {
       await isar.categorys.putAll(defaultCategories);
+      for (final category in categories) {
+        // This will set default value
+        await isar.categorys.put(category);
+      }
     });
 
     print('✅ Added ${defaultCategories.length} default categories');
+    print('✅ Added isFavorite field to ${categories.length} categories');
   }
 }
