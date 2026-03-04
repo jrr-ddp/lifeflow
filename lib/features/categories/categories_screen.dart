@@ -249,7 +249,7 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
             ? Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  // ✅ Favorite toggle
+                  // Favorite toggle
                   IconButton(
                     icon: Icon(
                       category.isFavorite ? Icons.star : Icons.star_border,
@@ -325,6 +325,7 @@ class _AddEditCategoryScreenState extends State<AddEditCategoryScreen> {
           ..iconKey = _selectedIcon
           ..type = CategoryType.money
           ..isCustom = true
+          ..isFavorite = false
           ..createdAt = DateTime.now()
           ..updatedAt = DateTime.now();
 

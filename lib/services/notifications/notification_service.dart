@@ -49,16 +49,16 @@ class NotificationService {
       );
 
       if (initialized == false) {
-        print('⚠️ Notification initialization returned false');
+        //print('⚠️ Notification initialization returned false');
       }
 
       // Request permissions
       await _requestPermissions();
 
       _initialized = true;
-      print('✅ Notification service initialized successfully');
+      //print('✅ Notification service initialized successfully');
     } catch (e) {
-      print('❌ Error initializing notifications: $e');
+      //print('❌ Error initializing notifications: $e');
       rethrow;
     }
   }
@@ -74,12 +74,12 @@ class NotificationService {
     if (androidImpl != null) {
       // Request notification permission (Android 13+)
       final granted = await androidImpl.requestNotificationsPermission();
-      print('📱 Notification permission granted: $granted');
+      //print('📱 Notification permission granted: $granted');
 
       // Request exact alarm permission
       final exactAlarmGranted = await androidImpl
           .requestExactAlarmsPermission();
-      print('⏰ Exact alarm permission granted: $exactAlarmGranted');
+      //print('⏰ Exact alarm permission granted: $exactAlarmGranted');
     }
 
     // iOS permissions
@@ -94,14 +94,14 @@ class NotificationService {
         badge: true,
         sound: true,
       );
-      print('🍎 iOS notification permission granted: $granted');
+      //print('🍎 iOS notification permission granted: $granted');
     }
   }
 
   // Handle notification tap
   void _onNotificationTapped(NotificationResponse response) {
     // Handle navigation when notification is tapped
-    print('Notification tapped: ${response.payload}');
+    //print('Notification tapped: ${response.payload}');
   }
 
   // Schedule bill reminder
@@ -112,12 +112,12 @@ class NotificationService {
       final now = DateTime.now();
       final dueDate = bill.nextDueDate;
 
-      print('📅 Scheduling notification for bill: ${bill.name}');
-      print('   Due date: $dueDate');
+      //print('📅 Scheduling notification for bill: ${bill.name}');
+      //print('   Due date: $dueDate');
 
       // Don't schedule if already passed
       if (dueDate.isBefore(now)) {
-        print('   ⏭️  Skipped - due date is in the past');
+        //print('   ⏭️  Skipped - due date is in the past');
         return;
       }
 
@@ -133,7 +133,7 @@ class NotificationService {
       // Only schedule if reminder is in the future
       if (reminderDate.isAfter(now)) {
         final tzReminderDate = tz.TZDateTime.from(reminderDate, tz.local);
-        print('   ⏰ Scheduling reminder for: $tzReminderDate');
+        //print('   ⏰ Scheduling reminder for: $tzReminderDate');
 
         await _notifications.zonedSchedule(
           bill.id, // Use bill ID as notification ID
@@ -158,9 +158,9 @@ class NotificationService {
           androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
           payload: 'bill_${bill.id}',
         );
-        print('   ✅ Reminder scheduled successfully');
+        //print('   ✅ Reminder scheduled successfully');
       } else {
-        print('   ⏭️  Skipped - reminder date is in the past');
+        //print('   ⏭️  Skipped - reminder date is in the past');
       }
 
       // Also schedule for due date
@@ -174,7 +174,7 @@ class NotificationService {
 
       if (dueDateReminder.isAfter(now)) {
         final tzDueDateReminder = tz.TZDateTime.from(dueDateReminder, tz.local);
-        print('   ⏰ Scheduling due date reminder for: $tzDueDateReminder');
+        //print('   ⏰ Scheduling due date reminder for: $tzDueDateReminder');
 
         await _notifications.zonedSchedule(
           bill.id + 10000, // Different ID for due date notification
@@ -199,10 +199,10 @@ class NotificationService {
           androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
           payload: 'bill_${bill.id}',
         );
-        print('   ✅ Due date reminder scheduled successfully');
+        //print('   ✅ Due date reminder scheduled successfully');
       }
     } catch (e) {
-      print('   ❌ Error scheduling bill notification: $e');
+      //print('   ❌ Error scheduling bill notification: $e');
       rethrow;
     }
   }
@@ -375,7 +375,7 @@ class NotificationService {
   Future<void> rescheduleAll() async {
     // This will be called from bootstrap to reschedule notifications
     // after app restart or device reboot
-    print('Rescheduling all notifications...');
+    //print('Rescheduling all notifications...');
   }
 
   // Get all pending notifications (for debugging)
@@ -409,11 +409,11 @@ class NotificationService {
 
     try {
       final tzScheduledTime = tz.TZDateTime.from(scheduledTime, tz.local);
-      print('⏰ Scheduling test notification for: $tzScheduledTime');
-      print('   Current time: ${DateTime.now()}');
-      print(
-        '   Time until notification: ${scheduledTime.difference(DateTime.now()).inSeconds} seconds',
-      );
+      //print('⏰ Scheduling test notification for: $tzScheduledTime');
+      //print('   Current time: ${DateTime.now()}');
+      //print(
+      //  '   Time until notification: ${scheduledTime.difference(DateTime.now()).inSeconds} seconds',
+      //);
 
       await _notifications.zonedSchedule(
         99999, // Test notification ID
@@ -442,16 +442,16 @@ class NotificationService {
         payload: 'test_bill',
       );
 
-      print('✅ Test notification scheduled successfully');
+      //print('✅ Test notification scheduled successfully');
 
       // List all pending notifications for debugging
       final pending = await _notifications.pendingNotificationRequests();
-      print('📋 Pending notifications: ${pending.length}');
+      //print('📋 Pending notifications: ${pending.length}');
       for (final notification in pending) {
-        print('   - ID: ${notification.id}, Title: ${notification.title}');
+        //print('   - ID: ${notification.id}, Title: ${notification.title}');
       }
     } catch (e) {
-      print('❌ Error scheduling test notification: $e');
+      //print('❌ Error scheduling test notification: $e');
       rethrow;
     }
   }

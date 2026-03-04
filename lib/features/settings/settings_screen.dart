@@ -13,6 +13,9 @@ import 'package:package_info_plus/package_info_plus.dart';
 import '../../services/notifications/notification_service.dart';
 import '../categories/categories_screen.dart';
 import 'help_screen.dart';
+import 'about_screen.dart';
+import 'privacy_policy_screen.dart';
+import 'terms_of_service_screen.dart';
 
 // Rest of your settings_screen.dart stays the same
 
@@ -417,22 +420,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
             ),
           ),
-          Card(
-            margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            color: Colors.orange.withOpacity(0.1),
-            child: ListTile(
-              leading: const Icon(Icons.bug_report, color: Colors.orange),
-              title: const Text(
-                'Notification Diagnostics',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-              subtitle: const Text('View notification status and pending'),
-              trailing: ElevatedButton(
-                onPressed: _showNotificationDiagnostics,
-                child: const Text('View'),
-              ),
-            ),
-          ),
+          // Card(
+          //   margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          //   color: Colors.orange.withOpacity(0.1),
+          //   child: ListTile(
+          //     leading: const Icon(Icons.bug_report, color: Colors.orange),
+          //     title: const Text(
+          //       'Notification Diagnostics',
+          //       style: TextStyle(fontWeight: FontWeight.bold),
+          //     ),
+          //     subtitle: const Text('View notification status and pending'),
+          //     trailing: ElevatedButton(
+          //       onPressed: _showNotificationDiagnostics,
+          //       child: const Text('View'),
+          //     ),
+          //   ),
+          // ),
           const SizedBox(height: 8),
 
           _buildListTile(
@@ -486,6 +489,45 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           // About Section
           _buildSectionHeader('About'),
           _buildListTile(
+            icon: Icons.info_outline,
+            title: 'About LifeFlow',
+            subtitle: 'Version, credits, and information',
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (context) => const AboutScreen()),
+              );
+            },
+          ),
+
+          _buildListTile(
+            icon: Icons.policy,
+            title: 'Privacy Policy',
+            subtitle: 'How we handle your data',
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const PrivacyPolicyScreen(),
+                ),
+              );
+            },
+          ),
+
+          _buildListTile(
+            icon: Icons.description,
+            title: 'Terms of Service',
+            subtitle: 'Terms and conditions',
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const TermsOfServiceScreen(),
+                ),
+              );
+            },
+          ),
+          _buildListTile(
             icon: Icons.help_outline,
             title: 'Help & Support',
             subtitle: 'User guide and tutorials',
@@ -496,43 +538,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               );
             },
           ),
-          _buildListTile(
-            icon: Icons.info_outline,
-            title: 'App Version',
-            //subtitle: 'Version 1.0',
-            subtitle: _appVersion.isEmpty ? 'Loading...' : _appVersion,
-          ),
-          _buildListTile(
-            icon: Icons.article_outlined,
-            title: 'Privacy Policy',
-            onTap: () async {
-              final uri = Uri.parse('https://your-privacy-policy-url.com');
-              if (await canLaunchUrl(uri)) {
-                await launchUrl(uri);
-              }
-            },
-          ),
-          _buildListTile(
-            icon: Icons.description_outlined,
-            title: 'Terms of Service',
-            onTap: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Terms of service coming soon!')),
-              );
-            },
-          ),
-
-          // _buildListTile(
-          //   icon: Icons.help_outline,
-          //   title: 'Help & Support',
-          //   subtitle: 'User guide and tutorials',
-          //   onTap: () {
-          //     Navigator.push(
-          //       context,
-          //       MaterialPageRoute(builder: (context) => const HelpScreen()),
-          //     );
-          //   },
-          // ),
           const Divider(height: 32),
 
           // Logout
