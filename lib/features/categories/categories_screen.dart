@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/models/category.dart';
 import '../../data/repositories/category_repository.dart';
 import '../../core/widgets/icon_picker.dart';
+import '../../core/utils/error_handler.dart';
+import '../../core/utils/validators.dart';
 
 class CategoriesScreen extends ConsumerStatefulWidget {
   const CategoriesScreen({super.key});
@@ -69,63 +71,14 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
   }
 
   Future<void> _deleteCategory(Category category) async {
-    // Check usage
-    final usage = await _categoryRepo.getCategoryUsage(category.id);
-    final totalUsage = usage['total'] ?? 0;
-
-    if (!mounted) return;
-
-    // Show confirmation with usage info
-    final confirm = await showDialog<bool>(
+    // Show confirmation
+    final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Delete Category'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Are you sure you want to delete "${category.name}"?'),
-            if (totalUsage > 0) ...[
-              const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Colors.orange.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.orange),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.info_outline,
-                          size: 20,
-                          color: Colors.orange,
-                        ),
-                        const SizedBox(width: 8),
-                        const Text(
-                          'Category in use',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: Colors.orange,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      '• ${usage['transactions']} transactions\n'
-                      '• ${usage['bills']} bills\n\n'
-                      'These will be moved to "Other" category.',
-                      style: const TextStyle(fontSize: 13),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ],
+        content: Text(
+          'Are you sure you want to delete "${category.name}"? '
+          'Transactions using this category will be moved to "Other".',
         ),
         actions: [
           TextButton(
@@ -141,32 +94,18 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
       ),
     );
 
-    if (confirm == true) {
-      try {
-        final success = await _categoryRepo.deleteCategory(category.id);
+    if (confirmed != true) return;
 
-        if (!mounted) return;
+    try {
+      await _categoryRepo.deleteCategory(category.id);
+      _loadCategories();
 
-        if (success) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                totalUsage > 0
-                    ? 'Category deleted. $totalUsage items moved to "Other"'
-                    : 'Category deleted',
-              ),
-              backgroundColor: Colors.green,
-            ),
-          );
-          _loadCategories();
-        }
-      } catch (e) {
-        if (!mounted) return;
-
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
-        );
-      }
+      if (!mounted) return;
+      context.showSuccess('Category deleted');
+    } catch (e) {
+      ErrorHandler.logError('Categories._deleteCategory', e);
+      if (!mounted) return;
+      context.showError(e);
     }
   }
 
@@ -330,20 +269,23 @@ class _AddEditCategoryScreenState extends State<AddEditCategoryScreen> {
           ..updatedAt = DateTime.now();
 
         await _categoryRepo.createCustomCategory(category);
+        if (!mounted) return;
+        context.showSuccess('Category created successfully');
       } else {
         // Update existing
         widget.category!.name = _nameController.text.trim();
         widget.category!.iconKey = _selectedIcon;
         await _categoryRepo.updateCategory(widget.category!);
+
+        if (!mounted) return;
+        context.showSuccess('Category updated successfully');
       }
 
-      if (!mounted) return;
       Navigator.pop(context, true);
     } catch (e) {
+      ErrorHandler.logError('Categories._save', e);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
-      );
+      context.showError(e);
     } finally {
       if (mounted) {
         setState(() => _loading = false);
@@ -411,12 +353,8 @@ class _AddEditCategoryScreenState extends State<AddEditCategoryScreen> {
                 border: OutlineInputBorder(),
                 prefixIcon: Icon(Icons.label),
               ),
-              validator: (value) {
-                if (value == null || value.trim().isEmpty) {
-                  return 'Please enter a name';
-                }
-                return null;
-              },
+              validator: Validators.categoryName,
+              autofocus: true,
             ),
             const SizedBox(height: 24),
 

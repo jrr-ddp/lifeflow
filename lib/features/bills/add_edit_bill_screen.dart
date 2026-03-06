@@ -5,6 +5,8 @@ import '../../data/models/bill.dart';
 import '../../data/models/category.dart';
 import '../../data/repositories/bill_repository.dart';
 import '../../data/repositories/category_repository.dart';
+import '../../core/utils/error_handler.dart';
+import '../../core/utils/validators.dart';
 
 class AddEditBillScreen extends ConsumerStatefulWidget {
   final Bill? bill;
@@ -25,6 +27,7 @@ class _AddEditBillScreenState extends ConsumerState<AddEditBillScreen> {
   Category? _selectedCategory;
   List<Category> _categories = [];
   bool _loading = false;
+  bool _dueDateError = false;
 
   @override
   void initState() {
@@ -64,9 +67,12 @@ class _AddEditBillScreenState extends ConsumerState<AddEditBillScreen> {
   Future<void> _saveBill() async {
     if (!_formKey.currentState!.validate()) return;
     if (_selectedCategory == null) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Please select a category')));
+      context.showWarning('Please select a category');
+      return;
+    }
+    if (_dueDate == null) {
+      setState(() => _dueDateError = true);
+      context.showWarning('Please select a due date');
       return;
     }
 
@@ -81,27 +87,31 @@ class _AddEditBillScreenState extends ConsumerState<AddEditBillScreen> {
         ..categoryId = _selectedCategory!.id
         ..dueDate = _dueDate
         ..recurrence = _recurrence
-        ..status = BillStatus.pending
-        ..nextDueDate = _dueDate;
+        ..status = widget.bill?.status ?? BillStatus.pending
+        ..nextDueDate = _dueDate
+        ..createdAt = widget.bill?.createdAt ?? DateTime.now()
+        ..updatedAt = DateTime.now();
 
+      final repo = BillRepository();
       if (widget.bill == null) {
-        await BillRepository().create(bill);
+        await repo.create(bill);
+        if (!mounted) return;
+        context.showSuccess('Bill added successfully');
       } else {
-        await BillRepository().update(bill);
+        await repo.update(bill);
+        if (!mounted) return;
+        context.showSuccess('Bill updated successfully');
       }
 
-      if (!mounted) return;
       Navigator.pop(context, true);
     } catch (e) {
+      ErrorHandler.logError('AddEditBill._save', e);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Failed to save bill. Please try again.'),
-          backgroundColor: Colors.red,
-        ),
-      );
+      context.showError(e);
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) {
+        setState(() => _loading = false);
+      }
     }
   }
 
@@ -128,12 +138,8 @@ class _AddEditBillScreenState extends ConsumerState<AddEditBillScreen> {
                         hintText: 'e.g., Rent, Electricity, Netflix',
                         border: OutlineInputBorder(),
                       ),
-                      validator: (value) {
-                        if (value == null || value.isEmpty) {
-                          return 'Please enter bill name';
-                        }
-                        return null;
-                      },
+                      validator: Validators.billName,
+                      autofocus: widget.bill == null,
                     ),
                     const SizedBox(height: 16),
 
@@ -146,22 +152,7 @@ class _AddEditBillScreenState extends ConsumerState<AddEditBillScreen> {
                         border: OutlineInputBorder(),
                       ),
                       keyboardType: TextInputType.number,
-                      validator: (value) {
-                        if (value == null || value.isEmpty) {
-                          return 'Please enter amount';
-                        }
-                        final amount = double.tryParse(value);
-                        if (amount == null) {
-                          return 'Please enter valid number';
-                        }
-                        if (amount <= 0) {
-                          return 'Amount must be greater than 0';
-                        }
-                        if (amount > 999999999) {
-                          return 'Amount is too large';
-                        }
-                        return null;
-                      },
+                      validator: Validators.amount,
                     ),
                     const SizedBox(height: 16),
 
@@ -214,11 +205,23 @@ class _AddEditBillScreenState extends ConsumerState<AddEditBillScreen> {
                     const SizedBox(height: 16),
 
                     // Due date
-                    ListTile(
-                      title: const Text('Due Date'),
-                      subtitle: Text(
-                        '${_dueDate.day}/${_dueDate.month}/${_dueDate.year}',
+                    const Text(
+                      'Due Date',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w500,
                       ),
+                    ),
+                    const SizedBox(height: 8),
+                    ListTile(
+                      title: Text(_formatDate(_dueDate)),
+                      subtitle:
+                          _dueDateError // ✅ Show error
+                          ? const Text(
+                              'Due date is required',
+                              style: TextStyle(color: Colors.red, fontSize: 12),
+                            )
+                          : null,
                       trailing: const Icon(Icons.calendar_today),
                       onTap: () async {
                         final date = await showDatePicker(
@@ -226,20 +229,28 @@ class _AddEditBillScreenState extends ConsumerState<AddEditBillScreen> {
                           initialDate: _dueDate,
                           firstDate: DateTime.now(),
                           lastDate: DateTime.now().add(
-                            const Duration(days: 365),
+                            const Duration(days: 3650),
                           ),
                         );
                         if (date != null) {
-                          setState(() => _dueDate = date);
+                          setState(() {
+                            _dueDate = date;
+                            _dueDateError = false; // Clear error
+                          });
                         }
                       },
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(8),
                         side: BorderSide(
-                          color: Theme.of(context).colorScheme.outline,
+                          color: _dueDateError
+                              ? Colors.red
+                              : Theme.of(
+                                  context,
+                                ).colorScheme.outline, //Red border if error
                         ),
                       ),
                     ),
+
                     const SizedBox(height: 16),
 
                     // Recurrence dropdown
@@ -313,5 +324,9 @@ class _AddEditBillScreenState extends ConsumerState<AddEditBillScreen> {
               ),
             ),
     );
+  }
+
+  String _formatDate(DateTime date) {
+    return '${date.day}/${date.month}/${date.year}';
   }
 }

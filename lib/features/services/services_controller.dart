@@ -35,16 +35,30 @@ class ServicesState {
       ..sort((a, b) => b.lastServiceDate.compareTo(a.lastServiceDate));
   }
 
+  //Filter out one-time services (nextDueDate == null)
   List<ServiceRecord> get upcomingServices {
     final now = DateTime.now();
-    return services.where((s) => s.nextDueDate.isAfter(now)).toList()
-      ..sort((a, b) => a.nextDueDate.compareTo(b.nextDueDate));
+    return services
+        .where(
+          (s) =>
+              s.nextDueDate != null && //Only recurring services
+              s.nextDueDate!.isAfter(now),
+        )
+        .toList()
+      ..sort((a, b) => a.nextDueDate!.compareTo(b.nextDueDate!));
   }
 
+  //Filter out one-time services (nextDueDate == null)
   List<ServiceRecord> get overdueServices {
     final now = DateTime.now();
-    return services.where((s) => s.nextDueDate.isBefore(now)).toList()
-      ..sort((a, b) => a.nextDueDate.compareTo(b.nextDueDate));
+    return services
+        .where(
+          (s) =>
+              s.nextDueDate != null && //Only recurring services
+              s.nextDueDate!.isBefore(now),
+        )
+        .toList()
+      ..sort((a, b) => a.nextDueDate!.compareTo(b.nextDueDate!));
   }
 
   Map<AssetGroup, List<Asset>> get assetsByGroup {

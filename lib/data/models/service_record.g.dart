@@ -248,7 +248,7 @@ ServiceRecord _serviceRecordDeserialize(
   object.id = id;
   object.lastServiceDate = reader.readDateTime(offsets[4]);
   object.notes = reader.readStringOrNull(offsets[5]);
-  object.nextDueDate = reader.readDateTime(offsets[6]);
+  object.nextDueDate = reader.readDateTimeOrNull(offsets[6]);
   object.notificationId = reader.readLongOrNull(offsets[7]);
   object.remindAt = reader.readDateTimeOrNull(offsets[8]);
   object.serviceType = reader.readString(offsets[9]);
@@ -277,7 +277,7 @@ P _serviceRecordDeserializeProp<P>(
     case 5:
       return (reader.readStringOrNull(offset)) as P;
     case 6:
-      return (reader.readDateTime(offset)) as P;
+      return (reader.readDateTimeOrNull(offset)) as P;
     case 7:
       return (reader.readLongOrNull(offset)) as P;
     case 8:
@@ -671,7 +671,29 @@ extension ServiceRecordQueryWhere
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhereClause>
-      nextDueDateEqualTo(DateTime nextDueDate) {
+      nextDueDateIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(IndexWhereClause.equalTo(
+        indexName: r'nd',
+        value: [null],
+      ));
+    });
+  }
+
+  QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhereClause>
+      nextDueDateIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(IndexWhereClause.between(
+        indexName: r'nd',
+        lower: [null],
+        includeLower: false,
+        upper: [],
+      ));
+    });
+  }
+
+  QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhereClause>
+      nextDueDateEqualTo(DateTime? nextDueDate) {
     return QueryBuilder.apply(this, (query) {
       return query.addWhereClause(IndexWhereClause.equalTo(
         indexName: r'nd',
@@ -681,7 +703,7 @@ extension ServiceRecordQueryWhere
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhereClause>
-      nextDueDateNotEqualTo(DateTime nextDueDate) {
+      nextDueDateNotEqualTo(DateTime? nextDueDate) {
     return QueryBuilder.apply(this, (query) {
       if (query.whereSort == Sort.asc) {
         return query
@@ -717,7 +739,7 @@ extension ServiceRecordQueryWhere
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhereClause>
       nextDueDateGreaterThan(
-    DateTime nextDueDate, {
+    DateTime? nextDueDate, {
     bool include = false,
   }) {
     return QueryBuilder.apply(this, (query) {
@@ -732,7 +754,7 @@ extension ServiceRecordQueryWhere
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhereClause>
       nextDueDateLessThan(
-    DateTime nextDueDate, {
+    DateTime? nextDueDate, {
     bool include = false,
   }) {
     return QueryBuilder.apply(this, (query) {
@@ -747,8 +769,8 @@ extension ServiceRecordQueryWhere
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhereClause>
       nextDueDateBetween(
-    DateTime lowerNextDueDate,
-    DateTime upperNextDueDate, {
+    DateTime? lowerNextDueDate,
+    DateTime? upperNextDueDate, {
     bool includeLower = true,
     bool includeUpper = true,
   }) {
@@ -1696,7 +1718,25 @@ extension ServiceRecordQueryFilter
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      nextDueDateEqualTo(DateTime value) {
+      nextDueDateIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNull(
+        property: r'nd',
+      ));
+    });
+  }
+
+  QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
+      nextDueDateIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNotNull(
+        property: r'nd',
+      ));
+    });
+  }
+
+  QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
+      nextDueDateEqualTo(DateTime? value) {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.equalTo(
         property: r'nd',
@@ -1707,7 +1747,7 @@ extension ServiceRecordQueryFilter
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
       nextDueDateGreaterThan(
-    DateTime value, {
+    DateTime? value, {
     bool include = false,
   }) {
     return QueryBuilder.apply(this, (query) {
@@ -1721,7 +1761,7 @@ extension ServiceRecordQueryFilter
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
       nextDueDateLessThan(
-    DateTime value, {
+    DateTime? value, {
     bool include = false,
   }) {
     return QueryBuilder.apply(this, (query) {
@@ -1735,8 +1775,8 @@ extension ServiceRecordQueryFilter
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
       nextDueDateBetween(
-    DateTime lower,
-    DateTime upper, {
+    DateTime? lower,
+    DateTime? upper, {
     bool includeLower = true,
     bool includeUpper = true,
   }) {
@@ -2687,7 +2727,7 @@ extension ServiceRecordQueryProperty
     });
   }
 
-  QueryBuilder<ServiceRecord, DateTime, QQueryOperations>
+  QueryBuilder<ServiceRecord, DateTime?, QQueryOperations>
       nextDueDateProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'nd');

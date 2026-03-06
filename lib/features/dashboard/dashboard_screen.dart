@@ -656,7 +656,23 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   }
 
   Widget _buildServiceCard(ServiceRecord service) {
-    final daysUntil = service.nextDueDate.difference(DateTime.now()).inDays;
+    // ✅ Handle one-time services
+    if (service.nextDueDate == null) {
+      return Card(
+        margin: const EdgeInsets.only(bottom: 8),
+        child: ListTile(
+          leading: const CircleAvatar(
+            backgroundColor: Colors.grey,
+            child: Icon(Icons.build, color: Colors.white),
+          ),
+          title: Text(service.serviceType),
+          subtitle: const Text('One-time service - Completed'),
+        ),
+      );
+    }
+
+    // Recurring service
+    final daysUntil = service.nextDueDate!.difference(DateTime.now()).inDays;
 
     return Card(
       margin: const EdgeInsets.only(bottom: 8),

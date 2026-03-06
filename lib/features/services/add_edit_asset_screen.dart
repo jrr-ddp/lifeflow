@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/models/asset.dart';
 import '../../data/repositories/service_repository.dart';
+import '../../core/utils/error_handler.dart';
+import '../../core/utils/validators.dart';
 
 class AddEditAssetScreen extends ConsumerStatefulWidget {
   final Asset? asset;
@@ -84,13 +86,9 @@ class _AddEditAssetScreenState extends ConsumerState<AddEditAssetScreen> {
                   labelText: 'Asset Name',
                   hintText: 'e.g., My Car, Office AC, Laptop',
                   border: OutlineInputBorder(),
+                  prefixIcon: Icon(Icons.build),
                 ),
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'Please enter asset name';
-                  }
-                  return null;
-                },
+                validator: Validators.serviceName,
               ),
               const SizedBox(height: 16),
 

@@ -91,9 +91,14 @@ class TasksState {
   }
 
   // Get tasks without due date (not completed)
-  List<TaskItem> get noDueDateTasks {
-    return tasks.where((t) => !t.isCompleted && t.dueDate == null).toList()
-      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+  List<TaskItem> get noDateTasks {
+    final now = DateTime.now();
+    return tasks
+        .where(
+          (task) => !task.isCompleted && task.dueDate == null,
+        ) // ✅ Tasks with no due date
+        .toList()
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt)); // Most recent first
   }
 }
 

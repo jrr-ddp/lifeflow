@@ -27,7 +27,7 @@ class ServiceRecord {
 
   @Index()
   @Name('nd')
-  late DateTime nextDueDate;
+  DateTime? nextDueDate;
 
   @Index()
   @Name('ra')

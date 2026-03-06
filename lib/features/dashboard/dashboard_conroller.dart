@@ -114,7 +114,7 @@ class DashboardController extends StateNotifier<DashboardState> {
           )
           .toList();
 
-      // Load upcoming services (next 30 days)
+      // ✅ Load upcoming services (next 30 days) - filter out one-time services
       final next30Days = now.add(const Duration(days: 30));
 
       final allServices = await _serviceRepo.getAll();
@@ -122,11 +122,12 @@ class DashboardController extends StateNotifier<DashboardState> {
           allServices
               .where(
                 (service) =>
-                    service.nextDueDate.isAfter(now) &&
-                    service.nextDueDate.isBefore(next30Days),
+                    service.nextDueDate != null && // ✅ Only recurring services
+                    service.nextDueDate!.isAfter(now) &&
+                    service.nextDueDate!.isBefore(next30Days),
               )
               .toList()
-            ..sort((a, b) => a.nextDueDate.compareTo(b.nextDueDate));
+            ..sort((a, b) => a.nextDueDate!.compareTo(b.nextDueDate!));
 
       state = state.copyWith(
         totalIncome: income,

@@ -10,7 +10,7 @@ class ServiceRepository {
 
   Future<List<ServiceRecord>> getAll() async {
     final isar = IsarService.db;
-    return await isar.serviceRecords.where().sortByNextDueDate().findAll();
+    return await isar.serviceRecords.where().sortByLastServiceDate().findAll();
   }
 
   Future<List<ServiceRecord>> getByAsset(int assetId) async {
@@ -18,7 +18,7 @@ class ServiceRepository {
     return await isar.serviceRecords
         .filter()
         .assetIdEqualTo(assetId)
-        .sortByNextDueDate()
+        .sortByLastServiceDate()
         .findAll();
   }
 
@@ -27,11 +27,18 @@ class ServiceRepository {
     final now = DateTime.now();
     final future = now.add(Duration(days: days));
 
-    return await isar.serviceRecords
-        .filter()
-        .nextDueDateBetween(now, future)
-        .sortByNextDueDate()
-        .findAll();
+    // ✅ Get all services and filter manually (can't use .between() on nullable field)
+    final allServices = await isar.serviceRecords.where().findAll();
+
+    return allServices
+        .where(
+          (service) =>
+              service.nextDueDate != null &&
+              service.nextDueDate!.isAfter(now) &&
+              service.nextDueDate!.isBefore(future),
+        )
+        .toList()
+      ..sort((a, b) => a.nextDueDate!.compareTo(b.nextDueDate!));
   }
 
   Future<ServiceRecord?> getById(int id) async {
@@ -49,8 +56,9 @@ class ServiceRepository {
       await isar.serviceRecords.put(service);
     });
 
-    // Schedule notification
-    if (service.nextDueDate.isAfter(DateTime.now())) {
+    // ✅ Schedule notification only for recurring services
+    if (service.nextDueDate != null &&
+        service.nextDueDate!.isAfter(DateTime.now())) {
       await NotificationService.instance.scheduleServiceReminder(service);
     }
 
@@ -68,7 +76,10 @@ class ServiceRepository {
     // Reschedule notifications (cancel both 7-day and due date notifications)
     await NotificationService.instance.cancelNotification(service.id + 30000);
     await NotificationService.instance.cancelNotification(service.id + 40000);
-    if (service.nextDueDate.isAfter(DateTime.now())) {
+
+    // ✅ Only schedule if recurring service with future due date
+    if (service.nextDueDate != null &&
+        service.nextDueDate!.isAfter(DateTime.now())) {
       await NotificationService.instance.scheduleServiceReminder(service);
     }
 
@@ -87,7 +98,7 @@ class ServiceRepository {
   }
 }
 
-// Asset Repository (unchanged, but included for completeness)
+// Asset Repository (unchanged)
 class AssetRepository {
   final _uuid = const Uuid();
 

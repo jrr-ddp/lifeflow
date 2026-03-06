@@ -6,6 +6,8 @@ import '../../data/models/category.dart';
 import '../../data/repositories/recurring_transaction_repository.dart';
 import '../../data/repositories/category_repository.dart';
 import '../../core/widgets/icon_picker.dart';
+import '../../core/utils/error_handler.dart';
+import '../../core/utils/validators.dart';
 
 class AddRecurringScreen extends ConsumerStatefulWidget {
   final RecurringTransaction? recurring;
@@ -31,6 +33,8 @@ class _AddRecurringScreenState extends ConsumerState<AddRecurringScreen> {
   List<Category> _categories = [];
   bool _loading = false;
   bool _hasEndDate = false;
+  bool _startDateError = false;
+  bool _endDateError = false;
 
   @override
   void initState() {
@@ -78,10 +82,23 @@ class _AddRecurringScreenState extends ConsumerState<AddRecurringScreen> {
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
     if (_selectedCategory == null) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Please select a category')));
+      context.showWarning('Please select a category');
       return;
+    }
+
+    // Validate start date
+    if (_startDate == null) {
+      setState(() => _startDateError = true);
+      context.showWarning('Please select start date');
+      return;
+    }
+
+    // Validate end date if enabled
+    if (_hasEndDate && _endDate != null) {
+      if (_endDate!.isBefore(_startDate!)) {
+        context.showWarning('End date must be after start date');
+        return;
+      }
     }
 
     setState(() => _loading = true);
@@ -105,17 +122,19 @@ class _AddRecurringScreenState extends ConsumerState<AddRecurringScreen> {
       final repo = RecurringTransactionRepository();
       if (widget.recurring == null) {
         await repo.create(recurring);
+        if (!mounted) return;
+        context.showSuccess('Recurring transaction created');
       } else {
         await repo.update(recurring);
+        if (!mounted) return;
+        context.showSuccess('Recurring transaction updated');
       }
 
-      if (!mounted) return;
       Navigator.pop(context, true);
     } catch (e) {
+      ErrorHandler.logError('AddRecurring._save', e);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
-      );
+      context.showError('Error: $e');
     } finally {
       if (mounted) {
         setState(() => _loading = false);
@@ -168,12 +187,12 @@ class _AddRecurringScreenState extends ConsumerState<AddRecurringScreen> {
                         border: OutlineInputBorder(),
                         prefixIcon: Icon(Icons.title),
                       ),
-                      validator: (value) {
-                        if (value == null || value.trim().isEmpty) {
-                          return 'Please enter a title';
-                        }
-                        return null;
-                      },
+                      validator: (value) => Validators.length(
+                        value,
+                        min: 2,
+                        max: 50,
+                        fieldName: 'Title',
+                      ),
                     ),
                     const SizedBox(height: 16),
 
@@ -186,22 +205,7 @@ class _AddRecurringScreenState extends ConsumerState<AddRecurringScreen> {
                         border: OutlineInputBorder(),
                       ),
                       keyboardType: TextInputType.number,
-                      validator: (value) {
-                        if (value == null || value.isEmpty) {
-                          return 'Please enter amount';
-                        }
-                        final amount = double.tryParse(value);
-                        if (amount == null) {
-                          return 'Please enter valid number';
-                        }
-                        if (amount <= 0) {
-                          return 'Amount must be greater than 0';
-                        }
-                        if (amount > 999999999) {
-                          return 'Amount is too large';
-                        }
-                        return null;
-                      },
+                      validator: Validators.amount,
                     ),
                     const SizedBox(height: 16),
 
@@ -285,7 +289,13 @@ class _AddRecurringScreenState extends ConsumerState<AddRecurringScreen> {
                     // Start Date
                     ListTile(
                       title: const Text('Start Date'),
-                      subtitle: Text(_formatDate(_startDate)),
+                      subtitle:
+                          _startDateError // Show error
+                          ? const Text(
+                              'Start date is required',
+                              style: TextStyle(color: Colors.red, fontSize: 12),
+                            )
+                          : Text(_formatDate(_startDate)),
                       trailing: const Icon(Icons.calendar_today),
                       onTap: () async {
                         final date = await showDatePicker(
@@ -298,13 +308,18 @@ class _AddRecurringScreenState extends ConsumerState<AddRecurringScreen> {
                           ),
                         );
                         if (date != null) {
-                          setState(() => _startDate = date);
+                          setState(() {
+                            _startDate = date;
+                            _startDateError = false; // Reset error
+                          });
                         }
                       },
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(8),
                         side: BorderSide(
-                          color: Theme.of(context).colorScheme.outline,
+                          color: _startDateError
+                              ? Colors.red
+                              : Theme.of(context).colorScheme.outline,
                         ),
                       ),
                     ),
@@ -389,6 +404,8 @@ class _AddRecurringScreenState extends ConsumerState<AddRecurringScreen> {
                         border: OutlineInputBorder(),
                       ),
                       maxLines: 3,
+                      maxLength: 500,
+                      validator: Validators.note,
                     ),
                     const SizedBox(height: 24),
 

@@ -158,7 +158,7 @@ class NotificationService {
           androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
           payload: 'bill_${bill.id}',
         );
-        //print('   ✅ Reminder scheduled successfully');
+        //print('  Reminder scheduled successfully');
       } else {
         //print('   ⏭️  Skipped - reminder date is in the past');
       }
@@ -199,7 +199,7 @@ class NotificationService {
           androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
           payload: 'bill_${bill.id}',
         );
-        //print('   ✅ Due date reminder scheduled successfully');
+        //print('  Due date reminder scheduled successfully');
       }
     } catch (e) {
       //print('   ❌ Error scheduling bill notification: $e');
@@ -255,11 +255,18 @@ class NotificationService {
   }
 
   // Schedule service reminder
+  // Schedule service reminder
   Future<void> scheduleServiceReminder(ServiceRecord service) async {
     if (!_initialized) await initialize();
 
+    //Check if nextDueDate is null (one-time service)
+    if (service.nextDueDate == null) {
+      //print('⏭️ Skipping notification for one-time service: ${service.serviceType}');
+      return;
+    }
+
     final now = DateTime.now();
-    final dueDate = service.nextDueDate;
+    final dueDate = service.nextDueDate!; // Safe to use ! here after null check
 
     // Don't schedule if already passed
     if (dueDate.isBefore(now)) return;

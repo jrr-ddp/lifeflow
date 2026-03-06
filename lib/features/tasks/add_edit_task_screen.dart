@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/models/task_item.dart';
 import '../../data/repositories/task_repository.dart';
+import '../../core/utils/error_handler.dart';
+import '../../core/utils/validators.dart';
 
 class AddEditTaskScreen extends ConsumerStatefulWidget {
   final TaskItem? task;
@@ -55,22 +57,21 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
         ..priority = _priority
         ..dueDate = _dueDate;
 
+      final repo = TaskRepository();
       if (widget.task == null) {
-        await TaskRepository().create(task);
+        await repo.create(task);
+        if (!mounted) return;
+        context.showSuccess('Task created successfully');
       } else {
-        await TaskRepository().update(task);
+        await repo.update(task);
+        if (!mounted) return;
+        context.showSuccess('Task updated successfully');
       }
-
-      if (!mounted) return;
       Navigator.pop(context, true);
     } catch (e) {
+      ErrorHandler.logError('AddEditTask._save', e);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Failed to save task. Please try again.'),
-          backgroundColor: Colors.red,
-        ),
-      );
+      context.showError(e);
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -96,15 +97,12 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
                   labelText: 'Task Title',
                   hintText: 'What needs to be done?',
                   border: OutlineInputBorder(),
+                  prefixIcon: Icon(Icons.task_alt),
                 ),
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'Please enter task title';
-                  }
-                  return null;
-                },
-                maxLines: 2,
-                minLines: 1,
+                validator: Validators.taskTitle,
+                autofocus: widget.task == null,
+                // maxLines: 2,
+                // minLines: 1,
               ),
               const SizedBox(height: 16),
 
@@ -116,18 +114,31 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
                   hintText: 'Add more details...',
                   border: OutlineInputBorder(),
                 ),
-                maxLines: 4,
-                minLines: 3,
+                maxLines: 3,
+                maxLength: 500,
+                validator: (value) => Validators.note(value, maxLength: 500),
               ),
               const SizedBox(height: 16),
 
-              // Due date
+              // Due Date Section
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  const Text(
+                    'Due Date',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    '(Optional)', // ✅ Make it clear it's optional
+                    style: TextStyle(fontSize: 14, color: Colors.grey[600]),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
               ListTile(
-                title: const Text('Due Date'),
-                subtitle: Text(
-                  _dueDate != null
-                      ? '${_dueDate!.day}/${_dueDate!.month}/${_dueDate!.year}'
-                      : 'No due date',
+                title: Text(
+                  _dueDate == null ? 'No due date set' : _formatDate(_dueDate!),
                 ),
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -138,6 +149,7 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
                         onPressed: () {
                           setState(() => _dueDate = null);
                         },
+                        tooltip: 'Clear date',
                       ),
                     const Icon(Icons.calendar_today),
                   ],
@@ -146,10 +158,8 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
                   final date = await showDatePicker(
                     context: context,
                     initialDate: _dueDate ?? DateTime.now(),
-                    firstDate: DateTime.now().subtract(
-                      const Duration(days: 365),
-                    ),
-                    lastDate: DateTime.now().add(const Duration(days: 365)),
+                    firstDate: DateTime.now(),
+                    lastDate: DateTime.now().add(const Duration(days: 3650)),
                   );
                   if (date != null) {
                     setState(() => _dueDate = date);
@@ -162,6 +172,7 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
                   ),
                 ),
               ),
+
               const SizedBox(height: 16),
 
               // Priority
@@ -211,5 +222,9 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
         ),
       ),
     );
+  }
+
+  String _formatDate(DateTime date) {
+    return '${date.day}/${date.month}/${date.year}';
   }
 }

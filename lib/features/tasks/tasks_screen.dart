@@ -19,7 +19,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 4, vsync: this); // 4 tabs now!
+    _tabController = TabController(length: 5, vsync: this);
 
     Future.microtask(() {
       ref.read(tasksProvider.notifier).loadData();
@@ -50,10 +50,10 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
                 children: [
                   Badge(
                     label: Text('${state.todayTasks.length}'),
-                    child: const Icon(Icons.today),
+                    child: const Icon(Icons.today, size: 20),
                   ),
-                  const SizedBox(height: 4),
-                  const Text('Today', style: TextStyle(fontSize: 11)),
+                  const SizedBox(height: 2),
+                  const Text('Today', style: TextStyle(fontSize: 8)),
                 ],
               ),
             ),
@@ -63,10 +63,10 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
                 children: [
                   Badge(
                     label: Text('${state.upcomingTasks.length}'),
-                    child: const Icon(Icons.upcoming),
+                    child: const Icon(Icons.upcoming, size: 20),
                   ),
-                  const SizedBox(height: 4),
-                  const Text('Upcoming', style: TextStyle(fontSize: 11)),
+                  const SizedBox(height: 2),
+                  const Text('Upcoming', style: TextStyle(fontSize: 8)),
                 ],
               ),
             ),
@@ -77,20 +77,36 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
                   Badge(
                     label: Text('${state.overdueTasks.length}'),
                     backgroundColor: Colors.red,
-                    child: const Icon(Icons.warning),
+                    child: const Icon(Icons.warning, size: 20),
                   ),
-                  const SizedBox(height: 4),
-                  const Text('Overdue', style: TextStyle(fontSize: 11)),
+                  const SizedBox(height: 2),
+                  const Text('Overdue', style: TextStyle(fontSize: 8)),
                 ],
               ),
             ),
-            const Tab(
+            Tab(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.check_circle),
-                  SizedBox(height: 4),
-                  Text('Completed', style: TextStyle(fontSize: 11)),
+                  Badge(
+                    label: Text('${state.noDateTasks.length}'),
+                    child: const Icon(Icons.event_busy, size: 20),
+                  ),
+                  const SizedBox(height: 2),
+                  const Text('No Date', style: TextStyle(fontSize: 8)),
+                ],
+              ),
+            ),
+            Tab(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Badge(
+                    label: Text('${state.completedTasks.length}'),
+                    child: const Icon(Icons.check_circle, size: 20),
+                  ),
+                  const SizedBox(height: 2),
+                  const Text('Completed', style: TextStyle(fontSize: 8)),
                 ],
               ),
             ),
@@ -100,11 +116,13 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
       body: state.isLoading
           ? const Center(child: CircularProgressIndicator())
           : TabBarView(
+              // ✅ Changed from TabBar to TabBarView
               controller: _tabController,
               children: [
                 _buildTasksList(state.todayTasks, 'today'),
                 _buildTasksList(state.upcomingTasks, 'upcoming'),
                 _buildTasksList(state.overdueTasks, 'overdue'),
+                _buildTasksList(state.noDateTasks, 'nodate'),
                 _buildTasksList(state.completedTasks, 'completed'),
               ],
             ),
@@ -428,6 +446,8 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
         return Icons.upcoming;
       case 'overdue':
         return Icons.warning;
+      case 'nodate': // ✅ NEW
+        return Icons.event_busy;
       case 'completed':
         return Icons.check_circle;
       default:
@@ -443,6 +463,8 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
         return 'No upcoming tasks';
       case 'overdue':
         return 'No overdue tasks';
+      case 'nodate':
+        return 'No tasks without due dates';
       case 'completed':
         return 'No completed tasks';
       default:

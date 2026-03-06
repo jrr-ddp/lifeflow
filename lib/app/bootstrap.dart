@@ -42,6 +42,7 @@ Future<void> bootstrap(FutureOr<Widget> Function() builder) async {
 }
 
 // Reschedule all pending notifications
+// Reschedule all pending notifications
 Future<void> _rescheduleAllNotifications() async {
   try {
     final billRepo = BillRepository();
@@ -67,10 +68,11 @@ Future<void> _rescheduleAllNotifications() async {
       }
     }
 
-    // Get all upcoming services
+    // ✅ Get all upcoming recurring services (filter out one-time)
     final services = await serviceRepo.getAll();
     for (final service in services) {
-      if (service.nextDueDate.isAfter(DateTime.now())) {
+      if (service.nextDueDate != null && // ✅ Only recurring services
+          service.nextDueDate!.isAfter(DateTime.now())) {
         await NotificationService.instance.scheduleServiceReminder(service);
       }
     }

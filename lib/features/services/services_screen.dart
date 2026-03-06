@@ -178,8 +178,10 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
 
   Widget _buildAssetCard(Asset asset, ServicesState state) {
     final services = state.servicesForAsset(asset.id);
+
+    //  Check for overdue services (only for recurring services)
     final hasOverdue = services.any(
-      (s) => s.nextDueDate.isBefore(DateTime.now()),
+      (s) => s.nextDueDate != null && s.nextDueDate!.isBefore(DateTime.now()),
     );
 
     return Card(
@@ -262,8 +264,29 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
   }
 
   Widget _buildServiceListItem(ServiceRecord service) {
-    final isOverdue = service.nextDueDate.isBefore(DateTime.now());
-    final daysUntilDue = service.nextDueDate.difference(DateTime.now()).inDays;
+    //  Handle one-time services (nextDueDate is null)
+    if (service.nextDueDate == null) {
+      return Row(
+        children: [
+          const Icon(Icons.check_circle_outline, size: 16, color: Colors.grey),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              service.serviceType,
+              style: const TextStyle(fontSize: 14),
+            ),
+          ),
+          const Text(
+            'One-time',
+            style: TextStyle(fontSize: 12, color: Colors.grey),
+          ),
+        ],
+      );
+    }
+
+    // Recurring service
+    final isOverdue = service.nextDueDate!.isBefore(DateTime.now());
+    final daysUntilDue = service.nextDueDate!.difference(DateTime.now()).inDays;
 
     return Row(
       children: [
@@ -416,7 +439,10 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
   }
 
   Widget _buildServiceCard(ServiceRecord service) {
-    final isOverdue = service.nextDueDate.isBefore(DateTime.now());
+    //  Handle one-time services
+    final isOneTime = service.nextDueDate == null;
+    final isOverdue =
+        !isOneTime && service.nextDueDate!.isBefore(DateTime.now());
 
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
@@ -451,34 +477,65 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
                 ],
               ),
               const SizedBox(height: 8),
-              Row(
-                children: [
-                  Icon(
-                    Icons.calendar_today,
-                    size: 14,
-                    color: isOverdue ? Colors.red : Colors.grey,
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    'Last: ${_formatDate(service.lastServiceDate)}',
-                    style: const TextStyle(fontSize: 12, color: Colors.grey),
-                  ),
-                  const SizedBox(width: 16),
-                  Icon(
-                    Icons.event,
-                    size: 14,
-                    color: isOverdue ? Colors.red : Colors.blue,
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    'Next: ${_formatDate(service.nextDueDate)}',
-                    style: TextStyle(
-                      fontSize: 12,
+
+              //  Show different UI for one-time vs recurring
+              if (isOneTime) ...[
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.calendar_today,
+                      size: 14,
+                      color: Colors.grey,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      'Completed: ${_formatDate(service.lastServiceDate)}',
+                      style: const TextStyle(fontSize: 12, color: Colors.grey),
+                    ),
+                    const SizedBox(width: 16),
+                    const Icon(
+                      Icons.check_circle_outline,
+                      size: 14,
+                      color: Colors.grey,
+                    ),
+                    const SizedBox(width: 4),
+                    const Text(
+                      'One-time service',
+                      style: TextStyle(fontSize: 12, color: Colors.grey),
+                    ),
+                  ],
+                ),
+              ] else ...[
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.calendar_today,
+                      size: 14,
+                      color: Colors.grey,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      'Last: ${_formatDate(service.lastServiceDate)}',
+                      style: const TextStyle(fontSize: 12, color: Colors.grey),
+                    ),
+                    const SizedBox(width: 16),
+                    Icon(
+                      Icons.event,
+                      size: 14,
                       color: isOverdue ? Colors.red : Colors.blue,
                     ),
-                  ),
-                ],
-              ),
+                    const SizedBox(width: 4),
+                    Text(
+                      'Next: ${_formatDate(service.nextDueDate!)}',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: isOverdue ? Colors.red : Colors.blue,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+
               if (service.notes != null) ...[
                 const SizedBox(height: 8),
                 Text(
@@ -496,6 +553,9 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
   }
 
   void _showServiceDetails(ServiceRecord service) {
+    //  Check if one-time service
+    final isOneTime = service.nextDueDate == null;
+
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -508,14 +568,21 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
               label: 'Last Service',
               value: _formatDate(service.lastServiceDate),
             ),
+
+            //  Only show next due for recurring services
+            if (!isOneTime)
+              _DetailRow(
+                label: 'Next Due',
+                value: _formatDate(service.nextDueDate!),
+              ),
+
             _DetailRow(
-              label: 'Next Due',
-              value: _formatDate(service.nextDueDate),
+              label: 'Type',
+              value: isOneTime
+                  ? 'One-time service'
+                  : 'Recurring (${service.intervalDays} days)',
             ),
-            _DetailRow(
-              label: 'Interval',
-              value: '${service.intervalDays} days',
-            ),
+
             if (service.cost != null)
               _DetailRow(
                 label: 'Cost',

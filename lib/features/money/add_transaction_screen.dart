@@ -5,6 +5,8 @@ import '../../data/models/transaction.dart';
 import '../../data/models/category.dart';
 import '../../data/repositories/transaction_repository.dart';
 import '../../data/repositories/category_repository.dart';
+import '../../core/utils/error_handler.dart';
+import '../../core/utils/validators.dart';
 
 class AddTransactionScreen extends ConsumerStatefulWidget {
   final Transaction? transaction;
@@ -106,9 +108,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
   Future<void> _saveTransaction() async {
     if (!_formKey.currentState!.validate()) return;
     if (_selectedCategory == null) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Please select a category')));
+      context.showWarning('Please select a category');
       return;
     }
 
@@ -117,30 +117,38 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
     try {
       final transaction = widget.transaction ?? Transaction();
       transaction
-        ..type = _type
         ..amount = double.parse(_amountController.text)
-        ..currency = 'AED'
         ..categoryId = _selectedCategory!.id
+        ..type = _type
         ..scope = _scope
         ..date = _selectedDate
-        ..note = _noteController.text.isEmpty ? null : _noteController.text;
+        ..note = _noteController.text.trim().isEmpty
+            ? null
+            : _noteController.text.trim()
+        ..currency = 'AED'
+        ..createdAt = widget.transaction?.createdAt ?? DateTime.now()
+        ..updatedAt = DateTime.now();
 
+      final repo = TransactionRepository();
       if (widget.transaction == null) {
-        await TransactionRepository().create(transaction);
+        await repo.create(transaction);
+        if (!mounted) return;
+        context.showSuccess(
+          'Transaction added successfully',
+        ); // Success message
       } else {
-        await TransactionRepository().update(transaction);
+        await repo.update(transaction);
+        if (!mounted) return;
+        context.showSuccess(
+          'Transaction updated successfully',
+        ); // Success message
       }
 
-      if (!mounted) return;
       Navigator.pop(context, true);
     } catch (e) {
+      ErrorHandler.logError('AddTransaction._save', e); // Log for debugging
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Failed to save transaction. Please try again.'),
-          backgroundColor: Colors.red,
-        ),
-      );
+      context.showError(e); // User-friendly error
     } finally {
       if (mounted) {
         setState(() => _loading = false);
@@ -195,22 +203,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                         border: OutlineInputBorder(),
                       ),
                       keyboardType: TextInputType.number,
-                      validator: (value) {
-                        if (value == null || value.isEmpty) {
-                          return 'Please enter amount';
-                        }
-                        final amount = double.tryParse(value);
-                        if (amount == null) {
-                          return 'Please enter valid number';
-                        }
-                        if (amount <= 0) {
-                          return 'Amount must be greater than 0';
-                        }
-                        if (amount > 999999999) {
-                          return 'Amount is too large';
-                        }
-                        return null;
-                      },
+                      validator: Validators.amount,
                     ),
                     const SizedBox(height: 16),
 
@@ -387,8 +380,11 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                       decoration: const InputDecoration(
                         labelText: 'Note (Optional)',
                         border: OutlineInputBorder(),
+                        hintText: 'Add a note...',
                       ),
                       maxLines: 3,
+                      maxLength: 500,
+                      validator: Validators.note,
                     ),
                     const SizedBox(height: 24),
 
