@@ -6,6 +6,8 @@ import 'add_edit_bill_screen.dart';
 import '../../data/models/bill.dart';
 import '../dashboard/dashboard_conroller.dart';
 import '../../core/widgets/icon_picker.dart';
+import '../../services/automation/bill_to_money_automation.dart'; // ✅ FIXED PATH
+import '../../data/repositories/category_repository.dart';
 
 class BillsScreen extends ConsumerStatefulWidget {
   const BillsScreen({super.key});
@@ -152,7 +154,6 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
   Widget _buildPaidBillsList() {
     final state = ref.watch(billsProvider);
 
-    // ✅ Show bills with status = PAID
     final paidBills =
         state.bills.where((b) => b.status == BillStatus.paid).toList()..sort(
           (a, b) => (b.lastPaidAt ?? DateTime(2000)).compareTo(
@@ -448,8 +449,9 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
     );
   }
 
-  void _showMarkAsPaidDialog(Bill bill) {
-    showDialog(
+  void _showMarkAsPaidDialog(Bill bill) async {
+    // First show confirmation
+    final shouldMarkPaid = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Mark as Paid'),
@@ -459,20 +461,43 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.pop(context, false),
             child: const Text('Cancel'),
           ),
           FilledButton(
-            onPressed: () {
-              ref.read(billsProvider.notifier).markAsPaid(bill.id);
-              ref.read(dashboardProvider.notifier).loadDashboard();
-              Navigator.pop(context);
-            },
+            onPressed: () => Navigator.pop(context, true),
             child: const Text('Mark as Paid'),
           ),
         ],
       ),
     );
+
+    if (shouldMarkPaid != true) return;
+
+    // Mark bill as paid
+    await ref.read(billsProvider.notifier).markAsPaid(bill.id);
+    await ref.read(dashboardProvider.notifier).loadDashboard();
+
+    if (!mounted) return;
+
+    // 🎯 NEW: Show automation dialog
+    final shouldCreateExpense = await BillToMoneyAutomation.instance
+        .showCreateExpenseDialog(context: context, bill: bill);
+
+    if (shouldCreateExpense && mounted) {
+      // Category is already available from bill.categoryId
+      // Just create the expense using the existing categoryId
+      await BillToMoneyAutomation.instance.createExpenseFromBill(
+        context: context,
+        bill: bill,
+        categoryId: bill.categoryId,
+      );
+
+      // Reload dashboard to show new expense
+      if (mounted) {
+        await ref.read(dashboardProvider.notifier).loadDashboard();
+      }
+    }
   }
 
   void _showDeleteDialog(Bill bill) {
@@ -608,7 +633,6 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
                 ),
                 const SizedBox(height: 12),
 
-                // ✅ FIXED: Check STATUS instead of lastPaidAt
                 if (bill.status == BillStatus.paid)
                   SizedBox(
                     width: double.infinity,

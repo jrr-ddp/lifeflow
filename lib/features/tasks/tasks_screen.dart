@@ -49,6 +49,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Badge(
+                    isLabelVisible: state.todayTasks.length > 0,
                     label: Text('${state.todayTasks.length}'),
                     child: const Icon(Icons.today, size: 20),
                   ),

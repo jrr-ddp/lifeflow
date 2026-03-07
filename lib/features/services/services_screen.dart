@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lifeflow/data/models/category.dart';
+import 'package:lifeflow/data/repositories/service_repository.dart';
 import 'package:lifeflow/features/services/add_edit_asset_screen.dart';
 import 'services_controller.dart';
 // import 'add_edit_asset_screen.dart';
@@ -7,6 +9,8 @@ import 'add_edit_service_screen.dart';
 import '../../data/models/asset.dart';
 import '../../data/models/service_record.dart';
 import '../dashboard/dashboard_conroller.dart';
+import '../../services/automation/service_to_money_automation.dart';
+import '../../data/repositories/category_repository.dart';
 
 class ServicesScreen extends ConsumerStatefulWidget {
   const ServicesScreen({super.key});
@@ -552,6 +556,89 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
     );
   }
 
+  void _showMarkServiceCompleteDialog(
+    ServiceRecord service,
+    String assetName,
+  ) async {
+    // First show confirmation
+    final shouldMarkComplete = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Mark Service Complete'),
+        content: Text(
+          'Mark "${service.serviceType}" as completed?\n\n'
+          '${service.cost != null ? 'Cost: AED ${service.cost!.toStringAsFixed(2)}' : 'No cost specified'}',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Mark Complete'),
+          ),
+        ],
+      ),
+    );
+
+    if (shouldMarkComplete != true) return;
+
+    // Update service (mark as completed by updating last service date)
+    service.lastServiceDate = DateTime.now();
+
+    // If recurring, calculate next due date
+    if (service.nextDueDate != null && service.intervalDays > 0) {
+      service.nextDueDate = DateTime.now().add(
+        Duration(days: service.intervalDays),
+      );
+    }
+
+    // Save updated service
+    await ref.read(servicesProvider.notifier).updateService(service);
+    await ref.read(dashboardProvider.notifier).loadDashboard();
+
+    if (!mounted) return;
+
+    // 🎯 NEW: Show automation dialog (only if service has cost)
+    if (service.cost != null && service.cost! > 0) {
+      final shouldCreateExpense = await ServiceToMoneyAutomation.instance
+          .showCreateExpenseDialog(
+            context: context,
+            service: service,
+            assetName: assetName,
+          );
+
+      if (shouldCreateExpense && mounted) {
+        // Get category ID for services
+        final categoryRepo = CategoryRepository();
+        final categories = await categoryRepo.getAll();
+
+        // Find "Service" or "Maintenance" category
+        final category = categories.firstWhere(
+          (c) =>
+              c.name.toLowerCase().contains('service') ||
+              c.name.toLowerCase().contains('maintenance'),
+          orElse: () =>
+              categories.firstWhere((c) => c.type == CategoryType.money),
+        );
+
+        // Create expense transaction
+        await ServiceToMoneyAutomation.instance.createExpenseFromService(
+          context: context,
+          service: service,
+          assetName: assetName,
+          categoryId: category.id,
+        );
+
+        // Reload dashboard
+        if (mounted) {
+          await ref.read(dashboardProvider.notifier).loadDashboard();
+        }
+      }
+    }
+  }
+
   void _showServiceDetails(ServiceRecord service) {
     //  Check if one-time service
     final isOneTime = service.nextDueDate == null;
@@ -619,6 +706,26 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
               }
             },
             child: const Text('Edit'),
+          ),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: () async {
+                Navigator.pop(context);
+
+                // Get asset name
+                final assets = await AssetRepository().getAll();
+                final asset = assets.firstWhere(
+                  (a) => a.id == service.assetId,
+                  orElse: () => assets.first,
+                );
+
+                _showMarkServiceCompleteDialog(service, asset.name);
+              },
+              icon: const Icon(Icons.check_circle),
+              label: const Text('Mark as Complete'),
+              style: FilledButton.styleFrom(backgroundColor: Colors.green),
+            ),
           ),
         ],
       ),

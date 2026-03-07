@@ -96,6 +96,16 @@ class ServicesController extends StateNotifier<ServicesState> {
     }
   }
 
+  Future<void> updateService(ServiceRecord service) async {
+    try {
+      final repo = ServiceRepository();
+      await repo.update(service);
+      await loadData(); // Reload all data
+    } catch (e) {
+      state = state.copyWith(error: e.toString());
+    }
+  }
+
   Future<void> deleteAsset(int id) async {
     try {
       // Delete all services for this asset first
