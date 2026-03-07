@@ -99,7 +99,7 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
               children: [
                 _buildBillsList(state.upcomingBills, BillStatus.pending),
                 _buildBillsList(state.overdueBills, BillStatus.overdue),
-                _buildPaidBillsList(), // Changed to use dedicated method
+                _buildPaidBillsList(),
               ],
             ),
       floatingActionButton: FloatingActionButton(
@@ -149,17 +149,16 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
     );
   }
 
-  // New method for paid bills
   Widget _buildPaidBillsList() {
     final state = ref.watch(billsProvider);
 
-    // Show bills that have been paid (have lastPaidAt)
-    final paidBills = state.bills.where((b) => b.lastPaidAt != null).toList()
-      ..sort(
-        (a, b) => (b.lastPaidAt ?? DateTime(2000)).compareTo(
-          a.lastPaidAt ?? DateTime(2000),
-        ),
-      );
+    // ✅ Show bills with status = PAID
+    final paidBills =
+        state.bills.where((b) => b.status == BillStatus.paid).toList()..sort(
+          (a, b) => (b.lastPaidAt ?? DateTime(2000)).compareTo(
+            a.lastPaidAt ?? DateTime(2000),
+          ),
+        );
 
     if (paidBills.isEmpty) {
       return const Center(
@@ -187,7 +186,6 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
     );
   }
 
-  // Special card for paid bills
   Widget _buildPaidBillCard(Bill bill) {
     final state = ref.watch(billsProvider);
     final category = state.categories.firstWhere(
@@ -248,7 +246,7 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
                         ),
                         const SizedBox(width: 4),
                         Text(
-                          'Paid: ${_formatDate(bill.lastPaidAt!)}',
+                          'Paid: ${bill.lastPaidAt != null ? _formatDate(bill.lastPaidAt!) : "Recently"}',
                           style: const TextStyle(
                             fontSize: 11,
                             color: Colors.green,
@@ -307,14 +305,13 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
           ? Colors.green.withOpacity(0.1)
           : null,
       child: InkWell(
-        onTap: () => _showBillDetails(bill), // Added tap handler
+        onTap: () => _showBillDetails(bill),
         onLongPress: () => _showDeleteDialog(bill),
         borderRadius: BorderRadius.circular(12),
         child: Padding(
           padding: const EdgeInsets.all(12),
           child: Row(
             children: [
-              // Icon
               CircleAvatar(
                 backgroundColor: isOverdue
                     ? Colors.red.withOpacity(0.2)
@@ -332,13 +329,10 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
                 ),
               ),
               const SizedBox(width: 12),
-
-              // Content
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Bill name
                     Text(
                       bill.name,
                       style: TextStyle(
@@ -350,15 +344,11 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
                       overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 4),
-
-                    // Category
                     Text(
                       category.name,
                       style: const TextStyle(fontSize: 12, color: Colors.grey),
                     ),
                     const SizedBox(height: 4),
-
-                    // Date
                     Row(
                       children: [
                         Icon(
@@ -394,8 +384,6 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
                         ],
                       ],
                     ),
-
-                    // Recurrence chip
                     if (bill.recurrence != BillRecurrence.oneTime)
                       Padding(
                         padding: const EdgeInsets.only(top: 4),
@@ -421,8 +409,6 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
                 ),
               ),
               const SizedBox(width: 12),
-
-              // Amount and Pay button
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -599,9 +585,7 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
                     Expanded(
                       child: FilledButton.icon(
                         onPressed: () async {
-                          Navigator.pop(context); // Close detail sheet
-
-                          // Navigate to edit screen
+                          Navigator.pop(context);
                           final result = await Navigator.push(
                             context,
                             MaterialPageRoute(
@@ -609,7 +593,6 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
                                   AddEditBillScreen(bill: bill),
                             ),
                           );
-
                           if (result == true) {
                             ref.read(billsProvider.notifier).loadData();
                             ref
@@ -625,8 +608,8 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
                 ),
                 const SizedBox(height: 12),
 
-                // Add Mark Paid/Unpaid button
-                if (bill.lastPaidAt != null)
+                // ✅ FIXED: Check STATUS instead of lastPaidAt
+                if (bill.status == BillStatus.paid)
                   SizedBox(
                     width: double.infinity,
                     child: OutlinedButton.icon(
@@ -740,16 +723,6 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
   IconData _getCategoryIcon(String? iconKey) {
     return IconPicker.getIcon(iconKey ?? 'receipt');
   }
-
-  // IconData _getCategoryIcon(String? iconKey) {
-  //   final iconMap = {
-  //     'home': Icons.home,
-  //     'electrical_services': Icons.electrical_services,
-  //     'wifi': Icons.wifi,
-  //     'subscriptions': Icons.subscriptions,
-  //   };
-  //   return iconMap[iconKey] ?? Icons.receipt;
-  // }
 }
 
 class _DetailRow extends StatelessWidget {
