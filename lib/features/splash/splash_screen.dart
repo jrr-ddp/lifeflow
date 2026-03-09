@@ -56,38 +56,39 @@ class _SplashScreenState extends State<SplashScreen>
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primary = Theme.of(context).colorScheme.primary;
+
+    final gradientColors = isDark
+        ? [
+            const Color(0xFF0F172A),
+            const Color(0xFF1E293B),
+            const Color(0xFF1E3A8A),
+          ]
+        : [
+            const Color(0xFF80DEEA),
+            const Color(0xFF64B5F6),
+            const Color(0xFFBA68C8),
+            const Color(0xFFFF80AB),
+          ];
 
     return Scaffold(
       body: Container(
         decoration: BoxDecoration(
-          // ✅ Colorful gradient matching your logo!
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: isDark
-                ? [
-                    // Dark mode - vibrant but not too bright
-                    const Color(0xFF1A237E), // Deep blue
-                    const Color(0xFF4A148C), // Deep purple
-                    const Color(0xFF880E4F), // Deep pink
-                  ]
-                : [
-                    // Light mode - bright rainbow gradient
-                    const Color(0xFF80DEEA), // Light cyan
-                    const Color(0xFF64B5F6), // Light blue
-                    const Color(0xFFBA68C8), // Light purple
-                    const Color(0xFFFF80AB), // Light pink
-                  ],
+            colors: gradientColors,
           ),
         ),
         child: Stack(
           children: [
-            // ✅ Animated floating particles
+            /// Floating particles
             ...List.generate(15, (index) {
               return AnimatedBuilder(
                 animation: _controller,
                 builder: (context, child) {
                   final delay = index * 0.1;
+
                   final animation = Tween<double>(begin: 0.0, end: 1.0).animate(
                     CurvedAnimation(
                       parent: _controller,
@@ -99,7 +100,7 @@ class _SplashScreenState extends State<SplashScreen>
                     left: 50.0 + (index * 20.0) % 300,
                     top: 100.0 + (index * 50.0) % 600,
                     child: Opacity(
-                      opacity: animation.value * 0.3,
+                      opacity: animation.value * (isDark ? 0.15 : 0.3),
                       child: Transform.scale(
                         scale: animation.value,
                         child: Container(
@@ -110,7 +111,9 @@ class _SplashScreenState extends State<SplashScreen>
                             color: Colors.white,
                             boxShadow: [
                               BoxShadow(
-                                color: Colors.white.withOpacity(0.5),
+                                color: Colors.white.withOpacity(
+                                  isDark ? 0.2 : 0.5,
+                                ),
                                 blurRadius: 10,
                                 spreadRadius: 2,
                               ),
@@ -124,12 +127,12 @@ class _SplashScreenState extends State<SplashScreen>
               );
             }),
 
-            // Main content
+            /// Main Content
             Center(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  // ✅ Animated Icon (Water Droplet representing LifeFlow)
+                  /// Logo animation
                   AnimatedBuilder(
                     animation: _controller,
                     builder: (context, child) {
@@ -144,25 +147,25 @@ class _SplashScreenState extends State<SplashScreen>
                               shape: BoxShape.circle,
                               gradient: const RadialGradient(
                                 colors: [
-                                  Color(0xFF80DEEA), // Cyan
-                                  Color(0xFF64B5F6), // Blue
-                                  Color(0xFFBA68C8), // Purple
+                                  Color(0xFF80DEEA),
+                                  Color(0xFF64B5F6),
+                                  Color(0xFFBA68C8),
                                 ],
                               ),
                               boxShadow: [
                                 BoxShadow(
-                                  color: const Color(
-                                    0xFF00BCD4,
-                                  ).withOpacity(0.4),
+                                  color: primary.withOpacity(
+                                    isDark ? 0.35 : 0.45,
+                                  ),
                                   blurRadius: 40,
-                                  spreadRadius: 10,
+                                  spreadRadius: 8,
                                 ),
                                 BoxShadow(
-                                  color: const Color(
-                                    0xFFE91E63,
-                                  ).withOpacity(0.3),
+                                  color: Colors.pink.withOpacity(
+                                    isDark ? 0.25 : 0.35,
+                                  ),
                                   blurRadius: 60,
-                                  spreadRadius: 20,
+                                  spreadRadius: 16,
                                 ),
                               ],
                             ),
@@ -176,9 +179,10 @@ class _SplashScreenState extends State<SplashScreen>
                       );
                     },
                   ),
+
                   const SizedBox(height: 40),
 
-                  // ✅ App Name with Shimmer Effect
+                  /// App name
                   AnimatedBuilder(
                     animation: _controller,
                     builder: (context, child) {
@@ -216,21 +220,18 @@ class _SplashScreenState extends State<SplashScreen>
                                 ),
                               ),
                             ),
+
                             const SizedBox(height: 16),
+
                             Text(
                               'One app for money, tasks & life',
                               style: TextStyle(
                                 fontSize: 16,
-                                color: Colors.white.withOpacity(0.9),
+                                color: Colors.white.withOpacity(
+                                  isDark ? 0.85 : 0.95,
+                                ),
                                 letterSpacing: 1,
                                 fontWeight: FontWeight.w500,
-                                shadows: const [
-                                  Shadow(
-                                    color: Colors.black26,
-                                    blurRadius: 8,
-                                    offset: Offset(0, 2),
-                                  ),
-                                ],
                               ),
                             ),
                           ],
@@ -241,7 +242,7 @@ class _SplashScreenState extends State<SplashScreen>
 
                   const SizedBox(height: 60),
 
-                  // ✅ Elegant Loading Indicator
+                  /// Loader
                   AnimatedBuilder(
                     animation: _controller,
                     builder: (context, child) {
@@ -260,7 +261,9 @@ class _SplashScreenState extends State<SplashScreen>
                                 backgroundColor: Colors.white.withOpacity(0.2),
                               ),
                             ),
+
                             const SizedBox(height: 16),
+
                             Text(
                               'Loading...',
                               style: TextStyle(

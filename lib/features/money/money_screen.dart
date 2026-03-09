@@ -11,6 +11,9 @@ import 'reports_screen.dart';
 import '../../core/widgets/icon_picker.dart';
 import '../../data/repositories/category_repository.dart';
 import '../../data/models/category.dart';
+import '../../core/widgets/swipeable_widgets.dart';
+import 'package:flutter/services.dart';
+import 'package:lifeflow/app/theme/lifeflow_theme.dart';
 
 class MoneyScreen extends ConsumerStatefulWidget {
   const MoneyScreen({super.key});
@@ -50,17 +53,56 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
     });
   }
 
+  Future<void> _deleteTransaction(int id) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete Transaction'),
+        content: const Text('Are you sure?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.error,
+            ),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm == true) {
+      // Your delete logic here
+      ref.read(moneyProvider.notifier).deleteTransaction(id);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(moneyProvider);
+    final colors = LifeFlowScreenTheme.money(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
+      backgroundColor: colors.body,
       appBar: AppBar(
+        backgroundColor: colors.header,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
         title: const Text('Money'),
         bottom: TabBar(
           controller: _tabController,
           isScrollable: false,
           tabAlignment: TabAlignment.fill,
+          dividerColor: Colors.transparent,
+          labelColor: Theme.of(context).colorScheme.primary,
+          unselectedLabelColor: Theme.of(context).textTheme.bodySmall?.color,
+          indicatorColor: Theme.of(context).colorScheme.primary,
           tabs: [
             Tab(
               child: Column(
@@ -111,11 +153,12 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
           ],
         ),
       ),
+
       body: state.isLoading
           ? const Center(child: CircularProgressIndicator())
           : Column(
               children: [
-                // ✅ Month Header - FIXED: Only show on first 3 tabs, stays fixed
+                //Month Header - FIXED: Only show on first 3 tabs, stays fixed
                 AnimatedBuilder(
                   animation: _tabController,
                   builder: (context, child) {
@@ -127,7 +170,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                   },
                 ),
 
-                // ✅ Month Summary - FIXED: Only show on Expenses and Income tabs
+                //Month Summary - FIXED: Only show on Expenses and Income tabs
                 AnimatedBuilder(
                   animation: _tabController,
                   builder: (context, child) {
@@ -139,7 +182,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                   },
                 ),
 
-                // ✅ Tab Content
+                //Tab Content
                 Expanded(
                   child: TabBarView(
                     controller: _tabController,
@@ -215,14 +258,18 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
       'December',
     ];
 
+    final colors = LifeFlowScreenTheme.money(context);
+
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      color: colors.header,
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           IconButton(
             icon: const Icon(Icons.chevron_left),
+            padding: const EdgeInsets.all(12),
+            constraints: const BoxConstraints(),
             onPressed: () {
               final newMonth = DateTime(
                 state.selectedMonth.year,
@@ -233,10 +280,12 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
           ),
           Text(
             '${monthNames[state.selectedMonth.month - 1]} ${state.selectedMonth.year}',
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            style: Theme.of(context).textTheme.titleLarge,
           ),
           IconButton(
             icon: const Icon(Icons.chevron_right),
+            padding: const EdgeInsets.all(12),
+            constraints: const BoxConstraints(),
             onPressed: () {
               final newMonth = DateTime(
                 state.selectedMonth.year,
@@ -251,20 +300,53 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
   }
 
   Widget _buildMonthSummary(MoneyState state) {
+    final colors = LifeFlowScreenTheme.money(context);
+
     return Container(
-      padding: const EdgeInsets.all(16),
-      color: Theme.of(context).colorScheme.surfaceContainerHighest,
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
-        children: [
-          _buildSummaryItem('Income', state.totalIncome, Colors.green),
-          _buildSummaryItem('Expense', state.totalExpense, Colors.red),
-          _buildSummaryItem(
-            'Balance',
-            state.totalIncome - state.totalExpense,
-            Colors.blue,
-          ),
-        ],
+      color: colors.body,
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: colors.card,
+          borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
+          border: Border.all(color: Theme.of(context).dividerColor, width: 1),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(
+                Theme.of(context).brightness == Brightness.dark ? 0.12 : 0.03,
+              ),
+              blurRadius: 14,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceAround,
+          children: [
+            _buildSummaryItem(
+              'Income',
+              state.totalIncome,
+              Theme.of(context).brightness == Brightness.dark
+                  ? LifeFlowPalette.darkSuccess
+                  : LifeFlowPalette.lightSuccess,
+            ),
+            _buildSummaryItem(
+              'Expense',
+              state.totalExpense,
+              Theme.of(context).brightness == Brightness.dark
+                  ? LifeFlowPalette.darkDanger
+                  : LifeFlowPalette.lightDanger,
+            ),
+            _buildSummaryItem(
+              'Balance',
+              state.totalIncome - state.totalExpense,
+              Theme.of(context).brightness == Brightness.dark
+                  ? LifeFlowPalette.darkPrimary
+                  : LifeFlowPalette.lightPrimary,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -272,13 +354,12 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
   Widget _buildSummaryItem(String label, double amount, Color color) {
     return Column(
       children: [
-        Text(label, style: const TextStyle(fontSize: 12)),
-        const SizedBox(height: 4),
+        Text(label, style: Theme.of(context).textTheme.bodySmall),
+        const SizedBox(height: 6),
         Text(
           amount.toStringAsFixed(2),
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w700,
             color: color,
           ),
         ),
@@ -298,40 +379,61 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
     final state = ref.watch(moneyProvider);
     return Column(
       children: [
-        // ✅ Quick Add Section (show on BOTH Expenses AND Income tabs)
+        //Quick Add Section (show on BOTH Expenses AND Income tabs)
         _buildQuickAdd(state, type), // Pass the type
         // Transaction List or Empty State
         Expanded(
           child: transactions.isEmpty
               ? Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        type == TransactionType.expense
-                            ? Icons.remove_circle_outline
-                            : Icons.add_circle_outline,
-                        size: 64,
-                        color: Colors.grey,
+                  child: Container(
+                    margin: const EdgeInsets.all(24),
+                    padding: const EdgeInsets.all(24),
+                    decoration: BoxDecoration(
+                      color: LifeFlowScreenTheme.money(context).card,
+                      borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
+                      border: Border.all(
+                        color: Theme.of(context).dividerColor,
+                        width: 1,
                       ),
-                      const SizedBox(height: 16),
-                      Text(
-                        type == TransactionType.expense
-                            ? 'No expenses this month'
-                            : 'No income this month',
-                        style: const TextStyle(color: Colors.grey),
-                      ),
-                    ],
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          type == TransactionType.expense
+                              ? Icons.remove_circle_outline
+                              : Icons.add_circle_outline,
+                          size: 52,
+                          color: Theme.of(context).textTheme.bodySmall?.color,
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          type == TransactionType.expense
+                              ? 'No expenses this month'
+                              : 'No income this month',
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                      ],
+                    ),
                   ),
                 )
               : RefreshIndicator(
                   onRefresh: _loadData,
                   child: ListView.builder(
-                    padding: const EdgeInsets.all(8),
                     itemCount: transactions.length,
                     itemBuilder: (context, index) {
                       final transaction = transactions[index];
-                      return _buildTransactionTile(transaction);
+                      return AnimatedCard(
+                        index: index,
+                        child: SwipeableListItem(
+                          itemName: '${transaction.amount}',
+                          onDelete: () {
+                            HapticFeedback.mediumImpact();
+                            _deleteTransaction(transaction.id);
+                          },
+                          child: _buildTransactionTile(transaction),
+                        ),
+                      );
                     },
                   ),
                 ),
@@ -347,43 +449,73 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
       orElse: () => state.categories.first,
     );
 
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      child: ListTile(
-        leading: CircleAvatar(
-          backgroundColor: transaction.type == TransactionType.income
-              ? Colors.green.withOpacity(0.2)
-              : Colors.red.withOpacity(0.2),
-          child: Icon(
-            _getCategoryIcon(category.iconKey),
-            color: transaction.type == TransactionType.income
-                ? Colors.green
-                : Colors.red,
+    final isIncome = transaction.type == TransactionType.income;
+    final accentColor = isIncome
+        ? (Theme.of(context).brightness == Brightness.dark
+              ? LifeFlowPalette.darkSuccess
+              : LifeFlowPalette.lightSuccess)
+        : (Theme.of(context).brightness == Brightness.dark
+              ? LifeFlowPalette.darkDanger
+              : LifeFlowPalette.lightDanger);
+
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      decoration: BoxDecoration(
+        color: LifeFlowScreenTheme.money(context).card,
+        borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
+        border: Border.all(color: Theme.of(context).dividerColor, width: 1),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(
+              Theme.of(context).brightness == Brightness.dark ? 0.10 : 0.03,
+            ),
+            blurRadius: 14,
+            offset: const Offset(0, 6),
           ),
+        ],
+      ),
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        leading: Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            color: accentColor.withOpacity(0.14),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Icon(_getCategoryIcon(category.iconKey), color: accentColor),
         ),
-        title: Text(category.name),
+        title: Text(
+          category.name,
+          style: Theme.of(context).textTheme.labelLarge,
+        ),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            const SizedBox(height: 4),
             Text(
               '${transaction.date.day}/${transaction.date.month}/${transaction.date.year}',
+              style: Theme.of(context).textTheme.bodySmall,
             ),
-            if (transaction.note != null) Text(transaction.note!),
+            if (transaction.note != null) ...[
+              const SizedBox(height: 2),
+              Text(
+                transaction.note!,
+                style: Theme.of(context).textTheme.bodySmall,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
           ],
         ),
         trailing: Text(
           '${transaction.currency} ${transaction.amount.toStringAsFixed(2)}',
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.bold,
-            color: transaction.type == TransactionType.income
-                ? Colors.green
-                : Colors.red,
+          style: Theme.of(context).textTheme.labelLarge?.copyWith(
+            color: accentColor,
+            fontWeight: FontWeight.w700,
           ),
         ),
-        // CHANGED: Show details modal instead of edit
         onTap: () => _showTransactionDetails(transaction),
-        // Keep long press for quick delete
         onLongPress: () {
           _showDeleteDialog(transaction);
         },
@@ -411,7 +543,10 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                   .deleteTransaction(transaction.id);
               Navigator.pop(context);
             },
-            child: const Text('Delete', style: TextStyle(color: Colors.red)),
+            child: Text(
+              'Delete',
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
           ),
         ],
       ),
@@ -441,25 +576,42 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                 // Header with icon and category name
                 Row(
                   children: [
-                    CircleAvatar(
-                      backgroundColor: isIncome
-                          ? Colors.green.withOpacity(0.2)
-                          : Colors.red.withOpacity(0.2),
+                    Container(
+                      width: 52,
+                      height: 52,
+                      decoration: BoxDecoration(
+                        color:
+                            (isIncome
+                                    ? (Theme.of(context).brightness ==
+                                              Brightness.dark
+                                          ? LifeFlowPalette.darkSuccess
+                                          : LifeFlowPalette.lightSuccess)
+                                    : (Theme.of(context).brightness ==
+                                              Brightness.dark
+                                          ? LifeFlowPalette.darkDanger
+                                          : LifeFlowPalette.lightDanger))
+                                .withOpacity(0.14),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
                       child: Icon(
                         category != null
                             ? IconPicker.getIcon(category.iconKey)
                             : (isIncome ? Icons.add : Icons.remove),
-                        color: isIncome ? Colors.green : Colors.red,
+                        color: isIncome
+                            ? (Theme.of(context).brightness == Brightness.dark
+                                  ? LifeFlowPalette.darkSuccess
+                                  : LifeFlowPalette.lightSuccess)
+                            : (Theme.of(context).brightness == Brightness.dark
+                                  ? LifeFlowPalette.darkDanger
+                                  : LifeFlowPalette.lightDanger),
                       ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
                         category?.name ?? 'Unknown',
-                        style: const TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.bold,
-                        ),
+                        style: Theme.of(context).textTheme.headlineSmall
+                            ?.copyWith(fontWeight: FontWeight.w700),
                       ),
                     ),
                   ],
@@ -498,29 +650,28 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                   ),
                 const SizedBox(height: 24),
 
-                // ✅ THREE BUTTON ROW: Delete, Copy, Edit
+                //THREE BUTTON ROW: Delete, Copy, Edit
                 Row(
                   children: [
                     // Delete Button
                     Expanded(
                       child: OutlinedButton.icon(
                         onPressed: () {
+                          HapticFeedback.mediumImpact();
                           Navigator.pop(context);
                           _showDeleteDialog(transaction);
                         },
                         icon: const Icon(Icons.delete),
                         label: const Text('Delete'),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: Colors.red,
-                        ),
                       ),
                     ),
                     const SizedBox(width: 8),
 
-                    // ✅ Copy Button
+                    //Copy Button
                     Expanded(
                       child: OutlinedButton.icon(
                         onPressed: () {
+                          HapticFeedback.mediumImpact();
                           Navigator.pop(context);
                           _copyTransaction(transaction);
                         },
@@ -537,6 +688,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                     Expanded(
                       child: FilledButton.icon(
                         onPressed: () async {
+                          HapticFeedback.mediumImpact();
                           Navigator.pop(context);
                           final result = await Navigator.push(
                             context,
@@ -590,9 +742,11 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text('✅ Transaction copied successfully'),
-          backgroundColor: Colors.green,
+          backgroundColor: Theme.of(context).brightness == Brightness.dark
+              ? LifeFlowPalette.darkSuccess
+              : LifeFlowPalette.lightSuccess,
           duration: Duration(seconds: 2),
         ),
       );
@@ -622,61 +776,90 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
 
   // NEW: Quick Add Section
   Widget _buildQuickAdd(MoneyState state, TransactionType type) {
-    // Filter recent transactions by type
     final recentTransactions = state.recentTransactions
         .where((t) => t.type == type)
         .toList();
+
     if (recentTransactions.isEmpty) {
       return const SizedBox.shrink();
     }
 
-    return Container(
-      color: Theme.of(context).colorScheme.surfaceContainerHighest,
-      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.bolt, size: 18, color: Colors.orange),
-              const SizedBox(width: 8),
-              Text(
-                type == TransactionType.expense
-                    ? 'Quick Add Expense'
-                    : 'Quick Add Income',
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const Spacer(),
-              Text(
-                'Tap + to repeat',
-                style: TextStyle(fontSize: 11, color: Colors.grey[600]),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          SizedBox(
-            height: 70,
-            child: ListView.builder(
-              scrollDirection: Axis.horizontal,
-              itemCount: recentTransactions.length,
-              itemBuilder: (context, index) {
-                final transaction = recentTransactions[index];
-                final category = _categoryCache[transaction.categoryId];
-                final isIncome = transaction.type == TransactionType.income;
+    final colors = LifeFlowScreenTheme.money(context);
+    final isIncome = type == TransactionType.income;
+    final accentColor = isIncome
+        ? (Theme.of(context).brightness == Brightness.dark
+              ? LifeFlowPalette.darkSuccess
+              : LifeFlowPalette.lightSuccess)
+        : (Theme.of(context).brightness == Brightness.dark
+              ? LifeFlowPalette.darkDanger
+              : LifeFlowPalette.lightDanger);
 
-                return Container(
-                  width: 100,
-                  margin: const EdgeInsets.only(right: 8),
-                  child: Card(
-                    margin: EdgeInsets.zero,
+    return Container(
+      color: colors.body,
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+        decoration: BoxDecoration(
+          color: colors.card,
+          borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
+          border: Border.all(color: Theme.of(context).dividerColor, width: 1),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.bolt, size: 18, color: accentColor),
+                const SizedBox(width: 8),
+                Text(
+                  isIncome ? 'Quick Add Income' : 'Quick Add Expense',
+                  style: Theme.of(context).textTheme.labelLarge,
+                ),
+                const Spacer(),
+                Text(
+                  'Tap + to repeat',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            SizedBox(
+              height: 78,
+              child: ListView.builder(
+                scrollDirection: Axis.horizontal,
+                itemCount: recentTransactions.length,
+                itemBuilder: (context, index) {
+                  final transaction = recentTransactions[index];
+                  final category = _categoryCache[transaction.categoryId];
+                  final itemIsIncome =
+                      transaction.type == TransactionType.income;
+                  final itemAccent = itemIsIncome
+                      ? (Theme.of(context).brightness == Brightness.dark
+                            ? LifeFlowPalette.darkSuccess
+                            : LifeFlowPalette.lightSuccess)
+                      : (Theme.of(context).brightness == Brightness.dark
+                            ? LifeFlowPalette.darkDanger
+                            : LifeFlowPalette.lightDanger);
+
+                  return Container(
+                    width: 108,
+                    margin: const EdgeInsets.only(right: 10),
                     child: InkWell(
-                      onTap: () => _quickAddTransaction(transaction),
-                      borderRadius: BorderRadius.circular(12),
-                      child: Padding(
-                        padding: const EdgeInsets.all(8),
+                      onTap: () {
+                        HapticFeedback.lightImpact();
+                        _quickAddTransaction(transaction);
+                      },
+                      borderRadius: BorderRadius.circular(18),
+                      child: Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: colors.elevatedCard,
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(
+                            color: Theme.of(context).dividerColor,
+                            width: 1,
+                          ),
+                        ),
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
@@ -688,45 +871,43 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                                       ? IconPicker.getIcon(category.iconKey)
                                       : Icons.category,
                                   size: 16,
-                                  color: isIncome ? Colors.green : Colors.red,
+                                  color: itemAccent,
                                 ),
                                 const SizedBox(width: 4),
-                                const Icon(
+                                Icon(
                                   Icons.add_circle,
                                   size: 16,
-                                  color: Colors.blue,
+                                  color: Theme.of(context).colorScheme.primary,
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 4),
+                            const SizedBox(height: 6),
                             Text(
                               category?.name ?? 'Unknown',
-                              style: const TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                              ),
+                              style: Theme.of(context).textTheme.labelMedium,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               textAlign: TextAlign.center,
                             ),
+                            const SizedBox(height: 2),
                             Text(
-                              '${transaction.amount.toStringAsFixed(0)}',
-                              style: TextStyle(
-                                fontSize: 10,
-                                color: isIncome ? Colors.green : Colors.red,
-                                fontWeight: FontWeight.bold,
-                              ),
+                              transaction.amount.toStringAsFixed(0),
+                              style: Theme.of(context).textTheme.labelMedium
+                                  ?.copyWith(
+                                    color: itemAccent,
+                                    fontWeight: FontWeight.w700,
+                                  ),
                             ),
                           ],
                         ),
                       ),
                     ),
-                  ),
-                );
-              },
+                  );
+                },
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -770,27 +951,27 @@ class _DetailRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.symmetric(vertical: 10),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 20, color: Colors.grey),
+          Icon(
+            icon,
+            size: 20,
+            color: Theme.of(context).textTheme.bodySmall?.color,
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  label,
-                  style: const TextStyle(fontSize: 12, color: Colors.grey),
-                ),
-                const SizedBox(height: 2),
+                Text(label, style: Theme.of(context).textTheme.bodySmall),
+                const SizedBox(height: 4),
                 Text(
                   value,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w500,
-                  ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
                 ),
               ],
             ),

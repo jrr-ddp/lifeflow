@@ -6,8 +6,11 @@ import 'add_edit_bill_screen.dart';
 import '../../data/models/bill.dart';
 import '../dashboard/dashboard_conroller.dart';
 import '../../core/widgets/icon_picker.dart';
-import '../../services/automation/bill_to_money_automation.dart'; // ✅ FIXED PATH
+import '../../services/automation/bill_to_money_automation.dart';
 import '../../data/repositories/category_repository.dart';
+import '../../core/widgets/swipeable_widgets.dart';
+import 'package:flutter/services.dart';
+import 'package:lifeflow/app/theme/lifeflow_theme.dart';
 
 class BillsScreen extends ConsumerStatefulWidget {
   const BillsScreen({super.key});
@@ -57,7 +60,11 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
               ref.read(dashboardProvider.notifier).loadDashboard();
               Navigator.pop(context);
             },
-            style: FilledButton.styleFrom(backgroundColor: Colors.orange),
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).brightness == Brightness.dark
+                  ? LifeFlowPalette.darkWarning
+                  : LifeFlowPalette.lightWarning,
+            ),
             child: const Text('Mark as Unpaid'),
           ),
         ],
@@ -68,27 +75,42 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(billsProvider);
+    final colors = LifeFlowScreenTheme.bills(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
+      backgroundColor: colors.body,
       appBar: AppBar(
+        backgroundColor: colors.header,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
         title: const Text('Bills & Payments'),
         bottom: TabBar(
           controller: _tabController,
+          dividerColor: Colors.transparent,
+          labelColor: Theme.of(context).colorScheme.primary,
+          unselectedLabelColor: Theme.of(context).textTheme.bodySmall?.color,
+          indicatorColor: Theme.of(context).colorScheme.primary,
           tabs: [
             Tab(
               text: 'Upcoming',
-              icon: Badge(
-                label: Text('${state.upcomingBills.length}'),
-                child: const Icon(Icons.access_time),
-              ),
+              icon: state.upcomingBills.isNotEmpty
+                  ? Badge(
+                      label: Text('${state.upcomingBills.length}'),
+                      child: const Icon(Icons.access_time),
+                    )
+                  : const Icon(Icons.access_time),
             ),
             Tab(
               text: 'Overdue',
-              icon: Badge(
-                label: Text('${state.overdueBills.length}'),
-                backgroundColor: Colors.red,
-                child: const Icon(Icons.warning),
-              ),
+              icon: state.overdueBills.isNotEmpty
+                  ? Badge(
+                      label: Text('${state.overdueBills.length}'),
+                      backgroundColor: Theme.of(context).colorScheme.error,
+                      child: const Icon(Icons.warning),
+                    )
+                  : const Icon(Icons.warning),
             ),
             const Tab(text: 'Paid', icon: Icon(Icons.check_circle)),
           ],
@@ -124,16 +146,29 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
   Widget _buildBillsList(List<Bill> bills, BillStatus filterStatus) {
     if (bills.isEmpty) {
       return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(_getStatusIcon(filterStatus), size: 64, color: Colors.grey),
-            const SizedBox(height: 16),
-            Text(
-              _getEmptyMessage(filterStatus),
-              style: const TextStyle(color: Colors.grey),
-            ),
-          ],
+        child: Container(
+          margin: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            color: LifeFlowScreenTheme.bills(context).card,
+            borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
+            border: Border.all(color: Theme.of(context).dividerColor, width: 1),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                _getStatusIcon(filterStatus),
+                size: 52,
+                color: Theme.of(context).textTheme.bodySmall?.color,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                _getEmptyMessage(filterStatus),
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+            ],
+          ),
         ),
       );
     }
@@ -142,10 +177,22 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
       onRefresh: () => ref.read(billsProvider.notifier).loadData(),
       child: ListView.builder(
         padding: const EdgeInsets.all(8),
+        physics: const AlwaysScrollableScrollPhysics(),
         itemCount: bills.length,
         itemBuilder: (context, index) {
           final bill = bills[index];
-          return _buildBillCard(bill);
+
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: SwipeableListItem(
+              itemName: bill.name,
+              onDelete: () {
+                HapticFeedback.mediumImpact();
+                _deleteBill(bill.id);
+              },
+              child: _buildBillCard(bill),
+            ),
+          );
         },
       ),
     );
@@ -162,14 +209,30 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
         );
 
     if (paidBills.isEmpty) {
-      return const Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.check_circle, size: 64, color: Colors.grey),
-            SizedBox(height: 16),
-            Text('No payment history', style: TextStyle(color: Colors.grey)),
-          ],
+      return Center(
+        child: Container(
+          margin: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            color: LifeFlowScreenTheme.bills(context).card,
+            borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
+            border: Border.all(color: Theme.of(context).dividerColor, width: 1),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.check_circle,
+                size: 52,
+                color: Theme.of(context).textTheme.bodySmall?.color,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'No payment history',
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+            ],
+          ),
         ),
       );
     }
@@ -199,22 +262,44 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
             ..isCustom = false,
     );
 
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      color: Colors.green.withOpacity(0.05),
+    final paidColor = Theme.of(context).brightness == Brightness.dark
+        ? LifeFlowPalette.darkSuccess
+        : LifeFlowPalette.lightSuccess;
+
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      decoration: BoxDecoration(
+        color: LifeFlowScreenTheme.bills(context).card,
+        borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
+        border: Border.all(color: Theme.of(context).dividerColor, width: 1),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(
+              Theme.of(context).brightness == Brightness.dark ? 0.10 : 0.03,
+            ),
+            blurRadius: 14,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
       child: InkWell(
         onTap: () => _showBillDetails(bill),
         onLongPress: () => _showDeleteDialog(bill),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
         child: Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(14),
           child: Row(
             children: [
-              CircleAvatar(
-                backgroundColor: Colors.green.withOpacity(0.2),
+              Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(
+                  color: paidColor.withOpacity(0.14),
+                  borderRadius: BorderRadius.circular(14),
+                ),
                 child: Icon(
                   _getCategoryIcon(category.iconKey),
-                  color: Colors.green,
+                  color: paidColor,
                   size: 20,
                 ),
               ),
@@ -225,32 +310,28 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
                   children: [
                     Text(
                       bill.name,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 15,
-                      ),
+                      style: Theme.of(context).textTheme.labelLarge,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 2),
                     Text(
                       category.name,
-                      style: const TextStyle(fontSize: 12, color: Colors.grey),
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 6),
                     Row(
                       children: [
-                        const Icon(
-                          Icons.check_circle,
-                          size: 12,
-                          color: Colors.green,
-                        ),
+                        Icon(Icons.check_circle, size: 12, color: paidColor),
                         const SizedBox(width: 4),
-                        Text(
-                          'Paid: ${bill.lastPaidAt != null ? _formatDate(bill.lastPaidAt!) : "Recently"}',
-                          style: const TextStyle(
-                            fontSize: 11,
-                            color: Colors.green,
+                        Expanded(
+                          child: Text(
+                            'Paid: ${bill.lastPaidAt != null ? _formatDate(bill.lastPaidAt!) : "Recently"}',
+                            style: Theme.of(
+                              context,
+                            ).textTheme.bodySmall?.copyWith(color: paidColor),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
                       ],
@@ -258,19 +339,19 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
                   ],
                 ),
               ),
+              const SizedBox(width: 12),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text(
                     bill.currency,
-                    style: const TextStyle(fontSize: 10, color: Colors.grey),
+                    style: Theme.of(context).textTheme.bodySmall,
                   ),
                   Text(
                     bill.amount.toStringAsFixed(2),
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: Colors.green,
-                      fontSize: 16,
+                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                      color: paidColor,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ],
@@ -298,155 +379,223 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
     final isPaid = bill.status == BillStatus.paid;
     final daysUntilDue = bill.nextDueDate.difference(DateTime.now()).inDays;
 
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      color: isOverdue
-          ? Colors.red.withOpacity(0.1)
-          : isPaid
-          ? Colors.green.withOpacity(0.1)
-          : null,
-      child: InkWell(
-        onTap: () => _showBillDetails(bill),
-        onLongPress: () => _showDeleteDialog(bill),
-        borderRadius: BorderRadius.circular(12),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            children: [
-              CircleAvatar(
-                backgroundColor: isOverdue
-                    ? Colors.red.withOpacity(0.2)
-                    : isPaid
-                    ? Colors.green.withOpacity(0.2)
-                    : Colors.orange.withOpacity(0.2),
-                child: Icon(
-                  _getCategoryIcon(category.iconKey),
-                  color: isOverdue
-                      ? Colors.red
-                      : isPaid
-                      ? Colors.green
-                      : Colors.orange,
-                  size: 20,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      bill.name,
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
-                        decoration: isPaid ? TextDecoration.lineThrough : null,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      category.name,
-                      style: const TextStyle(fontSize: 12, color: Colors.grey),
-                    ),
-                    const SizedBox(height: 4),
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.calendar_today,
-                          size: 12,
-                          color: isOverdue ? Colors.red : Colors.grey,
-                        ),
-                        const SizedBox(width: 4),
-                        Expanded(
-                          child: Text(
-                            isPaid && bill.lastPaidAt != null
-                                ? 'Paid: ${_formatDate(bill.lastPaidAt!)}'
-                                : 'Due: ${_formatDate(bill.nextDueDate)}',
-                            style: TextStyle(
-                              color: isOverdue ? Colors.red : Colors.grey,
-                              fontSize: 11,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        if (!isPaid && daysUntilDue >= 0) ...[
-                          const SizedBox(width: 4),
-                          Text(
-                            '($daysUntilDue ${daysUntilDue == 1 ? 'day' : 'days'})',
-                            style: TextStyle(
-                              color: daysUntilDue <= 3
-                                  ? Colors.orange
-                                  : Colors.grey,
-                              fontSize: 11,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                    if (bill.recurrence != BillRecurrence.oneTime)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.blue.withOpacity(0.1),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Text(
-                            _getRecurrenceShortName(bill.recurrence),
-                            style: const TextStyle(
-                              fontSize: 10,
-                              color: Colors.blue,
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 12),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    bill.currency,
-                    style: const TextStyle(fontSize: 10, color: Colors.grey),
-                  ),
-                  Text(
-                    bill.amount.toStringAsFixed(2),
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: isOverdue
-                          ? Colors.red
-                          : isPaid
-                          ? Colors.green
-                          : Colors.orange,
-                    ),
-                  ),
-                  if (!isPaid)
-                    TextButton(
-                      onPressed: () => _showMarkAsPaidDialog(bill),
-                      style: TextButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        minimumSize: const Size(50, 28),
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                      child: const Text('Pay', style: TextStyle(fontSize: 11)),
-                    ),
-                ],
-              ),
-            ],
+    final accentColor = isOverdue
+        ? Theme.of(context).colorScheme.error
+        : isPaid
+        ? (Theme.of(context).brightness == Brightness.dark
+              ? LifeFlowPalette.darkSuccess
+              : LifeFlowPalette.lightSuccess)
+        : (Theme.of(context).brightness == Brightness.dark
+              ? LifeFlowPalette.darkWarning
+              : LifeFlowPalette.lightWarning);
+
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      decoration: BoxDecoration(
+        color: LifeFlowScreenTheme.bills(context).card,
+        borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
+        border: Border.all(color: Theme.of(context).dividerColor, width: 1),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(
+              Theme.of(context).brightness == Brightness.dark ? 0.10 : 0.03,
+            ),
+            blurRadius: 14,
+            offset: const Offset(0, 6),
           ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
+        child: Row(
+          children: [
+            Container(width: 4, height: 110, color: accentColor),
+            Expanded(
+              child: InkWell(
+                onTap: () => _showBillDetails(bill),
+                onLongPress: () => _showDeleteDialog(bill),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 46,
+                        height: 46,
+                        decoration: BoxDecoration(
+                          color: accentColor.withOpacity(0.14),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Icon(
+                          _getCategoryIcon(category.iconKey),
+                          color: accentColor,
+                          size: 20,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              bill.name,
+                              style: Theme.of(context).textTheme.labelLarge
+                                  ?.copyWith(
+                                    decoration: isPaid
+                                        ? TextDecoration.lineThrough
+                                        : null,
+                                  ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              category.name,
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                            const SizedBox(height: 6),
+                            Row(
+                              children: [
+                                Icon(
+                                  Icons.calendar_today,
+                                  size: 12,
+                                  color: isOverdue
+                                      ? accentColor
+                                      : Theme.of(
+                                          context,
+                                        ).textTheme.bodySmall?.color,
+                                ),
+                                const SizedBox(width: 4),
+                                Expanded(
+                                  child: Text(
+                                    isPaid && bill.lastPaidAt != null
+                                        ? 'Paid: ${_formatDate(bill.lastPaidAt!)}'
+                                        : 'Due: ${_formatDate(bill.nextDueDate)}',
+                                    style: Theme.of(context).textTheme.bodySmall
+                                        ?.copyWith(
+                                          color: isOverdue ? accentColor : null,
+                                        ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                if (!isPaid && daysUntilDue >= 0) ...[
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    '($daysUntilDue ${daysUntilDue == 1 ? 'day' : 'days'})',
+                                    style: Theme.of(context).textTheme.bodySmall
+                                        ?.copyWith(
+                                          color: daysUntilDue <= 3
+                                              ? accentColor
+                                              : Theme.of(
+                                                  context,
+                                                ).textTheme.bodySmall?.color,
+                                        ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                            if (bill.recurrence != BillRecurrence.oneTime)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 6),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 3,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.primary.withOpacity(0.10),
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Text(
+                                    _getRecurrenceShortName(bill.recurrence),
+                                    style: Theme.of(context).textTheme.bodySmall
+                                        ?.copyWith(
+                                          color: Theme.of(
+                                            context,
+                                          ).colorScheme.primary,
+                                        ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            bill.currency,
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                          Text(
+                            bill.amount.toStringAsFixed(2),
+                            style: Theme.of(context).textTheme.labelLarge
+                                ?.copyWith(
+                                  color: accentColor,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                          ),
+                          if (!isPaid)
+                            TextButton(
+                              onPressed: () {
+                                HapticFeedback.mediumImpact();
+                                _showMarkAsPaidDialog(bill);
+                              },
+                              style: TextButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                ),
+                                minimumSize: const Size(50, 28),
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                foregroundColor: accentColor,
+                              ),
+                              child: const Text(
+                                'Pay',
+                                style: TextStyle(fontSize: 11),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
+  }
+
+  Future<void> _deleteBill(int id) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete Bill'),
+        content: const Text('Are you sure you want to delete this bill?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.error,
+            ),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm == true) {
+      await ref.read(billsProvider.notifier).deleteBill(id);
+    }
   }
 
   void _showMarkAsPaidDialog(Bill bill) async {
@@ -517,7 +666,10 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
               ref.read(dashboardProvider.notifier).loadDashboard();
               Navigator.pop(context);
             },
-            child: const Text('Delete', style: TextStyle(color: Colors.red)),
+            child: Text(
+              'Delete',
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
           ),
         ],
       ),
@@ -554,9 +706,8 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
               children: [
                 Text(
                   bill.name,
-                  style: const TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
+                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
                   ),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
@@ -599,6 +750,7 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
                     Expanded(
                       child: OutlinedButton.icon(
                         onPressed: () {
+                          HapticFeedback.mediumImpact();
                           Navigator.pop(context);
                           _showDeleteDialog(bill);
                         },
@@ -644,7 +796,10 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
                       icon: const Icon(Icons.replay),
                       label: const Text('Mark as Unpaid'),
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: Colors.orange,
+                        foregroundColor:
+                            Theme.of(context).brightness == Brightness.dark
+                            ? LifeFlowPalette.darkWarning
+                            : LifeFlowPalette.lightWarning,
                       ),
                     ),
                   )
@@ -653,6 +808,7 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
                     width: double.infinity,
                     child: FilledButton.icon(
                       onPressed: () {
+                        HapticFeedback.mediumImpact();
                         Navigator.pop(context);
                         _showMarkAsPaidDialog(bill);
                       },
@@ -763,27 +919,27 @@ class _DetailRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.symmetric(vertical: 10),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 20, color: Colors.grey),
+          Icon(
+            icon,
+            size: 20,
+            color: Theme.of(context).textTheme.bodySmall?.color,
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  label,
-                  style: const TextStyle(fontSize: 12, color: Colors.grey),
-                ),
-                const SizedBox(height: 2),
+                Text(label, style: Theme.of(context).textTheme.bodySmall),
+                const SizedBox(height: 4),
                 Text(
                   value,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w500,
-                  ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),

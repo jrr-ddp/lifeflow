@@ -5,6 +5,7 @@ import '../../data/models/asset.dart';
 import '../../data/repositories/service_repository.dart';
 import '../../core/utils/error_handler.dart';
 import '../../core/utils/validators.dart';
+import 'package:lifeflow/app/theme/lifeflow_theme.dart';
 
 class AddEditServiceScreen extends ConsumerStatefulWidget {
   final ServiceRecord? service;
@@ -140,283 +141,446 @@ class _AddEditServiceScreenState extends ConsumerState<AddEditServiceScreen> {
   @override
   Widget build(BuildContext context) {
     final isEdit = widget.service != null;
+    final colors = LifeFlowScreenTheme.services(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     if (_assets.isEmpty) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Add Service')),
-        body: const Center(child: CircularProgressIndicator()),
+        backgroundColor: colors.body,
+        appBar: AppBar(
+          backgroundColor: colors.header,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          title: const Text('Add Service'),
+        ),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Container(
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                color: colors.card,
+                borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
+                border: Border.all(
+                  color: Theme.of(context).dividerColor,
+                  width: 1,
+                ),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.inventory_2_outlined,
+                    size: 56,
+                    color: Theme.of(context).textTheme.bodySmall?.color,
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    'No assets available',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Please create an asset first before adding a service.',
+                    style: Theme.of(context).textTheme.bodyMedium,
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 20),
+                  FilledButton.icon(
+                    onPressed: () {
+                      Navigator.pop(context);
+                    },
+                    icon: const Icon(Icons.arrow_back),
+                    label: const Text('Go Back'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       );
     }
 
     return Scaffold(
-      appBar: AppBar(title: Text(isEdit ? 'Edit Service' : 'Add Service')),
+      backgroundColor: colors.body,
+      appBar: AppBar(
+        backgroundColor: colors.header,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        title: Text(isEdit ? 'Edit Service' : 'Add Service'),
+      ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Asset selector
-              DropdownButtonFormField<Asset>(
-                value: _selectedAsset,
-                decoration: const InputDecoration(
-                  labelText: 'Asset',
-                  border: OutlineInputBorder(),
-                ),
-                items: _assets.map((asset) {
-                  return DropdownMenuItem(
-                    value: asset,
-                    child: Text(asset.name),
-                  );
-                }).toList(),
-                onChanged: (asset) {
-                  setState(() => _selectedAsset = asset);
-                },
-                validator: (value) {
-                  if (value == null) return 'Please select an asset';
-                  return null;
-                },
-              ),
-              const SizedBox(height: 16),
-
-              // Service type
-              TextFormField(
-                controller: _serviceTypeController,
-                decoration: const InputDecoration(
-                  labelText: 'Service Type',
-                  hintText:
-                      'e.g., Oil Change, AC Cleaning, Battery Replacement',
-                  border: OutlineInputBorder(),
-                ),
-                validator: (value) =>
-                    Validators.required(value, fieldName: 'Service type'),
-              ),
-              const SizedBox(height: 16),
-
-              // Last service date
-              const Text(
-                'Last Service Date',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
-              ),
-              const SizedBox(height: 8),
-              ListTile(
-                title: Text(
-                  _lastServiceDate == null
-                      ? 'Select last service date'
-                      : _formatDate(_lastServiceDate!),
-                ),
-                subtitle: _lastServiceDateError
-                    ? const Text(
-                        'Last service date is required',
-                        style: TextStyle(color: Colors.red, fontSize: 12),
-                      )
-                    : null,
-                trailing: const Icon(Icons.calendar_today),
-                onTap: () async {
-                  final date = await showDatePicker(
-                    context: context,
-                    initialDate: DateTime.now(),
-                    firstDate: DateTime(2000),
-                    lastDate: DateTime.now(),
-                  );
-                  if (date != null) {
-                    setState(() {
-                      _lastServiceDate = date;
-                      _lastServiceDateError = false;
-                    });
-                  }
-                },
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                  side: BorderSide(
-                    color: _lastServiceDateError
-                        ? Colors.red
-                        : Theme.of(context).colorScheme.outline,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-
-              //NEW: Recurring Service Checkbox
-              CheckboxListTile(
-                title: const Text('Recurring Service'),
-                subtitle: const Text(
-                  'Does this service repeat regularly?',
-                  style: TextStyle(fontSize: 12),
-                ),
-                value: _isRecurring,
-                onChanged: (value) {
-                  setState(() => _isRecurring = value ?? true);
-                },
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                  side: BorderSide(
-                    color: Theme.of(context).colorScheme.outline,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-
-              //Only show interval if recurring
-              if (_isRecurring) ...[
-                const Text(
-                  'Service Interval',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
-                ),
-                const SizedBox(height: 8),
-                DropdownButtonFormField<int>(
-                  value: _intervalDays,
-                  decoration: const InputDecoration(
-                    border: OutlineInputBorder(),
-                    prefixIcon: Icon(Icons.repeat),
-                  ),
-                  items: const [
-                    DropdownMenuItem(
-                      value: 30,
-                      child: Text('Every Month (30 days)'),
-                    ),
-                    DropdownMenuItem(
-                      value: 60,
-                      child: Text('Every 2 Months (60 days)'),
-                    ),
-                    DropdownMenuItem(
-                      value: 90,
-                      child: Text('Every 3 Months (90 days)'),
-                    ),
-                    DropdownMenuItem(
-                      value: 180,
-                      child: Text('Every 6 Months (180 days)'),
-                    ),
-                    DropdownMenuItem(
-                      value: 365,
-                      child: Text('Every Year (365 days)'),
-                    ),
-                    DropdownMenuItem(
-                      value: 730,
-                      child: Text('Every 2 Years (730 days)'),
-                    ),
-                  ],
-                  onChanged: (value) {
-                    if (value != null) {
-                      setState(() => _intervalDays = value);
-                    }
-                  },
-                ),
-                const SizedBox(height: 16),
-              ],
-
-              // Cost
-              TextFormField(
-                controller: _costController,
-                decoration: const InputDecoration(
-                  labelText: 'Cost (Optional)',
-                  prefixText: 'AED ',
-                  border: OutlineInputBorder(),
-                ),
-                keyboardType: TextInputType.number,
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) return null;
-                  return Validators.positiveNumber(value, fieldName: 'Cost');
-                },
-              ),
-              const SizedBox(height: 16),
-
-              // Notes
-              TextFormField(
-                controller: _notesController,
-                decoration: const InputDecoration(
-                  labelText: 'Notes (Optional)',
-                  hintText: 'Additional details...',
-                  border: OutlineInputBorder(),
-                ),
-                maxLines: 3,
-                maxLength: 500,
-                validator: (value) => Validators.note(value, maxLength: 500),
-              ),
-              const SizedBox(height: 16),
-
-              //Next due date preview - Only show if recurring
-              if (_lastServiceDate != null && _isRecurring)
-                Card(
-                  color: Colors.blue.withOpacity(0.05),
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.event, color: Colors.blue),
-                        const SizedBox(width: 12),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'Next Service Due',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: Colors.grey,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              _formatDate(
-                                _lastServiceDate!.add(
-                                  Duration(days: _intervalDays),
-                                ),
-                              ),
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.blue,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-
-              //One-time service message
-              if (_lastServiceDate != null && !_isRecurring)
-                Card(
-                  color: Colors.grey.withOpacity(0.05),
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.check_circle_outline,
-                          color: Colors.grey[600],
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            'One-time service - No next service scheduled',
-                            style: TextStyle(
-                              fontSize: 14,
-                              color: Colors.grey[600],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-
-              const SizedBox(height: 24),
-
-              // Save button
-              FilledButton(
-                onPressed: _loading ? null : _saveService,
-                child: _loading
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : Text(isEdit ? 'Update Service' : 'Save Service'),
+        child: Container(
+          decoration: BoxDecoration(
+            color: colors.card,
+            borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
+            border: Border.all(color: Theme.of(context).dividerColor, width: 1),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(isDark ? 0.10 : 0.03),
+                blurRadius: 14,
+                offset: const Offset(0, 6),
               ),
             ],
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Asset selector
+                  DropdownButtonFormField<Asset>(
+                    value: _selectedAsset,
+                    decoration: const InputDecoration(
+                      labelText: 'Asset',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: _assets.map((asset) {
+                      return DropdownMenuItem(
+                        value: asset,
+                        child: Text(asset.name),
+                      );
+                    }).toList(),
+                    onChanged: (asset) {
+                      setState(() => _selectedAsset = asset);
+                    },
+                    validator: (value) {
+                      if (value == null) return 'Please select an asset';
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Service type
+                  TextFormField(
+                    controller: _serviceTypeController,
+                    decoration: const InputDecoration(
+                      labelText: 'Service Type',
+                      hintText:
+                          'e.g., Oil Change, AC Cleaning, Battery Replacement',
+                      border: OutlineInputBorder(),
+                    ),
+                    validator: (value) =>
+                        Validators.required(value, fieldName: 'Service type'),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Last service date
+                  Text(
+                    'Last Service Date',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 8),
+                  InkWell(
+                    borderRadius: BorderRadius.circular(20),
+                    onTap: () async {
+                      final date = await showDatePicker(
+                        context: context,
+                        initialDate: _lastServiceDate ?? DateTime.now(),
+                        firstDate: DateTime(2000),
+                        lastDate: DateTime.now(),
+                      );
+                      if (date != null) {
+                        setState(() {
+                          _lastServiceDate = date;
+                          _lastServiceDateError = false;
+                        });
+                      }
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 16,
+                      ),
+                      decoration: BoxDecoration(
+                        color: colors.elevatedCard,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: _lastServiceDateError
+                              ? Theme.of(context).colorScheme.error
+                              : Theme.of(context).dividerColor,
+                          width: 1,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  _lastServiceDate == null
+                                      ? 'Select last service date'
+                                      : _formatDate(_lastServiceDate!),
+                                  style: Theme.of(context).textTheme.bodyLarge
+                                      ?.copyWith(
+                                        color: _lastServiceDate == null
+                                            ? Theme.of(
+                                                context,
+                                              ).textTheme.bodySmall?.color
+                                            : null,
+                                      ),
+                                ),
+                                if (_lastServiceDateError) ...[
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    'Last service date is required',
+                                    style: Theme.of(context).textTheme.bodySmall
+                                        ?.copyWith(
+                                          color: Theme.of(
+                                            context,
+                                          ).colorScheme.error,
+                                        ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                          Icon(
+                            Icons.calendar_today,
+                            color: Theme.of(context).textTheme.bodySmall?.color,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  //NEW: Recurring Service Checkbox
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: colors.elevatedCard,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color: Theme.of(context).dividerColor,
+                        width: 1,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Recurring Service',
+                                style: Theme.of(context).textTheme.titleMedium,
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'Does this service repeat regularly?',
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ],
+                          ),
+                        ),
+                        Switch(
+                          value: _isRecurring,
+                          onChanged: (value) {
+                            setState(() => _isRecurring = value);
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  //Only show interval if recurring
+                  if (_isRecurring) ...[
+                    Text(
+                      'Service Interval',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 8),
+                    DropdownButtonFormField<int>(
+                      value: _intervalDays,
+                      decoration: const InputDecoration(
+                        border: OutlineInputBorder(),
+                        prefixIcon: Icon(Icons.repeat),
+                      ),
+                      items: const [
+                        DropdownMenuItem(
+                          value: 30,
+                          child: Text('Every Month (30 days)'),
+                        ),
+                        DropdownMenuItem(
+                          value: 60,
+                          child: Text('Every 2 Months (60 days)'),
+                        ),
+                        DropdownMenuItem(
+                          value: 90,
+                          child: Text('Every 3 Months (90 days)'),
+                        ),
+                        DropdownMenuItem(
+                          value: 180,
+                          child: Text('Every 6 Months (180 days)'),
+                        ),
+                        DropdownMenuItem(
+                          value: 365,
+                          child: Text('Every Year (365 days)'),
+                        ),
+                        DropdownMenuItem(
+                          value: 730,
+                          child: Text('Every 2 Years (730 days)'),
+                        ),
+                      ],
+                      onChanged: (value) {
+                        if (value != null) {
+                          setState(() => _intervalDays = value);
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+
+                  // Cost
+                  TextFormField(
+                    controller: _costController,
+                    decoration: const InputDecoration(
+                      labelText: 'Cost (Optional)',
+                      prefixText: 'AED ',
+                      border: OutlineInputBorder(),
+                    ),
+                    keyboardType: TextInputType.number,
+                    validator: (value) {
+                      if (value == null || value.trim().isEmpty) return null;
+                      return Validators.positiveNumber(
+                        value,
+                        fieldName: 'Cost',
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Notes
+                  TextFormField(
+                    controller: _notesController,
+                    decoration: const InputDecoration(
+                      labelText: 'Notes (Optional)',
+                      hintText: 'Additional details...',
+                      border: OutlineInputBorder(),
+                    ),
+                    maxLines: 3,
+                    maxLength: 500,
+                    validator: (value) =>
+                        Validators.note(value, maxLength: 500),
+                  ),
+                  const SizedBox(height: 16),
+
+                  //Next due date preview - Only show if recurring
+                  if (_lastServiceDate != null && _isRecurring)
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color:
+                            (isDark
+                                    ? LifeFlowPalette.darkPrimary
+                                    : LifeFlowPalette.lightPrimary)
+                                .withOpacity(0.08),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color:
+                              (isDark
+                                      ? LifeFlowPalette.darkPrimary
+                                      : LifeFlowPalette.lightPrimary)
+                                  .withOpacity(0.18),
+                          width: 1,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.event,
+                            color: isDark
+                                ? LifeFlowPalette.darkPrimary
+                                : LifeFlowPalette.lightPrimary,
+                          ),
+                          const SizedBox(width: 12),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Next Service Due',
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                _formatDate(
+                                  _lastServiceDate!.add(
+                                    Duration(days: _intervalDays),
+                                  ),
+                                ),
+                                style: Theme.of(context).textTheme.titleMedium
+                                    ?.copyWith(
+                                      fontWeight: FontWeight.w700,
+                                      color: isDark
+                                          ? LifeFlowPalette.darkPrimary
+                                          : LifeFlowPalette.lightPrimary,
+                                    ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+
+                  //One-time service message
+                  if (_lastServiceDate != null && !_isRecurring)
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: colors.elevatedCard,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: Theme.of(context).dividerColor,
+                          width: 1,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.check_circle_outline,
+                            color: Theme.of(context).textTheme.bodySmall?.color,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              'One-time service — no next service scheduled',
+                              style: Theme.of(context).textTheme.bodyMedium,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                  const SizedBox(height: 24),
+                  Divider(color: Theme.of(context).dividerColor),
+                  const SizedBox(height: 16),
+                  // Save button
+                  FilledButton(
+                    onPressed: _loading ? null : _saveService,
+                    child: _loading
+                        ? const SizedBox(
+                            height: 20,
+                            width: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              valueColor: AlwaysStoppedAnimation<Color>(
+                                Colors.white,
+                              ),
+                            ),
+                          )
+                        : Text(isEdit ? 'Update Service' : 'Save Service'),
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
       ),

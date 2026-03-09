@@ -11,6 +11,7 @@ import '../../data/models/service_record.dart';
 import '../dashboard/dashboard_conroller.dart';
 import '../../services/automation/service_to_money_automation.dart';
 import '../../data/repositories/category_repository.dart';
+import 'package:lifeflow/app/theme/lifeflow_theme.dart';
 
 class ServicesScreen extends ConsumerStatefulWidget {
   const ServicesScreen({super.key});
@@ -32,9 +33,15 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(servicesProvider);
+    final colors = LifeFlowScreenTheme.services(context);
 
     return Scaffold(
+      backgroundColor: colors.body,
       appBar: AppBar(
+        backgroundColor: colors.header,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
         title: const Text('Services & Assets'),
         actions: [
           IconButton(
@@ -54,6 +61,7 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
           ),
         ],
       ),
+
       body: state.isLoading
           ? const Center(child: CircularProgressIndicator())
           : state.assets.isEmpty
@@ -102,55 +110,95 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
   }
 
   Widget _buildEmptyState() {
+    final colors = LifeFlowScreenTheme.services(context);
+
     return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const Icon(Icons.build_circle, size: 64, color: Colors.grey),
-          const SizedBox(height: 16),
-          const Text(
-            'No assets yet',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            'Add your first asset to start tracking services',
-            style: TextStyle(color: Colors.grey),
-          ),
-          const SizedBox(height: 24),
-          FilledButton.icon(
-            onPressed: () async {
-              final result = await Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const AddEditAssetScreen(),
-                ),
-              );
-              if (result == true) {
-                ref.read(servicesProvider.notifier).loadData();
-              }
-            },
-            icon: const Icon(Icons.add),
-            label: const Text('Add Asset'),
-          ),
-        ],
+      child: Container(
+        margin: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(24),
+        decoration: BoxDecoration(
+          color: colors.card,
+          borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
+          border: Border.all(color: Theme.of(context).dividerColor, width: 1),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(
+                Theme.of(context).brightness == Brightness.dark ? 0.10 : 0.03,
+              ),
+              blurRadius: 14,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.build_circle,
+              size: 56,
+              color: Theme.of(context).textTheme.bodySmall?.color,
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'No assets yet',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Add your first asset to start tracking services',
+              style: Theme.of(context).textTheme.bodyMedium,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 24),
+            FilledButton.icon(
+              onPressed: () async {
+                final result = await Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const AddEditAssetScreen(),
+                  ),
+                );
+                if (result == true) {
+                  ref.read(servicesProvider.notifier).loadData();
+                }
+              },
+              icon: const Icon(Icons.add),
+              label: const Text('Add Asset'),
+            ),
+          ],
+        ),
       ),
     );
   }
 
   Widget _buildServicesSummary(ServicesState state) {
-    return Card(
-      color: state.overdueServices.isNotEmpty
-          ? Colors.red.withOpacity(0.1)
-          : Colors.blue.withOpacity(0.05),
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final overdueColor = Theme.of(context).colorScheme.error;
+    final upcomingColor = isDark
+        ? LifeFlowPalette.darkPrimary
+        : LifeFlowPalette.lightPrimary;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: LifeFlowScreenTheme.services(context).card,
+        borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
+        border: Border.all(color: Theme.of(context).dividerColor, width: 1),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(isDark ? 0.10 : 0.03),
+            blurRadius: 14,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               'Service Overview',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 12),
             Row(
@@ -160,7 +208,7 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
                     icon: Icons.warning,
                     label: 'Overdue',
                     count: state.overdueServices.length,
-                    color: Colors.red,
+                    color: overdueColor,
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -169,7 +217,7 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
                     icon: Icons.access_time,
                     label: 'Upcoming',
                     count: state.upcomingServices.length,
-                    color: Colors.blue,
+                    color: upcomingColor,
                   ),
                 ),
               ],
@@ -183,16 +231,35 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
   Widget _buildAssetCard(Asset asset, ServicesState state) {
     final services = state.servicesForAsset(asset.id);
 
-    //  Check for overdue services (only for recurring services)
     final hasOverdue = services.any(
       (s) => s.nextDueDate != null && s.nextDueDate!.isBefore(DateTime.now()),
     );
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
+    final accentColor = hasOverdue
+        ? Theme.of(context).colorScheme.error
+        : (Theme.of(context).brightness == Brightness.dark
+              ? LifeFlowPalette.darkPrimary
+              : LifeFlowPalette.lightPrimary);
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: BoxDecoration(
+        color: LifeFlowScreenTheme.services(context).card,
+        borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
+        border: Border.all(color: Theme.of(context).dividerColor, width: 1),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(
+              Theme.of(context).brightness == Brightness.dark ? 0.10 : 0.03,
+            ),
+            blurRadius: 14,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
       child: InkWell(
         onTap: () => _showAssetDetails(asset, services),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
@@ -200,14 +267,14 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
             children: [
               Row(
                 children: [
-                  CircleAvatar(
-                    backgroundColor: hasOverdue
-                        ? Colors.red.withOpacity(0.2)
-                        : Colors.blue.withOpacity(0.2),
-                    child: Icon(
-                      _getAssetIcon(asset.group),
-                      color: hasOverdue ? Colors.red : Colors.blue,
+                  Container(
+                    width: 46,
+                    height: 46,
+                    decoration: BoxDecoration(
+                      color: accentColor.withOpacity(0.14),
+                      borderRadius: BorderRadius.circular(14),
                     ),
+                    child: Icon(_getAssetIcon(asset.group), color: accentColor),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -216,33 +283,33 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
                       children: [
                         Text(
                           asset.name,
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                          ),
+                          style: Theme.of(context).textTheme.labelLarge,
                         ),
+                        const SizedBox(height: 2),
                         Text(
                           '${services.length} service ${services.length == 1 ? 'record' : 'records'}',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: Colors.grey,
-                          ),
+                          style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ],
                     ),
                   ),
                   if (hasOverdue)
-                    const Icon(Icons.warning, color: Colors.red, size: 20),
+                    Icon(Icons.warning, color: accentColor, size: 20),
                   const SizedBox(width: 8),
                   IconButton(
-                    icon: const Icon(Icons.add_circle_outline),
+                    icon: Icon(
+                      Icons.add_circle_outline,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
                     tooltip: 'Add Service',
                     onPressed: () => _navigateToAddService(asset),
                   ),
                 ],
               ),
               if (services.isNotEmpty) ...[
-                const Divider(height: 24),
+                const SizedBox(height: 12),
+                Divider(color: Theme.of(context).dividerColor, height: 1),
+                const SizedBox(height: 8),
                 ...services
                     .take(2)
                     .map(
@@ -268,42 +335,50 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
   }
 
   Widget _buildServiceListItem(ServiceRecord service) {
-    //  Handle one-time services (nextDueDate is null)
-    if (service.nextDueDate == null) {
+    final isOneTime = service.nextDueDate == null;
+
+    if (isOneTime) {
       return Row(
         children: [
-          const Icon(Icons.check_circle_outline, size: 16, color: Colors.grey),
+          Icon(
+            Icons.check_circle_outline,
+            size: 16,
+            color: Theme.of(context).textTheme.bodySmall?.color,
+          ),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               service.serviceType,
-              style: const TextStyle(fontSize: 14),
+              style: Theme.of(context).textTheme.bodyMedium,
             ),
           ),
-          const Text(
-            'One-time',
-            style: TextStyle(fontSize: 12, color: Colors.grey),
-          ),
+          Text('One-time', style: Theme.of(context).textTheme.bodySmall),
         ],
       );
     }
 
-    // Recurring service
     final isOverdue = service.nextDueDate!.isBefore(DateTime.now());
     final daysUntilDue = service.nextDueDate!.difference(DateTime.now()).inDays;
+
+    final overdueColor = Theme.of(context).colorScheme.error;
+    final warningColor = Theme.of(context).brightness == Brightness.dark
+        ? LifeFlowPalette.darkWarning
+        : LifeFlowPalette.lightWarning;
 
     return Row(
       children: [
         Icon(
           Icons.build,
           size: 16,
-          color: isOverdue ? Colors.red : Colors.grey,
+          color: isOverdue
+              ? overdueColor
+              : Theme.of(context).textTheme.bodySmall?.color,
         ),
         const SizedBox(width: 8),
         Expanded(
           child: Text(
             service.serviceType,
-            style: const TextStyle(fontSize: 14),
+            style: Theme.of(context).textTheme.bodyMedium,
           ),
         ),
         Text(
@@ -312,13 +387,15 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
               : daysUntilDue == 0
               ? 'Today'
               : '$daysUntilDue days',
-          style: TextStyle(
-            fontSize: 12,
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
             color: isOverdue
-                ? Colors.red
+                ? overdueColor
                 : daysUntilDue <= 7
-                ? Colors.orange
-                : Colors.grey,
+                ? warningColor
+                : Theme.of(context).textTheme.bodySmall?.color,
+            fontWeight: daysUntilDue <= 7 || isOverdue
+                ? FontWeight.w700
+                : FontWeight.w400,
           ),
         ),
       ],
@@ -352,17 +429,12 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
                       children: [
                         Text(
                           asset.name,
-                          style: const TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold,
-                          ),
+                          style: Theme.of(context).textTheme.titleLarge
+                              ?.copyWith(fontWeight: FontWeight.w700),
                         ),
                         Text(
                           _getGroupName(asset.group),
-                          style: const TextStyle(
-                            fontSize: 14,
-                            color: Colors.grey,
-                          ),
+                          style: Theme.of(context).textTheme.bodyMedium,
                         ),
                       ],
                     ),
@@ -384,7 +456,10 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
                     },
                   ),
                   IconButton(
-                    icon: const Icon(Icons.delete),
+                    icon: Icon(
+                      Icons.delete,
+                      color: Theme.of(context).colorScheme.error,
+                    ),
                     onPressed: () {
                       Navigator.pop(context);
                       _showDeleteAssetDialog(asset);
@@ -443,19 +518,32 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
   }
 
   Widget _buildServiceCard(ServiceRecord service) {
-    //  Handle one-time services
     final isOneTime = service.nextDueDate == null;
     final isOverdue =
         !isOneTime && service.nextDueDate!.isBefore(DateTime.now());
 
-    return Card(
+    final accentColor = isOneTime
+        ? (Theme.of(context).brightness == Brightness.dark
+              ? LifeFlowPalette.darkPurple
+              : LifeFlowPalette.lightPurple)
+        : isOverdue
+        ? Theme.of(context).colorScheme.error
+        : Theme.of(context).brightness == Brightness.dark
+        ? LifeFlowPalette.darkPrimary
+        : LifeFlowPalette.lightPrimary;
+
+    return Container(
       margin: const EdgeInsets.only(bottom: 8),
-      color: isOverdue ? Colors.red.withOpacity(0.05) : null,
+      decoration: BoxDecoration(
+        color: LifeFlowScreenTheme.services(context).card,
+        borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
+        border: Border.all(color: Theme.of(context).dividerColor, width: 1),
+      ),
       child: InkWell(
         onTap: () => _showServiceDetails(service),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
         child: Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -464,87 +552,75 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
                   Expanded(
                     child: Text(
                       service.serviceType,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
+                      style: Theme.of(context).textTheme.labelLarge,
                     ),
                   ),
                   if (service.cost != null)
                     Text(
                       'AED ${service.cost!.toStringAsFixed(2)}',
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
+                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                 ],
               ),
               const SizedBox(height: 8),
-
-              //  Show different UI for one-time vs recurring
               if (isOneTime) ...[
                 Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.calendar_today,
                       size: 14,
-                      color: Colors.grey,
+                      color: Theme.of(context).textTheme.bodySmall?.color,
                     ),
                     const SizedBox(width: 4),
                     Text(
                       'Completed: ${_formatDate(service.lastServiceDate)}',
-                      style: const TextStyle(fontSize: 12, color: Colors.grey),
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
                     const SizedBox(width: 16),
-                    const Icon(
+                    Icon(
                       Icons.check_circle_outline,
                       size: 14,
-                      color: Colors.grey,
+                      color: Theme.of(context).textTheme.bodySmall?.color,
                     ),
                     const SizedBox(width: 4),
-                    const Text(
+                    Text(
                       'One-time service',
-                      style: TextStyle(fontSize: 12, color: Colors.grey),
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ],
                 ),
               ] else ...[
                 Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.calendar_today,
                       size: 14,
-                      color: Colors.grey,
+                      color: Theme.of(context).textTheme.bodySmall?.color,
                     ),
                     const SizedBox(width: 4),
                     Text(
                       'Last: ${_formatDate(service.lastServiceDate)}',
-                      style: const TextStyle(fontSize: 12, color: Colors.grey),
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
                     const SizedBox(width: 16),
-                    Icon(
-                      Icons.event,
-                      size: 14,
-                      color: isOverdue ? Colors.red : Colors.blue,
-                    ),
+                    Icon(Icons.event, size: 14, color: accentColor),
                     const SizedBox(width: 4),
                     Text(
                       'Next: ${_formatDate(service.nextDueDate!)}',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: isOverdue ? Colors.red : Colors.blue,
-                      ),
+                      style: Theme.of(
+                        context,
+                      ).textTheme.bodySmall?.copyWith(color: accentColor),
                     ),
                   ],
                 ),
               ],
-
               if (service.notes != null) ...[
                 const SizedBox(height: 8),
                 Text(
                   service.notes!,
-                  style: const TextStyle(fontSize: 12, color: Colors.grey),
+                  style: Theme.of(context).textTheme.bodySmall,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -685,7 +761,10 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
               Navigator.pop(context);
               _showDeleteServiceDialog(service);
             },
-            child: const Text('Delete', style: TextStyle(color: Colors.red)),
+            child: Text(
+              'Delete',
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context),
@@ -724,7 +803,11 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
               },
               icon: const Icon(Icons.check_circle),
               label: const Text('Mark as Complete'),
-              style: FilledButton.styleFrom(backgroundColor: Colors.green),
+              style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(context).brightness == Brightness.dark
+                    ? LifeFlowPalette.darkSuccess
+                    : LifeFlowPalette.lightSuccess,
+              ),
             ),
           ),
         ],
@@ -765,7 +848,10 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
               ref.read(dashboardProvider.notifier).loadDashboard();
               Navigator.pop(context);
             },
-            child: const Text('Delete', style: TextStyle(color: Colors.red)),
+            child: Text(
+              'Delete',
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
           ),
         ],
       ),
@@ -791,7 +877,10 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
               ref.read(dashboardProvider.notifier).loadDashboard();
               Navigator.pop(context);
             },
-            child: const Text('Delete', style: TextStyle(color: Colors.red)),
+            child: Text(
+              'Delete',
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
           ),
         ],
       ),
@@ -850,9 +939,8 @@ class _SummaryItem extends StatelessWidget {
         const SizedBox(width: 8),
         Text(
           '$count $label',
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+            fontWeight: FontWeight.w700,
             color: color,
           ),
         ),
@@ -870,21 +958,20 @@ class _DetailRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
             width: 100,
-            child: Text(
-              label,
-              style: const TextStyle(fontSize: 14, color: Colors.grey),
-            ),
+            child: Text(label, style: Theme.of(context).textTheme.bodySmall),
           ),
           Expanded(
             child: Text(
               value,
-              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
             ),
           ),
         ],

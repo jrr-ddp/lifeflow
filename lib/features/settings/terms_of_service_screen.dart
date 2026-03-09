@@ -1,199 +1,279 @@
 import 'package:flutter/material.dart';
+import 'package:lifeflow/app/theme/lifeflow_theme.dart';
 
 class TermsOfServiceScreen extends StatelessWidget {
   const TermsOfServiceScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final colors = LifeFlowScreenTheme.services(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final warning = Theme.of(context).brightness == Brightness.dark
+        ? LifeFlowPalette.darkWarning
+        : LifeFlowPalette.lightWarning;
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Terms of Service')),
+      backgroundColor: colors.body,
+      appBar: AppBar(
+        backgroundColor: colors.header,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        title: const Text('Terms of Service'),
+      ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'LifeFlow Terms of Service',
-              style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+            _TermsHeaderCard(
+              title: 'LifeFlow Terms of Service',
+              subtitle:
+                  'Last Updated: ${DateTime.now().day}/${DateTime.now().month}/${DateTime.now().year}',
+              colors: colors,
+              isDark: isDark,
             ),
-            const SizedBox(height: 8),
-            Text(
-              'Last Updated: ${DateTime.now().day}/${DateTime.now().month}/${DateTime.now().year}',
-              style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+            const SizedBox(height: 16),
+
+            _TermsSectionCard(
+              title: '1. Acceptance of Terms',
+              content:
+                  'By downloading, installing, or using LifeFlow ("the App"), you agree to be bound by these Terms of Service ("Terms"). If you do not agree to these Terms, do not use the App.',
+              colors: colors,
             ),
-            const SizedBox(height: 24),
-
-            _buildSection(
-              '1. Acceptance of Terms',
-              'By downloading, installing, or using LifeFlow ("the App"), you agree to be bound by these Terms of Service ("Terms"). If you do not agree to these Terms, do not use the App.',
+            _TermsSectionCard(
+              title: '2. Description of Service',
+              content:
+                  'LifeFlow is a personal finance management application that allows you to:\n\n'
+                  '• Track income and expenses\n'
+                  '• Manage bills and payment reminders\n'
+                  '• Organize tasks and to-dos\n'
+                  '• Track service and asset maintenance\n'
+                  '• Generate financial reports\n'
+                  '• Set up recurring transactions\n\n'
+                  'The App is provided "as is" for your personal use.',
+              colors: colors,
             ),
-
-            _buildSection(
-              '2. Description of Service',
-              '''LifeFlow is a personal finance management application that allows you to:
-
-• Track income and expenses
-• Manage bills and payment reminders
-• Organize tasks and to-dos
-• Track service and asset maintenance
-• Generate financial reports
-• Set up recurring transactions
-
-The App is provided "as is" for your personal use.''',
+            _TermsSectionCard(
+              title: '3. User Responsibilities',
+              content:
+                  'You agree to:\n\n'
+                  '• Provide accurate information\n'
+                  '• Keep your data backup (export regularly)\n'
+                  '• Maintain the security of your device and app lock PIN\n'
+                  '• Use the App in compliance with applicable laws\n'
+                  '• Not use the App for illegal activities\n'
+                  '• Not attempt to reverse engineer or modify the App',
+              colors: colors,
             ),
-
-            _buildSection('3. User Responsibilities', '''You agree to:
-
-• Provide accurate information
-• Keep your data backup (export regularly)
-• Maintain the security of your device and app lock PIN
-• Use the App in compliance with applicable laws
-• Not use the App for illegal activities
-• Not attempt to reverse engineer or modify the App'''),
-
-            _buildSection(
-              '4. Data and Privacy',
-              '''• Your data is stored locally on your device
-• You are responsible for backing up your data
-• We do not access your financial data
-• See our Privacy Policy for detailed information
-• You own all data you input into the App''',
+            _TermsSectionCard(
+              title: '4. Data and Privacy',
+              content:
+                  '• Your data is stored locally on your device\n'
+                  '• You are responsible for backing up your data\n'
+                  '• We do not access your financial data\n'
+                  '• See our Privacy Policy for detailed information\n'
+                  '• You own all data you input into the App',
+              colors: colors,
             ),
-
-            _buildSection(
-              '5. Intellectual Property',
-              '''• The App and its content are owned by LifeFlow
-• You are granted a limited, non-exclusive license to use the App
-• You may not copy, modify, distribute, or sell the App
-• LifeFlow logo and branding are our trademarks''',
+            _TermsSectionCard(
+              title: '5. Intellectual Property',
+              content:
+                  '• The App and its content are owned by LifeFlow\n'
+                  '• You are granted a limited, non-exclusive license to use the App\n'
+                  '• You may not copy, modify, distribute, or sell the App\n'
+                  '• LifeFlow logo and branding are our trademarks',
+              colors: colors,
             ),
-
-            _buildSection(
-              '6. Disclaimer of Warranties',
-              '''THE APP IS PROVIDED "AS IS" WITHOUT WARRANTIES OF ANY KIND:
-
-• We do not guarantee uninterrupted or error-free service
-• We are not liable for data loss
-• Financial decisions based on the App are your responsibility
-• The App is not a substitute for professional financial advice
-• Calculations and reports are for informational purposes only''',
+            _TermsSectionCard(
+              title: '6. Disclaimer of Warranties',
+              content:
+                  'THE APP IS PROVIDED "AS IS" WITHOUT WARRANTIES OF ANY KIND:\n\n'
+                  '• We do not guarantee uninterrupted or error-free service\n'
+                  '• We are not liable for data loss\n'
+                  '• Financial decisions based on the App are your responsibility\n'
+                  '• The App is not a substitute for professional financial advice\n'
+                  '• Calculations and reports are for informational purposes only',
+              colors: colors,
             ),
-
-            _buildSection(
-              '7. Limitation of Liability',
-              '''TO THE MAXIMUM EXTENT PERMITTED BY LAW:
-
-• We are not liable for any indirect, incidental, or consequential damages
-• Our total liability shall not exceed the amount you paid for the App (if any)
-• We are not responsible for decisions made based on App data
-• You use the App at your own risk''',
+            _TermsSectionCard(
+              title: '7. Limitation of Liability',
+              content:
+                  'TO THE MAXIMUM EXTENT PERMITTED BY LAW:\n\n'
+                  '• We are not liable for any indirect, incidental, or consequential damages\n'
+                  '• Our total liability shall not exceed the amount you paid for the App (if any)\n'
+                  '• We are not responsible for decisions made based on App data\n'
+                  '• You use the App at your own risk',
+              colors: colors,
             ),
-
-            _buildSection(
-              '8. Account and Subscription',
-              '''• Free Version: Available with local storage
-• Pro Version (Future): May include cloud sync, advanced features
-• Subscription terms will be clearly disclosed
-• You can cancel subscriptions at any time''',
+            _TermsSectionCard(
+              title: '8. Account and Subscription',
+              content:
+                  '• Free Version: Available with local storage\n'
+                  '• Pro Version (Future): May include cloud sync and advanced features\n'
+                  '• Subscription terms will be clearly disclosed\n'
+                  '• You can cancel subscriptions at any time',
+              colors: colors,
             ),
-
-            _buildSection(
-              '9. Updates and Modifications',
-              '''• We may update the App to fix bugs or add features
-• We may modify these Terms at any time
-• Continued use after changes constitutes acceptance
-• Major changes will be notified within the App''',
+            _TermsSectionCard(
+              title: '9. Updates and Modifications',
+              content:
+                  '• We may update the App to fix bugs or add features\n'
+                  '• We may modify these Terms at any time\n'
+                  '• Continued use after changes constitutes acceptance\n'
+                  '• Major changes will be notified within the App',
+              colors: colors,
             ),
-
-            _buildSection(
-              '10. Termination',
-              '''• You may stop using the App at any time
-• Uninstalling the App removes all local data
-• We reserve the right to discontinue the App
-• These Terms survive termination where applicable''',
+            _TermsSectionCard(
+              title: '10. Termination',
+              content:
+                  '• You may stop using the App at any time\n'
+                  '• Uninstalling the App removes all local data\n'
+                  '• We reserve the right to discontinue the App\n'
+                  '• These Terms survive termination where applicable',
+              colors: colors,
             ),
-
-            _buildSection(
-              '11. Third-Party Services',
-              '''• The App may integrate with third-party services (future features)
-• You are responsible for compliance with third-party terms
-• We are not responsible for third-party service issues''',
+            _TermsSectionCard(
+              title: '11. Third-Party Services',
+              content:
+                  '• The App may integrate with third-party services (future features)\n'
+                  '• You are responsible for compliance with third-party terms\n'
+                  '• We are not responsible for third-party service issues',
+              colors: colors,
             ),
-
-            _buildSection(
-              '12. Geographic Restrictions',
-              '''• The App is available worldwide
-• You are responsible for compliance with local laws
-• Some features may not be available in all regions''',
+            _TermsSectionCard(
+              title: '12. Geographic Restrictions',
+              content:
+                  '• The App is available worldwide\n'
+                  '• You are responsible for compliance with local laws\n'
+                  '• Some features may not be available in all regions',
+              colors: colors,
             ),
-
-            _buildSection(
-              '13. Contact Information',
-              '''For questions about these Terms:
-
-Email: support@lifeflow.app
-Website: www.lifeflow.app''',
+            _TermsSectionCard(
+              title: '13. Contact Information',
+              content:
+                  'For questions about these Terms:\n\n'
+                  'Email: jrr_ddp@yahoo.com\n'
+                  'Website: www.watermelontech.netlify.app',
+              colors: colors,
             ),
-
-            _buildSection(
-              '14. Governing Law',
-              'These Terms shall be governed by and construed in accordance with the laws of the United Arab Emirates, without regard to conflict of law principles.',
+            _TermsSectionCard(
+              title: '14. Governing Law',
+              content:
+                  'These Terms shall be governed by and construed in accordance with the laws of the United Arab Emirates, without regard to conflict of law principles.',
+              colors: colors,
             ),
-
-            const SizedBox(height: 32),
+            const SizedBox(height: 16),
 
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: Colors.amber.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Colors.amber),
+                color: warning.withOpacity(0.10),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: warning.withOpacity(0.24), width: 1),
               ),
-              child: Column(
+              child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Row(
-                    children: [
-                      Icon(Icons.info_outline, color: Colors.amber),
-                      SizedBox(width: 8),
-                      Text(
-                        'Important Notice',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'LifeFlow is a personal finance tracking tool. It is not a substitute for professional financial advice. Always consult with a qualified financial advisor for important financial decisions.',
-                    style: TextStyle(fontSize: 14, color: Colors.grey[800]),
+                  Icon(Icons.info_outline, color: warning),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'LifeFlow is a personal finance tracking tool. It is not a substitute for professional financial advice. Always consult a qualified financial advisor for important decisions.',
+                      style: Theme.of(
+                        context,
+                      ).textTheme.bodyMedium?.copyWith(height: 1.5),
+                    ),
                   ),
                 ],
               ),
             ),
-
-            const SizedBox(height: 32),
+            const SizedBox(height: 24),
           ],
         ),
       ),
     );
   }
+}
 
-  Widget _buildSection(String title, String content) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+class _TermsHeaderCard extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final LifeFlowScreenColors colors;
+  final bool isDark;
+
+  const _TermsHeaderCard({
+    required this.title,
+    required this.subtitle,
+    required this.colors,
+    required this.isDark,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: colors.card,
+        borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
+        border: Border.all(color: Theme.of(context).dividerColor, width: 1),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(isDark ? 0.12 : 0.03),
+            blurRadius: 14,
+            offset: const Offset(0, 6),
           ),
-          const SizedBox(height: 8),
-          Text(content, style: const TextStyle(fontSize: 14, height: 1.6)),
         ],
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: Theme.of(context).textTheme.headlineSmall),
+            const SizedBox(height: 8),
+            Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TermsSectionCard extends StatelessWidget {
+  final String title;
+  final String content;
+  final LifeFlowScreenColors colors;
+
+  const _TermsSectionCard({
+    required this.title,
+    required this.content,
+    required this.colors,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: colors.card,
+        borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
+        border: Border.all(color: Theme.of(context).dividerColor, width: 1),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 8),
+            Text(
+              content,
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(height: 1.6),
+            ),
+          ],
+        ),
       ),
     );
   }

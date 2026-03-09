@@ -1,23 +1,24 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lifeflow/app/theme/theme_provider.dart';
-import 'package:lifeflow/features/recurring/recurring_screen.dart';
-import 'package:url_launcher/url_launcher.dart';
-import '../../data/repositories/auth_repository.dart';
-import '../../services/security/secure_storage_service.dart';
-import '../../services/security/biometric_service.dart';
-import '../../app/app.dart';
-import '../auth/login_screen.dart';
-import '../auth/pin_setup_screen.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import '../../services/notifications/notification_service.dart';
-import '../categories/categories_screen.dart';
-import 'help_screen.dart';
-import 'about_screen.dart';
-import 'privacy_policy_screen.dart';
-import 'terms_of_service_screen.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-// Rest of your settings_screen.dart stays the same
+import 'package:lifeflow/app/app.dart';
+import 'package:lifeflow/app/theme/lifeflow_theme.dart';
+import 'package:lifeflow/app/theme/theme_provider.dart';
+import 'package:lifeflow/data/repositories/auth_repository.dart';
+import 'package:lifeflow/features/auth/login_screen.dart';
+import 'package:lifeflow/features/auth/pin_setup_screen.dart';
+import 'package:lifeflow/features/categories/categories_screen.dart';
+import 'package:lifeflow/features/recurring/recurring_screen.dart';
+import 'package:lifeflow/features/settings/about_screen.dart';
+import 'package:lifeflow/features/settings/help_screen.dart';
+import 'package:lifeflow/features/settings/privacy_policy_screen.dart';
+import 'package:lifeflow/features/settings/terms_of_service_screen.dart';
+import 'package:lifeflow/services/notifications/notification_service.dart';
+import 'package:lifeflow/services/security/biometric_service.dart';
+import 'package:lifeflow/services/security/secure_storage_service.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -29,14 +30,24 @@ class SettingsScreen extends ConsumerStatefulWidget {
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   String _appVersion = '';
   bool _biometricEnabled = false;
+  bool _billReminders = true;
+  bool _taskReminders = true;
+  bool _serviceReminders = true;
+  bool _loadingPrefs = true;
+
   final _storage = SecureStorageService.instance;
   final _biometric = BiometricService.instance;
+
+  static const _billReminderKey = 'settings_bill_reminders';
+  static const _taskReminderKey = 'settings_task_reminders';
+  static const _serviceReminderKey = 'settings_service_reminders';
 
   @override
   void initState() {
     super.initState();
     _loadAppVersion();
     _loadBiometricStatus();
+    _loadReminderSettings();
   }
 
   Future<void> _loadAppVersion() async {
@@ -45,7 +56,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       setState(() {
         _appVersion = '${packageInfo.version} (${packageInfo.buildNumber})';
       });
-    } catch (e) {
+    } catch (_) {
       setState(() {
         _appVersion = '1.0.0';
       });
@@ -54,13 +65,29 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   Future<void> _loadBiometricStatus() async {
     final enabled = await _storage.isBiometricEnabled();
+    if (!mounted) return;
     setState(() {
       _biometricEnabled = enabled;
     });
   }
 
+  Future<void> _loadReminderSettings() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      _billReminders = prefs.getBool(_billReminderKey) ?? true;
+      _taskReminders = prefs.getBool(_taskReminderKey) ?? true;
+      _serviceReminders = prefs.getBool(_serviceReminderKey) ?? true;
+      _loadingPrefs = false;
+    });
+  }
+
+  Future<void> _saveBool(String key, bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(key, value);
+  }
+
   Future<void> _changePin() async {
-    // First verify current PIN
     final currentPin = await showDialog<String>(
       context: context,
       builder: (context) => const _PinInputDialog(title: 'Enter Current PIN'),
@@ -74,7 +101,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       return;
     }
 
-    // Now setup new PIN
     if (!mounted) return;
     final result = await Navigator.push(
       context,
@@ -90,110 +116,35 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   Future<void> _toggleBiometric(bool value) async {
     if (value) {
-      // Check if biometric is available
       final available = await _biometric.canCheckBiometrics();
       if (!available) {
         _showError('Biometric authentication not available');
         return;
       }
 
-      // Authenticate to enable
       final result = await _biometric.authenticate();
       if (result == BiometricAuthResult.success) {
         await _storage.setBiometricEnabled(true);
+        if (!mounted) return;
         setState(() {
           _biometricEnabled = true;
         });
-        if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(const SnackBar(content: Text('Biometric enabled')));
-        }
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Biometric enabled')));
       } else {
         _showError('Authentication failed');
       }
     } else {
       await _storage.setBiometricEnabled(false);
+      if (!mounted) return;
       setState(() {
         _biometricEnabled = false;
       });
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('Biometric disabled')));
-      }
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Biometric disabled')));
     }
-  }
-
-  void _showError(String message) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), backgroundColor: Colors.red),
-    );
-  }
-
-  String _getThemeLabel(ThemeMode mode) {
-    switch (mode) {
-      case ThemeMode.light:
-        return 'Light Mode';
-      case ThemeMode.dark:
-        return 'Dark Mode';
-      case ThemeMode.system:
-        return 'System Default';
-    }
-  }
-
-  // Add this method
-  void _showThemeDialog() {
-    final currentTheme = ref.read(themeProvider);
-
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Choose Theme'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            RadioListTile<ThemeMode>(
-              title: const Text('Light'),
-              subtitle: const Text('Always use light theme'),
-              value: ThemeMode.light,
-              groupValue: currentTheme,
-              onChanged: (value) {
-                if (value != null) {
-                  ref.read(themeProvider.notifier).setTheme(value);
-                  Navigator.pop(context);
-                }
-              },
-            ),
-            RadioListTile<ThemeMode>(
-              title: const Text('Dark'),
-              subtitle: const Text('Always use dark theme'),
-              value: ThemeMode.dark,
-              groupValue: currentTheme,
-              onChanged: (value) {
-                if (value != null) {
-                  ref.read(themeProvider.notifier).setTheme(value);
-                  Navigator.pop(context);
-                }
-              },
-            ),
-            RadioListTile<ThemeMode>(
-              title: const Text('System'),
-              subtitle: const Text('Follow device settings'),
-              value: ThemeMode.system,
-              groupValue: currentTheme,
-              onChanged: (value) {
-                if (value != null) {
-                  ref.read(themeProvider.notifier).setTheme(value);
-                  Navigator.pop(context);
-                }
-              },
-            ),
-          ],
-        ),
-      ),
-    );
   }
 
   Future<void> _testNotification() async {
@@ -201,22 +152,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       await NotificationService.instance.showTestNotification();
 
       if (!mounted) return;
-
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
+        SnackBar(
+          content: const Text(
             '✅ Test notification sent! Check your notification tray.',
           ),
-          backgroundColor: Colors.green,
-          duration: Duration(seconds: 2),
+          backgroundColor: Theme.of(context).brightness == Brightness.dark
+              ? LifeFlowPalette.darkSuccess
+              : LifeFlowPalette.lightSuccess,
         ),
       );
     } catch (e) {
       if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('❌ Failed: $e'), backgroundColor: Colors.red),
-      );
+      _showError('Failed: $e');
     }
   }
 
@@ -269,327 +217,29 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
-      );
+      _showError('Error: $e');
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Settings')),
-      body: ListView(
-        children: [
-          // App Section
-          _buildSectionHeader('App Settings'),
-          _buildListTile(
-            icon: Icons.palette_outlined,
-            title: 'Theme',
-            subtitle: _getThemeLabel(ref.watch(themeProvider)),
-            onTap: () => _showThemeDialog(),
-          ),
-          // Manage Categories
-          _buildListTile(
-            icon: Icons.category,
-            title: 'Manage Categories',
-            subtitle: 'Add and edit custom categories',
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const CategoriesScreen(),
-                ),
-              );
-            },
-          ),
-          _buildListTile(
-            icon: Icons.language,
-            title: 'Language',
-            subtitle: 'English',
-            onTap: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Language settings coming soon!')),
-              );
-            },
-          ),
-          _buildListTile(
-            icon: Icons.attach_money,
-            title: 'Currency',
-            subtitle: 'AED - Dirham',
-            onTap: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Currency settings coming soon!')),
-              );
-            },
-          ),
-
-          const Divider(height: 32),
-
-          // Security Section
-          _buildSectionHeader('Security'),
-          _buildListTile(
-            icon: Icons.pin,
-            title: 'Change PIN',
-            subtitle: 'Update your security PIN',
-            onTap: _changePin,
-          ),
-          _buildListTile(
-            icon: Icons.fingerprint,
-            title: 'Biometric Authentication',
-            subtitle: _biometricEnabled ? 'Enabled' : 'Disabled',
-            trailing: Switch(
-              value: _biometricEnabled,
-              onChanged: _toggleBiometric,
-            ),
-          ),
-
-          const Divider(height: 32),
-
-          // Data Section
-          _buildSectionHeader('Data & Privacy'),
-          _buildListTile(
-            icon: Icons.repeat,
-            title: 'Recurring Transactions',
-            subtitle: 'Manage automatic transactions',
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const RecurringScreen(),
-                ),
-              );
-            },
-          ),
-          _buildListTile(
-            icon: Icons.backup_outlined,
-            title: 'Backup Data',
-            subtitle: 'Export your data',
-            onTap: () {
-              _showBackupDialog();
-            },
-          ),
-          _buildListTile(
-            icon: Icons.cloud_upload_outlined,
-            title: 'Cloud Sync',
-            subtitle: 'Coming in Phase 2',
-            trailing: Chip(
-              label: const Text('Pro', style: TextStyle(fontSize: 11)),
-              backgroundColor: Colors.orange.withOpacity(0.2),
-              padding: EdgeInsets.zero,
-            ),
-            onTap: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Cloud sync will be available in Phase 2!'),
-                ),
-              );
-            },
-          ),
-          _buildListTile(
-            icon: Icons.delete_outline,
-            title: 'Clear All Data',
-            subtitle: 'Delete all app data',
-            textColor: Colors.red,
-            onTap: () {
-              _showClearDataDialog();
-            },
-          ),
-
-          const Divider(height: 32),
-
-          // Notifications Section
-          _buildSectionHeader('Notifications'),
-
-          Card(
-            margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            color: Colors.blue.withOpacity(0.1),
-            child: ListTile(
-              leading: const Icon(
-                Icons.notifications_active,
-                color: Colors.blue,
-              ),
-              title: const Text(
-                'Test Notifications',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-              subtitle: const Text('Send a test notification now'),
-              trailing: ElevatedButton(
-                onPressed: _testNotification,
-                child: const Text('Test'),
-              ),
-            ),
-          ),
-          // Card(
-          //   margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          //   color: Colors.orange.withOpacity(0.1),
-          //   child: ListTile(
-          //     leading: const Icon(Icons.bug_report, color: Colors.orange),
-          //     title: const Text(
-          //       'Notification Diagnostics',
-          //       style: TextStyle(fontWeight: FontWeight.bold),
-          //     ),
-          //     subtitle: const Text('View notification status and pending'),
-          //     trailing: ElevatedButton(
-          //       onPressed: _showNotificationDiagnostics,
-          //       child: const Text('View'),
-          //     ),
-          //   ),
-          // ),
-          const SizedBox(height: 8),
-
-          _buildListTile(
-            icon: Icons.notifications_outlined,
-            title: 'Bill Reminders',
-            subtitle: 'Get notified about upcoming bills',
-            trailing: Switch(
-              value: true,
-              onChanged: (value) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Notification settings coming soon!'),
-                  ),
-                );
-              },
-            ),
-          ),
-          _buildListTile(
-            icon: Icons.task_outlined,
-            title: 'Task Reminders',
-            subtitle: 'Get notified about due tasks',
-            trailing: Switch(
-              value: true,
-              onChanged: (value) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Notification settings coming soon!'),
-                  ),
-                );
-              },
-            ),
-          ),
-          _buildListTile(
-            icon: Icons.build_outlined,
-            title: 'Service Reminders',
-            subtitle: 'Get notified about service due dates',
-            trailing: Switch(
-              value: true,
-              onChanged: (value) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Notification settings coming soon!'),
-                  ),
-                );
-              },
-            ),
-          ),
-
-          const Divider(height: 32),
-
-          // About Section
-          _buildSectionHeader('About'),
-          _buildListTile(
-            icon: Icons.info_outline,
-            title: 'About LifeFlow',
-            subtitle: 'Version, credits, and information',
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (context) => const AboutScreen()),
-              );
-            },
-          ),
-
-          _buildListTile(
-            icon: Icons.policy,
-            title: 'Privacy Policy',
-            subtitle: 'How we handle your data',
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const PrivacyPolicyScreen(),
-                ),
-              );
-            },
-          ),
-
-          _buildListTile(
-            icon: Icons.description,
-            title: 'Terms of Service',
-            subtitle: 'Terms and conditions',
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const TermsOfServiceScreen(),
-                ),
-              );
-            },
-          ),
-          _buildListTile(
-            icon: Icons.help_outline,
-            title: 'Help & Support',
-            subtitle: 'User guide and tutorials',
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (context) => const HelpScreen()),
-              );
-            },
-          ),
-          const Divider(height: 32),
-
-          // Logout
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: OutlinedButton.icon(
-              onPressed: _logout,
-              icon: const Icon(Icons.logout, color: Colors.red),
-              label: const Text('Logout', style: TextStyle(color: Colors.red)),
-              style: OutlinedButton.styleFrom(
-                side: const BorderSide(color: Colors.red),
-                padding: const EdgeInsets.symmetric(vertical: 16),
-              ),
-            ),
-          ),
-
-          const SizedBox(height: 32),
-        ],
+  void _showError(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: Theme.of(context).colorScheme.error,
       ),
     );
   }
 
-  Widget _buildSectionHeader(String title) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-      child: Text(
-        title,
-        style: TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.bold,
-          color: Theme.of(context).colorScheme.primary,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildListTile({
-    required IconData icon,
-    required String title,
-    String? subtitle,
-    Widget? trailing,
-    VoidCallback? onTap,
-    Color? textColor,
-  }) {
-    return ListTile(
-      leading: Icon(icon, color: textColor),
-      title: Text(title, style: TextStyle(color: textColor)),
-      subtitle: subtitle != null ? Text(subtitle) : null,
-      trailing:
-          trailing ?? (onTap != null ? const Icon(Icons.chevron_right) : null),
-      onTap: onTap,
-    );
+  String _getThemeLabel(ThemeMode mode) {
+    switch (mode) {
+      case ThemeMode.light:
+        return 'Light Mode';
+      case ThemeMode.dark:
+        return 'Dark Mode';
+      case ThemeMode.system:
+        return 'System Default';
+    }
   }
 
   void _showBackupDialog() {
@@ -598,8 +248,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       builder: (context) => AlertDialog(
         title: const Text('Backup Data'),
         content: const Text(
-          'Export your data as a backup file.\n\n'
-          'This feature will be available soon!',
+          'Export your data as a backup file.\n\nThis feature will be available soon!',
         ),
         actions: [
           TextButton(
@@ -617,8 +266,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       builder: (context) => AlertDialog(
         title: const Text('Clear All Data'),
         content: const Text(
-          'Are you sure you want to delete all app data?\n\n'
-          'This action cannot be undone!',
+          'Are you sure you want to delete all app data?\n\nThis action cannot be undone!',
         ),
         actions: [
           TextButton(
@@ -634,7 +282,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
               );
             },
-            child: const Text('Delete', style: TextStyle(color: Colors.red)),
+            child: Text(
+              'Delete',
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
           ),
         ],
       ),
@@ -672,9 +323,612 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       );
     }
   }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = LifeFlowScreenTheme.services(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final themeMode = ref.watch(themeProvider);
+
+    return Scaffold(
+      backgroundColor: colors.body,
+      appBar: AppBar(
+        backgroundColor: colors.header,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        title: const Text('Settings'),
+      ),
+      body: _loadingPrefs
+          ? const Center(child: CircularProgressIndicator())
+          : ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                _SettingsSectionCard(
+                  title: 'Appearance',
+                  colors: colors,
+                  isDark: isDark,
+                  children: [
+                    _SettingsTile(
+                      icon: Icons.palette_outlined,
+                      title: 'Theme',
+                      subtitle: _getThemeLabel(themeMode),
+                    ),
+                    const SizedBox(height: 12),
+                    _buildThemeSelector(themeMode),
+                    const SizedBox(height: 8),
+                    _SettingsTile(
+                      icon: Icons.language,
+                      title: 'Language',
+                      subtitle: 'English',
+                      onTap: () {
+                        HapticFeedback.lightImpact();
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Language settings coming soon!'),
+                          ),
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 8),
+                    _SettingsTile(
+                      icon: Icons.attach_money,
+                      title: 'Currency',
+                      subtitle: 'AED - Dirham',
+                      onTap: () {
+                        HapticFeedback.lightImpact();
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Currency settings coming soon!'),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                _SettingsSectionCard(
+                  title: 'App Settings',
+                  colors: colors,
+                  isDark: isDark,
+                  children: [
+                    _SettingsTile(
+                      icon: Icons.category_outlined,
+                      title: 'Manage Categories',
+                      subtitle: 'Add and edit custom categories',
+                      onTap: () {
+                        HapticFeedback.lightImpact();
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const CategoriesScreen(),
+                          ),
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 8),
+                    _SettingsTile(
+                      icon: Icons.repeat,
+                      title: 'Recurring Transactions',
+                      subtitle: 'Manage automatic transactions',
+                      onTap: () {
+                        HapticFeedback.lightImpact();
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const RecurringScreen(),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                _SettingsSectionCard(
+                  title: 'Security',
+                  colors: colors,
+                  isDark: isDark,
+                  children: [
+                    _SettingsTile(
+                      icon: Icons.pin_outlined,
+                      title: 'Change PIN',
+                      subtitle: 'Update your security PIN',
+                      onTap: () {
+                        HapticFeedback.lightImpact();
+                        _changePin();
+                      },
+                    ),
+                    const SizedBox(height: 8),
+                    _SettingsSwitchTile(
+                      icon: Icons.fingerprint,
+                      title: 'Biometric Authentication',
+                      subtitle: _biometricEnabled ? 'Enabled' : 'Disabled',
+                      value: _biometricEnabled,
+                      onChanged: _toggleBiometric,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                _SettingsSectionCard(
+                  title: 'Data & Privacy',
+                  colors: colors,
+                  isDark: isDark,
+                  children: [
+                    _SettingsTile(
+                      icon: Icons.backup_outlined,
+                      title: 'Backup Data',
+                      subtitle: 'Export your data',
+                      onTap: () {
+                        HapticFeedback.lightImpact();
+                        _showBackupDialog();
+                      },
+                    ),
+                    const SizedBox(height: 8),
+                    _SettingsTile(
+                      icon: Icons.cloud_upload_outlined,
+                      title: 'Cloud Sync',
+                      subtitle: 'Coming in Phase 2',
+                      trailing: Chip(
+                        label: const Text(
+                          'Pro',
+                          style: TextStyle(fontSize: 11),
+                        ),
+                        backgroundColor:
+                            (isDark
+                                    ? LifeFlowPalette.darkWarning
+                                    : LifeFlowPalette.lightWarning)
+                                .withOpacity(0.18),
+                        padding: EdgeInsets.zero,
+                      ),
+                      onTap: () {
+                        HapticFeedback.lightImpact();
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'Cloud sync will be available in Phase 2!',
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 8),
+                    _SettingsTile(
+                      icon: Icons.delete_outline,
+                      title: 'Clear All Data',
+                      subtitle: 'Delete all app data',
+                      iconColor: Theme.of(context).colorScheme.error,
+                      textColor: Theme.of(context).colorScheme.error,
+                      onTap: () {
+                        HapticFeedback.mediumImpact();
+                        _showClearDataDialog();
+                      },
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                _SettingsSectionCard(
+                  title: 'Notifications',
+                  colors: colors,
+                  isDark: isDark,
+                  children: [
+                    _SettingsTile(
+                      icon: Icons.notifications_active_outlined,
+                      title: 'Test Notifications',
+                      subtitle: 'Send a test notification now',
+                      trailing: ElevatedButton(
+                        onPressed: _testNotification,
+                        child: const Text('Test'),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    // _SettingsTile(
+                    //   icon: Icons.bug_report_outlined,
+                    //   title: 'Notification Diagnostics',
+                    //   subtitle: 'View status and pending notifications',
+                    //   trailing: ElevatedButton(
+                    //     onPressed: _showNotificationDiagnostics,
+                    //     child: const Text('View'),
+                    //   ),
+                    // ),
+                    //const SizedBox(height: 8),
+                    _SettingsSwitchTile(
+                      icon: Icons.receipt_long_outlined,
+                      title: 'Bill Reminders',
+                      subtitle: 'Get notified about upcoming bills',
+                      value: _billReminders,
+                      onChanged: (value) async {
+                        HapticFeedback.lightImpact();
+                        setState(() => _billReminders = value);
+                        await _saveBool(_billReminderKey, value);
+                      },
+                    ),
+                    const SizedBox(height: 8),
+                    _SettingsSwitchTile(
+                      icon: Icons.task_outlined,
+                      title: 'Task Reminders',
+                      subtitle: 'Get notified about due tasks',
+                      value: _taskReminders,
+                      onChanged: (value) async {
+                        HapticFeedback.lightImpact();
+                        setState(() => _taskReminders = value);
+                        await _saveBool(_taskReminderKey, value);
+                      },
+                    ),
+                    const SizedBox(height: 8),
+                    _SettingsSwitchTile(
+                      icon: Icons.build_outlined,
+                      title: 'Service Reminders',
+                      subtitle: 'Get notified about service due dates',
+                      value: _serviceReminders,
+                      onChanged: (value) async {
+                        HapticFeedback.lightImpact();
+                        setState(() => _serviceReminders = value);
+                        await _saveBool(_serviceReminderKey, value);
+                      },
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                _SettingsSectionCard(
+                  title: 'Support & About',
+                  colors: colors,
+                  isDark: isDark,
+                  children: [
+                    _SettingsTile(
+                      icon: Icons.info_outline,
+                      title: 'About LifeFlow',
+                      subtitle: 'Version, credits, and information',
+                      onTap: () {
+                        HapticFeedback.lightImpact();
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const AboutScreen(),
+                          ),
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 8),
+                    _SettingsTile(
+                      icon: Icons.policy_outlined,
+                      title: 'Privacy Policy',
+                      subtitle: 'How we handle your data',
+                      onTap: () {
+                        HapticFeedback.lightImpact();
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const PrivacyPolicyScreen(),
+                          ),
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 8),
+                    _SettingsTile(
+                      icon: Icons.description_outlined,
+                      title: 'Terms of Service',
+                      subtitle: 'Terms and conditions',
+                      onTap: () {
+                        HapticFeedback.lightImpact();
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const TermsOfServiceScreen(),
+                          ),
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 8),
+                    _SettingsTile(
+                      icon: Icons.help_outline,
+                      title: 'Help & Support',
+                      subtitle: 'User guide and tutorials',
+                      onTap: () {
+                        HapticFeedback.lightImpact();
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const HelpScreen(),
+                          ),
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 8),
+                    _SettingsTile(
+                      icon: Icons.info_outline,
+                      title: 'App Version',
+                      subtitle: _appVersion.isEmpty
+                          ? 'Loading...'
+                          : _appVersion,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                OutlinedButton.icon(
+                  onPressed: _logout,
+                  icon: Icon(
+                    Icons.logout,
+                    color: Theme.of(context).colorScheme.error,
+                  ),
+                  label: Text(
+                    'Logout',
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    side: BorderSide(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 24),
+              ],
+            ),
+    );
+  }
+
+  Widget _buildThemeSelector(ThemeMode themeMode) {
+    return Row(
+      children: [
+        Expanded(
+          child: _ThemeOptionChip(
+            label: 'Light',
+            selected: themeMode == ThemeMode.light,
+            onTap: () async {
+              HapticFeedback.lightImpact();
+              await ref.read(themeProvider.notifier).setTheme(ThemeMode.light);
+            },
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: _ThemeOptionChip(
+            label: 'Dark',
+            selected: themeMode == ThemeMode.dark,
+            onTap: () async {
+              HapticFeedback.lightImpact();
+              await ref.read(themeProvider.notifier).setTheme(ThemeMode.dark);
+            },
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: _ThemeOptionChip(
+            label: 'System',
+            selected: themeMode == ThemeMode.system,
+            onTap: () async {
+              HapticFeedback.lightImpact();
+              await ref.read(themeProvider.notifier).setTheme(ThemeMode.system);
+            },
+          ),
+        ),
+      ],
+    );
+  }
 }
 
-// PIN Input Dialog Widget
+class _SettingsSectionCard extends StatelessWidget {
+  final String title;
+  final List<Widget> children;
+  final LifeFlowScreenColors colors;
+  final bool isDark;
+
+  const _SettingsSectionCard({
+    required this.title,
+    required this.children,
+    required this.colors,
+    required this.isDark,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: colors.card,
+        borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
+        border: Border.all(color: Theme.of(context).dividerColor, width: 1),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(isDark ? 0.12 : 0.03),
+            blurRadius: 14,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 12),
+            ...children,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SettingsTile extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback? onTap;
+  final Widget? trailing;
+  final Color? textColor;
+  final Color? iconColor;
+
+  const _SettingsTile({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    this.onTap,
+    this.trailing,
+    this.textColor,
+    this.iconColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = iconColor ?? Theme.of(context).colorScheme.primary;
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(18),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surface,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: Theme.of(context).dividerColor, width: 1),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: accent.withOpacity(0.12),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Icon(icon, color: accent, size: 20),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: Theme.of(
+                      context,
+                    ).textTheme.labelLarge?.copyWith(color: textColor),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
+                ],
+              ),
+            ),
+            trailing ??
+                (onTap != null
+                    ? Icon(
+                        Icons.arrow_forward_ios,
+                        size: 16,
+                        color: Theme.of(context).textTheme.bodySmall?.color,
+                      )
+                    : const SizedBox.shrink()),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SettingsSwitchTile extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  const _SettingsSwitchTile({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.value,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = Theme.of(context).colorScheme.primary;
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: Theme.of(context).dividerColor, width: 1),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: accent.withOpacity(0.12),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Icon(icon, color: accent, size: 20),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: Theme.of(context).textTheme.labelLarge),
+                const SizedBox(height: 2),
+                Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
+              ],
+            ),
+          ),
+          Switch(value: value, onChanged: onChanged),
+        ],
+      ),
+    );
+  }
+}
+
+class _ThemeOptionChip extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _ThemeOptionChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        decoration: BoxDecoration(
+          color: selected
+              ? primary.withOpacity(0.14)
+              : Theme.of(context).colorScheme.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: selected ? primary : Theme.of(context).dividerColor,
+            width: 1,
+          ),
+        ),
+        child: Center(
+          child: Text(
+            label,
+            style: Theme.of(context).textTheme.labelLarge?.copyWith(
+              color: selected ? primary : null,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _PinInputDialog extends StatefulWidget {
   final String title;
 

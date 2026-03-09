@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lifeflow/app/theme/theme_provider.dart';
+import 'package:lifeflow/app/theme/lifeflow_theme.dart';
+import 'package:lifeflow/core/widgets/swipeable_widgets.dart';
 import 'package:lifeflow/features/onboarding/quick_start_dialog.dart';
 import 'package:lifeflow/features/settings/help_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -20,6 +22,10 @@ import '../auth/login_screen.dart';
 import '../../app/app.dart';
 import '../settings/settings_screen.dart';
 import '../../services/notifications/notification_service.dart';
+import '../../core/widgets/enhanced_widgets.dart';
+import '../../core/animations/app_animations.dart';
+import '../../core/widgets/expandable_fab.dart';
+import 'package:flutter/services.dart';
 
 class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
@@ -43,10 +49,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   Future<void> _checkFirstLaunch() async {
     final prefs = await SharedPreferences.getInstance();
     final isFirstLaunch = prefs.getBool('first_launch') ?? true;
+    // final colors = LifeFlowScreenTheme.dashboard(context);
 
     if (isFirstLaunch && mounted) {
       // Show after a short delay
-      Future.delayed(Duration(milliseconds: 800), () {
+      Future.delayed(const Duration(milliseconds: 800), () {
         if (mounted) {
           QuickStartDialog.show(context);
           prefs.setBool('first_launch', false);
@@ -90,8 +97,15 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(dashboardProvider);
+    final colors = LifeFlowScreenTheme.dashboard(context); // ← ADD THIS
+
     return Scaffold(
+      backgroundColor: colors.body, // ← CHANGED (was default)
       appBar: AppBar(
+        backgroundColor: colors.header,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
         title: const Text('Dashboard'),
         actions: [
           IconButton(
@@ -102,12 +116,14 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             ),
             tooltip: 'Toggle theme',
             onPressed: () {
+              HapticFeedback.lightImpact();
               ref.read(themeProvider.notifier).toggleTheme();
             },
           ),
           IconButton(
             icon: const Icon(Icons.settings),
             onPressed: () {
+              HapticFeedback.lightImpact();
               Navigator.push(
                 context,
                 MaterialPageRoute(builder: (context) => const SettingsScreen()),
@@ -116,199 +132,308 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           ),
           IconButton(
             icon: const Icon(Icons.logout),
-            onPressed: () => _logout(context),
+            color: LifeFlowPalette.darkError,
+            onPressed: () {
+              HapticFeedback.mediumImpact();
+              _logout(context);
+            },
           ),
-          // IconButton(
-          //   icon: const Icon(Icons.account_balance_wallet),
-          //   onPressed: () {
-          //     Navigator.push(
-          //       context,
-          //       MaterialPageRoute(builder: (context) => const MoneyScreen()),
-          //     );
-          //   },
-          // ),
-          // IconButton(
-          //   icon: const Icon(Icons.logout),
-          //   onPressed: () => _logout(context),
-          // ),
         ],
       ),
       body: RefreshIndicator(
         onRefresh: () => ref.read(dashboardProvider.notifier).loadDashboard(),
         child: state.isLoading
             ? const Center(child: CircularProgressIndicator())
-            : SingleChildScrollView(
+            : CustomScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    //Need Help
-                    _buildHelpCard(),
-                    const SizedBox(height: 16),
-
-                    // Month header with navigation
-                    _buildMonthHeader(),
-                    const SizedBox(height: 16),
-
-                    // Summary cards
-                    _buildSummaryCards(state),
-                    const SizedBox(height: 24),
-
-                    // Quick actions
-                    _buildQuickActions(),
-                    const SizedBox(height: 24),
-
-                    // UPCOMING BILLS - Always show
-                    _buildSectionHeader('Upcoming Bills (Next 7 Days)'),
-                    const SizedBox(height: 8),
-                    if (state.upcomingBills.isEmpty)
-                      Card(
-                        child: ListTile(
-                          leading: Icon(Icons.receipt_long, color: Colors.grey),
-                          title: const Text(
-                            'No upcoming bills',
-                            style: TextStyle(color: Colors.grey),
-                          ),
-                          subtitle: Text(
-                            'Bills due in the next 7 days will appear here',
-                            style: TextStyle(
-                              color: Colors.grey.shade600,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ),
-                      )
-                    else
-                      ...state.upcomingBills.map(
-                        (bill) => _buildBillCard(bill),
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: Container(
+                      color: colors.header,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
+                        child: _buildHelpCard(colors),
                       ),
-                    const SizedBox(height: 24),
+                    ),
+                  ),
+                  SliverToBoxAdapter(
+                    child: Container(
+                      color: colors.body,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 20, 16, 120),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _buildMonthHeader(),
+                            const SizedBox(height: 16),
 
-                    // TODAY'S TASKS - Always show
-                    _buildSectionHeader('Today\'s Tasks'),
-                    const SizedBox(height: 8),
-                    if (state.todayTasks.isEmpty)
-                      Card(
-                        child: ListTile(
-                          leading: Icon(
-                            Icons.check_circle_outline,
-                            color: Colors.grey,
-                          ),
-                          title: const Text(
-                            'No tasks for today',
-                            style: TextStyle(color: Colors.grey),
-                          ),
-                          subtitle: Text(
-                            'Tasks due today will appear here',
-                            style: TextStyle(
-                              color: Colors.grey.shade600,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ),
-                      )
-                    else
-                      ...state.todayTasks.map((task) => _buildTaskCard(task)),
-                    const SizedBox(height: 24),
+                            _buildSummaryCards(state, colors),
+                            const SizedBox(height: 24),
 
-                    // SERVICE REMINDERS - Always show
-                    _buildSectionHeader('Service Reminders (Next 30 Days)'),
-                    const SizedBox(height: 8),
-                    if (state.upcomingServices.isEmpty)
-                      Card(
-                        child: ListTile(
-                          leading: Icon(
-                            Icons.build_circle_outlined,
-                            color: Colors.grey,
-                          ),
-                          title: const Text(
-                            'No services due soon',
-                            style: TextStyle(color: Colors.grey),
-                          ),
-                          subtitle: Text(
-                            'Services due in the next 30 days will appear here',
-                            style: TextStyle(
-                              color: Colors.grey.shade600,
-                              fontSize: 12,
+                            _buildQuickActions(colors),
+                            const SizedBox(height: 24),
+
+                            _buildSectionHeader('Upcoming Bills (Next 7 Days)'),
+                            const SizedBox(height: 8),
+                            if (state.upcomingBills.isEmpty)
+                              _buildEmptyCard(
+                                colors,
+                                Icons.receipt_long,
+                                'No upcoming bills',
+                                'Bills due in the next 7 days will appear here',
+                              )
+                            else
+                              ...state.upcomingBills.map(
+                                (bill) => _buildBillCard(bill, colors),
+                              ),
+
+                            const SizedBox(height: 24),
+
+                            _buildSectionHeader('Today\'s Tasks'),
+                            const SizedBox(height: 8),
+                            if (state.todayTasks.isEmpty)
+                              _buildEmptyCard(
+                                colors,
+                                Icons.check_circle_outline,
+                                'No tasks for today',
+                                'Tasks due today will appear here',
+                              )
+                            else
+                              ...state.todayTasks.map(
+                                (task) => _buildTaskCard(task, colors),
+                              ),
+
+                            const SizedBox(height: 24),
+
+                            _buildSectionHeader(
+                              'Service Reminders (Next 30 Days)',
                             ),
-                          ),
+                            const SizedBox(height: 8),
+                            if (state.upcomingServices.isEmpty)
+                              _buildEmptyCard(
+                                colors,
+                                Icons.build_circle_outlined,
+                                'No services due soon',
+                                'Services due in the next 30 days will appear here',
+                              )
+                            else
+                              ...state.upcomingServices.map(
+                                (service) => _buildServiceCard(service, colors),
+                              ),
+                          ],
                         ),
-                      )
-                    else
-                      ...state.upcomingServices.map(
-                        (service) => _buildServiceCard(service),
                       ),
-                  ],
-                ),
+                    ),
+                  ),
+                ],
               ),
       ),
+      floatingActionButton: Padding(
+        padding: const EdgeInsets.only(bottom: 8, right: 4),
+        child: ExpandableFAB(
+          items: [
+            FABMenuItem(
+              label: 'Add Income',
+              icon: Icons.add_circle,
+              color: Theme.of(context).brightness == Brightness.dark
+                  ? LifeFlowPalette.darkSuccess
+                  : LifeFlowPalette.lightSuccess, // ← MUTED COLOR
+              onTap: () async {
+                final result = await Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const AddTransactionScreen(
+                      initialType: TransactionType.income,
+                    ),
+                  ),
+                );
+                if (result == true && mounted) {
+                  ref.read(dashboardProvider.notifier).loadDashboard();
+                }
+              },
+            ),
+            FABMenuItem(
+              label: 'Add Expense',
+              icon: Icons.remove_circle,
+              color: Theme.of(context).brightness == Brightness.dark
+                  ? LifeFlowPalette.darkDanger
+                  : LifeFlowPalette.lightDanger, // ← MUTED COLOR
+              onTap: () async {
+                final result = await Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const AddTransactionScreen(
+                      initialType: TransactionType.expense,
+                    ),
+                  ),
+                );
+                if (result == true && mounted) {
+                  ref.read(dashboardProvider.notifier).loadDashboard();
+                }
+              },
+            ),
+            FABMenuItem(
+              label: 'Add Bill',
+              icon: Icons.receipt_long,
+              color: Theme.of(context).brightness == Brightness.dark
+                  ? LifeFlowPalette.darkWarning
+                  : LifeFlowPalette.lightWarning, // ← MUTED COLOR
+              onTap: () async {
+                final result = await Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const AddEditBillScreen(),
+                  ),
+                );
+                if (result == true && mounted) {
+                  ref.read(dashboardProvider.notifier).loadDashboard();
+                }
+              },
+            ),
+            FABMenuItem(
+              label: 'Add Task',
+              icon: Icons.task_alt,
+              color: Theme.of(context).brightness == Brightness.dark
+                  ? LifeFlowPalette.darkPrimary
+                  : LifeFlowPalette.lightPrimary, // ← MUTED COLOR
+              onTap: () async {
+                final result = await Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const AddEditTaskScreen(),
+                  ),
+                );
+                if (result == true && mounted) {
+                  ref.read(dashboardProvider.notifier).loadDashboard();
+                }
+              },
+            ),
+            FABMenuItem(
+              label: 'Add Asset',
+              icon: Icons.inventory_2_outlined,
+              color: Theme.of(context).brightness == Brightness.dark
+                  ? LifeFlowPalette.darkPrimary
+                  : LifeFlowPalette.lightPrimary,
+              onTap: () async {
+                final result = await Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const AddEditAssetScreen(),
+                  ),
+                );
+                if (result == true && mounted) {
+                  ref.read(dashboardProvider.notifier).loadDashboard();
+                }
+              },
+            ),
+            FABMenuItem(
+              label: 'Add Service',
+              icon: Icons.build_circle_outlined,
+              color: Theme.of(context).brightness == Brightness.dark
+                  ? LifeFlowPalette.darkPurple
+                  : LifeFlowPalette.lightPurple,
+              onTap: () async {
+                final assets = await AssetRepository().getAll();
 
-      // floatingActionButton: FloatingActionButton.extended(
-      //   onPressed: _testBillNotification,
-      //   icon: const Icon(Icons.notification_add),
-      //   label: const Text('Test Bill Reminder'),
-      //   backgroundColor: Colors.orange,
-      // ),
+                if (!mounted) return;
+
+                if (assets.isEmpty) {
+                  await showDialog<void>(
+                    context: context,
+                    builder: (context) => AlertDialog(
+                      title: const Text('No Assets Found'),
+                      content: const Text(
+                        'Please create an asset first before adding a service.',
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(context),
+                          child: const Text('OK'),
+                        ),
+                      ],
+                    ),
+                  );
+                  return;
+                }
+
+                final result = await Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const AddEditServiceScreen(),
+                  ),
+                );
+                if (result == true && mounted) {
+                  ref.read(dashboardProvider.notifier).loadDashboard();
+                }
+              },
+            ),
+          ],
+        ),
+      ),
     );
   }
 
-  // Help Card Widget
-  Widget _buildHelpCard() {
-    return Card(
-      elevation: 2,
-      color: Colors.blue.withOpacity(0.1),
+  // Help Card Widget - UPDATED FOR NEW THEME
+  Widget _buildHelpCard(LifeFlowScreenColors colors) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primaryColor = isDark
+        ? LifeFlowPalette.darkPrimary
+        : LifeFlowPalette.lightPrimary;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: colors.card,
+        borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
+        border: Border.all(color: Theme.of(context).dividerColor, width: 1),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(isDark ? 0.18 : 0.05),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
       child: InkWell(
         onTap: () {
+          HapticFeedback.lightImpact();
           Navigator.push(
             context,
             MaterialPageRoute(builder: (context) => const HelpScreen()),
           );
         },
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Row(
             children: [
-              // Icon
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: Colors.blue,
-                  borderRadius: BorderRadius.circular(12),
+                  color: primaryColor.withOpacity(0.14),
+                  borderRadius: BorderRadius.circular(16),
                 ),
-                child: const Icon(
-                  Icons.help_outline,
-                  color: Colors.white,
-                  size: 28,
-                ),
+                child: Icon(Icons.help_outline, color: primaryColor, size: 28),
               ),
               const SizedBox(width: 16),
-
-              // Text
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       'Need Help?',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.blue,
-                      ),
+                      style: Theme.of(
+                        context,
+                      ).textTheme.titleMedium?.copyWith(color: primaryColor),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       'Learn how to use LifeFlow effectively',
-                      style: TextStyle(fontSize: 14, color: Colors.grey[700]),
+                      style: Theme.of(context).textTheme.bodyMedium,
                     ),
                   ],
                 ),
               ),
-
-              // Arrow
-              const Icon(Icons.arrow_forward_ios, size: 16, color: Colors.blue),
+              Icon(Icons.arrow_forward_ios, size: 16, color: primaryColor),
             ],
           ),
         ),
@@ -324,30 +449,40 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(
-          monthYear,
-          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-        ),
+        Text(monthYear, style: Theme.of(context).textTheme.titleLarge),
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             IconButton(
               icon: const Icon(Icons.chevron_left),
               tooltip: 'Previous Month',
+              padding: const EdgeInsets.all(12),
+              constraints: const BoxConstraints(),
               onPressed: () {
+                HapticFeedback.lightImpact();
                 final previousMonth = DateTime(now.year, now.month - 1);
                 ref.read(dashboardProvider.notifier).changeMonth(previousMonth);
               },
             ),
+            const SizedBox(width: 4),
             IconButton(
               icon: const Icon(Icons.calendar_today),
               tooltip: 'Select Month',
-              onPressed: () => _showMonthPicker(now),
+              padding: const EdgeInsets.all(12),
+              constraints: const BoxConstraints(),
+              onPressed: () {
+                HapticFeedback.lightImpact();
+                _showMonthPicker(now);
+              },
             ),
+            const SizedBox(width: 4),
             IconButton(
               icon: const Icon(Icons.chevron_right),
               tooltip: 'Next Month',
+              padding: const EdgeInsets.all(12),
+              constraints: const BoxConstraints(),
               onPressed: () {
+                HapticFeedback.lightImpact();
                 final nextMonth = DateTime(now.year, now.month + 1);
                 ref.read(dashboardProvider.notifier).changeMonth(nextMonth);
               },
@@ -369,92 +504,128 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     }
   }
 
-  Future<void> _testBillNotification() async {
-    try {
-      await NotificationService.instance.initialize();
+  // UPDATED: Professional summary cards with muted colors
+  Widget _buildSummaryCards(DashboardState state, LifeFlowScreenColors colors) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-      // Create a notification that fires in 10 seconds
-      final testTime = DateTime.now().add(const Duration(seconds: 10));
-
-      await NotificationService.instance.scheduleImmediateBillTest(
-        'Test Bill',
-        100.0,
-        'AED',
-        testTime,
-      );
-
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            '✅ Bill notification will appear in 10 seconds! Check your notification tray.',
-          ),
-          backgroundColor: Colors.green,
-          duration: Duration(seconds: 3),
-        ),
-      );
-    } catch (e) {
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('❌ Failed: $e'), backgroundColor: Colors.red),
-      );
-    }
-  }
-
-  Widget _buildSummaryCards(DashboardState state) {
     return Row(
       children: [
         Expanded(
-          child: _SummaryCard(
-            title: 'Income',
-            amount: state.totalIncome,
-            icon: Icons.arrow_downward,
-            color: Colors.green,
+          child: _buildSummaryCard(
+            'Income',
+            'AED ${state.totalIncome.toStringAsFixed(0)}',
+            'This month',
+            Icons.arrow_downward,
+            LifeFlowFeatureColors.incomeCard(context),
+            isDark ? LifeFlowPalette.darkSuccess : LifeFlowPalette.lightSuccess,
           ),
         ),
         const SizedBox(width: 12),
         Expanded(
-          child: _SummaryCard(
-            title: 'Expense',
-            amount: state.totalExpense,
-            icon: Icons.arrow_upward,
-            color: Colors.red,
+          child: _buildSummaryCard(
+            'Expense',
+            'AED ${state.totalExpense.toStringAsFixed(0)}',
+            'This month',
+            Icons.arrow_upward,
+            LifeFlowFeatureColors.expenseCard(context),
+            isDark ? LifeFlowPalette.darkDanger : LifeFlowPalette.lightDanger,
           ),
         ),
         const SizedBox(width: 12),
         Expanded(
-          child: _SummaryCard(
-            title: 'Balance',
-            amount: state.balance,
-            icon: Icons.account_balance_wallet,
-            color: Colors.blue,
+          child: _buildSummaryCard(
+            'Balance',
+            'AED ${state.balance.toStringAsFixed(0)}',
+            'Available',
+            Icons.account_balance_wallet,
+            LifeFlowFeatureColors.balanceCard(context),
+            isDark ? LifeFlowPalette.darkPrimary : LifeFlowPalette.lightPrimary,
           ),
         ),
       ],
     );
   }
 
-  Widget _buildQuickActions() {
+  // NEW: Professional summary card builder
+  Widget _buildSummaryCard(
+    String label,
+    String value,
+    String subtitle,
+    IconData icon,
+    Color bgColor,
+    Color iconColor,
+  ) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return AnimatedCard(
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: bgColor,
+          borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
+          border: Border.all(color: Theme.of(context).dividerColor, width: 1),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(isDark ? 0.12 : 0.03),
+              blurRadius: 14,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: iconColor.withOpacity(0.14),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(icon, color: iconColor, size: 18),
+            ),
+            const SizedBox(height: 12),
+            Text(label, style: Theme.of(context).textTheme.bodySmall),
+            const SizedBox(height: 4),
+            Text(
+              value,
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                color: iconColor,
+                fontWeight: FontWeight.w700,
+                fontSize: 17,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // UPDATED: Professional quick actions
+  Widget _buildQuickActions(LifeFlowScreenColors colors) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Quick Actions',
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-        ),
+        Text('Quick Actions', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 12),
 
         // Row 1: Income & Expense
         Row(
           children: [
             Expanded(
-              child: _QuickActionButton(
-                label: 'Add Income',
-                icon: Icons.add_circle_outline,
-                color: Colors.green,
-                onTap: () async {
+              child: _buildQuickActionButton(
+                colors,
+                'Add Income',
+                'Record earnings',
+                Icons.add_circle_outline,
+                isDark
+                    ? LifeFlowPalette.darkSuccess
+                    : LifeFlowPalette.lightSuccess,
+                () async {
                   final result = await Navigator.push(
                     context,
                     MaterialPageRoute(
@@ -471,11 +642,15 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: _QuickActionButton(
-                label: 'Add Expense',
-                icon: Icons.remove_circle_outline,
-                color: Colors.red,
-                onTap: () async {
+              child: _buildQuickActionButton(
+                colors,
+                'Add Expense',
+                'Track spending',
+                Icons.remove_circle_outline,
+                isDark
+                    ? LifeFlowPalette.darkDanger
+                    : LifeFlowPalette.lightDanger,
+                () async {
                   final result = await Navigator.push(
                     context,
                     MaterialPageRoute(
@@ -498,11 +673,15 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         Row(
           children: [
             Expanded(
-              child: _QuickActionButton(
-                label: 'Add Bill',
-                icon: Icons.receipt_long,
-                color: Colors.orange,
-                onTap: () async {
+              child: _buildQuickActionButton(
+                colors,
+                'Add Bill',
+                'Schedule payment',
+                Icons.receipt_long,
+                isDark
+                    ? LifeFlowPalette.darkWarning
+                    : LifeFlowPalette.lightWarning,
+                () async {
                   final result = await Navigator.push(
                     context,
                     MaterialPageRoute(
@@ -517,11 +696,15 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: _QuickActionButton(
-                label: 'Add Task',
-                icon: Icons.check_circle_outline,
-                color: Colors.blue,
-                onTap: () async {
+              child: _buildQuickActionButton(
+                colors,
+                'Add Task',
+                'Create reminder',
+                Icons.check_circle_outline,
+                isDark
+                    ? LifeFlowPalette.darkPrimary
+                    : LifeFlowPalette.lightPrimary,
+                () async {
                   final result = await Navigator.push(
                     context,
                     MaterialPageRoute(
@@ -538,135 +721,399 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         ),
         const SizedBox(height: 12),
 
-        // Row 3: Service
+        // Row 3: Asset & Service
         Row(
           children: [
             Expanded(
-              child: _QuickActionButton(
-                label: 'Add Service',
-                icon: Icons.build_circle_outlined,
-                color: Colors.purple,
-                onTap: () async {
-                  // Check if there are any assets first
-                  final assets = await AssetRepository().getAll();
-
-                  if (assets.isEmpty) {
-                    if (!mounted) return;
-
-                    // Show dialog to create asset first
-                    final createAsset = await showDialog<bool>(
-                      context: context,
-                      builder: (context) => AlertDialog(
-                        title: const Text('No Assets'),
-                        content: const Text(
-                          'You need to create an asset first before adding a service.\n\n'
-                          'Would you like to create an asset now?',
-                        ),
-                        actions: [
-                          TextButton(
-                            onPressed: () => Navigator.pop(context, false),
-                            child: const Text('Cancel'),
-                          ),
-                          FilledButton(
-                            onPressed: () => Navigator.pop(context, true),
-                            child: const Text('Create Asset'),
-                          ),
-                        ],
-                      ),
-                    );
-
-                    if (createAsset == true && mounted) {
-                      await Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => const AddEditAssetScreen(),
-                        ),
-                      );
-                    }
-                  } else {
-                    // Has assets, go to add service
-                    final result = await Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => const AddEditServiceScreen(),
-                      ),
-                    );
-                    if (result == true) {
-                      ref.read(dashboardProvider.notifier).loadDashboard();
-                    }
+              child: _buildQuickActionButton(
+                colors,
+                'Add Asset',
+                'Create an asset',
+                Icons.inventory_2_outlined,
+                isDark
+                    ? LifeFlowPalette.darkPrimary
+                    : LifeFlowPalette.lightPrimary,
+                () async {
+                  final result = await Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const AddEditAssetScreen(),
+                    ),
+                  );
+                  if (result == true && mounted) {
+                    ref.read(dashboardProvider.notifier).loadDashboard();
                   }
                 },
               ),
             ),
             const SizedBox(width: 12),
-            const Expanded(child: SizedBox()), // Empty space
+            Expanded(
+              child: _buildQuickActionButton(
+                colors,
+                'Add Service',
+                'Schedule maintenance',
+                Icons.build_circle_outlined,
+                isDark
+                    ? LifeFlowPalette.darkPurple
+                    : LifeFlowPalette.lightPurple,
+                () async {
+                  final assets = await AssetRepository().getAll();
+
+                  if (!mounted) return;
+
+                  if (assets.isEmpty) {
+                    await showDialog<void>(
+                      context: context,
+                      builder: (context) => AlertDialog(
+                        title: const Text('No Assets Found'),
+                        content: const Text(
+                          'Please create an asset first before adding a service.',
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.pop(context),
+                            child: const Text('OK'),
+                          ),
+                        ],
+                      ),
+                    );
+                    return;
+                  }
+
+                  final result = await Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const AddEditServiceScreen(),
+                    ),
+                  );
+
+                  if (result == true && mounted) {
+                    ref.read(dashboardProvider.notifier).loadDashboard();
+                  }
+                },
+              ),
+            ),
           ],
         ),
       ],
     );
   }
 
-  Widget _buildSectionHeader(String title) {
-    return Text(
-      title,
-      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+  // NEW: Professional quick action button
+  Widget _buildQuickActionButton(
+    LifeFlowScreenColors colors,
+    String label,
+    String subtitle,
+    IconData icon,
+    Color accentColor,
+    VoidCallback onTap,
+  ) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return InkWell(
+      onTap: () {
+        HapticFeedback.lightImpact();
+        onTap();
+      },
+      borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
+      child: AnimatedCard(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+          decoration: BoxDecoration(
+            color: colors.card,
+            borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
+            border: Border.all(color: Theme.of(context).dividerColor, width: 1),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(isDark ? 0.16 : 0.04),
+                blurRadius: 18,
+                offset: const Offset(0, 8),
+              ),
+            ],
+          ),
+          child: Column(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: accentColor.withOpacity(0.14),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Icon(icon, color: accentColor, size: 20),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                label,
+                style: Theme.of(context).textTheme.labelLarge,
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                subtitle,
+                style: Theme.of(context).textTheme.bodySmall,
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
-  Widget _buildBillCard(Bill bill) {
+  Widget _buildSectionHeader(String title) {
+    return Text(title, style: Theme.of(context).textTheme.titleLarge);
+  }
+
+  // NEW: Empty state card
+  Widget _buildEmptyCard(
+    LifeFlowScreenColors colors,
+    IconData icon,
+    String title,
+    String subtitle,
+  ) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: colors.card,
+        borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
+        border: Border.all(color: Theme.of(context).dividerColor, width: 1),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(
+              Theme.of(context).brightness == Brightness.dark ? 0.12 : 0.03,
+            ),
+            blurRadius: 14,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.secondary.withOpacity(0.1),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Icon(icon, color: Theme.of(context).colorScheme.secondary),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: Theme.of(context).textTheme.bodyMedium),
+                const SizedBox(height: 4),
+                Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // UPDATED: Professional bill card
+  Widget _buildBillCard(Bill bill, LifeFlowScreenColors colors) {
     final daysUntil = bill.nextDueDate.difference(DateTime.now()).inDays;
     final isOverdue = daysUntil < 0;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return Card(
+    final categoryColor = isOverdue
+        ? (isDark ? LifeFlowPalette.darkDanger : LifeFlowPalette.lightDanger)
+        : (isDark ? LifeFlowPalette.darkWarning : LifeFlowPalette.lightWarning);
+
+    return Container(
       margin: const EdgeInsets.only(bottom: 8),
-      child: ListTile(
-        leading: CircleAvatar(
-          backgroundColor: isOverdue
-              ? Colors.red.withOpacity(0.2)
-              : Colors.orange.withOpacity(0.2),
-          child: Icon(
-            Icons.receipt,
-            color: isOverdue ? Colors.red : Colors.orange,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: colors.card,
+        borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
+        border: Border.all(color: Theme.of(context).dividerColor, width: 1),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(
+              Theme.of(context).brightness == Brightness.dark ? 0.12 : 0.03,
+            ),
+            blurRadius: 14,
+            offset: const Offset(0, 6),
           ),
-        ),
-        title: Text(bill.name),
-        subtitle: Text(
-          'Due: ${bill.nextDueDate.day}/${bill.nextDueDate.month}',
-        ),
-        trailing: Text(
-          '${bill.currency} ${bill.amount.toStringAsFixed(2)}',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            color: isOverdue ? Colors.red : null,
-          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
+        child: Row(
+          children: [
+            Container(width: 4, height: 96, color: categoryColor),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(
+                        color: categoryColor.withOpacity(0.15),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Icon(Icons.receipt, color: categoryColor),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            bill.name,
+                            style: Theme.of(context).textTheme.labelLarge,
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Due: ${bill.nextDueDate.day}/${bill.nextDueDate.month}',
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(color: categoryColor),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Text(
+                      '${bill.currency} ${bill.amount.toStringAsFixed(0)}',
+                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                        color: isOverdue ? categoryColor : null,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 
-  Widget _buildTaskCard(TaskItem task) {
-    return Card(
+  // UPDATED: Professional task card
+  Widget _buildTaskCard(TaskItem task, LifeFlowScreenColors colors) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primaryColor = isDark
+        ? LifeFlowPalette.darkPrimary
+        : LifeFlowPalette.lightPrimary;
+
+    return Container(
       margin: const EdgeInsets.only(bottom: 8),
-      child: ListTile(
-        leading: Checkbox(value: task.isCompleted, onChanged: (_) {}),
-        title: Text(task.title),
-        subtitle: task.description != null ? Text(task.description!) : null,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: colors.card,
+        borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
+        border: Border.all(color: Theme.of(context).dividerColor, width: 1),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(
+              Theme.of(context).brightness == Brightness.dark ? 0.12 : 0.03,
+            ),
+            blurRadius: 14,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Checkbox(
+            value: task.isCompleted,
+            onChanged: (_) {
+              HapticFeedback.mediumImpact();
+            },
+          ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(task.title, style: Theme.of(context).textTheme.labelLarge),
+                if (task.description != null) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    task.description!,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _buildServiceCard(ServiceRecord service) {
-    // ✅ Handle one-time services
+  // UPDATED: Professional service card
+  Widget _buildServiceCard(ServiceRecord service, LifeFlowScreenColors colors) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final purpleColor = isDark
+        ? LifeFlowPalette.darkPurple
+        : LifeFlowPalette.lightPurple;
+    //  one-time services
     if (service.nextDueDate == null) {
-      return Card(
+      return Container(
         margin: const EdgeInsets.only(bottom: 8),
-        child: ListTile(
-          leading: const CircleAvatar(
-            backgroundColor: Colors.grey,
-            child: Icon(Icons.build, color: Colors.white),
+        decoration: BoxDecoration(
+          color: colors.card,
+          borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
+          border: Border.all(color: Theme.of(context).dividerColor, width: 1),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(
+                Theme.of(context).brightness == Brightness.dark ? 0.12 : 0.03,
+              ),
+              blurRadius: 14,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
+          child: Row(
+            children: [
+              Container(width: 4, height: 96, color: purpleColor),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 48,
+                        height: 48,
+                        decoration: BoxDecoration(
+                          color: purpleColor.withOpacity(0.15),
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Icon(Icons.build, color: purpleColor),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              service.serviceType,
+                              style: Theme.of(context).textTheme.labelLarge,
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'One-time service - Completed',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
-          title: Text(service.serviceType),
-          subtitle: const Text('One-time service - Completed'),
         ),
       );
     }
@@ -674,15 +1121,70 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     // Recurring service
     final daysUntil = service.nextDueDate!.difference(DateTime.now()).inDays;
 
-    return Card(
+    return Container(
       margin: const EdgeInsets.only(bottom: 8),
-      child: ListTile(
-        leading: const CircleAvatar(
-          backgroundColor: Colors.purple,
-          child: Icon(Icons.build, color: Colors.white),
+      decoration: BoxDecoration(
+        color: colors.card,
+        borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
+        border: Border.all(color: Theme.of(context).dividerColor, width: 1),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(
+              Theme.of(context).brightness == Brightness.dark ? 0.12 : 0.03,
+            ),
+            blurRadius: 14,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
+        child: Row(
+          children: [
+            Container(width: 4, height: 96, color: purpleColor),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(
+                        color: purpleColor.withOpacity(0.15),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Icon(Icons.build, color: purpleColor),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            service.serviceType,
+                            style: Theme.of(context).textTheme.labelLarge,
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            daysUntil < 0
+                                ? 'Overdue by ${daysUntil.abs()} day${daysUntil.abs() == 1 ? '' : 's'}'
+                                : daysUntil == 0
+                                ? 'Due today'
+                                : 'Due in $daysUntil day${daysUntil == 1 ? '' : 's'}',
+                            style: Theme.of(
+                              context,
+                            ).textTheme.bodySmall?.copyWith(color: purpleColor),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
-        title: Text(service.serviceType),
-        subtitle: Text('Due in $daysUntil days'),
       ),
     );
   }
@@ -706,89 +1208,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   }
 }
 
-// Summary Card Widget
-class _SummaryCard extends StatelessWidget {
-  final String title;
-  final double amount;
-  final IconData icon;
-  final Color color;
-
-  const _SummaryCard({
-    required this.title,
-    required this.amount,
-    required this.icon,
-    required this.color,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          children: [
-            Icon(icon, color: color, size: 24),
-            const SizedBox(height: 8),
-            Text(
-              title,
-              style: const TextStyle(fontSize: 12, color: Colors.grey),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              amount.toStringAsFixed(2),
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-                color: color,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// Quick Action Button Widget
-class _QuickActionButton extends StatelessWidget {
-  final String label;
-  final IconData icon;
-  final Color color;
-  final VoidCallback onTap;
-
-  const _QuickActionButton({
-    required this.label,
-    required this.icon,
-    required this.color,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            children: [
-              Icon(icon, color: color, size: 32),
-              const SizedBox(height: 8),
-              Text(
-                label,
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 12),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// Month Picker Dialog
+// Month Picker Dialog (unchanged - already professional)
 class _MonthPickerDialog extends StatefulWidget {
   final DateTime initialDate;
 
@@ -825,6 +1245,7 @@ class _MonthPickerDialogState extends State<_MonthPickerDialog> {
                 IconButton(
                   icon: const Icon(Icons.chevron_left),
                   onPressed: () {
+                    HapticFeedback.lightImpact();
                     setState(() => selectedYear--);
                   },
                 ),
@@ -838,6 +1259,7 @@ class _MonthPickerDialogState extends State<_MonthPickerDialog> {
                 IconButton(
                   icon: const Icon(Icons.chevron_right),
                   onPressed: () {
+                    HapticFeedback.lightImpact();
                     setState(() => selectedYear++);
                   },
                 ),
@@ -861,6 +1283,7 @@ class _MonthPickerDialogState extends State<_MonthPickerDialog> {
 
                   return InkWell(
                     onTap: () {
+                      HapticFeedback.lightImpact();
                       setState(() => selectedMonth = month);
                     },
                     child: Container(
@@ -873,7 +1296,19 @@ class _MonthPickerDialogState extends State<_MonthPickerDialog> {
                           color: isSelected
                               ? Theme.of(context).colorScheme.primary
                               : Colors.grey.shade300,
+                          width: 1,
                         ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(
+                              Theme.of(context).brightness == Brightness.dark
+                                  ? 0.12
+                                  : 0.03,
+                            ),
+                            blurRadius: 14,
+                            offset: const Offset(0, 6),
+                          ),
+                        ],
                       ),
                       alignment: Alignment.center,
                       child: Text(
@@ -902,6 +1337,7 @@ class _MonthPickerDialogState extends State<_MonthPickerDialog> {
         ),
         FilledButton(
           onPressed: () {
+            HapticFeedback.mediumImpact();
             Navigator.pop(context, DateTime(selectedYear, selectedMonth));
           },
           child: const Text('Select'),

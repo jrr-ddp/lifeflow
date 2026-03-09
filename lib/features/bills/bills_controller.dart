@@ -31,14 +31,27 @@ class BillsState {
     );
   }
 
+  DateTime _dateOnly(DateTime date) =>
+      DateTime(date.year, date.month, date.day);
+
   List<Bill> get upcomingBills {
-    final now = DateTime.now();
-    return bills
-        .where(
-          (b) => b.status == BillStatus.pending && !b.nextDueDate.isBefore(now),
-        )
-        .toList()
-      ..sort((a, b) => a.nextDueDate.compareTo(b.nextDueDate));
+    final today = _dateOnly(DateTime.now());
+
+    return bills.where((b) {
+      final dueDate = _dateOnly(b.nextDueDate);
+      return b.status == BillStatus.pending &&
+          (dueDate.isAtSameMomentAs(today) || dueDate.isAfter(today));
+    }).toList()..sort((a, b) => a.nextDueDate.compareTo(b.nextDueDate));
+  }
+
+  List<Bill> get overdueBills {
+    final today = _dateOnly(DateTime.now());
+
+    return bills.where((b) {
+      final dueDate = _dateOnly(b.nextDueDate);
+      return b.status == BillStatus.overdue ||
+          (b.status == BillStatus.pending && dueDate.isBefore(today));
+    }).toList()..sort((a, b) => a.nextDueDate.compareTo(b.nextDueDate));
   }
 
   List<Bill> get paidBills {
@@ -47,18 +60,6 @@ class BillsState {
         a.lastPaidAt ?? DateTime(2000),
       ),
     );
-  }
-
-  List<Bill> get overdueBills {
-    final now = DateTime.now();
-    return bills
-        .where(
-          (b) =>
-              (b.status == BillStatus.overdue) ||
-              (b.status == BillStatus.pending && b.nextDueDate.isBefore(now)),
-        )
-        .toList()
-      ..sort((a, b) => a.nextDueDate.compareTo(b.nextDueDate));
   }
 }
 
@@ -77,23 +78,30 @@ class BillsController extends StateNotifier<BillsState> {
 
       // Update overdue status for all pending bills
       final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day);
       bool needsUpdate = false;
 
-      for (var bill in bills) {
-        if (bill.status == BillStatus.pending &&
-            bill.nextDueDate.isBefore(now)) {
+      for (final bill in bills) {
+        final dueDate = DateTime(
+          bill.nextDueDate.year,
+          bill.nextDueDate.month,
+          bill.nextDueDate.day,
+        );
+
+        if (bill.status == BillStatus.pending && dueDate.isBefore(today)) {
           bill.status = BillStatus.overdue;
           await _billRepo.update(bill);
           needsUpdate = true;
         }
       }
       // Reload if we updated any bills
-      // final finalBills = needsUpdate ? await _billRepo.getAll() : bills;
+      final finalBills = needsUpdate ? await _billRepo.getAll() : bills;
 
       state = state.copyWith(
-        bills: bills,
+        bills: finalBills,
         categories: categories,
         isLoading: false,
+        error: null,
       );
     } catch (e) {
       state = state.copyWith(isLoading: false, error: e.toString());

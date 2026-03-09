@@ -5,6 +5,7 @@ import '../../data/repositories/category_repository.dart';
 import '../../core/widgets/icon_picker.dart';
 import '../../core/utils/error_handler.dart';
 import '../../core/utils/validators.dart';
+import 'package:lifeflow/app/theme/lifeflow_theme.dart';
 
 class CategoriesScreen extends ConsumerStatefulWidget {
   const CategoriesScreen({super.key});
@@ -87,7 +88,9 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.error,
+            ),
             child: const Text('Delete'),
           ),
         ],
@@ -111,108 +114,208 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = LifeFlowScreenTheme.services(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Manage Categories')),
+      backgroundColor: colors.body,
+      appBar: AppBar(
+        backgroundColor: colors.header,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        title: const Text('Manage Categories'),
+      ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                // Only show Default Categories section if there are any
                 if (_defaultCategories.isNotEmpty) ...[
-                  const Text(
-                    'Default Categories',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  _buildSectionCard(
+                    title: 'Default Categories',
+                    colors: colors,
+                    isDark: isDark,
+                    children: _defaultCategories
+                        .map((cat) => _buildCategoryTile(cat, false))
+                        .toList(),
                   ),
-                  const SizedBox(height: 8),
-                  ..._defaultCategories.map(
-                    (cat) => _buildCategoryTile(cat, false),
-                  ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 16),
                 ],
 
-                // Custom Categories Section
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text(
-                      'Custom Categories',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    FilledButton.icon(
-                      onPressed: _addCategory,
-                      icon: const Icon(Icons.add),
-                      label: const Text('Add'),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-
-                if (_customCategories.isEmpty)
-                  const Card(
-                    child: Padding(
-                      padding: EdgeInsets.all(16),
-                      child: Text(
-                        'No custom categories yet.\nTap "Add" to create one!',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: Colors.grey),
-                      ),
-                    ),
-                  )
-                else
-                  ..._customCategories.map(
-                    (cat) => _buildCategoryTile(cat, true),
+                _buildSectionCard(
+                  title: 'Custom Categories',
+                  colors: colors,
+                  isDark: isDark,
+                  action: FilledButton.icon(
+                    onPressed: _addCategory,
+                    icon: const Icon(Icons.add),
+                    label: const Text('Add'),
                   ),
+                  children: _customCategories.isEmpty
+                      ? [
+                          Container(
+                            padding: const EdgeInsets.all(20),
+                            decoration: BoxDecoration(
+                              color: colors.elevatedCard,
+                              borderRadius: BorderRadius.circular(18),
+                              border: Border.all(
+                                color: Theme.of(context).dividerColor,
+                                width: 1,
+                              ),
+                            ),
+                            child: Column(
+                              children: [
+                                Icon(
+                                  Icons.category_outlined,
+                                  size: 48,
+                                  color: Theme.of(
+                                    context,
+                                  ).textTheme.bodySmall?.color,
+                                ),
+                                const SizedBox(height: 12),
+                                Text(
+                                  'No custom categories yet',
+                                  style: Theme.of(
+                                    context,
+                                  ).textTheme.titleMedium,
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  'Tap "Add" to create your first custom category.',
+                                  textAlign: TextAlign.center,
+                                  style: Theme.of(context).textTheme.bodyMedium,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ]
+                      : _customCategories
+                            .map((cat) => _buildCategoryTile(cat, true))
+                            .toList(),
+                ),
               ],
             ),
     );
   }
 
-  Widget _buildCategoryTile(Category category, bool canEdit) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      child: ListTile(
-        leading: CircleAvatar(
-          backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-          child: Icon(
-            IconPicker.getIcon(category.iconKey),
-            color: Theme.of(context).colorScheme.primary,
+  Widget _buildSectionCard({
+    required String title,
+    required LifeFlowScreenColors colors,
+    required bool isDark,
+    required List<Widget> children,
+    Widget? action,
+  }) {
+    return Container(
+      decoration: BoxDecoration(
+        color: colors.card,
+        borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
+        border: Border.all(color: Theme.of(context).dividerColor, width: 1),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(isDark ? 0.12 : 0.03),
+            blurRadius: 14,
+            offset: const Offset(0, 6),
           ),
-        ),
-        title: Text(category.name),
-        subtitle: Text(canEdit ? 'Custom' : 'Default'),
-        trailing: canEdit
-            ? Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // Favorite toggle
-                  IconButton(
-                    icon: Icon(
-                      category.isFavorite ? Icons.star : Icons.star_border,
-                      color: category.isFavorite ? Colors.orange : Colors.grey,
-                    ),
-                    onPressed: () async {
-                      await _categoryRepo.toggleFavorite(category.id);
-                      _loadCategories();
-                    },
+        ],
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    title,
+                    style: Theme.of(context).textTheme.titleMedium,
                   ),
-                  // Existing edit/delete buttons
-                  if (category.isCustom) ...[
-                    IconButton(
-                      icon: const Icon(Icons.edit),
-                      onPressed: () => _editCategory(category),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.delete),
-                      onPressed: () => _deleteCategory(category),
-                    ),
-                  ],
-                ],
-              )
-            : null,
+                ),
+                if (action != null) action,
+              ],
+            ),
+            const SizedBox(height: 12),
+            ...children,
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCategoryTile(Category category, bool canEdit) {
+    final primary = Theme.of(context).colorScheme.primary;
+    final warning = Theme.of(context).brightness == Brightness.dark
+        ? LifeFlowPalette.darkWarning
+        : LifeFlowPalette.lightWarning;
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: Theme.of(context).dividerColor, width: 1),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: primary.withOpacity(0.12),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Icon(IconPicker.getIcon(category.iconKey), color: primary),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  category.name,
+                  style: Theme.of(context).textTheme.labelLarge,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  canEdit ? 'Custom' : 'Default',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+            ),
+          ),
+          if (canEdit) ...[
+            IconButton(
+              icon: Icon(
+                category.isFavorite ? Icons.star : Icons.star_border,
+                color: category.isFavorite
+                    ? warning
+                    : Theme.of(context).textTheme.bodySmall?.color,
+              ),
+              tooltip: category.isFavorite ? 'Unfavorite' : 'Favorite',
+              onPressed: () async {
+                await _categoryRepo.toggleFavorite(category.id);
+                _loadCategories();
+              },
+            ),
+            if (category.isCustom) ...[
+              IconButton(
+                icon: const Icon(Icons.edit),
+                tooltip: 'Edit',
+                onPressed: () => _editCategory(category),
+              ),
+              IconButton(
+                icon: Icon(
+                  Icons.delete,
+                  color: Theme.of(context).colorScheme.error,
+                ),
+                tooltip: 'Delete',
+                onPressed: () => _deleteCategory(category),
+              ),
+            ],
+          ],
+        ],
       ),
     );
   }
@@ -308,69 +411,115 @@ class _AddEditCategoryScreenState extends State<AddEditCategoryScreen> {
   @override
   Widget build(BuildContext context) {
     final isEdit = widget.category != null;
+    final colors = LifeFlowScreenTheme.services(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
-      appBar: AppBar(title: Text(isEdit ? 'Edit Category' : 'Add Category')),
+      backgroundColor: colors.body,
+      appBar: AppBar(
+        backgroundColor: colors.header,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        title: Text(isEdit ? 'Edit Category' : 'Add Category'),
+      ),
       body: Form(
         key: _formKey,
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            // Icon Picker
-            const Text(
-              'Icon',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 8),
-            InkWell(
-              onTap: _pickIcon,
-              child: Container(
-                padding: const EdgeInsets.all(24),
-                decoration: BoxDecoration(
-                  border: Border.all(color: Colors.grey.shade300),
-                  borderRadius: BorderRadius.circular(8),
+            Container(
+              decoration: BoxDecoration(
+                color: colors.card,
+                borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
+                border: Border.all(
+                  color: Theme.of(context).dividerColor,
+                  width: 1,
                 ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(isDark ? 0.10 : 0.03),
+                    blurRadius: 14,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Icon(
-                      IconPicker.getIcon(_selectedIcon),
-                      size: 64,
-                      color: Theme.of(context).colorScheme.primary,
+                    Text(
+                      'Icon',
+                      style: Theme.of(context).textTheme.titleMedium,
                     ),
                     const SizedBox(height: 8),
-                    const Text('Tap to change icon'),
+                    InkWell(
+                      onTap: _pickIcon,
+                      borderRadius: BorderRadius.circular(20),
+                      child: Container(
+                        padding: const EdgeInsets.all(24),
+                        decoration: BoxDecoration(
+                          color: colors.elevatedCard,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: Theme.of(context).dividerColor,
+                            width: 1,
+                          ),
+                        ),
+                        child: Column(
+                          children: [
+                            Icon(
+                              IconPicker.getIcon(_selectedIcon),
+                              size: 64,
+                              color: Theme.of(context).colorScheme.primary,
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              'Tap to change icon',
+                              style: Theme.of(context).textTheme.bodyMedium,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+
+                    TextFormField(
+                      controller: _nameController,
+                      decoration: const InputDecoration(
+                        labelText: 'Category Name',
+                        border: OutlineInputBorder(),
+                        prefixIcon: Icon(Icons.label_outline),
+                      ),
+                      validator: Validators.categoryName,
+                      autofocus: true,
+                    ),
+                    const SizedBox(height: 24),
+
+                    FilledButton(
+                      onPressed: _loading ? null : _save,
+                      style: FilledButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                      ),
+                      child: _loading
+                          ? const SizedBox(
+                              height: 20,
+                              width: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                valueColor: AlwaysStoppedAnimation<Color>(
+                                  Colors.white,
+                                ),
+                              ),
+                            )
+                          : Text(
+                              isEdit ? 'Update Category' : 'Create Category',
+                            ),
+                    ),
                   ],
                 ),
               ),
-            ),
-            const SizedBox(height: 24),
-
-            // Name Field
-            TextFormField(
-              controller: _nameController,
-              decoration: const InputDecoration(
-                labelText: 'Category Name',
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.label),
-              ),
-              validator: Validators.categoryName,
-              autofocus: true,
-            ),
-            const SizedBox(height: 24),
-
-            // Save Button
-            FilledButton(
-              onPressed: _loading ? null : _save,
-              style: FilledButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 16),
-              ),
-              child: _loading
-                  ? const SizedBox(
-                      height: 20,
-                      width: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : Text(isEdit ? 'Update Category' : 'Create Category'),
             ),
           ],
         ),
