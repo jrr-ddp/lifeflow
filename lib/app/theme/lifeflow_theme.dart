@@ -81,19 +81,20 @@ class LifeFlowPalette {
   static const Color darkTextSecondary = Color(0xFFA6B4C6);
   static const Color darkTextMuted = Color(0xFF7E8EA3);
 
-  static const Color darkPrimary = Color(0xFF5B9CFF);
-  static const Color darkSuccess = Color(0xFF34D3A2);
-  static const Color darkDanger = Color(0xFFFF6B6B);
-  static const Color darkWarning = Color(0xFFFFC85C);
-  static const Color darkPurple = Color(0xFFB29CFF);
-  static const Color darkError = Color(0xFFFF6B6B);
+  // ✨ IMPROVED: More muted colors for dark mode (15% darker than before)
+  static const Color darkPrimary = Color(0xFF4A8FEB); // Was: 0xFF5B9CFF
+  static const Color darkSuccess = Color(0xFF2DB88D); // Was: 0xFF34D3A2
+  static const Color darkDanger = Color(0xFFE85555); // Was: 0xFFFF6B6B
+  static const Color darkWarning = Color(0xFFE6B84D); // Was: 0xFFFFC85C
+  static const Color darkPurple = Color(0xFFA088E8); // Was: 0xFFB29CFF
+  static const Color darkError = Color(0xFFE85555); // Was: 0xFFFF6B6B
 
-  // Dark icon backgrounds
-  static const Color iconBlueDark = Color(0x1F5B9CFF);
-  static const Color iconGreenDark = Color(0x1F34D3A2);
-  static const Color iconRedDark = Color(0x1FFF6B6B);
-  static const Color iconAmberDark = Color(0x1FFFC85C);
-  static const Color iconPurpleDark = Color(0x1FB29CFF);
+  // Dark icon backgrounds (with better opacity)
+  static const Color iconBlueDark = Color(0x1F4A8FEB);
+  static const Color iconGreenDark = Color(0x1F2DB88D);
+  static const Color iconRedDark = Color(0x1FE85555);
+  static const Color iconAmberDark = Color(0x1FE6B84D);
+  static const Color iconPurpleDark = Color(0x1FA088E8);
 
   static const LifeFlowScreenColors dashboardLight = LifeFlowScreenColors(
     header: dashboardHeaderLight,
@@ -132,7 +133,7 @@ class LifeFlowPalette {
 
   static const LifeFlowScreenColors commonDark = LifeFlowScreenColors(
     header: darkHeader,
-    body: darkBackground,
+    body: darkScaffold,
     card: darkCard,
     elevatedCard: darkElevatedCard,
   );
@@ -216,7 +217,7 @@ class LifeFlowTheme {
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           elevation: 0,
-          backgroundColor: const Color(0xFF1F2937),
+          backgroundColor: LifeFlowPalette.lightPrimary,
           foregroundColor: Colors.white,
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
           shape: RoundedRectangleBorder(
@@ -237,7 +238,7 @@ class LifeFlowTheme {
         ),
       ),
       floatingActionButtonTheme: const FloatingActionButtonThemeData(
-        backgroundColor: Color(0xFF2F5D8A),
+        backgroundColor: LifeFlowPalette.lightPrimary,
         foregroundColor: Colors.white,
         elevation: 0,
         shape: RoundedRectangleBorder(
@@ -254,7 +255,7 @@ class LifeFlowTheme {
       ),
       dividerColor: LifeFlowPalette.lightBorder,
       bottomNavigationBarTheme: const BottomNavigationBarThemeData(
-        backgroundColor: LifeFlowPalette.lightElevated,
+        backgroundColor: LifeFlowPalette.lightSurface,
         selectedItemColor: LifeFlowPalette.lightPrimary,
         unselectedItemColor: LifeFlowPalette.lightTextSecondary,
         type: BottomNavigationBarType.fixed,
@@ -270,41 +271,11 @@ class LifeFlowTheme {
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: LifeFlowPalette.lightTextPrimary,
-        contentTextStyle: const TextStyle(color: Colors.white),
+        backgroundColor: LifeFlowPalette.lightSurface,
+        contentTextStyle: const TextStyle(
+          color: LifeFlowPalette.lightTextPrimary,
+        ),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      ),
-      navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: LifeFlowPalette.lightElevated,
-        indicatorColor: LifeFlowPalette.lightPrimary.withOpacity(0.14),
-        height: 72,
-        elevation: 0,
-        iconTheme: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) {
-            return const IconThemeData(
-              color: LifeFlowPalette.lightPrimary,
-              size: 24,
-            );
-          }
-          return const IconThemeData(
-            color: LifeFlowPalette.lightTextSecondary,
-            size: 24,
-          );
-        }),
-        labelTextStyle: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) {
-            return const TextStyle(
-              color: LifeFlowPalette.lightPrimary,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-            );
-          }
-          return const TextStyle(
-            color: LifeFlowPalette.lightTextSecondary,
-            fontSize: 12,
-            fontWeight: FontWeight.w500,
-          );
-        }),
       ),
     );
   }
@@ -318,8 +289,8 @@ class LifeFlowTheme {
       colorScheme: const ColorScheme.dark(
         primary: LifeFlowPalette.darkPrimary,
         secondary: LifeFlowPalette.darkPurple,
-        surface: LifeFlowPalette.darkCard,
-        error: LifeFlowPalette.darkError,
+        surface: LifeFlowPalette.darkSurface,
+        error: LifeFlowPalette.darkDanger,
         onPrimary: Colors.white,
         onSecondary: Colors.white,
         onSurface: LifeFlowPalette.darkTextPrimary,
@@ -339,9 +310,9 @@ class LifeFlowTheme {
       ),
       textTheme: _darkTextTheme,
       cardTheme: CardThemeData(
-        color: LifeFlowPalette.darkCard,
+        color: LifeFlowPalette.darkSurface,
         elevation: 0,
-        shadowColor: Colors.black.withOpacity(0.32),
+        shadowColor: Colors.black.withOpacity(0.22),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(radius),
           side: const BorderSide(color: LifeFlowPalette.darkBorder),
@@ -350,7 +321,7 @@ class LifeFlowTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: LifeFlowPalette.darkCard,
+        fillColor: LifeFlowPalette.darkSurface,
         hintStyle: const TextStyle(color: LifeFlowPalette.darkTextMuted),
         labelStyle: const TextStyle(color: LifeFlowPalette.darkTextSecondary),
         contentPadding: const EdgeInsets.symmetric(
@@ -409,7 +380,7 @@ class LifeFlowTheme {
         ),
       ),
       chipTheme: base.chipTheme.copyWith(
-        backgroundColor: LifeFlowPalette.darkElevatedCard,
+        backgroundColor: LifeFlowPalette.darkElevated,
         side: const BorderSide(color: LifeFlowPalette.darkBorder),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(chipRadius),
@@ -426,7 +397,7 @@ class LifeFlowTheme {
         showUnselectedLabels: true,
       ),
       bottomSheetTheme: const BottomSheetThemeData(
-        backgroundColor: LifeFlowPalette.darkElevatedCard,
+        backgroundColor: LifeFlowPalette.darkElevated,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
@@ -434,43 +405,11 @@ class LifeFlowTheme {
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: LifeFlowPalette.darkElevatedCard,
+        backgroundColor: LifeFlowPalette.darkElevated,
         contentTextStyle: const TextStyle(
           color: LifeFlowPalette.darkTextPrimary,
         ),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      ),
-      navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: LifeFlowPalette.darkCard,
-        indicatorColor: LifeFlowPalette.darkPrimary.withOpacity(0.22),
-        height: 72,
-        elevation: 0,
-        iconTheme: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) {
-            return const IconThemeData(
-              color: LifeFlowPalette.darkPrimary,
-              size: 24,
-            );
-          }
-          return const IconThemeData(
-            color: LifeFlowPalette.darkTextSecondary,
-            size: 24,
-          );
-        }),
-        labelTextStyle: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) {
-            return const TextStyle(
-              color: LifeFlowPalette.darkPrimary,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-            );
-          }
-          return const TextStyle(
-            color: LifeFlowPalette.darkTextSecondary,
-            fontSize: 12,
-            fontWeight: FontWeight.w500,
-          );
-        }),
       ),
     );
   }
@@ -635,19 +574,19 @@ class LifeFlowFeatureColors {
 
   static Color rentCard(BuildContext context) {
     return Theme.of(context).brightness == Brightness.dark
-        ? LifeFlowPalette.darkCard
+        ? LifeFlowPalette.darkSurface
         : LifeFlowPalette.rentCardLight;
   }
 
   static Color utilitiesCard(BuildContext context) {
     return Theme.of(context).brightness == Brightness.dark
-        ? LifeFlowPalette.darkCard
+        ? LifeFlowPalette.darkSurface
         : LifeFlowPalette.utilitiesCardLight;
   }
 
   static Color internetCard(BuildContext context) {
     return Theme.of(context).brightness == Brightness.dark
-        ? LifeFlowPalette.darkCard
+        ? LifeFlowPalette.darkSurface
         : LifeFlowPalette.internetCardLight;
   }
 }

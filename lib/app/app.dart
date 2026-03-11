@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lifeflow/app/theme/themed_splash_screen.dart';
 import '../features/auth/login_screen.dart';
 import '../features/main_navigation.dart';
 import '../data/repositories/auth_repository.dart';
-//import 'theme/app_theme.dart';
 import 'theme/theme_provider.dart';
 import 'package:lifeflow/app/theme/lifeflow_theme.dart';
 
@@ -12,6 +12,9 @@ final isLoggedInProvider = FutureProvider<bool>((ref) async {
   return await AuthRepository().isLoggedIn();
 });
 
+//  Track if splash has been shown
+final splashShownProvider = StateProvider<bool>((ref) => false);
+
 class LifeFlowApp extends ConsumerWidget {
   const LifeFlowApp({super.key});
 
@@ -19,6 +22,7 @@ class LifeFlowApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final themeMode = ref.watch(themeProvider);
     final isLoggedInAsync = ref.watch(isLoggedInProvider);
+    final splashShown = ref.watch(splashShownProvider);
 
     return MaterialApp(
       title: 'LifeFlow',
@@ -29,16 +33,36 @@ class LifeFlowApp extends ConsumerWidget {
       darkTheme: LifeFlowTheme.darkTheme,
       themeMode: themeMode,
 
-      // theme: AppTheme.lightTheme,
-      // darkTheme: AppTheme.darkTheme,
-      // themeMode: themeMode,
       home: isLoggedInAsync.when(
         data: (isLoggedIn) {
+          //  Show splash ONLY on first load
+          if (!splashShown) {
+            // Schedule splash completion after 2 seconds
+            Future.delayed(const Duration(milliseconds: 2000), () {
+              if (context.mounted) {
+                ref.read(splashShownProvider.notifier).state = true;
+              }
+            });
+            return const ThemedSplashScreen();
+          }
+
+          // After splash has been shown, navigate to appropriate screen
           return isLoggedIn ? const MainNavigation() : const LoginScreen();
         },
-        loading: () =>
-            const Scaffold(body: Center(child: CircularProgressIndicator())),
-        error: (_, __) => const LoginScreen(),
+
+        //  CRITICAL: Show splash while loading auth status
+        // This prevents showing a separate loading screen
+        loading: () => const ThemedSplashScreen(),
+
+        //  On error, mark splash as shown and go to login
+        error: (_, __) {
+          Future.microtask(() {
+            if (context.mounted) {
+              ref.read(splashShownProvider.notifier).state = true;
+            }
+          });
+          return const LoginScreen();
+        },
       ),
     );
   }

@@ -66,7 +66,6 @@ dev_dependencies:
   # flutter_lints: ^6.0.0
   flutter_lints: ^6.0.0
   flutter_launcher_icons: ^0.13.1
-  flutter_native_splash: ^2.3.9
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -77,6 +76,9 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+
+  assets:
+    - assets/icon/app_icon.png
 
   # To add assets to your application, add an assets section, like this:
   # assets:
@@ -108,8 +110,6 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-packageflutter pub run flutter_launcher_icons
-assets:
-  - assets/icon/
 
 flutter_launcher_icons:
   android: true
@@ -122,16 +122,3 @@ flutter_launcher_icons:
   android_notification_icon:
     name: "ic_notification"
     color: "#2196F3"
-
-flutter_native_splash:
-  # Use a gradient-friendly color (we'll use white/light background)
-  color: "#FFFFFF" # White background
-  image: assets/icon/app_icon.png
-  android: true
-  ios: true
-
-  # Android 12+ with your logo
-  android_12:
-    color: "#FFFFFF"
-    image: assets/icon/app_icon.png
-    icon_background_color: "#FFFFFF"

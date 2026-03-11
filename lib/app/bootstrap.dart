@@ -42,7 +42,6 @@ Future<void> bootstrap(FutureOr<Widget> Function() builder) async {
 }
 
 // Reschedule all pending notifications
-// Reschedule all pending notifications
 Future<void> _rescheduleAllNotifications() async {
   try {
     final billRepo = BillRepository();
@@ -89,9 +88,9 @@ Future<void> _generateRecurringTransactions() async {
     final recurringRepo = RecurringTransactionRepository();
     final count = await recurringRepo.generateDueTransactions();
     if (count > 0) {
-      print('✅ Auto-generated $count recurring transaction(s)');
+      // print('✅ Auto-generated $count recurring transaction(s)');
     }
   } catch (e) {
-    print('⚠️ Failed to generate recurring transactions: $e');
+    // print('⚠️ Failed to generate recurring transactions: $e');
   }
 }

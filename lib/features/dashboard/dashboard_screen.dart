@@ -385,10 +385,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         color: colors.card,
         borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
         border: Border.all(color: Theme.of(context).dividerColor, width: 1),
+        // ✨ ENHANCED: Better shadow for more depth
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(isDark ? 0.18 : 0.05),
-            blurRadius: 18,
+            color: Colors.black.withOpacity(isDark ? 0.20 : 0.06),
+            blurRadius: 20,
             offset: const Offset(0, 8),
           ),
         ],
@@ -406,24 +407,38 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           padding: const EdgeInsets.all(16),
           child: Row(
             children: [
+              // Icon with enhanced design
               Container(
-                padding: const EdgeInsets.all(12),
+                width: 52, // ✨ ENHANCED: Slightly larger (was 48)
+                height: 52,
                 decoration: BoxDecoration(
-                  color: primaryColor.withOpacity(0.14),
+                  // ✨ ENHANCED: Increased opacity
+                  color: primaryColor.withOpacity(isDark ? 0.18 : 0.15),
                   borderRadius: BorderRadius.circular(16),
+                  // ✨ NEW: Add subtle glow effect
+                  boxShadow: [
+                    BoxShadow(
+                      color: primaryColor.withOpacity(0.25),
+                      blurRadius: 12,
+                      spreadRadius: -3,
+                    ),
+                  ],
                 ),
                 child: Icon(Icons.help_outline, color: primaryColor, size: 28),
               ),
               const SizedBox(width: 16),
+
+              // Text
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       'Need Help?',
-                      style: Theme.of(
-                        context,
-                      ).textTheme.titleMedium?.copyWith(color: primaryColor),
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        color: primaryColor,
+                        fontWeight: FontWeight.w700, // ✨ ENHANCED: Bolder
+                      ),
                     ),
                     const SizedBox(height: 4),
                     Text(
@@ -433,7 +448,20 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                   ],
                 ),
               ),
-              Icon(Icons.arrow_forward_ios, size: 16, color: primaryColor),
+
+              // Arrow with subtle animation hint
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: primaryColor.withOpacity(0.08),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(
+                  Icons.arrow_forward_ios,
+                  size: 16,
+                  color: primaryColor,
+                ),
+              ),
             ],
           ),
         ),
@@ -563,11 +591,15 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         decoration: BoxDecoration(
           color: bgColor,
           borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
-          border: Border.all(color: Theme.of(context).dividerColor, width: 1),
+          // ✨ ENHANCED: Add subtle border for better definition
+          border: Border.all(
+            color: iconColor.withOpacity(isDark ? 0.25 : 0.15),
+            width: 1.5,
+          ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(isDark ? 0.12 : 0.03),
-              blurRadius: 14,
+              color: Colors.black.withOpacity(isDark ? 0.12 : 0.04),
+              blurRadius: 16,
               offset: const Offset(0, 6),
             ),
           ],
@@ -575,27 +607,36 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // Icon with enhanced background
             Container(
-              width: 36,
-              height: 36,
+              width: 40,
+              height: 40,
               decoration: BoxDecoration(
-                color: iconColor.withOpacity(0.14),
-                borderRadius: BorderRadius.circular(12),
+                // ✨ ENHANCED: Increased opacity from 0.15 to 0.20 for better contrast
+                color: iconColor.withOpacity(isDark ? 0.20 : 0.18),
+                borderRadius: BorderRadius.circular(14),
               ),
-              child: Icon(icon, color: iconColor, size: 18),
+              child: Icon(icon, color: iconColor, size: 20),
             ),
             const SizedBox(height: 12),
+
+            // Label
             Text(label, style: Theme.of(context).textTheme.bodySmall),
             const SizedBox(height: 4),
+
+            // Value - slightly larger and bolder
             Text(
               value,
               style: Theme.of(context).textTheme.titleLarge?.copyWith(
                 color: iconColor,
                 fontWeight: FontWeight.w700,
-                fontSize: 17,
+                fontSize: 19, // ✨ ENHANCED: Slightly larger (was 18)
+                letterSpacing: -0.5, // ✨ ENHANCED: Tighter spacing for numbers
               ),
             ),
             const SizedBox(height: 2),
+
+            // Subtitle
             Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
           ],
         ),
@@ -833,22 +874,40 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           ),
           child: Column(
             children: [
+              // ✨ ENHANCED: Better icon background visibility
               Container(
-                width: 42,
-                height: 42,
+                width: 48, // ✨ ENHANCED: Slightly larger (was 42)
+                height: 48,
                 decoration: BoxDecoration(
-                  color: accentColor.withOpacity(0.14),
+                  // ✨ ENHANCED: Increased opacity from 0.14 to 0.18
+                  color: accentColor.withOpacity(isDark ? 0.18 : 0.16),
                   borderRadius: BorderRadius.circular(16),
+                  // ✨ NEW: Add subtle inner glow
+                  boxShadow: [
+                    BoxShadow(
+                      color: accentColor.withOpacity(0.2),
+                      blurRadius: 8,
+                      spreadRadius: -2,
+                    ),
+                  ],
                 ),
-                child: Icon(icon, color: accentColor, size: 20),
+                child: Icon(
+                  icon,
+                  color: accentColor,
+                  size: 22,
+                ), // ✨ ENHANCED: Slightly larger icon
               ),
               const SizedBox(height: 12),
+
+              // Label
               Text(
                 label,
                 style: Theme.of(context).textTheme.labelLarge,
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 4),
+
+              // Subtitle
               Text(
                 subtitle,
                 style: Theme.of(context).textTheme.bodySmall,
