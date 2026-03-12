@@ -77,4 +77,16 @@ class TransactionRepository {
       await isar.transactions.delete(id);
     });
   }
+
+  Future<List<Transaction>> getTransactionsInRange(
+    DateTime startDate,
+    DateTime endDate,
+  ) async {
+    final allTransactions = await getAll();
+
+    return allTransactions.where((transaction) {
+      return !transaction.date.isBefore(startDate) &&
+          transaction.date.isBefore(endDate);
+    }).toList();
+  }
 }

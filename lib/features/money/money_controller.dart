@@ -160,6 +160,15 @@ class MoneyController extends StateNotifier<MoneyState> {
     state = state.copyWith(selectedMonth: month);
   }
 
+  /// Fetch transactions for a specific month range
+  Future<List<Transaction>> getTransactionsForMonth(
+    DateTime startDate,
+    DateTime endDate,
+  ) async {
+    // Use the existing transaction repository
+    return await _transactionRepo.getTransactionsInRange(startDate, endDate);
+  }
+
   Future<void> deleteTransaction(int id) async {
     try {
       await _transactionRepo.delete(id);

@@ -25,6 +25,8 @@ import '../../services/notifications/notification_service.dart';
 import '../../core/widgets/enhanced_widgets.dart';
 import '../../core/animations/app_animations.dart';
 import '../../core/widgets/expandable_fab.dart';
+import '../../features/money/widgets/monthly_comparison_bar_chart.dart';
+import '../money/money_controller.dart';
 import 'package:flutter/services.dart';
 
 class DashboardScreen extends ConsumerStatefulWidget {
@@ -168,6 +170,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                             const SizedBox(height: 16),
 
                             _buildSummaryCards(state, colors),
+                            const SizedBox(height: 24),
+
+                            _buildMonthlyComparisonSection(context, ref),
                             const SizedBox(height: 24),
 
                             _buildQuickActions(colors),
@@ -490,6 +495,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 HapticFeedback.lightImpact();
                 final previousMonth = DateTime(now.year, now.month - 1);
                 ref.read(dashboardProvider.notifier).changeMonth(previousMonth);
+                ref.read(moneyProvider.notifier).changeMonth(previousMonth);
               },
             ),
             const SizedBox(width: 4),
@@ -513,6 +519,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 HapticFeedback.lightImpact();
                 final nextMonth = DateTime(now.year, now.month + 1);
                 ref.read(dashboardProvider.notifier).changeMonth(nextMonth);
+                ref.read(moneyProvider.notifier).changeMonth(nextMonth);
               },
             ),
           ],
@@ -529,7 +536,226 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
     if (selected != null) {
       ref.read(dashboardProvider.notifier).changeMonth(selected);
+      ref.read(moneyProvider.notifier).changeMonth(selected);
     }
+  }
+
+  //ADD THIS METHOD to generate data for the chart
+  Future<List<MonthlyComparisonData>> _getMonthlyComparisonData(
+    WidgetRef ref,
+  ) async {
+    try {
+      final state = ref.read(moneyProvider);
+      final allTransactions = state.transactions;
+
+      print(
+        '📊 Generating monthly comparison data from ${allTransactions.length} transactions',
+      );
+
+      // Get all unique months from transactions
+      final monthsSet =
+          allTransactions
+              .map((t) => DateTime(t.date.year, t.date.month, 1))
+              .toSet()
+              .toList()
+            ..sort();
+
+      // Ensure we have at least 12 months of data
+      final now = DateTime.now();
+      final dataStartMonth = DateTime(now.year, now.month - 11, 1);
+
+      for (
+        var testMonth = dataStartMonth;
+        !testMonth.isAfter(DateTime(now.year, now.month, 1));
+        testMonth = DateTime(testMonth.year, testMonth.month + 1, 1)
+      ) {
+        if (!monthsSet.any(
+          (m) => m.year == testMonth.year && m.month == testMonth.month,
+        )) {
+          monthsSet.add(testMonth);
+        }
+      }
+      monthsSet.sort();
+
+      // Calculate data for each month
+      List<MonthlyComparisonData> monthlyData = [];
+
+      for (var month in monthsSet) {
+        final nextMonth = DateTime(month.year, month.month + 1, 1);
+
+        // Filter transactions for this month
+        final monthTransactions = allTransactions.where((transaction) {
+          return !transaction.date.isBefore(month) &&
+              transaction.date.isBefore(nextMonth);
+        }).toList();
+
+        //  Calculate totals using the CORRECT field (isPersonal)
+        double totalIncome = 0;
+        double totalExpense = 0;
+        double personalIncome = 0;
+        double personalExpense = 0;
+        double businessIncome = 0;
+        double businessExpense = 0;
+
+        for (var transaction in monthTransactions) {
+          final amount = transaction.amount;
+
+          //  CORRECT: Use isPersonal boolean field
+          // final isPersonal = transaction.isPersonal;
+          final isPersonal = transaction.scope == TransactionScope.personal;
+
+          if (transaction.type == TransactionType.income) {
+            totalIncome += amount;
+            if (isPersonal) {
+              personalIncome += amount;
+            } else {
+              businessIncome += amount;
+            }
+          } else if (transaction.type == TransactionType.expense) {
+            totalExpense += amount;
+            if (isPersonal) {
+              personalExpense += amount;
+            } else {
+              businessExpense += amount;
+            }
+          }
+        }
+
+        // Debug output
+        if (monthTransactions.isNotEmpty) {
+          print(
+            '${month.month}/${month.year}: ${monthTransactions.length} transactions',
+          );
+          print('  Total: Income=$totalIncome, Expense=$totalExpense');
+          print('  Personal: Income=$personalIncome, Expense=$personalExpense');
+          print('  Business: Income=$businessIncome, Expense=$businessExpense');
+        }
+
+        monthlyData.add(
+          MonthlyComparisonData(
+            month: month,
+            income: totalIncome,
+            expense: totalExpense,
+            personalIncome: personalIncome,
+            personalExpense: personalExpense,
+            businessIncome: businessIncome,
+            businessExpense: businessExpense,
+          ),
+        );
+      }
+
+      print(
+        ' Generated ${monthlyData.length} months of data with scope filtering',
+      );
+
+      // Print summary
+      final totalPersonalExpense = monthlyData.fold(
+        0.0,
+        (sum, d) => sum + d.personalExpense,
+      );
+      final totalBusinessExpense = monthlyData.fold(
+        0.0,
+        (sum, d) => sum + d.businessExpense,
+      );
+      print(
+        '📊 Summary: Personal Expense=$totalPersonalExpense, Business Expense=$totalBusinessExpense',
+      );
+
+      return monthlyData;
+    } catch (e) {
+      print('❌ Error generating monthly comparison data: $e');
+      print('Stack trace: ${StackTrace.current}');
+      rethrow;
+    }
+  }
+
+  //  ADD THIS WIDGET to your dashboard build method
+  // Place it after your summary cards and before upcoming bills
+
+  Widget _buildMonthlyComparisonSection(BuildContext context, WidgetRef ref) {
+    final selectedMonth = ref.watch(moneyProvider).selectedMonth;
+
+    return FutureBuilder<List<MonthlyComparisonData>>(
+      future: _getMonthlyComparisonData(ref),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return Container(
+            height: 400,
+            margin: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Theme.of(context).brightness == Brightness.dark
+                  ? const Color(0xFF182537)
+                  : Colors.white,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: const Center(child: CircularProgressIndicator()),
+          );
+        }
+
+        if (snapshot.hasError) {
+          return Container(
+            height: 200,
+            margin: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Theme.of(context).brightness == Brightness.dark
+                  ? const Color(0xFF182537)
+                  : Colors.white,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.error_outline, size: 48, color: Colors.red[300]),
+                  const SizedBox(height: 12),
+                  Text(
+                    'Error loading data',
+                    style: TextStyle(color: Colors.red[600]),
+                  ),
+                  const SizedBox(height: 8),
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Text(
+                      snapshot.error.toString(),
+                      style: const TextStyle(fontSize: 10, color: Colors.grey),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+
+        if (!snapshot.hasData || snapshot.data!.isEmpty) {
+          return const SizedBox.shrink();
+        }
+
+        return Container(
+          margin: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Theme.of(context).brightness == Brightness.dark
+                ? const Color(0xFF182537)
+                : Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.05),
+                blurRadius: 10,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: EnhancedMonthlyComparisonChart(
+            allData: snapshot.data!,
+            selectedMonth: selectedMonth,
+            onBarTap: (monthData) {
+              print('Tapped: ${monthData.monthFull}');
+            },
+          ),
+        );
+      },
+    );
   }
 
   // UPDATED: Professional summary cards with muted colors

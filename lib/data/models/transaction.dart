@@ -33,6 +33,10 @@ class Transaction {
   @Name('ci')
   late int categoryId;
 
+  @Index()
+  @Name('isp')
+  late bool isPersonal; // true = personal, false = business
+
   @enumerated
   @Index()
   @Name('s')

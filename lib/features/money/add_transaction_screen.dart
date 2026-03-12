@@ -121,6 +121,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
         ..categoryId = _selectedCategory!.id
         ..type = _type
         ..scope = _scope
+        ..isPersonal = _scope == TransactionScope.personal
         ..date = _selectedDate
         ..note = _noteController.text.trim().isEmpty
             ? null
