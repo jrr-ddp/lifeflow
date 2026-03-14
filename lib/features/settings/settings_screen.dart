@@ -19,6 +19,9 @@ import 'package:lifeflow/features/settings/terms_of_service_screen.dart';
 import 'package:lifeflow/services/notifications/notification_service.dart';
 import 'package:lifeflow/services/security/biometric_service.dart';
 import 'package:lifeflow/services/security/secure_storage_service.dart';
+import '../../services/csv_export_service.dart';
+import 'package:lifeflow/features/settings/export_data_dialog.dart';
+import 'package:lifeflow/core/utils/error_handler.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -34,6 +37,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _taskReminders = true;
   bool _serviceReminders = true;
   bool _loadingPrefs = true;
+  bool _exporting = false;
 
   final _storage = SecureStorageService.instance;
   final _biometric = BiometricService.instance;
@@ -324,6 +328,42 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
+  Future<void> _exportData() async {
+    setState(() => _exporting = true);
+
+    try {
+      await CsvExportService().exportAllData();
+
+      if (!mounted) return;
+
+      // Show success message
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('✅ Data exported successfully!'),
+          backgroundColor: Colors.green,
+          duration: Duration(seconds: 3),
+        ),
+      );
+    } catch (e) {
+      ErrorHandler.logError('ExportData', e);
+
+      if (!mounted) return;
+
+      // Show error message
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('❌ Export failed: ${e.toString()}'),
+          backgroundColor: Colors.red,
+          duration: const Duration(seconds: 5),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _exporting = false);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = LifeFlowScreenTheme.services(context);
@@ -357,6 +397,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     const SizedBox(height: 12),
                     _buildThemeSelector(themeMode),
                     const SizedBox(height: 8),
+                    _buildExportSection(),
+                    const SizedBox(height: 24),
                     _SettingsTile(
                       icon: Icons.language,
                       title: 'Language',
@@ -705,6 +747,127 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               HapticFeedback.lightImpact();
               await ref.read(themeProvider.notifier).setTheme(ThemeMode.system);
             },
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildExportSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: Text(
+            'Data Management',
+            style: Theme.of(
+              context,
+            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+          ),
+        ),
+
+        // Export All Data (Quick Export) - FIXED ICON
+        Card(
+          margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: ListTile(
+            leading: Container(
+              width: 40,
+              height: 40,
+              // decoration: BoxDecoration(
+              //   color: Theme.of(context).colorScheme.primaryContainer,
+              //   borderRadius: BorderRadius.circular(12),
+              // ),
+              child: Icon(
+                Icons.file_download_outlined,
+                color: Theme.of(context).colorScheme.primaryContainer,
+              ),
+            ),
+            title: const Text('Export All Data'),
+            subtitle: const Text('Quick export - download everything'),
+            trailing: _exporting
+                ? const SizedBox(
+                    width: 24,
+                    height: 24,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Icon(
+                    Icons.arrow_forward_ios,
+                    size: 16,
+                    color: Theme.of(context).colorScheme.secondary,
+                  ),
+            onTap: _exporting ? null : _exportData,
+          ),
+        ),
+
+        // Custom Export (Advanced Options) - FIXED ICON
+        Card(
+          margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: ListTile(
+            leading: Container(
+              width: 40,
+              height: 40,
+              // decoration: BoxDecoration(
+              //   color: Theme.of(context).colorScheme.secondaryContainer,
+              //   borderRadius: BorderRadius.circular(12),
+              // ),
+              child: Icon(
+                Icons.tune_outlined,
+                color: Theme.of(context).colorScheme.primaryContainer,
+              ),
+            ),
+            title: const Text('Custom Export'),
+            subtitle: const Text('Choose what to export with date filters'),
+            trailing: Icon(
+              Icons.arrow_forward_ios,
+              size: 16,
+              color: Theme.of(context).colorScheme.secondary,
+            ),
+            onTap: () {
+              HapticFeedback.lightImpact();
+              ExportDataDialog.show(context);
+            },
+          ),
+        ),
+
+        // Info Card
+        Container(
+          margin: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: Theme.of(context).colorScheme.outline.withOpacity(0.2),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    Icons.info_outline,
+                    size: 20,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      'Export Options',
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                '• Export All: Quick ZIP with all your data\n'
+                '• Custom Export: Choose specific data types and date ranges\n'
+                '• Files can be opened in Excel, Google Sheets, or any spreadsheet app',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
           ),
         ),
       ],

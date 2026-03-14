@@ -1,20 +1,41 @@
 import 'package:flutter/material.dart';
+import 'package:lifeflow/app/theme/lifeflow_theme.dart';
 import '../settings/help_screen.dart';
 
 class QuickStartDialog {
   static void show(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final colors = LifeFlowScreenTheme.dashboard(context);
+    final primary = Theme.of(context).colorScheme.primary;
+
     showDialog(
       context: context,
       barrierDismissible: false,
       builder: (context) => AlertDialog(
-        title: const Row(
+        backgroundColor: colors.card,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        title: Row(
           children: [
-            Icon(Icons.celebration, color: Colors.blue),
-            SizedBox(width: 12),
-            Expanded(
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [primary, primary.withOpacity(0.7)],
+                ),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: const Icon(
+                Icons.celebration_outlined,
+                color: Colors.white,
+                size: 24,
+              ),
+            ),
+            const SizedBox(width: 16),
+            const Expanded(
               child: Text(
                 'Welcome to LifeFlow!',
-                style: TextStyle(fontSize: 20),
+                style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
               ),
             ),
           ],
@@ -24,48 +45,86 @@ class QuickStartDialog {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+              Text(
                 'Your all-in-one app for managing:',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: Theme.of(
+                    context,
+                  ).textTheme.bodyLarge?.color?.withOpacity(0.8),
+                ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 20),
               _buildFeature(
-                Icons.attach_money,
+                context,
+                Icons.attach_money_outlined,
                 'Money & Expenses',
                 'Track income and spending',
+                isDark
+                    ? LifeFlowPalette.darkSuccess
+                    : LifeFlowPalette.lightSuccess,
               ),
+              const SizedBox(height: 12),
               _buildFeature(
-                Icons.receipt,
+                context,
+                Icons.receipt_long_outlined,
                 'Bills & Payments',
                 'Never miss a payment',
+                isDark
+                    ? LifeFlowPalette.darkWarning
+                    : LifeFlowPalette.lightWarning,
               ),
-              _buildFeature(Icons.task_alt, 'Tasks & To-dos', 'Stay organized'),
+              const SizedBox(height: 12),
               _buildFeature(
-                Icons.build,
+                context,
+                Icons.task_alt_outlined,
+                'Tasks & To-dos',
+                'Stay organized',
+                isDark
+                    ? LifeFlowPalette.darkPrimary
+                    : LifeFlowPalette.lightPrimary,
+              ),
+              const SizedBox(height: 12),
+              _buildFeature(
+                context,
+                Icons.build_outlined,
                 'Services & Maintenance',
                 'Track asset upkeep',
+                isDark
+                    ? LifeFlowPalette.darkPurple
+                    : LifeFlowPalette.lightPrimary,
               ),
+              const SizedBox(height: 12),
               _buildFeature(
+                context,
                 Icons.repeat,
                 'Recurring Transactions',
                 'Automate regular expenses',
+                isDark
+                    ? LifeFlowPalette.darkSuccess
+                    : LifeFlowPalette.lightSuccess,
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 24),
               Container(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: Colors.blue.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.blue),
+                  color: primary.withOpacity(0.08),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: primary.withOpacity(0.2),
+                    width: 1.5,
+                  ),
                 ),
-                child: const Row(
+                child: Row(
                   children: [
-                    Icon(Icons.tips_and_updates, color: Colors.blue, size: 20),
-                    SizedBox(width: 8),
+                    Icon(Icons.lightbulb_outline, color: primary, size: 24),
+                    const SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                        'Tap "View Tutorial" to learn how to use each feature!',
-                        style: TextStyle(fontSize: 12),
+                        'Tap "View Tutorial" below to learn how to use each feature!',
+                        style: Theme.of(
+                          context,
+                        ).textTheme.bodyMedium?.copyWith(height: 1.4),
                       ),
                     ),
                   ],
@@ -78,53 +137,80 @@ class QuickStartDialog {
           TextButton(
             onPressed: () {
               Navigator.pop(context);
-              // Navigate to full help
               Navigator.push(
                 context,
                 MaterialPageRoute(builder: (context) => const HelpScreen()),
               );
             },
-            child: const Text('View Tutorial'),
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+            ),
+            child: const Text('View Tutorial', style: TextStyle(fontSize: 15)),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Get Started'),
+            style: FilledButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 12),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            child: const Text(
+              'Get Started',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+            ),
           ),
         ],
+        actionsPadding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
       ),
     );
   }
 
-  static Widget _buildFeature(IconData icon, String title, String subtitle) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+  static Widget _buildFeature(
+    BuildContext context,
+    IconData icon,
+    String title,
+    String subtitle,
+    Color accentColor,
+  ) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Theme.of(context).dividerColor, width: 1),
+      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            padding: const EdgeInsets.all(8),
+            width: 44,
+            height: 44,
             decoration: BoxDecoration(
-              color: Colors.blue.withOpacity(0.1),
-              borderRadius: BorderRadius.circular(8),
+              color: accentColor.withOpacity(0.12),
+              borderRadius: BorderRadius.circular(12),
             ),
-            child: Icon(icon, size: 20, color: Colors.blue),
+            child: Icon(icon, size: 22, color: accentColor),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   title,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w600,
-                    fontSize: 14,
-                  ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: 3),
                 Text(
                   subtitle,
-                  style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(
+                      context,
+                    ).textTheme.bodySmall?.color?.withOpacity(0.7),
+                  ),
                 ),
               ],
             ),

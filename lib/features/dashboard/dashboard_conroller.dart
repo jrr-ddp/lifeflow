@@ -15,6 +15,7 @@ class DashboardState {
   final List<Bill> upcomingBills;
   final List<TaskItem> todayTasks;
   final List<ServiceRecord> upcomingServices;
+  final Map<int, String> assetNames; // ✅ NEW: Preloaded asset names
   final bool isLoading;
   final String? error;
   final DateTime? selectedMonth;
@@ -26,6 +27,7 @@ class DashboardState {
     this.upcomingBills = const [],
     this.todayTasks = const [],
     this.upcomingServices = const [],
+    this.assetNames = const {}, // ✅ NEW
     this.isLoading = false,
     this.error,
     this.selectedMonth,
@@ -38,6 +40,7 @@ class DashboardState {
     List<Bill>? upcomingBills,
     List<TaskItem>? todayTasks,
     List<ServiceRecord>? upcomingServices,
+    Map<int, String>? assetNames, // ✅ NEW
     bool? isLoading,
     String? error,
     DateTime? selectedMonth,
@@ -49,6 +52,7 @@ class DashboardState {
       upcomingBills: upcomingBills ?? this.upcomingBills,
       todayTasks: todayTasks ?? this.todayTasks,
       upcomingServices: upcomingServices ?? this.upcomingServices,
+      assetNames: assetNames ?? this.assetNames, // ✅ NEW
       isLoading: isLoading ?? this.isLoading,
       error: error,
       selectedMonth: selectedMonth ?? this.selectedMonth,
@@ -63,6 +67,7 @@ class DashboardController extends StateNotifier<DashboardState> {
   final _billRepo = BillRepository();
   final _taskRepo = TaskRepository();
   final _serviceRepo = ServiceRepository();
+  final _assetRepo = AssetRepository(); // ✅ NEW
 
   Future<void> loadDashboard() async {
     state = state.copyWith(isLoading: true, error: null);
@@ -81,7 +86,7 @@ class DashboardController extends StateNotifier<DashboardState> {
         currentMonth,
       );
 
-      // Load upcoming bills (next 7 days from TODAY, not selected month)
+      // Load upcoming bills (next 7 days from TODAY)
       final now = DateTime.now();
       final nextWeek = now.add(const Duration(days: 7));
 
@@ -114,7 +119,7 @@ class DashboardController extends StateNotifier<DashboardState> {
           )
           .toList();
 
-      // ✅ Load upcoming services (next 30 days) - filter out one-time services
+      // Load upcoming services (next 30 days)
       final next30Days = now.add(const Duration(days: 30));
 
       final allServices = await _serviceRepo.getAll();
@@ -122,12 +127,27 @@ class DashboardController extends StateNotifier<DashboardState> {
           allServices
               .where(
                 (service) =>
-                    service.nextDueDate != null && // ✅ Only recurring services
+                    service.nextDueDate != null &&
                     service.nextDueDate!.isAfter(now) &&
                     service.nextDueDate!.isBefore(next30Days),
               )
               .toList()
             ..sort((a, b) => a.nextDueDate!.compareTo(b.nextDueDate!));
+
+      // ✅ OPTIMIZATION: Preload asset names for all services
+      final assetIds = upcomingServices.map((s) => s.assetId).toSet();
+      final allAssets = await _assetRepo.getAll();
+
+      final assetNameMap = <int, String>{};
+      for (final asset in allAssets) {
+        if (assetIds.contains(asset.id)) {
+          assetNameMap[asset.id] = asset.name;
+        }
+      }
+
+      print(
+        '✅ Dashboard loaded: ${upcomingServices.length} services, ${assetNameMap.length} assets preloaded',
+      );
 
       state = state.copyWith(
         totalIncome: income,
@@ -136,9 +156,11 @@ class DashboardController extends StateNotifier<DashboardState> {
         upcomingBills: upcomingBills,
         todayTasks: todayTasks,
         upcomingServices: upcomingServices,
+        assetNames: assetNameMap, // ✅ NEW: Store preloaded names
         isLoading: false,
       );
     } catch (e) {
+      print('❌ Dashboard error: $e');
       state = state.copyWith(isLoading: false, error: e.toString());
     }
   }

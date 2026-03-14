@@ -162,7 +162,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                     child: Container(
                       color: colors.body,
                       child: Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 20, 16, 120),
+                        // padding: const EdgeInsets.fromLTRB(16, 20, 16, 120),
+                        padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -671,7 +672,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
   //  ADD THIS WIDGET to your dashboard build method
   // Place it after your summary cards and before upcoming bills
-
   Widget _buildMonthlyComparisonSection(BuildContext context, WidgetRef ref) {
     final selectedMonth = ref.watch(moneyProvider).selectedMonth;
 
@@ -1333,79 +1333,142 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     );
   }
 
-  // UPDATED: Professional service card
   Widget _buildServiceCard(ServiceRecord service, LifeFlowScreenColors colors) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final purpleColor = isDark
         ? LifeFlowPalette.darkPurple
         : LifeFlowPalette.lightPurple;
-    //  one-time services
+
+    // ✅ Get asset name from preloaded map
+    final state = ref.watch(dashboardProvider);
+    final assetName = state.assetNames[service.assetId] ?? 'Unknown Asset';
+
+    // One-time service
     if (service.nextDueDate == null) {
       return Container(
-        margin: const EdgeInsets.only(bottom: 8),
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: colors.card,
-          borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
+          borderRadius: BorderRadius.circular(18),
           border: Border.all(color: Theme.of(context).dividerColor, width: 1),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(
-                Theme.of(context).brightness == Brightness.dark ? 0.12 : 0.03,
-              ),
+              color: Colors.black.withOpacity(isDark ? 0.12 : 0.03),
               blurRadius: 14,
               offset: const Offset(0, 6),
             ),
           ],
         ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
-          child: Row(
-            children: [
-              Container(width: 4, height: 96, color: purpleColor),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 48,
-                        height: 48,
-                        decoration: BoxDecoration(
-                          color: purpleColor.withOpacity(0.15),
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        child: Icon(Icons.build, color: purpleColor),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              service.serviceType,
-                              style: Theme.of(context).textTheme.labelLarge,
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              'One-time service - Completed',
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+        child: Row(
+          children: [
+            // Icon
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: purpleColor.withOpacity(0.15),
+                borderRadius: BorderRadius.circular(16),
               ),
-            ],
-          ),
+              child: Icon(Icons.build_outlined, color: purpleColor, size: 22),
+            ),
+            const SizedBox(width: 14),
+
+            // Content
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '$assetName - ${service.serviceType}',
+                    style: Theme.of(context).textTheme.labelLarge,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'One-time service - Completed',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       );
     }
 
     // Recurring service
     final daysUntil = service.nextDueDate!.difference(DateTime.now()).inDays;
+    final dueText = daysUntil < 0
+        ? 'Overdue by ${daysUntil.abs()} day${daysUntil.abs() == 1 ? '' : 's'}'
+        : daysUntil == 0
+        ? 'Due today'
+        : 'Due in $daysUntil day${daysUntil == 1 ? '' : 's'}';
 
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: colors.card,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: Theme.of(context).dividerColor, width: 1),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(isDark ? 0.12 : 0.03),
+            blurRadius: 14,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          // Icon
+          Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              color: purpleColor.withOpacity(0.15),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Icon(Icons.build_outlined, color: purpleColor, size: 22),
+          ),
+          const SizedBox(width: 14),
+
+          // Content
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '$assetName - ${service.serviceType}',
+                  style: Theme.of(context).textTheme.labelLarge,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  dueText,
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(color: purpleColor),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ✅ NEW: Extracted UI builder
+  Widget _buildServiceCardUI(
+    LifeFlowScreenColors colors,
+    Color purpleColor,
+    String title,
+    String subtitle,
+    Color? subtitleColor,
+  ) {
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
@@ -1447,19 +1510,16 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            service.serviceType,
+                            title,
                             style: Theme.of(context).textTheme.labelLarge,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            daysUntil < 0
-                                ? 'Overdue by ${daysUntil.abs()} day${daysUntil.abs() == 1 ? '' : 's'}'
-                                : daysUntil == 0
-                                ? 'Due today'
-                                : 'Due in $daysUntil day${daysUntil == 1 ? '' : 's'}',
-                            style: Theme.of(
-                              context,
-                            ).textTheme.bodySmall?.copyWith(color: purpleColor),
+                            subtitle,
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(color: subtitleColor),
                           ),
                         ],
                       ),

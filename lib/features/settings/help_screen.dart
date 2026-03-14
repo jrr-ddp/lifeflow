@@ -52,6 +52,38 @@ class HelpScreen extends StatelessWidget {
           const SizedBox(height: 16),
 
           _HelpSectionCard(
+            title: '🎉 What\'s New in v1.0',
+            colors: colors,
+            isDark: isDark,
+            items: [
+              _HelpItem(
+                icon: Icons.bolt,
+                title: 'Quick Add Feature',
+                description:
+                    'Repeat recent transactions with one tap. See Quick Add sections at the top of Money tabs.',
+              ),
+              _HelpItem(
+                icon: Icons.copy,
+                title: 'Copy Transactions',
+                description:
+                    'Duplicate any transaction with pre-filled data for faster entry.',
+              ),
+              _HelpItem(
+                icon: Icons.file_download_outlined,
+                title: 'Data Export',
+                description:
+                    'Export your data as CSV files with flexible filtering options.',
+              ),
+              _HelpItem(
+                icon: Icons.repeat,
+                title: 'Recurring Transactions',
+                description:
+                    'Automate regular income and expenses like salary or rent.',
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          _HelpSectionCard(
             title: '💰 Money Management',
             colors: colors,
             isDark: isDark,
@@ -235,6 +267,16 @@ class HelpScreen extends StatelessWidget {
                 title: 'Check Reports Weekly',
                 description:
                     'A short weekly review helps you stay aware of patterns and spending.',
+              ),
+              _HelpItem(
+                icon: Icons.file_download_outlined,
+                title: 'Export Your Data',
+                description:
+                    'Settings → Data Management offers two export options: '
+                    'Export All for quick ZIP backups with everything, or '
+                    'Custom Export to choose specific data types (transactions, bills, tasks, services) '
+                    'and date ranges (this month, this year, or custom dates). '
+                    'All files are CSV format and can be opened in Excel or Google Sheets.',
               ),
               _HelpItem(
                 icon: Icons.dark_mode,

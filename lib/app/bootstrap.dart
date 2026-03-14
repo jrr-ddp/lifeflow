@@ -17,28 +17,54 @@ Future<void> bootstrap(FutureOr<Widget> Function() builder) async {
   // Open DB once here before building the app
   await IsarService.open();
 
-  await EncryptionService.instance.initialize();
-
-  // Seed default categories on first run
-  await CategoryRepository().seedDefaultCategories();
-
-  // Run migration once
-  //await CategoryMigration.addDefaultCategories();
-
-  // Fix orphaned categories (run this to clean up existing data)
-  //await CategoryRepository().fixOrphanedCategories();
-
-  // Initialize notifications
-  await NotificationService.instance.initialize();
-
-  // Reschedule all notifications on app start
-  await _rescheduleAllNotifications();
-
-  // ✅ Auto-generate due recurring transactions
-  await _generateRecurringTransactions();
-
   // Now build and run the app
   runApp(await builder());
+
+  // await EncryptionService.instance.initialize();
+
+  // // Seed default categories on first run
+  // await CategoryRepository().seedDefaultCategories();
+
+  // // Run migration once
+  // //await CategoryMigration.addDefaultCategories();
+
+  // // Fix orphaned categories (run this to clean up existing data)
+  // //await CategoryRepository().fixOrphanedCategories();
+
+  // // Initialize notifications
+  // await NotificationService.instance.initialize();
+
+  // // Reschedule all notifications on app start
+  // await _rescheduleAllNotifications();
+
+  // // ✅ Auto-generate due recurring transactions
+  // await _generateRecurringTransactions();
+  Future.microtask(() => _initializeInBackground());
+}
+
+/// Background initialization (runs while splash screen shows)
+Future<void> _initializeInBackground() async {
+  try {
+    // Initialize encryption
+    await EncryptionService.instance.initialize();
+
+    // Seed categories (only runs once on first launch)
+    await CategoryRepository().seedDefaultCategories();
+
+    // Initialize notifications
+    await NotificationService.instance.initialize();
+
+    // Reschedule notifications (heavy operation)
+    await _rescheduleAllNotifications();
+
+    // Generate recurring transactions
+    await _generateRecurringTransactions();
+
+    print('🎉 Background initialization complete!');
+  } catch (e) {
+    print('⚠️ Background initialization error: $e');
+    // Don't crash the app - it's already running!
+  }
 }
 
 // Reschedule all pending notifications

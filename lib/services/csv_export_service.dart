@@ -1,0 +1,582 @@
+import 'dart:io';
+import 'package:csv/csv.dart';
+import 'package:archive/archive_io.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:intl/intl.dart';
+import '../data/repositories/transaction_repository.dart';
+import '../data/repositories/bill_repository.dart';
+import '../data/repositories/task_repository.dart';
+import '../data/repositories/service_repository.dart';
+import '../data/repositories/category_repository.dart';
+import '../data/models/transaction.dart';
+import '../data/models/bill.dart';
+import '../data/models/task_item.dart';
+import '../data/models/service_record.dart';
+
+/// Export Data Types
+enum ExportDataType { transactions, bills, tasks, services }
+
+/// Date Filter Options
+enum DateFilterType { allTime, thisMonth, thisYear, customRange }
+
+/// Export Configuration
+class ExportConfig {
+  final Set<ExportDataType> dataTypes;
+  final DateFilterType dateFilter;
+  final DateTime? startDate;
+  final DateTime? endDate;
+
+  ExportConfig({
+    required this.dataTypes,
+    this.dateFilter = DateFilterType.allTime,
+    this.startDate,
+    this.endDate,
+  });
+
+  /// Check if date is in range
+  bool isDateInRange(DateTime date) {
+    switch (dateFilter) {
+      case DateFilterType.allTime:
+        return true;
+      case DateFilterType.thisMonth:
+        final now = DateTime.now();
+        return date.year == now.year && date.month == now.month;
+      case DateFilterType.thisYear:
+        final now = DateTime.now();
+        return date.year == now.year;
+      case DateFilterType.customRange:
+        if (startDate == null || endDate == null) return true;
+        return !date.isBefore(startDate!) && !date.isAfter(endDate!);
+    }
+  }
+
+  String get filterDescription {
+    switch (dateFilter) {
+      case DateFilterType.allTime:
+        return 'All Time';
+      case DateFilterType.thisMonth:
+        return DateFormat('MMMM yyyy').format(DateTime.now());
+      case DateFilterType.thisYear:
+        return DateTime.now().year.toString();
+      case DateFilterType.customRange:
+        if (startDate != null && endDate != null) {
+          return '${DateFormat('MMM dd, yyyy').format(startDate!)} - ${DateFormat('MMM dd, yyyy').format(endDate!)}';
+        }
+        return 'Custom Range';
+    }
+  }
+}
+
+/// CSV Export Service - ENHANCED VERSION
+/// Supports individual exports and date filters!
+class CsvExportService {
+  static final CsvExportService _instance = CsvExportService._internal();
+  factory CsvExportService() => _instance;
+  CsvExportService._internal();
+
+  final _dateFormat = DateFormat('yyyy-MM-dd');
+  final _dateTimeFormat = DateFormat('yyyy-MM-dd HH:mm:ss');
+
+  /// Export all data (original functionality - unchanged)
+  Future<void> exportAllData() async {
+    await exportData(
+      ExportConfig(
+        dataTypes: {
+          ExportDataType.transactions,
+          ExportDataType.bills,
+          ExportDataType.tasks,
+          ExportDataType.services,
+        },
+      ),
+    );
+  }
+
+  /// Export data with custom configuration
+  Future<void> exportData(ExportConfig config) async {
+    try {
+      // Get temporary directory
+      final tempDir = await getTemporaryDirectory();
+      final exportDir = Directory('${tempDir.path}/lifeflow_export');
+
+      // Create export directory
+      if (await exportDir.exists()) {
+        await exportDir.delete(recursive: true);
+      }
+      await exportDir.create(recursive: true);
+
+      // Export selected data types
+      if (config.dataTypes.contains(ExportDataType.transactions)) {
+        await _exportTransactions(exportDir.path, config);
+      }
+      if (config.dataTypes.contains(ExportDataType.bills)) {
+        await _exportBills(exportDir.path, config);
+      }
+      if (config.dataTypes.contains(ExportDataType.tasks)) {
+        await _exportTasks(exportDir.path, config);
+      }
+      if (config.dataTypes.contains(ExportDataType.services)) {
+        await _exportServices(exportDir.path, config);
+      }
+
+      // Create summary
+      await _exportSummary(exportDir.path, config);
+
+      // Share files
+      if (config.dataTypes.length == 1) {
+        // Single file export - share CSV directly
+        await _shareSingleFile(exportDir.path, config);
+      } else {
+        // Multiple files - create ZIP
+        await _shareZipFile(exportDir.path, tempDir.path, config);
+      }
+
+      // Clean up
+      await exportDir.delete(recursive: true);
+    } catch (e) {
+      print('❌ CSV Export Error: $e');
+      rethrow;
+    }
+  }
+
+  /// Share single CSV file
+  /// Share single CSV file - FIXED VERSION
+  Future<void> _shareSingleFile(String sourceDir, ExportConfig config) async {
+    final dir = Directory(sourceDir);
+    final files = dir.listSync();
+
+    final csvFiles = files
+        .where(
+          (f) =>
+              f is File &&
+              f.path.endsWith('.csv') &&
+              !f.path.endsWith('summary.csv'),
+        )
+        .cast<File>()
+        .toList();
+
+    if (csvFiles.isEmpty) return;
+
+    final file = csvFiles.first;
+    final fileName = file.path.split('/').last.split('.').first;
+
+    //  FIX: Create file with proper timestamp
+    final timestamp = _getFileTimestamp(config);
+    final newFileName = '${fileName}_$timestamp.csv';
+    final tempDir = await getTemporaryDirectory();
+    final renamedFile = File('${tempDir.path}/$newFileName');
+    await file.copy(renamedFile.path);
+
+    //  FIX: Check share result
+    final result = await Share.shareXFiles(
+      [XFile(renamedFile.path)],
+      subject: 'LifeFlow ${fileName.toUpperCase()} Export',
+      text: 'Your LifeFlow $fileName data (${config.filterDescription})',
+    );
+
+    // Clean up
+    await renamedFile.delete();
+
+    //  FIX: Throw error if cancelled
+    if (result.status == ShareResultStatus.dismissed) {
+      throw Exception('Export cancelled by user');
+    }
+  }
+
+  /// Share ZIP file - FIXED VERSION
+  Future<void> _shareZipFile(
+    String sourceDir,
+    String targetDir,
+    ExportConfig config,
+  ) async {
+    final zipFilePath = await _createZipArchive(sourceDir, targetDir, config);
+
+    //  FIX: Check share result
+    final result = await Share.shareXFiles(
+      [XFile(zipFilePath)],
+      subject: 'LifeFlow Data Export',
+      text: 'Your LifeFlow data export (${config.filterDescription})',
+    );
+
+    // Clean up ZIP
+    await File(zipFilePath).delete();
+
+    //  FIX: Throw error if cancelled
+    if (result.status == ShareResultStatus.dismissed) {
+      throw Exception('Export cancelled by user');
+    }
+  }
+
+  ///  NEW METHOD: Get file timestamp based on filter
+  String _getFileTimestamp(ExportConfig config) {
+    switch (config.dateFilter) {
+      case DateFilterType.allTime:
+        return 'AllTime';
+      case DateFilterType.thisMonth:
+        final now = DateTime.now();
+        return DateFormat('MMMyyyy').format(now); // Mar2026
+      case DateFilterType.thisYear:
+        return DateTime.now().year.toString(); // 2026
+      case DateFilterType.customRange:
+        if (config.startDate != null && config.endDate != null) {
+          return '${DateFormat('ddMMMyyyy').format(config.startDate!)}_to_${DateFormat('ddMMMyyyy').format(config.endDate!)}';
+        }
+        return 'Custom';
+    }
+  }
+
+  /// Export transactions to CSV (with date filter)
+  Future<void> _exportTransactions(String dirPath, ExportConfig config) async {
+    final allTransactions = await TransactionRepository().getAll();
+    final categories = await CategoryRepository().getAll();
+
+    // Apply date filter
+    final transactions = allTransactions
+        .where((t) => config.isDateInRange(t.date))
+        .toList();
+
+    // Create category lookup map
+    final categoryMap = {for (var c in categories) c.id: c.name};
+
+    final List<List<dynamic>> rows = [
+      // Header with filter info
+      ['LifeFlow Transactions Export'],
+      ['Period', config.filterDescription],
+      ['Exported At', _dateTimeFormat.format(DateTime.now())],
+      [],
+      // Data header
+      [
+        'Date',
+        'Type',
+        'Amount',
+        'Currency',
+        'Category',
+        'Scope',
+        'Note',
+        'Created At',
+      ],
+    ];
+
+    // Data rows
+    for (var t in transactions) {
+      rows.add([
+        _dateFormat.format(t.date),
+        t.type.name.toUpperCase(),
+        t.amount.toStringAsFixed(2),
+        t.currency,
+        categoryMap[t.categoryId] ?? 'Unknown',
+        t.scope.name.toUpperCase(),
+        t.note ?? '',
+        _dateTimeFormat.format(t.createdAt),
+      ]);
+    }
+
+    // Write to file
+    final csv = const ListToCsvConverter().convert(rows);
+    final file = File('$dirPath/transactions.csv');
+    await file.writeAsString(csv);
+
+    print(' Exported ${transactions.length} transactions');
+  }
+
+  /// Export bills to CSV (with date filter)
+  Future<void> _exportBills(String dirPath, ExportConfig config) async {
+    final allBills = await BillRepository().getAll();
+
+    // Apply date filter
+    final bills = allBills
+        .where((b) => config.isDateInRange(b.nextDueDate))
+        .toList();
+
+    final List<List<dynamic>> rows = [
+      // Header with filter info
+      ['LifeFlow Bills Export'],
+      ['Period', config.filterDescription],
+      ['Exported At', _dateTimeFormat.format(DateTime.now())],
+      [],
+      // Data header
+      [
+        'Name',
+        'Amount',
+        'Currency',
+        'Due Date',
+        'Next Due Date',
+        'Recurrence',
+        'Status',
+        'Last Paid At',
+        'Remind At',
+        'Created At',
+        'Updated At',
+      ],
+    ];
+
+    // Data rows
+    for (var b in bills) {
+      rows.add([
+        b.name,
+        b.amount.toStringAsFixed(2),
+        b.currency,
+        _dateFormat.format(b.dueDate),
+        _dateFormat.format(b.nextDueDate),
+        b.recurrence.name.toUpperCase(),
+        b.status.name.toUpperCase(),
+        b.lastPaidAt != null ? _dateTimeFormat.format(b.lastPaidAt!) : '',
+        b.remindAt != null ? _dateTimeFormat.format(b.remindAt!) : '',
+        _dateTimeFormat.format(b.createdAt),
+        _dateTimeFormat.format(b.updatedAt),
+      ]);
+    }
+
+    // Write to file
+    final csv = const ListToCsvConverter().convert(rows);
+    final file = File('$dirPath/bills.csv');
+    await file.writeAsString(csv);
+
+    print(' Exported ${bills.length} bills');
+  }
+
+  /// Export tasks to CSV (with date filter)
+  Future<void> _exportTasks(String dirPath, ExportConfig config) async {
+    final allTasks = await TaskRepository().getAll();
+
+    // Apply date filter (use dueDate or createdAt if no dueDate)
+    final tasks = allTasks
+        .where((t) => config.isDateInRange(t.dueDate ?? t.createdAt))
+        .toList();
+
+    final List<List<dynamic>> rows = [
+      // Header with filter info
+      ['LifeFlow Tasks Export'],
+      ['Period', config.filterDescription],
+      ['Exported At', _dateTimeFormat.format(DateTime.now())],
+      [],
+      // Data header
+      [
+        'Title',
+        'Description',
+        'Due Date',
+        'Priority',
+        'Completed',
+        'Completed At',
+        'Remind At',
+        'Linked Transaction ID',
+        'Created At',
+        'Updated At',
+      ],
+    ];
+
+    // Data rows
+    for (var t in tasks) {
+      rows.add([
+        t.title,
+        t.description ?? '',
+        t.dueDate != null ? _dateFormat.format(t.dueDate!) : '',
+        t.priority.name.toUpperCase(),
+        t.isCompleted ? 'YES' : 'NO',
+        t.completedAt != null ? _dateTimeFormat.format(t.completedAt!) : '',
+        t.remindAt != null ? _dateTimeFormat.format(t.remindAt!) : '',
+        t.linkedTransactionId?.toString() ?? '',
+        _dateTimeFormat.format(t.createdAt),
+        _dateTimeFormat.format(t.updatedAt),
+      ]);
+    }
+
+    // Write to file
+    final csv = const ListToCsvConverter().convert(rows);
+    final file = File('$dirPath/tasks.csv');
+    await file.writeAsString(csv);
+
+    print(' Exported ${tasks.length} tasks');
+  }
+
+  /// Export services to CSV (with date filter)
+  Future<void> _exportServices(String dirPath, ExportConfig config) async {
+    final allServices = await ServiceRepository().getAll();
+    final assets = await AssetRepository().getAll();
+
+    // Apply date filter
+    final services = allServices
+        .where((s) => config.isDateInRange(s.lastServiceDate))
+        .toList();
+
+    // Create asset lookup map
+    final assetMap = {for (var a in assets) a.id: a.name};
+
+    final List<List<dynamic>> rows = [
+      // Header with filter info
+      ['LifeFlow Services Export'],
+      ['Period', config.filterDescription],
+      ['Exported At', _dateTimeFormat.format(DateTime.now())],
+      [],
+      // Data header
+      [
+        'Asset Name',
+        'Service Type',
+        'Last Service Date',
+        'Interval (Days)',
+        'Next Due Date',
+        'Remind At',
+        'Cost',
+        'Notes',
+        'Created At',
+        'Updated At',
+      ],
+    ];
+
+    // Data rows
+    for (var s in services) {
+      rows.add([
+        assetMap[s.assetId] ?? 'Unknown Asset',
+        s.serviceType,
+        _dateFormat.format(s.lastServiceDate),
+        s.intervalDays.toString(),
+        s.nextDueDate != null ? _dateFormat.format(s.nextDueDate!) : '',
+        s.remindAt != null ? _dateTimeFormat.format(s.remindAt!) : '',
+        s.cost?.toStringAsFixed(2) ?? '',
+        s.notes ?? '',
+        _dateTimeFormat.format(s.createdAt),
+        _dateTimeFormat.format(s.updatedAt),
+      ]);
+    }
+
+    // Write to file
+    final csv = const ListToCsvConverter().convert(rows);
+    final file = File('$dirPath/services.csv');
+    await file.writeAsString(csv);
+
+    print(' Exported ${services.length} services');
+  }
+
+  /// Export summary statistics
+  Future<void> _exportSummary(String dirPath, ExportConfig config) async {
+    // Load all data
+    final allTransactions = await TransactionRepository().getAll();
+    final allBills = await BillRepository().getAll();
+    final allTasks = await TaskRepository().getAll();
+    final allServices = await ServiceRepository().getAll();
+
+    // Apply date filters
+    final transactions = allTransactions
+        .where((t) => config.isDateInRange(t.date))
+        .toList();
+    final bills = allBills
+        .where((b) => config.isDateInRange(b.nextDueDate))
+        .toList();
+    final tasks = allTasks
+        .where((t) => config.isDateInRange(t.dueDate ?? t.createdAt))
+        .toList();
+    final services = allServices
+        .where((s) => config.isDateInRange(s.lastServiceDate))
+        .toList();
+
+    // Calculate totals
+    final totalIncome = transactions
+        .where((t) => t.type == TransactionType.income)
+        .fold(0.0, (sum, t) => sum + t.amount);
+
+    final totalExpense = transactions
+        .where((t) => t.type == TransactionType.expense)
+        .fold(0.0, (sum, t) => sum + t.amount);
+
+    final pendingBills = bills
+        .where((b) => b.status == BillStatus.pending)
+        .length;
+    final paidBills = bills.where((b) => b.status == BillStatus.paid).length;
+    final overdueBills = bills
+        .where((b) => b.status == BillStatus.overdue)
+        .length;
+
+    final completedTasks = tasks.where((t) => t.isCompleted).length;
+    final pendingTasks = tasks.where((t) => !t.isCompleted).length;
+
+    final List<List<dynamic>> rows = [
+      ['LifeFlow Data Export Summary'],
+      ['Export Date', _dateTimeFormat.format(DateTime.now())],
+      ['Period', config.filterDescription],
+      [
+        'Data Types',
+        config.dataTypes.map((e) => e.name).join(', ').toUpperCase(),
+      ],
+      [],
+    ];
+
+    if (config.dataTypes.contains(ExportDataType.transactions)) {
+      rows.addAll([
+        ['TRANSACTIONS'],
+        ['Total Transactions', transactions.length],
+        ['Total Income', 'AED ${totalIncome.toStringAsFixed(2)}'],
+        ['Total Expense', 'AED ${totalExpense.toStringAsFixed(2)}'],
+        [
+          'Net Balance',
+          'AED ${(totalIncome - totalExpense).toStringAsFixed(2)}',
+        ],
+        [],
+      ]);
+    }
+
+    if (config.dataTypes.contains(ExportDataType.bills)) {
+      rows.addAll([
+        ['BILLS'],
+        ['Total Bills', bills.length],
+        ['Pending Bills', pendingBills],
+        ['Paid Bills', paidBills],
+        ['Overdue Bills', overdueBills],
+        [],
+      ]);
+    }
+
+    if (config.dataTypes.contains(ExportDataType.tasks)) {
+      rows.addAll([
+        ['TASKS'],
+        ['Total Tasks', tasks.length],
+        ['Completed Tasks', completedTasks],
+        ['Pending Tasks', pendingTasks],
+        [],
+      ]);
+    }
+
+    if (config.dataTypes.contains(ExportDataType.services)) {
+      rows.addAll([
+        ['SERVICES'],
+        ['Total Service Records', services.length],
+        [],
+      ]);
+    }
+
+    // Write to file
+    final csv = const ListToCsvConverter().convert(rows);
+    final file = File('$dirPath/summary.csv');
+    await file.writeAsString(csv);
+
+    print(' Created summary report');
+  }
+
+  /// Create ZIP archive of all CSV files
+  Future<String> _createZipArchive(
+    String sourceDir,
+    String targetDir,
+    ExportConfig config,
+  ) async {
+    final timestamp = DateFormat('yyyyMMdd_HHmmss').format(DateTime.now());
+    final zipFilePath = '$targetDir/lifeflow_export_$timestamp.zip';
+
+    // Create encoder
+    final encoder = ZipFileEncoder();
+    encoder.create(zipFilePath);
+
+    // Add all CSV files
+    final dir = Directory(sourceDir);
+    final files = dir.listSync();
+
+    for (var entity in files) {
+      if (entity is File && entity.path.endsWith('.csv')) {
+        encoder.addFile(entity);
+      }
+    }
+
+    encoder.close();
+
+    print(' Created ZIP archive: $zipFilePath');
+    return zipFilePath;
+  }
+}
