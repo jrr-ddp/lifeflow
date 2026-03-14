@@ -107,8 +107,8 @@ class BillToMoneyAutomation {
         ..categoryId = categoryId
         ..date = DateTime.now()
         ..currency = bill.currency
-        ..scope = TransactionScope
-            .personal // Default to personal
+        ..scope = TransactionScope.personal
+        ..isPersonal = true
         ..note = 'Auto-created from bill: ${bill.name}';
 
       await _transactionRepo.create(transaction);

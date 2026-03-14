@@ -35,8 +35,8 @@ class Transaction {
 
   @Index()
   @Name('isp')
-  late bool isPersonal; // true = personal, false = business
-
+  // late bool isPersonal; // true = personal, false = business
+  bool isPersonal = true;
   @enumerated
   @Index()
   @Name('s')

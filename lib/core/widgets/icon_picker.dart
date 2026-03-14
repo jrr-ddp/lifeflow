@@ -80,6 +80,11 @@ class IconPicker extends StatelessWidget {
     'cable': Icons.cable,
     'podcasts': Icons.podcasts,
 
+    'whatshot': Icons.whatshot,
+    'local_fire_department': Icons.local_fire_department,
+    'flash_on': Icons.flash_on,
+    'power': Icons.power,
+    'bolt': Icons.bolt,
     // Health & Fitness
     'local_hospital': Icons.local_hospital,
     'medication': Icons.medication,

@@ -143,99 +143,221 @@ class CategoryRepository {
     };
   }
 
-  // Seed default categories (only if not already seeded)
   Future<void> seedDefaultCategories() async {
     final isar = IsarService.db;
-    final existing = await isar.categorys.count();
 
-    if (existing > 0) return; // Already seeded
-
-    final defaultCategories = [
-      // Money categories
-      Category()
+    // Define ALL default categories with unique identifiers
+    final defaultCategories = {
+      'food_dining': Category()
         ..name = 'Food & Dining'
         ..iconKey = 'restaurant'
         ..type = CategoryType.money
         ..isCustom = false
+        ..isFavorite = false
         ..createdAt = DateTime.now()
         ..updatedAt = DateTime.now(),
 
-      Category()
+      'transportation': Category()
         ..name = 'Transportation'
         ..iconKey = 'directions_car'
         ..type = CategoryType.money
         ..isCustom = false
+        ..isFavorite = false
         ..createdAt = DateTime.now()
         ..updatedAt = DateTime.now(),
 
-      Category()
+      'shopping': Category()
         ..name = 'Shopping'
         ..iconKey = 'shopping_bag'
         ..type = CategoryType.money
         ..isCustom = false
+        ..isFavorite = false
         ..createdAt = DateTime.now()
         ..updatedAt = DateTime.now(),
 
-      Category()
+      'entertainment': Category()
         ..name = 'Entertainment'
         ..iconKey = 'movie'
         ..type = CategoryType.money
         ..isCustom = false
+        ..isFavorite = false
         ..createdAt = DateTime.now()
         ..updatedAt = DateTime.now(),
 
-      Category()
+      'bills_utilities': Category()
         ..name = 'Bills & Utilities'
         ..iconKey = 'receipt'
         ..type = CategoryType.money
         ..isCustom = false
+        ..isFavorite = false
         ..createdAt = DateTime.now()
         ..updatedAt = DateTime.now(),
 
-      Category()
+      'healthcare': Category()
         ..name = 'Healthcare'
         ..iconKey = 'local_hospital'
         ..type = CategoryType.money
         ..isCustom = false
+        ..isFavorite = false
         ..createdAt = DateTime.now()
         ..updatedAt = DateTime.now(),
 
-      Category()
+      'education': Category()
         ..name = 'Education'
         ..iconKey = 'school'
         ..type = CategoryType.money
         ..isCustom = false
+        ..isFavorite = false
         ..createdAt = DateTime.now()
         ..updatedAt = DateTime.now(),
 
-      Category()
+      'personal_care': Category()
         ..name = 'Personal Care'
         ..iconKey = 'spa'
         ..type = CategoryType.money
         ..isCustom = false
+        ..isFavorite = false
         ..createdAt = DateTime.now()
         ..updatedAt = DateTime.now(),
 
-      Category()
+      'salary': Category()
         ..name = 'Salary'
         ..iconKey = 'work'
         ..type = CategoryType.money
         ..isCustom = false
+        ..isFavorite = false
         ..createdAt = DateTime.now()
         ..updatedAt = DateTime.now(),
 
-      Category()
+      'other': Category()
         ..name = 'Other'
         ..iconKey = 'more_horiz'
         ..type = CategoryType.money
         ..isCustom = false
+        ..isFavorite = false
         ..createdAt = DateTime.now()
         ..updatedAt = DateTime.now(),
-    ];
+
+      'rent_housing': Category()
+        ..name = 'Rent & Housing'
+        ..iconKey = 'home'
+        ..type = CategoryType.money
+        ..isCustom = false
+        ..isFavorite = false
+        ..createdAt = DateTime.now()
+        ..updatedAt = DateTime.now(),
+
+      'mortgage': Category()
+        ..name = 'Mortgage'
+        ..iconKey = 'account_balance'
+        ..type = CategoryType.money
+        ..isCustom = false
+        ..isFavorite = false
+        ..createdAt = DateTime.now()
+        ..updatedAt = DateTime.now(),
+
+      'groceries': Category()
+        ..name = 'Groceries'
+        ..iconKey = 'shopping_cart'
+        ..type = CategoryType.money
+        ..isCustom = false
+        ..isFavorite = false
+        ..createdAt = DateTime.now()
+        ..updatedAt = DateTime.now(),
+
+      'fuel': Category()
+        ..name = 'Fuel'
+        ..iconKey = 'local_gas_station'
+        ..type = CategoryType.money
+        ..isCustom = false
+        ..isFavorite = false
+        ..createdAt = DateTime.now()
+        ..updatedAt = DateTime.now(),
+
+      'utilities': Category()
+        ..name = 'Utilities'
+        ..iconKey = 'electrical_services'
+        ..type = CategoryType.money
+        ..isCustom = false
+        ..isFavorite = false
+        ..createdAt = DateTime.now()
+        ..updatedAt = DateTime.now(),
+
+      'laundry': Category()
+        ..name = 'Laundry'
+        ..iconKey = 'dry_cleaning'
+        ..type = CategoryType.money
+        ..isCustom = false
+        ..isFavorite = false
+        ..createdAt = DateTime.now()
+        ..updatedAt = DateTime.now(),
+
+      'electricity': Category()
+        ..name = 'Electricity'
+        ..iconKey = 'lightbulb'
+        ..type = CategoryType.money
+        ..isCustom = false
+        ..isFavorite = false
+        ..createdAt = DateTime.now()
+        ..updatedAt = DateTime.now(),
+
+      'gas': Category()
+        ..name = 'Gas'
+        ..iconKey = 'whatshot'
+        ..type = CategoryType.money
+        ..isCustom = false
+        ..isFavorite = false
+        ..createdAt = DateTime.now()
+        ..updatedAt = DateTime.now(),
+
+      'internet': Category()
+        ..name = 'Internet'
+        ..iconKey = 'wifi'
+        ..type = CategoryType.money
+        ..isCustom = false
+        ..isFavorite = false
+        ..createdAt = DateTime.now()
+        ..updatedAt = DateTime.now(),
+    };
+
+    // Get existing default categories
+    final existingDefaults = await isar.categorys
+        .filter()
+        .isCustomEqualTo(false)
+        .findAll();
+
+    // Create a map of existing category names for quick lookup
+    final existingNames = {for (var cat in existingDefaults) cat.name: cat};
 
     await isar.writeTxn(() async {
-      await isar.categorys.putAll(defaultCategories);
+      for (var entry in defaultCategories.entries) {
+        final categoryName = entry.value.name;
+        final newCategory = entry.value;
+
+        if (existingNames.containsKey(categoryName)) {
+          // Category exists - UPDATE icon if changed
+          final existing = existingNames[categoryName]!;
+
+          // Update icon if different
+          if (existing.iconKey != newCategory.iconKey) {
+            existing.iconKey = newCategory.iconKey;
+            existing.updatedAt = DateTime.now();
+            await isar.categorys.put(existing);
+            print('✅ Updated icon for: $categoryName');
+          }
+        } else {
+          // Category doesn't exist - ADD it
+          await isar.categorys.put(newCategory);
+          print('✅ Added new default category: $categoryName');
+        }
+      }
     });
+
+    final finalCount = await isar.categorys
+        .filter()
+        .isCustomEqualTo(false)
+        .count();
+    print('✅ Default categories: $finalCount total');
   }
 
   // Fix orphaned categories (run once as migration)
