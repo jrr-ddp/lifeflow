@@ -174,6 +174,43 @@ class HelpScreen extends StatelessWidget {
           const SizedBox(height: 16),
 
           _HelpSectionCard(
+            title: '🔄 Understanding Bills vs Auto Transactions',
+            colors: colors,
+            isDark: isDark,
+            items: [
+              _HelpItem(
+                icon: Icons.receipt_long,
+                title: 'Bills & Reminders',
+                description:
+                    '• Track bills you need to pay\n'
+                    '• Get reminders before due dates\n'
+                    '• Mark as paid/unpaid\n'
+                    '• Optionally create expense when paid\n\n'
+                    '📌 Example: Rent, Internet, Credit Card',
+              ),
+              _HelpItem(
+                icon: Icons.repeat,
+                title: 'Auto Transactions (Recurring)',
+                description:
+                    '• Automatically create transactions\n'
+                    '• Runs on schedule (daily/weekly/monthly)\n'
+                    '• Perfect for predictable income/expenses\n'
+                    '• No manual entry needed\n\n'
+                    '📌 Example: Salary, Daily Coffee, Weekly Groceries',
+              ),
+              _HelpItem(
+                icon: Icons.lightbulb_outline,
+                title: 'Which Should I Use?',
+                description:
+                    '💡 Need to remember to PAY? → Use Bills\n'
+                    '💡 Want auto-tracking? → Use Recurring\n'
+                    '💡 Both work together perfectly!',
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+
+          _HelpSectionCard(
             title: '📋 Tasks',
             colors: colors,
             isDark: isDark,

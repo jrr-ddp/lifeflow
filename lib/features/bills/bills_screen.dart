@@ -85,7 +85,20 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
-        title: const Text('Bills & Payments'),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Bills & Payments', style: TextStyle(fontSize: 20)),
+            Text(
+              'Track payments & due dates',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.normal,
+                color: Theme.of(context).textTheme.bodySmall?.color,
+              ),
+            ),
+          ],
+        ),
         bottom: TabBar(
           controller: _tabController,
           dividerColor: Colors.transparent,

@@ -267,15 +267,24 @@ class _AddRecurringScreenState extends ConsumerState<AddRecurringScreen> {
                     ),
                     const SizedBox(height: 8),
                     DropdownButtonFormField<RecurringFrequency>(
-                      initialValue: _frequency,
+                      value: _frequency,
                       decoration: const InputDecoration(
                         border: OutlineInputBorder(),
                         prefixIcon: Icon(Icons.repeat),
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 16,
+                        ),
                       ),
+                      isExpanded: true,
                       items: RecurringFrequency.values.map((freq) {
                         return DropdownMenuItem(
                           value: freq,
-                          child: Text(_getFrequencyName(freq)),
+                          child: Text(
+                            _getFrequencyName(freq),
+                            overflow: TextOverflow.ellipsis,
+                            maxLines: 1,
+                          ),
                         );
                       }).toList(),
                       onChanged: (value) {
@@ -418,16 +427,21 @@ class _AddRecurringScreenState extends ConsumerState<AddRecurringScreen> {
                         border: Border.all(color: Colors.blue),
                       ),
                       child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Icon(Icons.info_outline, color: Colors.blue),
-                          const SizedBox(width: 12),
+                          const Icon(
+                            Icons.info_outline,
+                            color: Colors.blue,
+                            size: 20,
+                          ),
+                          const SizedBox(width: 10),
                           Expanded(
                             child: Text(
-                              'Transactions will be auto-generated on the due date. '
-                              'You can manually generate by tapping the refresh icon.',
+                              'Auto-generated on due date. Tap refresh to generate manually.',
                               style: TextStyle(
                                 fontSize: 12,
                                 color: Colors.blue[900],
+                                height: 1.3,
                               ),
                             ),
                           ),

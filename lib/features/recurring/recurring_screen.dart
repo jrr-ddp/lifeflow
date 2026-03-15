@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lifeflow/data/models/transaction.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'recurring_controller.dart';
 import 'add_recurring_screen.dart';
 import '../../data/models/recurring_transaction.dart';
@@ -24,6 +25,18 @@ class _RecurringScreenState extends ConsumerState<RecurringScreen>
   @override
   void initState() {
     super.initState();
+
+    // Show help tooltip on first visit
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final prefs = SharedPreferences.getInstance();
+      prefs.then((p) {
+        if (!(p.getBool('recurring_help_shown') ?? false)) {
+          _showHelpDialog();
+          p.setBool('recurring_help_shown', true);
+        }
+      });
+    });
+
     _tabController = TabController(length: 2, vsync: this);
     _loadCategories();
 
@@ -51,7 +64,24 @@ class _RecurringScreenState extends ConsumerState<RecurringScreen>
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Recurring Transactions'),
+        title: Column(
+          // ✅ Use Column for title + subtitle
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Recurring Transactions',
+              style: TextStyle(fontSize: 20),
+            ),
+            Text(
+              'Auto-create income & expenses', // ✅ Subtitle
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.normal,
+                color: Theme.of(context).textTheme.bodySmall?.color,
+              ),
+            ),
+          ],
+        ),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
@@ -128,25 +158,26 @@ class _RecurringScreenState extends ConsumerState<RecurringScreen>
     bool isActive,
   ) {
     if (recurring.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              isActive ? Icons.repeat : Icons.pause_circle,
-              size: 64,
-              color: Colors.grey,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              isActive
-                  ? 'No active recurring transactions'
-                  : 'No inactive recurring transactions',
-              style: const TextStyle(color: Colors.grey),
-            ),
-          ],
-        ),
-      );
+      return _buildEmptyState();
+      // return Center(
+      //   child: Column(
+      //     mainAxisAlignment: MainAxisAlignment.center,
+      //     children: [
+      //       Icon(
+      //         isActive ? Icons.repeat : Icons.pause_circle,
+      //         size: 64,
+      //         color: Colors.grey,
+      //       ),
+      //       const SizedBox(height: 16),
+      //       Text(
+      //         isActive
+      //             ? 'No active recurring transactions'
+      //             : 'No inactive recurring transactions',
+      //         style: const TextStyle(color: Colors.grey),
+      //       ),
+      //     ],
+      //   ),
+      // );
     }
 
     return RefreshIndicator(
@@ -404,6 +435,147 @@ class _RecurringScreenState extends ConsumerState<RecurringScreen>
     );
   }
 
+  Widget _buildEmptyState() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return SingleChildScrollView(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: constraints.maxHeight),
+            child: IntrinsicHeight(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    // Icon
+                    Container(
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        color: Theme.of(
+                          context,
+                        ).colorScheme.primary.withOpacity(0.15),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        Icons.repeat,
+                        size: 48,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    // Title
+                    Text(
+                      'Auto Transactions',
+                      style: Theme.of(context).textTheme.headlineSmall
+                          ?.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color: isDark ? Colors.white : Colors.black,
+                          ),
+                    ),
+                    const SizedBox(height: 8),
+                    // Description
+                    Text(
+                      'Automatically create transactions on schedule',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: Theme.of(context).textTheme.bodySmall?.color,
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    // Use Cases Card
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: Theme.of(
+                          context,
+                        ).colorScheme.primary.withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.primary.withOpacity(0.3),
+                        ),
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.info_outline,
+                                color: Theme.of(context).colorScheme.primary,
+                                size: 20,
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                'Perfect for:',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  color: isDark ? Colors.white : Colors.black87,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          _UseCaseRow(
+                            icon: Icons.payments,
+                            text: 'Monthly salary',
+                          ),
+                          _UseCaseRow(icon: Icons.coffee, text: 'Daily coffee'),
+                          _UseCaseRow(
+                            icon: Icons.shopping_cart,
+                            text: 'Weekly groceries',
+                          ),
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.receipt_long,
+                                color: Colors.orange,
+                                size: 20,
+                              ),
+                              const SizedBox(width: 8),
+                              Flexible(
+                                // ✅ Changed from regular child
+                                child: Text(
+                                  'Not for bills?',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    color: isDark
+                                        ? Colors.white
+                                        : Colors.black87,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'Use "Bills & Reminders" instead.',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: Theme.of(
+                                context,
+                              ).textTheme.bodySmall?.color,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   void _showDeleteDialog(RecurringTransaction recurring) {
     showDialog(
       context: context,
@@ -426,6 +598,43 @@ class _RecurringScreenState extends ConsumerState<RecurringScreen>
               Navigator.pop(context);
             },
             child: const Text('Delete', style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showHelpDialog() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Row(
+          children: [
+            Icon(Icons.repeat, color: Theme.of(context).colorScheme.primary),
+            SizedBox(width: 12),
+            Text('Auto Transactions'),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Automatically create transactions on schedule.',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
+            SizedBox(height: 16),
+            Text(
+              '✅ Use for:\n  • Monthly salary\n  • Daily expenses\n  • Weekly groceries',
+            ),
+            SizedBox(height: 12),
+            Text('❌ Not for bills?\n  Use "Bills & Reminders" instead!'),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text('Got it!'),
           ),
         ],
       ),
@@ -493,6 +702,35 @@ class _DetailRow extends StatelessWidget {
                   ),
                 ),
               ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _UseCaseRow extends StatelessWidget {
+  final IconData icon;
+  final String text;
+
+  const _UseCaseRow({required this.icon, required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        children: [
+          Icon(icon, size: 16, color: Colors.green),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(
+                fontSize: 13,
+                color: Theme.of(context).textTheme.bodyMedium?.color,
+              ),
             ),
           ),
         ],
