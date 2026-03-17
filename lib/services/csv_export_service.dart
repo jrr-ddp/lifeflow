@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:csv/csv.dart';
 import 'package:archive/archive_io.dart';
+import 'package:lifeflow/data/repositories/recurring_transaction_repository.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:intl/intl.dart';
@@ -118,7 +119,9 @@ class CsvExportService {
       if (config.dataTypes.contains(ExportDataType.services)) {
         await _exportServices(exportDir.path, config);
       }
-
+      await _exportCategories(exportDir.path, config);
+      await _exportAssets(exportDir.path, config);
+      await _exportRecurring(exportDir.path, config);
       // Create summary
       await _exportSummary(exportDir.path, config);
 
@@ -140,7 +143,6 @@ class CsvExportService {
   }
 
   /// Share single CSV file
-  /// Share single CSV file - FIXED VERSION
   Future<void> _shareSingleFile(String sourceDir, ExportConfig config) async {
     final dir = Directory(sourceDir);
     final files = dir.listSync();
@@ -282,6 +284,8 @@ class CsvExportService {
   /// Export bills to CSV (with date filter)
   Future<void> _exportBills(String dirPath, ExportConfig config) async {
     final allBills = await BillRepository().getAll();
+    final categories = await CategoryRepository().getAll();
+    final categoryMap = {for (var c in categories) c.id: c.name};
 
     // Apply date filter
     final bills = allBills
@@ -303,6 +307,7 @@ class CsvExportService {
         'Next Due Date',
         'Recurrence',
         'Status',
+        'Category',
         'Last Paid At',
         'Remind At',
         'Created At',
@@ -320,6 +325,7 @@ class CsvExportService {
         _dateFormat.format(b.nextDueDate),
         b.recurrence.name.toUpperCase(),
         b.status.name.toUpperCase(),
+        categoryMap[b.categoryId] ?? 'Unknown',
         b.lastPaidAt != null ? _dateTimeFormat.format(b.lastPaidAt!) : '',
         b.remindAt != null ? _dateTimeFormat.format(b.remindAt!) : '',
         _dateTimeFormat.format(b.createdAt),
@@ -445,6 +451,125 @@ class CsvExportService {
     await file.writeAsString(csv);
 
     print(' Exported ${services.length} services');
+  }
+
+  /// Export categories to CSV
+  Future<void> _exportCategories(String dirPath, ExportConfig config) async {
+    final categories = await CategoryRepository().getAll();
+
+    final List<List<dynamic>> rows = [
+      // Header with filter info
+      ['LifeFlow Categories Export'],
+      ['Exported At', _dateTimeFormat.format(DateTime.now())],
+      [],
+      // Data header
+      ['Name', 'Icon Key', 'Type', 'Is Custom', 'Is Favorite', 'Created At'],
+    ];
+
+    // Data rows
+    for (var c in categories) {
+      rows.add([
+        c.name,
+        c.iconKey,
+        c.type.name.toUpperCase(),
+        c.isCustom ? 'YES' : 'NO',
+        c.isFavorite ? 'YES' : 'NO',
+        _dateTimeFormat.format(c.createdAt),
+      ]);
+    }
+
+    // Write to file
+    final csv = const ListToCsvConverter().convert(rows);
+    final file = File('$dirPath/categories.csv');
+    await file.writeAsString(csv);
+
+    print('✅ Exported ${categories.length} categories');
+  }
+
+  /// Export assets to CSV
+  Future<void> _exportAssets(String dirPath, ExportConfig config) async {
+    final assets = await AssetRepository().getAll();
+
+    final List<List<dynamic>> rows = [
+      // Header with filter info
+      ['LifeFlow Assets Export'],
+      ['Exported At', _dateTimeFormat.format(DateTime.now())],
+      [],
+      // Data header
+      ['Name', 'Group', 'Created At'],
+    ];
+
+    // Data rows
+    for (var a in assets) {
+      rows.add([
+        a.name,
+        a.group.name.toUpperCase(),
+        _dateTimeFormat.format(a.createdAt),
+      ]);
+    }
+
+    // Write to file
+    final csv = const ListToCsvConverter().convert(rows);
+    final file = File('$dirPath/assets.csv');
+    await file.writeAsString(csv);
+
+    print('✅ Exported ${assets.length} assets');
+  }
+
+  /// Export recurring transactions to CSV
+  Future<void> _exportRecurring(String dirPath, ExportConfig config) async {
+    final recurring = await RecurringTransactionRepository().getAll();
+    final categories = await CategoryRepository().getAll();
+    final categoryMap = {for (var c in categories) c.id: c.name};
+
+    final List<List<dynamic>> rows = [
+      // Header with filter info
+      ['LifeFlow Recurring Transactions Export'],
+      ['Exported At', _dateTimeFormat.format(DateTime.now())],
+      [],
+      // Data header
+      [
+        'Title',
+        'Type',
+        'Amount',
+        'Currency',
+        'Category',
+        'Frequency',
+        'Start Date',
+        'Next Due Date',
+        'Is Active',
+        'Last Generated',
+        'Notes',
+        'Created At',
+      ],
+    ];
+
+    // Data rows
+    for (var r in recurring) {
+      rows.add([
+        r.title,
+        r.type.name.toUpperCase(),
+        r.amount.toStringAsFixed(2),
+        r.currency,
+        categoryMap[r.categoryId] ?? 'Unknown',
+        r.frequency.name.toUpperCase(),
+        _dateFormat.format(r.startDate),
+        _dateFormat.format(r.nextDueDate!),
+        r.isActive ? 'YES' : 'NO',
+        r.lastGeneratedDate != null
+            ? _dateFormat.format(r.lastGeneratedDate!)
+            : '',
+        r.note ?? '',
+        _dateTimeFormat.format(r.createdAt),
+      ]);
+    }
+
+    // Write to file
+    final csv = const ListToCsvConverter().convert(rows);
+    final file = File('$dirPath/recurring.csv');
+    await file.writeAsString(csv);
+
+    print('✅ Exported ${recurring.length} recurring transactions');
   }
 
   /// Export summary statistics
@@ -578,5 +703,46 @@ class CsvExportService {
 
     print(' Created ZIP archive: $zipFilePath');
     return zipFilePath;
+  }
+
+  /// Export selected modules (for Settings UI)
+  Future<void> exportSelectedModules(List<String> selectedModules) async {
+    final Set<ExportDataType> dataTypes = {};
+
+    for (final module in selectedModules) {
+      switch (module.toLowerCase()) {
+        case 'transactions':
+          dataTypes.add(ExportDataType.transactions);
+          break;
+        case 'bills':
+          dataTypes.add(ExportDataType.bills);
+          break;
+        case 'tasks':
+          dataTypes.add(ExportDataType.tasks);
+          break;
+        case 'services':
+          dataTypes.add(ExportDataType.services);
+          break;
+      }
+    }
+
+    await exportData(
+      ExportConfig(dataTypes: dataTypes, dateFilter: DateFilterType.allTime),
+    );
+  }
+
+  /// Export all data as ZIP (for Settings UI)
+  Future<void> exportAllAsZip() async {
+    await exportData(
+      ExportConfig(
+        dataTypes: {
+          ExportDataType.transactions,
+          ExportDataType.bills,
+          ExportDataType.tasks,
+          ExportDataType.services,
+        },
+        dateFilter: DateFilterType.allTime,
+      ),
+    );
   }
 }

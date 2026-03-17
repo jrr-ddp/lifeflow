@@ -38,14 +38,17 @@ class BillRepository {
     return await isar.bills.get(id);
   }
 
-  Future<Bill> create(Bill bill) async {
+  Future<Bill> create(Bill bill, {bool isRestore = false}) async {
     final isar = IsarService.db;
     bill.uid = _uuid.v4();
     bill.createdAt = DateTime.now();
     bill.updatedAt = DateTime.now();
 
-    // Set initial nextDueDate
-    bill.nextDueDate = bill.dueDate;
+    // Only set nextDueDate if NOT from backup restore
+    if (!isRestore) {
+      bill.nextDueDate = bill.dueDate;
+    }
+    // If isRestore = true, we keep the nextDueDate from backup
 
     await isar.writeTxn(() async {
       await isar.bills.put(bill);

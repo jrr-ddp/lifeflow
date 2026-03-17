@@ -103,6 +103,7 @@ class RecurringTransactionRepository {
   }
 
   // Auto-generate due transactions
+  // Auto-generate due transactions
   Future<int> generateDueTransactions() async {
     final activeRecurring = await getActive();
     final now = DateTime.now();
@@ -121,6 +122,23 @@ class RecurringTransactionRepository {
       );
 
       if (nextDue.isAfter(today)) continue;
+
+      // ✅ ADD THIS CHECK: Skip if already generated today or later
+      if (recurring.lastGeneratedDate != null) {
+        final lastGen = DateTime(
+          recurring.lastGeneratedDate!.year,
+          recurring.lastGeneratedDate!.month,
+          recurring.lastGeneratedDate!.day,
+        );
+
+        // If last generation was today or in the future, skip
+        if (!lastGen.isBefore(today)) {
+          print(
+            '⏭️ Skipping ${recurring.title} - already generated on $lastGen',
+          );
+          continue;
+        }
+      }
 
       // Check if end date passed
       if (recurring.endDate != null && nextDue.isAfter(recurring.endDate!)) {

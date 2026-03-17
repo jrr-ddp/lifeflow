@@ -1,0 +1,813 @@
+import 'dart:convert';
+import 'dart:io';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import '../data/repositories/transaction_repository.dart';
+import '../data/repositories/bill_repository.dart';
+import '../data/repositories/task_repository.dart';
+import '../data/repositories/service_repository.dart';
+// import '../../data/repositories/asset_repository.dart';
+import '../data/repositories/category_repository.dart';
+import '../data/repositories/recurring_transaction_repository.dart';
+import '../data/models/transaction.dart';
+import '../data/models/bill.dart';
+import '../data/models/task_item.dart';
+import '../data/models/service_record.dart';
+import '../data/models/asset.dart';
+import '../data/models/category.dart';
+import '../data/models/recurring_transaction.dart';
+
+enum RestoreMode { merge, replace }
+
+class BackupData {
+  final int transactions;
+  final int bills;
+  final int tasks;
+  final int services;
+  final int assets;
+  final int categories;
+  final int recurring;
+  final String exportDate;
+  final String appVersion;
+
+  BackupData({
+    required this.transactions,
+    required this.bills,
+    required this.tasks,
+    required this.services,
+    required this.assets,
+    required this.categories,
+    required this.recurring,
+    required this.exportDate,
+    required this.appVersion,
+  });
+
+  factory BackupData.fromJson(Map<String, dynamic> json) {
+    final stats = json['stats'] as Map<String, dynamic>;
+    return BackupData(
+      transactions: stats['transactions'] ?? 0,
+      bills: stats['bills'] ?? 0,
+      tasks: stats['tasks'] ?? 0,
+      services: stats['services'] ?? 0,
+      assets: stats['assets'] ?? 0,
+      categories: stats['categories'] ?? 0,
+      recurring: stats['recurring'] ?? 0,
+      exportDate: json['exported_at'] ?? '',
+      appVersion: json['version'] ?? 'Unknown',
+    );
+  }
+}
+
+class BackupService {
+  static final BackupService instance = BackupService._();
+  BackupService._();
+
+  final _transactionRepo = TransactionRepository();
+  final _billRepo = BillRepository();
+  final _taskRepo = TaskRepository();
+  final _serviceRepo = ServiceRepository();
+  final _assetRepo = AssetRepository();
+  final _categoryRepo = CategoryRepository();
+  final _recurringRepo = RecurringTransactionRepository();
+
+  List<Category> _categories = [];
+  Map<int, Asset> _assetsCache = {};
+
+  /// Create full backup and share it
+  Future<void> createBackup() async {
+    try {
+      _categories = await _categoryRepo.getAll();
+      print(' Loaded ${_categories.length} categories for backup');
+      // 1. Collect all data
+      final assetsForCache = await _assetRepo.getAll();
+      _assetsCache = {for (var a in assetsForCache) a.id: a};
+      print(' Loaded ${_assetsCache.length} assets for backup');
+
+      final transactions = await _transactionRepo.getAll();
+      final bills = await _billRepo.getAll();
+      final tasks = await _taskRepo.getAll();
+      final services = await _serviceRepo.getAll();
+      final assets = await _assetRepo.getAll();
+      final categories = await _categoryRepo.getAll();
+      final recurring = await _recurringRepo.getAll();
+
+      // 2. Get app info
+      final packageInfo = await PackageInfo.fromPlatform();
+
+      // 3. Create backup structure
+      final backup = {
+        'version': packageInfo.version,
+        'exported_at': DateTime.now().toIso8601String(),
+        'app_name': 'LifeFlow',
+        'stats': {
+          'transactions': transactions.length,
+          'bills': bills.length,
+          'tasks': tasks.length,
+          'services': services.length,
+          'assets': assets.length,
+          'categories': categories.length,
+          'recurring': recurring.length,
+        },
+        'data': {
+          'categories': categories.map((c) => _categoryToJson(c)).toList(),
+          'assets': assets.map((a) => _assetToJson(a)).toList(),
+          'transactions': transactions
+              .map((t) => _transactionToJson(t))
+              .toList(),
+          'bills': bills.map((b) => _billToJson(b)).toList(),
+          'tasks': tasks.map((t) => _taskToJson(t)).toList(),
+          'services': services.map((s) => _serviceToJson(s)).toList(),
+          'recurring': recurring.map((r) => _recurringToJson(r)).toList(),
+        },
+      };
+
+      // 4. Convert to JSON
+      final jsonString = JsonEncoder.withIndent('  ').convert(backup);
+
+      // 5. Save to file
+      final directory = await getApplicationDocumentsDirectory();
+      final timestamp = DateTime.now()
+          .toString()
+          .replaceAll(':', '-')
+          .split('.')[0];
+      final filename = 'lifeflow_backup_$timestamp.json';
+      final file = File('${directory.path}/$filename');
+      await file.writeAsString(jsonString);
+
+      // 6. Share the file
+      await Share.shareXFiles(
+        [XFile(file.path)],
+        subject: 'LifeFlow Backup',
+        text:
+            'LifeFlow backup created on ${DateTime.now().toString().split(' ')[0]}',
+      );
+
+      print(' Backup created: $filename');
+    } catch (e) {
+      print('❌ Backup failed: $e');
+      rethrow;
+    }
+  }
+
+  /// Pick and preview backup file
+  Future<(BackupData?, String?)> previewBackup() async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['json'],
+      );
+
+      if (result == null || result.files.isEmpty) return (null, null);
+
+      final filePath = result.files.first.path!;
+      final file = File(filePath);
+      final jsonString = await file.readAsString();
+      final json = jsonDecode(jsonString);
+
+      //  Return BOTH data and file path
+      return (BackupData.fromJson(json), filePath);
+    } catch (e) {
+      print('❌ Preview failed: $e');
+      rethrow;
+    }
+  }
+
+  /// Restore from backup file
+  Future<int> restoreBackup({
+    required RestoreMode mode,
+    required String filePath,
+    void Function(String)? onProgress,
+  }) async {
+    try {
+      //onProgress?.call('Selecting backup file...');
+
+      // 1. Pick file
+      // final result = await FilePicker.platform.pickFiles(
+      //   type: FileType.custom,
+      //   allowedExtensions: ['json'],
+      // );
+
+      // if (result == null || result.files.isEmpty) {
+      //   throw Exception('No file selected');
+      // }
+
+      // 2. Read and parse
+      onProgress?.call('Reading backup file...');
+      // final file = File(result.files.first.path!);
+      final file = File(filePath);
+      if (!await file.exists()) {
+        throw Exception('Backup file not found');
+      }
+      final jsonString = await file.readAsString();
+      final json = jsonDecode(jsonString);
+
+      // 3. Validate
+      if (!json.containsKey('version') || !json.containsKey('data')) {
+        throw Exception('Invalid backup file format');
+      }
+
+      //Load existing categories first
+      _categories = await _categoryRepo.getAll();
+      print(' Reloaded ${_categories.length} categories');
+
+      // 4. Clear data if replace mode
+      if (mode == RestoreMode.replace) {
+        onProgress?.call('Clearing existing data...');
+        await _clearAllData();
+
+        // RELOAD categories after clear
+        _categories = await _categoryRepo.getAll();
+        print(' Reloaded ${_categories.length} categories after clear');
+      }
+
+      // 5. Import data (order matters: categories & assets first!)
+      int totalImported = 0;
+
+      onProgress?.call('Importing categories...');
+      totalImported += await _importCategories(json['data']['categories']);
+
+      // FIX: RELOAD categories after import!
+      _categories = await _categoryRepo.getAll();
+      print(' Loaded ${_categories.length} categories (including custom)');
+
+      onProgress?.call('Importing assets...');
+      totalImported += await _importAssets(json['data']['assets']);
+
+      //FIX: RELOAD assets after import (for services)
+      final assets = await _assetRepo.getAll();
+      _assetsCache = {for (var a in assets) a.id: a};
+
+      onProgress?.call('Importing transactions...');
+      totalImported += await _importTransactions(json['data']['transactions']);
+
+      onProgress?.call('Importing bills...');
+      totalImported += await _importBills(json['data']['bills']);
+
+      onProgress?.call('Importing tasks...');
+      totalImported += await _importTasks(json['data']['tasks']);
+
+      onProgress?.call('Importing services...');
+      totalImported += await _importServices(json['data']['services']);
+
+      onProgress?.call('Importing recurring transactions...');
+      totalImported += await _importRecurring(json['data']['recurring']);
+
+      onProgress?.call('Done!');
+      return totalImported;
+    } catch (e) {
+      print('❌ Restore failed: $e');
+      rethrow;
+    }
+  }
+
+  // ========== HELPER METHODS ==========
+
+  Future<void> _clearAllData() async {
+    // Delete in reverse dependency order
+    final transactions = await _transactionRepo.getAll();
+    for (final t in transactions) {
+      await _transactionRepo.delete(t.id);
+    }
+
+    final bills = await _billRepo.getAll();
+    for (final b in bills) {
+      await _billRepo.delete(b.id);
+    }
+
+    final tasks = await _taskRepo.getAll();
+    for (final t in tasks) {
+      await _taskRepo.delete(t.id);
+    }
+
+    final services = await _serviceRepo.getAll();
+    for (final s in services) {
+      await _serviceRepo.delete(s.id);
+    }
+
+    final recurring = await _recurringRepo.getAll();
+    for (final r in recurring) {
+      await _recurringRepo.delete(r.id);
+    }
+
+    final assets = await _assetRepo.getAll();
+    for (final a in assets) {
+      await _assetRepo.delete(a.id);
+    }
+
+    // Don't delete categories - keep defaults
+  }
+
+  Future<int> _importCategories(List<dynamic> data) async {
+    int count = 0;
+    for (final item in data) {
+      try {
+        final category = _jsonToCategory(item);
+        // Skip if already exists (by name)
+        final existing = await _categoryRepo.getAll();
+        if (!existing.any((c) => c.name == category.name)) {
+          await _categoryRepo.createCustomCategory(category);
+          count++;
+        }
+      } catch (e) {
+        print('Skip category: $e');
+      }
+    }
+    return count;
+  }
+
+  Future<int> _importAssets(List<dynamic> data) async {
+    int count = 0;
+    for (final item in data) {
+      try {
+        final asset = _jsonToAsset(item);
+        await _assetRepo.create(asset);
+        count++;
+      } catch (e) {
+        print('Skip asset: $e');
+      }
+    }
+    return count;
+  }
+
+  Future<int> _importTransactions(List<dynamic> data) async {
+    int count = 0;
+    for (final item in data) {
+      try {
+        final transaction = _jsonToTransaction(item);
+        await _transactionRepo.create(transaction);
+        count++;
+      } catch (e) {
+        print('Skip transaction: $e');
+      }
+    }
+    return count;
+  }
+
+  Future<int> _importBills(List<dynamic> data) async {
+    int count = 0;
+    for (final item in data) {
+      try {
+        final bill = _jsonToBill(item);
+        await _billRepo.create(bill, isRestore: true);
+        count++;
+      } catch (e) {
+        print('Skip bill: $e');
+      }
+    }
+    return count;
+  }
+
+  Future<int> _importTasks(List<dynamic> data) async {
+    int count = 0;
+    for (final item in data) {
+      try {
+        final task = _jsonToTask(item);
+        await _taskRepo.create(task, isRestore: true);
+        count++;
+      } catch (e) {
+        print('Skip task: $e');
+      }
+    }
+    return count;
+  }
+
+  Future<int> _importServices(List<dynamic> data) async {
+    int count = 0;
+    for (final item in data) {
+      try {
+        final service = _jsonToService(item);
+        await _serviceRepo.create(service);
+        count++;
+      } catch (e) {
+        print('Skip service: $e');
+      }
+    }
+    return count;
+  }
+
+  Future<int> _importRecurring(List<dynamic> data) async {
+    int count = 0;
+    for (final item in data) {
+      try {
+        final recurring = _jsonToRecurring(item);
+
+        //  DEBUG: Check before setting
+        print('🔍 Recurring: ${recurring.title}');
+        print('   Start Date: ${recurring.startDate}');
+        print('   Before: lastGeneratedDate = ${recurring.lastGeneratedDate}');
+
+        // CRITICAL: Prevent re-generation!
+        recurring.lastGeneratedDate = DateTime.now();
+
+        //  DEBUG: Check after setting
+        print('   After: lastGeneratedDate = ${recurring.lastGeneratedDate}');
+
+        await _recurringRepo.create(recurring);
+        count++;
+      } catch (e) {
+        print('Skip recurring: $e');
+      }
+    }
+    return count;
+  }
+
+  //JSON SERIALIZATION
+
+  Map<String, dynamic> _categoryToJson(Category c) => {
+    'name': c.name,
+    'iconKey': c.iconKey,
+    'type': c.type.name,
+    'isCustom': c.isCustom,
+    'isFavorite': c.isFavorite,
+  };
+
+  Map<String, dynamic> _assetToJson(Asset a) => {
+    'name': a.name,
+    'group': a.group.name,
+  };
+
+  Map<String, dynamic> _transactionToJson(Transaction t) {
+    // Get category name instead of ID
+    String? categoryName;
+    try {
+      final category = _categories.firstWhere((c) => c.id == t.categoryId);
+      categoryName = category.name;
+    } catch (e) {
+      categoryName = 'Other'; // Fallback
+    }
+
+    return {
+      'type': t.type.name,
+      'date': t.date.toIso8601String(),
+      'amount': t.amount,
+      'currency': t.currency,
+      'categoryName': categoryName,
+      'isPersonal': t.isPersonal,
+      'scope': t.scope.name,
+      'note': t.note,
+    };
+  }
+
+  // Map<String, dynamic> _transactionToJson(Transaction t) => {
+  //   'type': t.type.name,
+  //   'date': t.date.toIso8601String(),
+  //   'amount': t.amount,
+  //   'currency': t.currency,
+  //   'categoryId': t.categoryId,
+  //   'isPersonal': t.isPersonal,
+  //   'scope': t.scope.name,
+  //   'note': t.note,
+  // };
+
+  Map<String, dynamic> _billToJson(Bill b) {
+    // Get category name
+    String? categoryName;
+    try {
+      final category = _categories.firstWhere((c) => c.id == b.categoryId);
+      categoryName = category.name;
+    } catch (e) {
+      categoryName = 'Bills & Utilities';
+    }
+
+    return {
+      'name': b.name,
+      'amount': b.amount,
+      'currency': b.currency,
+      'categoryName': categoryName,
+      'dueDate': b.dueDate.toIso8601String(),
+      'nextDueDate': b.nextDueDate.toIso8601String(),
+      'recurrence': b.recurrence.name,
+      'status': b.status.name,
+      'lastPaidAt': b.lastPaidAt?.toIso8601String(),
+    };
+  }
+
+  // Map<String, dynamic> _billToJson(Bill b) => {
+  //   'name': b.name,
+  //   'amount': b.amount,
+  //   'currency': b.currency,
+  //   'categoryId': b.categoryId,
+  //   'dueDate': b.dueDate.toIso8601String(),
+  //   'nextDueDate': b.nextDueDate.toIso8601String(),
+  //   'recurrence': b.recurrence.name,
+  //   'status': b.status.name,
+  //   'lastPaidAt': b.lastPaidAt?.toIso8601String(),
+  // };
+
+  Map<String, dynamic> _taskToJson(TaskItem t) => {
+    'title': t.title,
+    'description': t.description,
+    'dueDate': t.dueDate?.toIso8601String(),
+    'isCompleted': t.isCompleted,
+    'completedAt': t.completedAt?.toIso8601String(),
+    'priority': t.priority.name,
+  };
+
+  Map<String, dynamic> _serviceToJson(ServiceRecord s) {
+    // Get asset name instead of ID
+    String? assetName;
+    String? assetGroup;
+
+    try {
+      final asset = _assetsCache[s.assetId];
+      if (asset != null) {
+        assetName = asset.name;
+        assetGroup = asset.group.name;
+        print(' Service: ${s.serviceType} → Asset: $assetName');
+      } else {
+        print(
+          '⚠️ Asset ID ${s.assetId} not found in cache for service ${s.serviceType}',
+        );
+      }
+    } catch (e) {
+      print('Asset not found for service: ${s.serviceType}');
+    }
+
+    return {
+      'assetName': assetName ?? 'Unknown',
+      'assetGroup': assetGroup ?? 'vehicle',
+      'serviceType': s.serviceType,
+      'lastServiceDate': s.lastServiceDate.toIso8601String(),
+      'nextDueDate': s.nextDueDate?.toIso8601String(),
+      'intervalDays': s.intervalDays,
+      'cost': s.cost,
+      'notes': s.notes,
+    };
+  }
+
+  Map<String, dynamic> _recurringToJson(RecurringTransaction r) {
+    String? categoryName;
+    try {
+      final category = _categories.firstWhere((c) => c.id == r.categoryId);
+      categoryName = category.name;
+    } catch (e) {
+      categoryName = 'Other';
+    }
+
+    return {
+      'title': r.title,
+      'amount': r.amount,
+      'currency': r.currency,
+      'categoryName': categoryName,
+      'type': r.type.name,
+      'scope': r.scope.name,
+      'frequency': r.frequency.name,
+      'startDate': r.startDate.toIso8601String(),
+      'endDate': r.endDate?.toIso8601String(),
+      'lastGenerated': r.lastGeneratedDate?.toIso8601String(),
+      'note': r.note,
+    };
+  }
+
+  // Map<String, dynamic> _recurringToJson(RecurringTransaction r) => {
+  //   'title': r.title,
+  //   'amount': r.amount,
+  //   'currency': r.currency,
+  //   'categoryId': r.categoryId,
+  //   'type': r.type.name,
+  //   'scope': r.scope.name,
+  //   'frequency': r.frequency.name,
+  //   'startDate': r.startDate.toIso8601String(),
+  //   'endDate': r.endDate?.toIso8601String(),
+  //   'note': r.note,
+  // };
+
+  // JSON DESERIALIZATION
+
+  Category _jsonToCategory(Map<String, dynamic> json) {
+    return Category()
+      ..name = json['name']
+      ..iconKey = json['iconKey']
+      ..type = CategoryType.values.firstWhere((e) => e.name == json['type'])
+      ..isCustom = json['isCustom']
+      ..isFavorite = json['isFavorite'] ?? false
+      ..createdAt = DateTime.now()
+      ..updatedAt = DateTime.now();
+  }
+
+  Asset _jsonToAsset(Map<String, dynamic> json) {
+    return Asset()
+      ..name = json['name']
+      ..group = AssetGroup.values.firstWhere((e) => e.name == json['group'])
+      ..createdAt = DateTime.now()
+      ..updatedAt = DateTime.now();
+  }
+
+  Transaction _jsonToTransaction(Map<String, dynamic> json) {
+    // Look up category by name
+    int categoryId = 1; // Default to first category
+    try {
+      final categoryName = json['categoryName'] ?? 'Other';
+      final category = _categories.firstWhere(
+        (c) => c.name == categoryName,
+        orElse: () => _categories.first,
+      );
+      categoryId = category.id;
+    } catch (e) {
+      print('Category not found, using default');
+    }
+
+    return Transaction()
+      ..type = TransactionType.values.firstWhere((e) => e.name == json['type'])
+      ..date = DateTime.parse(json['date'])
+      ..amount = json['amount']
+      ..currency = json['currency']
+      ..categoryId = categoryId
+      ..isPersonal = json['isPersonal'] ?? true
+      ..scope = TransactionScope.values.firstWhere(
+        (e) => e.name == json['scope'],
+      )
+      ..note = json['note']
+      ..createdAt = DateTime.now()
+      ..updatedAt = DateTime.now();
+  }
+  // Transaction _jsonToTransaction(Map<String, dynamic> json) {
+  //   return Transaction()
+  //     ..type = TransactionType.values.firstWhere((e) => e.name == json['type'])
+  //     ..date = DateTime.parse(json['date'])
+  //     ..amount = json['amount']
+  //     ..currency = json['currency']
+  //     ..categoryId = json['categoryId']
+  //     ..isPersonal = json['isPersonal'] ?? true
+  //     ..scope = TransactionScope.values.firstWhere(
+  //       (e) => e.name == json['scope'],
+  //     )
+  //     ..note = json['note']
+  //     ..createdAt = DateTime.now()
+  //     ..updatedAt = DateTime.now();
+  // }
+
+  Bill _jsonToBill(Map<String, dynamic> json) {
+    // Look up category by name
+    int categoryId = 1;
+    try {
+      final categoryName = json['categoryName'] ?? 'Bills & Utilities';
+      final category = _categories.firstWhere(
+        (c) => c.name == categoryName,
+        orElse: () => _categories.first,
+      );
+      categoryId = category.id;
+    } catch (e) {
+      print('Category not found for bill, using default');
+    }
+
+    return Bill()
+      ..name = json['name']
+      ..amount = json['amount']
+      ..currency = json['currency']
+      ..categoryId =
+          categoryId //  Lookup!
+      ..dueDate = DateTime.parse(json['dueDate'])
+      ..nextDueDate = DateTime.parse(json['nextDueDate'])
+      ..recurrence = BillRecurrence.values.firstWhere(
+        (e) => e.name == json['recurrence'],
+      )
+      ..status = BillStatus.values.firstWhere((e) => e.name == json['status'])
+      ..lastPaidAt = json['lastPaidAt'] != null
+          ? DateTime.parse(json['lastPaidAt'])
+          : null
+      ..createdAt = DateTime.now()
+      ..updatedAt = DateTime.now();
+  }
+
+  // Bill _jsonToBill(Map<String, dynamic> json) {
+  //   return Bill()
+  //     ..name = json['name']
+  //     ..amount = json['amount']
+  //     ..currency = json['currency']
+  //     ..categoryId = json['categoryId']
+  //     ..dueDate = DateTime.parse(json['dueDate'])
+  //     ..nextDueDate = DateTime.parse(json['nextDueDate'])
+  //     ..recurrence = BillRecurrence.values.firstWhere(
+  //       (e) => e.name == json['recurrence'],
+  //     )
+  //     ..status = BillStatus.values.firstWhere((e) => e.name == json['status'])
+  //     ..lastPaidAt = json['lastPaidAt'] != null
+  //         ? DateTime.parse(json['lastPaidAt'])
+  //         : null
+  //     ..createdAt = DateTime.now()
+  //     ..updatedAt = DateTime.now();
+  // }
+
+  TaskItem _jsonToTask(Map<String, dynamic> json) {
+    return TaskItem()
+      ..title = json['title']
+      ..description = json['description']
+      ..dueDate = json['dueDate'] != null
+          ? DateTime.parse(json['dueDate'])
+          : null
+      ..isCompleted = json['isCompleted']
+      ..completedAt = json['completedAt'] != null
+          ? DateTime.parse(json['completedAt'])
+          : null
+      ..priority = TaskPriority.values.firstWhere(
+        (e) => e.name == json['priority'],
+      )
+      ..createdAt = DateTime.now()
+      ..updatedAt = DateTime.now();
+  }
+
+  ServiceRecord _jsonToService(Map<String, dynamic> json) {
+    // Look up asset by name
+    int assetId = 1; // Default fallback
+
+    try {
+      final assetName = json['assetName'];
+      final assetGroup = json['assetGroup'];
+
+      if (assetName != null) {
+        // Find asset by name and group (composite key)
+        final assets = _assetsCache.values.toList();
+        final asset = assets.firstWhere(
+          (a) => a.name == assetName && a.group.name == assetGroup,
+          orElse: () => assets.firstWhere(
+            (a) => a.name == assetName, // Fallback: just match name
+            orElse: () => assets.first,
+          ),
+        );
+        assetId = asset.id;
+        print(' Found asset: $assetName (ID: $assetId)');
+      }
+    } catch (e) {
+      print('⚠️ Asset not found for service, using default: $e');
+    }
+
+    return ServiceRecord()
+      ..assetId =
+          assetId // Looked up by name!
+      ..serviceType = json['serviceType']
+      ..lastServiceDate = DateTime.parse(json['lastServiceDate'])
+      ..nextDueDate = json['nextDueDate'] != null
+          ? DateTime.parse(json['nextDueDate'])
+          : null
+      ..intervalDays = json['intervalDays'] ?? 0
+      // ..cost = json['cost']?.toDouble() ?? 0.0
+      ..cost = json['cost']
+      ..notes = json['notes']
+      ..createdAt = DateTime.now()
+      ..updatedAt = DateTime.now();
+  }
+
+  RecurringTransaction _jsonToRecurring(Map<String, dynamic> json) {
+    // Look up category by name
+    int categoryId = 1;
+    try {
+      final categoryName = json['categoryName'] ?? 'Other';
+      final category = _categories.firstWhere(
+        (c) => c.name == categoryName,
+        orElse: () => _categories.first,
+      );
+      categoryId = category.id;
+    } catch (e) {
+      print('Category not found for recurring, using default');
+    }
+
+    return RecurringTransaction()
+      ..title = json['title']
+      ..amount = json['amount']
+      ..currency = json['currency']
+      ..categoryId =
+          categoryId //  Lookup!
+      ..type = TransactionType.values.firstWhere((e) => e.name == json['type'])
+      ..scope = TransactionScope.values.firstWhere(
+        (e) => e.name == json['scope'],
+      )
+      ..frequency = RecurringFrequency.values.firstWhere(
+        (e) => e.name == json['frequency'],
+      )
+      ..startDate = DateTime.parse(json['startDate'])
+      ..endDate = json['endDate'] != null
+          ? DateTime.parse(json['endDate'])
+          : null
+      ..lastGeneratedDate = json['lastGenerated'] != null
+          ? DateTime.parse(json['lastGenerated'])
+          : DateTime.now()
+      ..note = json['note']
+      ..createdAt = DateTime.now()
+      ..updatedAt = DateTime.now();
+  }
+
+  // RecurringTransaction _jsonToRecurring(Map<String, dynamic> json) {
+  //   return RecurringTransaction()
+  //     ..title = json['title']
+  //     ..amount = json['amount']
+  //     ..currency = json['currency']
+  //     ..categoryId = json['categoryId']
+  //     ..type = TransactionType.values.firstWhere((e) => e.name == json['type'])
+  //     ..scope = TransactionScope.values.firstWhere(
+  //       (e) => e.name == json['scope'],
+  //     )
+  //     ..frequency = RecurringFrequency.values.firstWhere(
+  //       (e) => e.name == json['frequency'],
+  //     )
+  //     ..startDate = DateTime.parse(json['startDate'])
+  //     ..endDate = json['endDate'] != null
+  //         ? DateTime.parse(json['endDate'])
+  //         : null
+  //     ..note = json['note']
+  //     ..createdAt = DateTime.now()
+  //     ..updatedAt = DateTime.now();
+  // }
+}

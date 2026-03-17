@@ -1,0 +1,706 @@
+import 'dart:io';
+import 'package:csv/csv.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:archive/archive_io.dart';
+import '../data/repositories/transaction_repository.dart';
+import '../data/repositories/bill_repository.dart';
+import '../data/repositories/task_repository.dart';
+import '../data/repositories/service_repository.dart';
+// import '../data/repositories/asset_repository.dart';
+import '../data/repositories/category_repository.dart';
+import '../data/repositories/recurring_transaction_repository.dart';
+import '../data/models/transaction.dart';
+import '../data/models/bill.dart';
+import '../data/models/task_item.dart';
+import '../data/models/service_record.dart';
+import '../data/models/asset.dart';
+import '../data/models/category.dart';
+import '../data/models/recurring_transaction.dart';
+
+/// COMPLETE CSV IMPORT SERVICE
+/// Handles importing all data types including categories, assets, and recurring
+class CsvImportService {
+  static final CsvImportService instance = CsvImportService._();
+  CsvImportService._();
+
+  final _transactionRepo = TransactionRepository();
+  final _billRepo = BillRepository();
+  final _taskRepo = TaskRepository();
+  final _serviceRepo = ServiceRepository();
+  final _categoryRepo = CategoryRepository();
+  final _assetRepo = AssetRepository();
+  final _recurringRepo = RecurringTransactionRepository();
+
+  /// Import from CSV or ZIP file
+  Future<Map<String, int>> importFromCsv({Function(String)? onProgress}) async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['csv', 'zip'],
+      );
+
+      if (result == null || result.files.isEmpty) {
+        return {};
+      }
+
+      final filePath = result.files.first.path!;
+      final fileName = result.files.first.name.toLowerCase();
+
+      if (fileName.endsWith('.zip')) {
+        return await _importFromZip(filePath, onProgress);
+      } else {
+        return await _importFromSingleCsv(filePath, onProgress);
+      }
+    } catch (e) {
+      print('❌ CSV Import Error: $e');
+      rethrow;
+    }
+  }
+
+  /// Import from ZIP file
+  /// IMPORTANT: Import in correct order - categories and assets FIRST!
+  Future<Map<String, int>> _importFromZip(
+    String zipPath,
+    Function(String)? onProgress,
+  ) async {
+    final imported = <String, int>{
+      'categories': 0,
+      'assets': 0,
+      'transactions': 0,
+      'bills': 0,
+      'tasks': 0,
+      'services': 0,
+      'recurring': 0,
+    };
+
+    try {
+      final bytes = File(zipPath).readAsBytesSync();
+      final archive = ZipDecoder().decodeBytes(bytes);
+
+      // Store file contents for ordered processing
+      final fileContents = <String, String>{};
+
+      for (final file in archive) {
+        if (!file.isFile || !file.name.endsWith('.csv')) continue;
+        if (file.name.contains('summary')) continue;
+
+        final content = String.fromCharCodes(file.content as List<int>);
+        final type = _detectFileType(file.name);
+
+        if (type != null) {
+          fileContents[type] = content;
+        }
+      }
+
+      // CRITICAL: Import in correct order!
+      // 1. Categories first (needed by transactions, bills, recurring)
+      if (fileContents.containsKey('categories')) {
+        onProgress?.call('Importing categories...');
+        imported['categories'] = await _importCsvContent(
+          fileContents['categories']!,
+          'categories',
+        );
+      }
+
+      // 2. Assets second (needed by services)
+      if (fileContents.containsKey('assets')) {
+        onProgress?.call('Importing assets...');
+        imported['assets'] = await _importCsvContent(
+          fileContents['assets']!,
+          'assets',
+        );
+      }
+
+      // 3. Now import everything else
+      if (fileContents.containsKey('transactions')) {
+        onProgress?.call('Importing transactions...');
+        imported['transactions'] = await _importCsvContent(
+          fileContents['transactions']!,
+          'transactions',
+        );
+      }
+
+      if (fileContents.containsKey('bills')) {
+        onProgress?.call('Importing bills...');
+        imported['bills'] = await _importCsvContent(
+          fileContents['bills']!,
+          'bills',
+        );
+      }
+
+      if (fileContents.containsKey('tasks')) {
+        onProgress?.call('Importing tasks...');
+        imported['tasks'] = await _importCsvContent(
+          fileContents['tasks']!,
+          'tasks',
+        );
+      }
+
+      if (fileContents.containsKey('services')) {
+        onProgress?.call('Importing services...');
+        imported['services'] = await _importCsvContent(
+          fileContents['services']!,
+          'services',
+        );
+      }
+
+      if (fileContents.containsKey('recurring')) {
+        onProgress?.call('Importing recurring...');
+        imported['recurring'] = await _importCsvContent(
+          fileContents['recurring']!,
+          'recurring',
+        );
+      }
+
+      return imported;
+    } catch (e) {
+      print('❌ ZIP Import Error: $e');
+      rethrow;
+    }
+  }
+
+  /// Import from single CSV file
+  Future<Map<String, int>> _importFromSingleCsv(
+    String csvPath,
+    Function(String)? onProgress,
+  ) async {
+    final content = await File(csvPath).readAsString();
+    final fileName = csvPath.split('/').last.toLowerCase();
+    final type = _detectFileType(fileName);
+
+    if (type == null) {
+      throw Exception('Unknown CSV type');
+    }
+
+    onProgress?.call('Importing $type...');
+    final count = await _importCsvContent(content, type);
+
+    return {type: count};
+  }
+
+  /// Detect file type from filename
+  String? _detectFileType(String fileName) {
+    final lower = fileName.toLowerCase();
+    if (lower.contains('transaction')) return 'transactions';
+    if (lower.contains('bill')) return 'bills';
+    if (lower.contains('task')) return 'tasks';
+    if (lower.contains('service')) return 'services';
+    if (lower.contains('categor')) return 'categories';
+    if (lower.contains('asset')) return 'assets';
+    if (lower.contains('recurring')) return 'recurring';
+    return null;
+  }
+
+  /// Import CSV content based on type
+  Future<int> _importCsvContent(String csvContent, String type) async {
+    final rows = const CsvToListConverter().convert(csvContent);
+
+    if (rows.isEmpty) return 0;
+
+    final headerRowIndex = _findHeaderRow(rows, type);
+    if (headerRowIndex == -1) {
+      print('❌ Could not find headers for $type');
+      return 0;
+    }
+
+    final headers = rows[headerRowIndex]
+        .map((h) => h.toString().trim().toLowerCase())
+        .toList();
+
+    final dataRows = rows.skip(headerRowIndex + 1).where((row) {
+      return row.isNotEmpty &&
+          row.any((cell) => cell.toString().trim().isNotEmpty);
+    }).toList();
+
+    print('📊 Importing $type: ${dataRows.length} rows');
+
+    switch (type) {
+      case 'categories':
+        return await _importCategories(headers, dataRows);
+      case 'assets':
+        return await _importAssets(headers, dataRows);
+      case 'transactions':
+        return await _importTransactions(headers, dataRows);
+      case 'bills':
+        return await _importBills(headers, dataRows);
+      case 'tasks':
+        return await _importTasks(headers, dataRows);
+      case 'services':
+        return await _importServices(headers, dataRows);
+      case 'recurring':
+        return await _importRecurring(headers, dataRows);
+      default:
+        return 0;
+    }
+  }
+
+  /// Find header row
+  int _findHeaderRow(List<List<dynamic>> rows, String type) {
+    final headerPatterns = {
+      'categories': ['name', 'icon', 'type'],
+      'assets': ['name', 'group'],
+      'transactions': ['date', 'type', 'amount'],
+      'bills': ['name', 'amount', 'due'],
+      'tasks': ['title', 'priority'],
+      'services': ['asset', 'service', 'last'],
+      'recurring': ['title', 'frequency', 'amount'],
+    };
+
+    final patterns = headerPatterns[type] ?? [];
+
+    for (int i = 0; i < rows.length; i++) {
+      final row = rows[i].map((c) => c.toString().toLowerCase()).join(' ');
+      int matchCount = 0;
+      for (final pattern in patterns) {
+        if (row.contains(pattern)) matchCount++;
+      }
+      if (matchCount >= 2) return i;
+    }
+
+    return -1;
+  }
+
+  /// Import categories
+  Future<int> _importCategories(
+    List<String> headers,
+    List<List<dynamic>> rows,
+  ) async {
+    int count = 0;
+
+    final nameIdx = _findColumn(headers, ['name']);
+    final iconIdx = _findColumn(headers, ['icon']);
+    final typeIdx = _findColumn(headers, ['type']);
+    final isCustomIdx = _findColumn(headers, ['custom']);
+
+    if (nameIdx == -1) return 0;
+
+    // Get existing categories to avoid duplicates
+    final existing = await _categoryRepo.getAll();
+    final existingNames = existing.map((c) => c.name.toLowerCase()).toSet();
+
+    for (final row in rows) {
+      if (row.length <= nameIdx) continue;
+
+      try {
+        final name = row[nameIdx].toString();
+
+        // Skip if already exists
+        if (existingNames.contains(name.toLowerCase())) {
+          print('⚠️ Category already exists: $name');
+          continue;
+        }
+
+        final category = Category()
+          ..name = name
+          ..iconKey = iconIdx != -1 ? row[iconIdx].toString() : 'category'
+          ..type = typeIdx != -1
+              ? _parseCategoryType(row[typeIdx].toString())
+              : CategoryType.money
+          ..isCustom = isCustomIdx != -1
+              ? row[isCustomIdx].toString().toUpperCase() == 'YES'
+              : true
+          ..isFavorite = false
+          ..createdAt = DateTime.now();
+
+        await _categoryRepo.createCustomCategory(category);
+        count++;
+        print('✅ Imported category: ${category.name}');
+      } catch (e) {
+        print('⚠️ Skip category row: $e');
+      }
+    }
+
+    return count;
+  }
+
+  /// Import assets
+  Future<int> _importAssets(
+    List<String> headers,
+    List<List<dynamic>> rows,
+  ) async {
+    int count = 0;
+
+    final nameIdx = _findColumn(headers, ['name']);
+    final groupIdx = _findColumn(headers, ['group']);
+
+    if (nameIdx == -1) return 0;
+
+    // Get existing assets to avoid duplicates
+    final existing = await _assetRepo.getAll();
+    final existingNames = existing.map((a) => a.name.toLowerCase()).toSet();
+
+    for (final row in rows) {
+      if (row.length <= nameIdx) continue;
+
+      try {
+        final name = row[nameIdx].toString();
+
+        // Skip if already exists
+        if (existingNames.contains(name.toLowerCase())) {
+          print('⚠️ Asset already exists: $name');
+          continue;
+        }
+
+        final asset = Asset()
+          ..name = name
+          ..group = groupIdx != -1
+              ? _parseAssetGroup(row[groupIdx].toString())
+              : AssetGroup.other
+          ..createdAt = DateTime.now();
+
+        await _assetRepo.create(asset);
+        count++;
+        print('✅ Imported asset: ${asset.name}');
+      } catch (e) {
+        print('⚠️ Skip asset row: $e');
+      }
+    }
+
+    return count;
+  }
+
+  /// Import transactions (existing code - no changes)
+  Future<int> _importTransactions(
+    List<String> headers,
+    List<List<dynamic>> rows,
+  ) async {
+    int count = 0;
+    final categories = await _categoryRepo.getAll();
+    final categoryMap = {for (var c in categories) c.name.toLowerCase(): c.id};
+
+    final dateIdx = _findColumn(headers, ['date']);
+    final typeIdx = _findColumn(headers, ['type']);
+    final amountIdx = _findColumn(headers, ['amount']);
+    final currencyIdx = _findColumn(headers, ['currency']);
+    final categoryIdx = _findColumn(headers, ['category']);
+    final noteIdx = _findColumn(headers, ['note', 'notes']);
+
+    if (dateIdx == -1 || typeIdx == -1 || amountIdx == -1) {
+      throw Exception('Missing required columns: date, type, amount');
+    }
+
+    for (final row in rows) {
+      if (row.length <= amountIdx) continue;
+
+      try {
+        final transaction = Transaction()
+          ..date = DateTime.parse(row[dateIdx].toString())
+          ..type = _parseTransactionType(row[typeIdx].toString())
+          ..amount = double.parse(row[amountIdx].toString())
+          ..currency = currencyIdx != -1 ? row[currencyIdx].toString() : 'AED'
+          ..categoryId = categoryIdx != -1 && categoryIdx < row.length
+              ? _findCategoryId(row[categoryIdx].toString(), categoryMap)
+              : 1
+          ..scope = TransactionScope.personal
+          ..isPersonal = true
+          ..note = noteIdx != -1 && noteIdx < row.length
+              ? row[noteIdx].toString()
+              : ''
+          ..createdAt = DateTime.now()
+          ..updatedAt = DateTime.now();
+
+        await _transactionRepo.create(transaction);
+        count++;
+      } catch (e) {
+        print('⚠️ Skip transaction: $e');
+      }
+    }
+
+    return count;
+  }
+
+  /// Import bills (existing code - no changes needed if categories imported first)
+  Future<int> _importBills(
+    List<String> headers,
+    List<List<dynamic>> rows,
+  ) async {
+    int count = 0;
+    final categories = await _categoryRepo.getAll();
+    final categoryMap = {for (var c in categories) c.name.toLowerCase(): c.id};
+
+    final nameIdx = _findColumn(headers, ['name']);
+    final amountIdx = _findColumn(headers, ['amount']);
+    final dueDateIdx = _findColumn(headers, ['due date', 'duedate']);
+    final recurrenceIdx = _findColumn(headers, ['recurrence']);
+    final categoryIdx = _findColumn(headers, ['category']);
+
+    if (nameIdx == -1 || amountIdx == -1 || dueDateIdx == -1) {
+      throw Exception('Missing required columns for bills');
+    }
+
+    for (final row in rows) {
+      if (row.length <= dueDateIdx) continue;
+
+      try {
+        final bill = Bill()
+          ..name = row[nameIdx].toString()
+          ..amount = double.parse(row[amountIdx].toString())
+          ..currency = 'AED'
+          ..categoryId = categoryIdx != -1 && categoryIdx < row.length
+              ? _findCategoryId(row[categoryIdx].toString(), categoryMap)
+              : 1
+          ..dueDate = DateTime.parse(row[dueDateIdx].toString())
+          ..nextDueDate = DateTime.parse(row[dueDateIdx].toString())
+          ..recurrence = recurrenceIdx != -1 && recurrenceIdx < row.length
+              ? _parseBillRecurrence(row[recurrenceIdx].toString())
+              : BillRecurrence.oneTime
+          ..status = BillStatus.pending
+          ..createdAt = DateTime.now()
+          ..updatedAt = DateTime.now();
+
+        await _billRepo.create(bill, isRestore: true);
+        count++;
+      } catch (e) {
+        print('⚠️ Skip bill: $e');
+      }
+    }
+
+    return count;
+  }
+
+  /// Import tasks (existing code - no changes)
+  Future<int> _importTasks(
+    List<String> headers,
+    List<List<dynamic>> rows,
+  ) async {
+    int count = 0;
+
+    final titleIdx = _findColumn(headers, ['title']);
+    final descIdx = _findColumn(headers, ['description', 'desc']);
+    final dueDateIdx = _findColumn(headers, ['due date', 'duedate']);
+    final priorityIdx = _findColumn(headers, ['priority']);
+    final isCompletedIdx = _findColumn(headers, ['completed', 'is completed']);
+    final completedAtIdx = _findColumn(headers, ['completed at']);
+
+    if (titleIdx == -1) {
+      throw Exception('Missing required column: title');
+    }
+
+    for (final row in rows) {
+      if (row.length <= titleIdx) continue;
+
+      try {
+        // Parse completion status
+        final isCompleted = isCompletedIdx != -1 && isCompletedIdx < row.length
+            ? row[isCompletedIdx].toString().toUpperCase() == 'YES'
+            : false;
+
+        final completedAt =
+            completedAtIdx != -1 &&
+                completedAtIdx < row.length &&
+                row[completedAtIdx].toString().isNotEmpty
+            ? DateTime.parse(row[completedAtIdx].toString())
+            : null;
+
+        final task = TaskItem()
+          ..title = row[titleIdx].toString()
+          ..description = descIdx != -1 && descIdx < row.length
+              ? row[descIdx].toString()
+              : ''
+          ..dueDate =
+              dueDateIdx != -1 &&
+                  dueDateIdx < row.length &&
+                  row[dueDateIdx].toString().isNotEmpty
+              ? DateTime.parse(row[dueDateIdx].toString())
+              : null
+          ..priority = priorityIdx != -1 && priorityIdx < row.length
+              ? _parseTaskPriority(row[priorityIdx].toString())
+              : TaskPriority.medium
+          ..isCompleted = isCompleted
+          ..completedAt = completedAt
+          ..createdAt = DateTime.now()
+          ..updatedAt = DateTime.now();
+
+        await _taskRepo.create(task, isRestore: true);
+        count++;
+      } catch (e) {
+        print('⚠️ Skip task: $e');
+      }
+    }
+
+    return count;
+  }
+
+  /// Import services (now assets exist!)
+  Future<int> _importServices(
+    List<String> headers,
+    List<List<dynamic>> rows,
+  ) async {
+    int count = 0;
+    final assets = await _assetRepo.getAll();
+    final assetMap = {for (var a in assets) a.name.toLowerCase(): a.id};
+
+    final assetIdx = _findColumn(headers, ['asset name', 'asset']);
+    final serviceTypeIdx = _findColumn(headers, ['service type', 'type']);
+    final lastServiceIdx = _findColumn(headers, [
+      'last service date',
+      'last service',
+    ]);
+    final intervalIdx = _findColumn(headers, ['interval', 'days']);
+    final costIdx = _findColumn(headers, ['cost']);
+    final notesIdx = _findColumn(headers, ['notes', 'note']);
+
+    if (assetIdx == -1 || serviceTypeIdx == -1 || lastServiceIdx == -1) {
+      throw Exception('Missing required columns for services');
+    }
+
+    for (final row in rows) {
+      if (row.length <= lastServiceIdx) continue;
+
+      try {
+        final assetName = row[assetIdx].toString().toLowerCase().trim();
+        final assetId = assetMap[assetName];
+
+        if (assetId == null) {
+          print('⚠️ Asset not found: "$assetName" - skipping service');
+          continue;
+        }
+
+        final service = ServiceRecord()
+          ..assetId = assetId
+          ..serviceType = row[serviceTypeIdx].toString()
+          ..lastServiceDate = DateTime.parse(row[lastServiceIdx].toString())
+          ..intervalDays = intervalIdx != -1 && intervalIdx < row.length
+              ? int.tryParse(row[intervalIdx].toString()) ?? 0
+              : 0
+          ..nextDueDate = null
+          ..cost =
+              costIdx != -1 &&
+                  costIdx < row.length &&
+                  row[costIdx].toString().isNotEmpty
+              ? double.tryParse(row[costIdx].toString())
+              : null
+          ..notes = notesIdx != -1 && notesIdx < row.length
+              ? row[notesIdx].toString()
+              : ''
+          ..createdAt = DateTime.now()
+          ..updatedAt = DateTime.now();
+
+        await _serviceRepo.create(service);
+        count++;
+      } catch (e) {
+        print('⚠️ Skip service: $e');
+      }
+    }
+
+    return count;
+  }
+
+  /// Import recurring transactions
+  Future<int> _importRecurring(
+    List<String> headers,
+    List<List<dynamic>> rows,
+  ) async {
+    int count = 0;
+    final categories = await _categoryRepo.getAll();
+    final categoryMap = {for (var c in categories) c.name.toLowerCase(): c.id};
+
+    final titleIdx = _findColumn(headers, ['title']);
+    final typeIdx = _findColumn(headers, ['type']);
+    final amountIdx = _findColumn(headers, ['amount']);
+    final categoryIdx = _findColumn(headers, ['category']);
+    final frequencyIdx = _findColumn(headers, ['frequency']);
+    final startDateIdx = _findColumn(headers, ['start date']);
+    final notesIdx = _findColumn(headers, ['notes', 'note']);
+
+    if (titleIdx == -1 || typeIdx == -1 || amountIdx == -1) {
+      throw Exception('Missing required columns for recurring');
+    }
+
+    for (final row in rows) {
+      if (row.length <= amountIdx) continue;
+
+      try {
+        final recurring = RecurringTransaction()
+          ..title = row[titleIdx].toString()
+          ..type = _parseTransactionType(row[typeIdx].toString())
+          ..amount = double.parse(row[amountIdx].toString())
+          ..currency = 'AED'
+          ..categoryId = categoryIdx != -1 && categoryIdx < row.length
+              ? _findCategoryId(row[categoryIdx].toString(), categoryMap)
+              : 1
+          ..frequency = frequencyIdx != -1 && frequencyIdx < row.length
+              ? _parseRecurringFrequency(row[frequencyIdx].toString())
+              : RecurringFrequency.monthly
+          ..startDate = startDateIdx != -1 && startDateIdx < row.length
+              ? DateTime.parse(row[startDateIdx].toString())
+              : DateTime.now()
+          ..nextDueDate = DateTime.now()
+          ..isActive = true
+          ..lastGeneratedDate = DateTime.now()
+          ..note = notesIdx != -1 && notesIdx < row.length
+              ? row[notesIdx].toString()
+              : ''
+          ..createdAt = DateTime.now()
+          ..updatedAt = DateTime.now();
+
+        await _recurringRepo.create(recurring);
+        count++;
+        print('✅ Imported recurring: ${recurring.title}');
+      } catch (e) {
+        print('⚠️ Skip recurring: $e');
+      }
+    }
+
+    return count;
+  }
+
+  // Helper methods
+  int _findColumn(List<String> headers, List<String> possibleNames) {
+    for (final name in possibleNames) {
+      final idx = headers.indexWhere((h) => h.contains(name));
+      if (idx != -1) return idx;
+    }
+    return -1;
+  }
+
+  int _findCategoryId(String categoryName, Map<String, int> categoryMap) {
+    final key = categoryName.toLowerCase().trim();
+    return categoryMap[key] ?? 1;
+  }
+
+  TransactionType _parseTransactionType(String type) {
+    final lower = type.toLowerCase();
+    if (lower.contains('income')) return TransactionType.income;
+    return TransactionType.expense;
+  }
+
+  BillRecurrence _parseBillRecurrence(String recurrence) {
+    final lower = recurrence.toLowerCase();
+    if (lower.contains('monthly')) return BillRecurrence.monthly;
+    if (lower.contains('yearly')) return BillRecurrence.yearly;
+    return BillRecurrence.oneTime;
+  }
+
+  TaskPriority _parseTaskPriority(String priority) {
+    final lower = priority.toLowerCase();
+    if (lower.contains('high')) return TaskPriority.high;
+    if (lower.contains('low')) return TaskPriority.low;
+    return TaskPriority.medium;
+  }
+
+  CategoryType _parseCategoryType(String type) {
+    final lower = type.toLowerCase();
+    if (lower.contains('money')) return CategoryType.money;
+    if (lower.contains('task')) return CategoryType.tasks;
+    return CategoryType.money;
+  }
+
+  AssetGroup _parseAssetGroup(String group) {
+    final lower = group.toLowerCase();
+    if (lower.contains('vehicle')) return AssetGroup.vehicle;
+    if (lower.contains('home')) return AssetGroup.home;
+    if (lower.contains('office')) return AssetGroup.office;
+    if (lower.contains('electronic')) return AssetGroup.other;
+    return AssetGroup.other;
+  }
+
+  RecurringFrequency _parseRecurringFrequency(String frequency) {
+    final lower = frequency.toLowerCase();
+    if (lower.contains('daily')) return RecurringFrequency.daily;
+    if (lower.contains('weekly')) return RecurringFrequency.weekly;
+    if (lower.contains('monthly')) return RecurringFrequency.monthly;
+    if (lower.contains('yearly')) return RecurringFrequency.yearly;
+    return RecurringFrequency.monthly;
+  }
+}

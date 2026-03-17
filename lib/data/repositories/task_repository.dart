@@ -78,12 +78,17 @@ class TaskRepository {
     return await isar.taskItems.get(id);
   }
 
-  Future<TaskItem> create(TaskItem task) async {
+  Future<TaskItem> create(TaskItem task, {bool isRestore = false}) async {
     final isar = IsarService.db;
     task.uid = _uuid.v4();
     task.createdAt = DateTime.now();
     task.updatedAt = DateTime.now();
-    task.isCompleted = false;
+
+    // Only set isCompleted to false if NOT from backup restore
+    if (!isRestore) {
+      task.isCompleted = false;
+    }
+    // If isRestore = true, we keep the isCompleted value from backup
 
     await isar.writeTxn(() async {
       await isar.taskItems.put(task);
