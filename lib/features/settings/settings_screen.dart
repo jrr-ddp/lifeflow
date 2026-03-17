@@ -16,6 +16,7 @@ import 'package:lifeflow/features/settings/about_screen.dart';
 import 'package:lifeflow/features/settings/help_screen.dart';
 import 'package:lifeflow/features/settings/privacy_policy_screen.dart';
 import 'package:lifeflow/features/settings/terms_of_service_screen.dart';
+import 'package:lifeflow/features/settings/data_management_help_screen.dart';
 import 'package:lifeflow/services/notifications/notification_service.dart';
 import 'package:lifeflow/services/security/biometric_service.dart';
 import 'package:lifeflow/services/security/secure_storage_service.dart';
@@ -162,7 +163,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: const Text(
-            ' Test notification sent! Check your notification tray.',
+            '✅ Test notification sent! Check your notification tray.',
           ),
           backgroundColor: Theme.of(context).brightness == Brightness.dark
               ? LifeFlowPalette.darkSuccess
@@ -260,11 +261,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
-  // ========== DATA MANAGEMENT FUNCTIONS ==========
+  // ══════════════════════════════════════════════════════════════════════════
+  // DATA MANAGEMENT FUNCTIONS
+  // ══════════════════════════════════════════════════════════════════════════
 
-  //  FIX #3: Export Individual CSV (with module selection)
   Future<void> _exportIndividualCSV() async {
-    // Show module selection dialog
     final selectedModules = await showDialog<List<String>>(
       context: context,
       builder: (context) => const ExportDataDialog(),
@@ -275,20 +276,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     setState(() => _exporting = true);
 
     try {
-      // Export selected modules
       await CsvExportService().exportSelectedModules(selectedModules);
 
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            ' Exported ${selectedModules.length} module(s) successfully!',
-          ),
-          backgroundColor: Colors.green,
-          duration: const Duration(seconds: 3),
-        ),
-      );
+      _showExportSuccessDialog(); // ✅ UPDATED
     } catch (e) {
       ErrorHandler.logError('ExportIndividual', e);
 
@@ -308,7 +300,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
-  //  FIX #3: Export All as ZIP
   Future<void> _exportAllAsZIP() async {
     setState(() => _exporting = true);
 
@@ -317,13 +308,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(' All data exported as ZIP successfully!'),
-          backgroundColor: Colors.green,
-          duration: Duration(seconds: 3),
-        ),
-      );
+      _showExportSuccessDialog(); // ✅ UPDATED
     } catch (e) {
       ErrorHandler.logError('ExportZIP', e);
 
@@ -343,10 +328,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
-  // Create Backup (JSON)
   Future<void> _createBackup() async {
     try {
-      // Show loading
       showDialog(
         context: context,
         barrierDismissible: false,
@@ -370,7 +353,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       await BackupService.instance.createBackup();
 
       if (!mounted) return;
-      Navigator.pop(context); // Close loading
+      Navigator.pop(context);
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -378,7 +361,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             children: [
               Icon(Icons.check_circle, color: Colors.white),
               SizedBox(width: 12),
-              Expanded(child: Text(' Backup created successfully!')),
+              Expanded(child: Text('✅ Backup created successfully!')),
             ],
           ),
           backgroundColor: Colors.green,
@@ -387,7 +370,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       );
     } catch (e) {
       if (!mounted) return;
-      Navigator.pop(context); // Close loading
+      Navigator.pop(context);
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -398,29 +381,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
-  // Restore from Backup (fixed double file picker)
   Future<void> _restoreBackup() async {
     try {
-      // Step 1: Pick and preview backup (returns BackupData AND filePath)
       final (backupData, filePath) = await BackupService.instance
           .previewBackup();
 
-      if (backupData == null || filePath == null) return; // User cancelled
+      if (backupData == null || filePath == null) return;
 
       if (!mounted) return;
 
-      // Step 2: Show preview dialog and get mode
       await showDialog<void>(
-        //  Changed from showDialog<RestoreMode>
         context: context,
         builder: (context) => RestorePreviewDialog(
           backupData: backupData,
           onRestore: (selectedMode) async {
-            Navigator.pop(context); //  Close dialog INSIDE callback
-            await _performRestore(
-              selectedMode,
-              filePath,
-            ); //  Then perform restore
+            Navigator.pop(context);
+            await _performRestore(selectedMode, filePath);
           },
         ),
       );
@@ -484,7 +460,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(' Restored $count items successfully!'),
+          content: Text('✅ Restored $count items successfully!'),
           backgroundColor: Colors.green,
           duration: const Duration(seconds: 3),
         ),
@@ -492,7 +468,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     } catch (e) {
       if (!mounted) return;
 
-      //  Make sure dialog closes on error
       if (Navigator.canPop(context)) {
         Navigator.pop(context);
       }
@@ -507,12 +482,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
-  //Import CSV (with better error handling)
   Future<void> _importCsv() async {
     String currentProgress = '';
 
     try {
-      // Show progress dialog
       showDialog(
         context: context,
         barrierDismissible: false,
@@ -542,7 +515,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ),
       );
 
-      // Import from CSV
       final imported = await CsvImportService.instance.importFromCsv(
         onProgress: (progress) {
           currentProgress = progress;
@@ -550,9 +522,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       );
 
       if (!mounted) return;
-      Navigator.pop(context); // Close progress dialog
+      Navigator.pop(context);
 
-      // Calculate total
       final total = imported.values.fold(0, (sum, count) => sum + count);
 
       if (total == 0) {
@@ -571,7 +542,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         return;
       }
 
-      // Show detailed success message
       final details = imported.entries
           .where((e) => e.value > 0)
           .map((e) => '${e.value} ${e.key}')
@@ -579,16 +549,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(' Imported $total items!\n$details'),
+          content: Text('✅ Imported $total items!\n$details'),
           backgroundColor: Colors.green,
           duration: const Duration(seconds: 4),
         ),
       );
     } catch (e) {
       if (!mounted) return;
-      Navigator.pop(context); // Close progress dialog
+      Navigator.pop(context);
 
-      //  More helpful error message
       String errorMsg = e.toString();
       if (errorMsg.contains('FormatException')) {
         errorMsg = 'Invalid CSV format. Please check file structure.';
@@ -606,7 +575,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
+  // ✅ UPDATED: Warning dialog before CSV import
   Future<void> _showImportCsvWarning() async {
+    HapticFeedback.lightImpact();
+
     final confirm = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -617,46 +589,52 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             Text('CSV Import'),
           ],
         ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'CSV import is designed for Excel analysis and data portability.',
-              style: TextStyle(fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 16),
-            const Text('⚠️ CSV import may not preserve:'),
-            const SizedBox(height: 8),
-            _buildWarningItem('Bill payment history'),
-            _buildWarningItem('Task completion status'),
-            _buildWarningItem('UI preferences (favorites, etc.)'),
-            _buildWarningItem('Some date/time details'),
-            const SizedBox(height: 16),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colors.blue.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Colors.blue.withOpacity(0.3)),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'CSV import is designed for Excel analysis and data portability.',
+                style: TextStyle(fontWeight: FontWeight.bold),
               ),
-              child: const Row(
-                children: [
-                  Icon(Icons.backup, color: Colors.blue, size: 20),
-                  SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'For 100% accurate restore, use "Restore Backup" instead!',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
+              const SizedBox(height: 16),
+              const Text(
+                '⚠️ CSV import may not preserve:',
+                style: TextStyle(fontWeight: FontWeight.w500),
+              ),
+              const SizedBox(height: 8),
+              _buildWarningItem('Bill payment history'),
+              _buildWarningItem('Task completion status'),
+              _buildWarningItem('Category favorites'),
+              _buildWarningItem('Personal/Business scope'),
+              _buildWarningItem('Some date/time details'),
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.blue.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Colors.blue.withOpacity(0.3)),
+                ),
+                child: const Row(
+                  children: [
+                    Icon(Icons.backup, color: Colors.blue, size: 20),
+                    SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'For 100% accurate restore, use "Restore Backup" instead!',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
         actions: [
           TextButton(
@@ -676,6 +654,59 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
+  // ✅ UPDATED: Export success dialog with tips
+  void _showExportSuccessDialog() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Row(
+          children: [
+            Icon(Icons.check_circle, color: Colors.green),
+            SizedBox(width: 12),
+            Text('Export Successful!'),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              '✅ Data exported successfully!',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              'CSV files are perfect for:',
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+            ),
+            const SizedBox(height: 8),
+            _buildInfoItem('Excel analysis'),
+            _buildInfoItem('Data portability'),
+            _buildInfoItem('Importing to other apps'),
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.blue.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: const Text(
+                '💡 For device migration or backup, use "Create Backup" instead for 100% accuracy.',
+                style: TextStyle(fontSize: 12),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Got it'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildWarningItem(String text) {
     return Padding(
       padding: const EdgeInsets.only(left: 8, bottom: 4),
@@ -684,6 +715,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           const Icon(Icons.remove, size: 16, color: Colors.orange),
           const SizedBox(width: 8),
           Expanded(child: Text(text, style: const TextStyle(fontSize: 13))),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildInfoItem(String text) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 8, bottom: 4),
+      child: Row(
+        children: [
+          const Icon(Icons.check, size: 16, color: Colors.green),
+          const SizedBox(width: 8),
+          Text(text, style: const TextStyle(fontSize: 13)),
         ],
       ),
     );
@@ -789,6 +833,148 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ],
                 ),
                 const SizedBox(height: 16),
+
+                // ══════════════════════════════════════════════════════════════
+                // ✅ UPDATED DATA MANAGEMENT SECTION
+                // ══════════════════════════════════════════════════════════════
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Data Management',
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    // ✅ HELP BUTTON
+                    IconButton(
+                      icon: const Icon(Icons.help_outline, size: 22),
+                      tooltip: 'Help: Understanding Data Management',
+                      onPressed: () {
+                        HapticFeedback.lightImpact();
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) =>
+                                const DataManagementHelpScreen(),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+
+                _SettingsSectionCard(
+                  title: '',
+                  colors: colors,
+                  isDark: isDark,
+                  children: [
+                    // ✅ EXPORT CSV (Individual)
+                    _SettingsTile(
+                      icon: Icons.upload_file,
+                      title: 'Export Data (CSV)',
+                      subtitle: 'For Excel analysis • Select modules to export',
+                      iconColor: Colors.green,
+                      trailing: _exporting
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : null,
+                      onTap: _exporting
+                          ? null
+                          : () {
+                              HapticFeedback.lightImpact();
+                              _exportIndividualCSV();
+                            },
+                    ),
+                    const SizedBox(height: 8),
+
+                    // ✅ EXPORT ALL ZIP
+                    _SettingsTile(
+                      icon: Icons.folder_zip,
+                      title: 'Export All Data (ZIP)',
+                      subtitle: 'For Excel analysis • All data in one file',
+                      iconColor: Colors.teal,
+                      trailing: _exporting
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : null,
+                      onTap: _exporting
+                          ? null
+                          : () {
+                              HapticFeedback.lightImpact();
+                              _exportAllAsZIP();
+                            },
+                    ),
+
+                    const SizedBox(height: 16),
+                    const Divider(),
+                    const SizedBox(height: 8),
+
+                    // ✅ CREATE BACKUP (100% ACCURATE)
+                    _SettingsTile(
+                      icon: Icons.backup,
+                      title: 'Create Backup',
+                      subtitle:
+                          'Perfect restore • Preserves all data & settings',
+                      iconColor: Colors.blue,
+                      trailing: const Icon(
+                        Icons.stars,
+                        color: Colors.amber,
+                        size: 20,
+                      ),
+                      onTap: () {
+                        HapticFeedback.lightImpact();
+                        _createBackup();
+                      },
+                    ),
+                    const SizedBox(height: 8),
+
+                    // ✅ RESTORE BACKUP (100% ACCURATE)
+                    _SettingsTile(
+                      icon: Icons.restore,
+                      title: 'Restore Backup',
+                      subtitle: '100% accurate restore from backup file',
+                      iconColor: Colors.orange,
+                      trailing: const Icon(
+                        Icons.stars,
+                        color: Colors.amber,
+                        size: 20,
+                      ),
+                      onTap: () {
+                        HapticFeedback.lightImpact();
+                        _restoreBackup();
+                      },
+                    ),
+
+                    const SizedBox(height: 16),
+                    const Divider(),
+                    const SizedBox(height: 8),
+
+                    // ✅ IMPORT CSV (WITH WARNING)
+                    _SettingsTile(
+                      icon: Icons.file_upload,
+                      title: 'Import CSV (Advanced)',
+                      subtitle:
+                          'Import from Excel • May not preserve all details',
+                      iconColor: Colors.purple,
+                      trailing: const Icon(
+                        Icons.warning_amber,
+                        color: Colors.orange,
+                        size: 20,
+                      ),
+                      onTap: _showImportCsvWarning, // ✅ Shows warning first
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: 16),
                 _SettingsSectionCard(
                   title: 'Security',
                   colors: colors,
@@ -815,10 +1001,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
                 const SizedBox(height: 16),
 
-                //  UPDATED DATA MANAGEMENT SECTION
-                const SizedBox(height: 16),
-
-                // DATA & PRIVACY SECTION
                 _SettingsSectionCard(
                   title: 'Data & Privacy',
                   colors: colors,
@@ -1062,7 +1244,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 }
 
-// ========== WIDGET COMPONENTS (unchanged) ==========
+// ══════════════════════════════════════════════════════════════════════════
+// WIDGET COMPONENTS
+// ══════════════════════════════════════════════════════════════════════════
 
 class _SettingsSectionCard extends StatelessWidget {
   final String title;
@@ -1097,8 +1281,10 @@ class _SettingsSectionCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(title, style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 12),
+            if (title.isNotEmpty) ...[
+              Text(title, style: Theme.of(context).textTheme.titleMedium),
+              const SizedBox(height: 12),
+            ],
             ...children,
           ],
         ),
