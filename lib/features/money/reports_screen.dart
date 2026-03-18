@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fl_chart/fl_chart.dart';
+import 'package:lifeflow/services/currency_service.dart';
 import 'money_controller.dart';
 import '../../core/widgets/icon_picker.dart';
 
@@ -112,7 +113,10 @@ class ReportsScreen extends ConsumerWidget {
                       const Text('Income', style: TextStyle(fontSize: 12)),
                       const SizedBox(height: 4),
                       Text(
-                        state.totalIncome.toStringAsFixed(0),
+                        CurrencyService.instance.format(
+                          state.totalIncome,
+                          showSymbol: false,
+                        ),
                         style: const TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
@@ -137,7 +141,10 @@ class ReportsScreen extends ConsumerWidget {
                       const Text('Expenses', style: TextStyle(fontSize: 12)),
                       const SizedBox(height: 4),
                       Text(
-                        state.totalExpense.toStringAsFixed(0),
+                        CurrencyService.instance.format(
+                          state.totalExpense,
+                          showSymbol: false,
+                        ),
                         style: const TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
@@ -162,7 +169,8 @@ class ReportsScreen extends ConsumerWidget {
                       const Text('Savings', style: TextStyle(fontSize: 12)),
                       const SizedBox(height: 4),
                       Text(
-                        '${savingsRate.toStringAsFixed(0)}%',
+                        //'${savingsRate.toStringAsFixed(0)}%',
+                        '${CurrencyService.instance.format(balance)} (${savingsRate.toStringAsFixed(0)}%)',
                         style: const TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
@@ -253,7 +261,8 @@ class ReportsScreen extends ConsumerWidget {
               ),
               subtitle: Text('${percentage.toStringAsFixed(1)}%'),
               trailing: Text(
-                'AED ${entry.value.toStringAsFixed(0)}',
+                // 'AED ${entry.value.toStringAsFixed(0)}',
+                CurrencyService.instance.format(entry.value),
                 style: const TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 16,

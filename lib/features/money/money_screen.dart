@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lifeflow/features/dashboard/dashboard_conroller.dart';
 import 'package:lifeflow/features/money/recurring_transactions_tab.dart';
 import 'package:lifeflow/features/recurring/add_recurring_screen.dart';
+import 'package:lifeflow/services/currency_service.dart';
 import 'money_controller.dart';
 import 'add_transaction_screen.dart';
 import '../../data/models/transaction.dart';
@@ -509,7 +510,8 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
           ],
         ),
         trailing: Text(
-          '${transaction.currency} ${transaction.amount.toStringAsFixed(2)}',
+          // '${transaction.currency} ${transaction.amount.toStringAsFixed(2)}',
+          CurrencyService.instance.format(transaction.amount),
           style: Theme.of(context).textTheme.labelLarge?.copyWith(
             color: accentColor,
             fontWeight: FontWeight.w700,
@@ -623,7 +625,8 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                   icon: Icons.attach_money,
                   label: 'Amount',
                   value:
-                      '${transaction.currency} ${transaction.amount.toStringAsFixed(2)}',
+                      // '${transaction.currency} ${transaction.amount.toStringAsFixed(2)}',
+                      CurrencyService.instance.format(transaction.amount),
                 ),
                 _DetailRow(
                   icon: Icons.calendar_today,

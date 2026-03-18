@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lifeflow/app/theme/theme_provider.dart';
 import 'package:lifeflow/app/theme/lifeflow_theme.dart';
 import 'package:lifeflow/core/widgets/swipeable_widgets.dart';
 import 'package:lifeflow/features/onboarding/quick_start_dialog.dart';
 import 'package:lifeflow/features/settings/help_screen.dart';
+import 'package:lifeflow/services/currency_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dashboard_conroller.dart';
 import '../money/add_transaction_screen.dart';
@@ -27,7 +29,6 @@ import '../../core/animations/app_animations.dart';
 import '../../core/widgets/expandable_fab.dart';
 import '../../features/money/widgets/monthly_comparison_bar_chart.dart';
 import '../money/money_controller.dart';
-import 'package:flutter/services.dart';
 
 class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
@@ -40,10 +41,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   @override
   void initState() {
     super.initState();
-    // Load dashboard data on init
     Future.microtask(() {
       ref.read(dashboardProvider.notifier).loadDashboard();
-      //First Launch Tutorial dialog
       _checkFirstLaunch();
     });
   }
@@ -51,10 +50,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   Future<void> _checkFirstLaunch() async {
     final prefs = await SharedPreferences.getInstance();
     final isFirstLaunch = prefs.getBool('first_launch') ?? true;
-    // final colors = LifeFlowScreenTheme.dashboard(context);
 
     if (isFirstLaunch && mounted) {
-      // Show after a short delay
       Future.delayed(const Duration(milliseconds: 800), () {
         if (mounted) {
           QuickStartDialog.show(context);
@@ -99,10 +96,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(dashboardProvider);
-    final colors = LifeFlowScreenTheme.dashboard(context); // ← ADD THIS
+    final colors = LifeFlowScreenTheme.dashboard(context);
 
     return Scaffold(
-      backgroundColor: colors.body, // ← CHANGED (was default)
+      backgroundColor: colors.body,
       appBar: AppBar(
         backgroundColor: colors.header,
         surfaceTintColor: Colors.transparent,
@@ -162,7 +159,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                     child: Container(
                       color: colors.body,
                       child: Padding(
-                        // padding: const EdgeInsets.fromLTRB(16, 20, 16, 120),
                         padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -243,7 +239,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
               icon: Icons.add_circle,
               color: Theme.of(context).brightness == Brightness.dark
                   ? LifeFlowPalette.darkSuccess
-                  : LifeFlowPalette.lightSuccess, // ← MUTED COLOR
+                  : LifeFlowPalette.lightSuccess,
               onTap: () async {
                 final result = await Navigator.push(
                   context,
@@ -263,7 +259,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
               icon: Icons.remove_circle,
               color: Theme.of(context).brightness == Brightness.dark
                   ? LifeFlowPalette.darkDanger
-                  : LifeFlowPalette.lightDanger, // ← MUTED COLOR
+                  : LifeFlowPalette.lightDanger,
               onTap: () async {
                 final result = await Navigator.push(
                   context,
@@ -283,7 +279,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
               icon: Icons.receipt_long,
               color: Theme.of(context).brightness == Brightness.dark
                   ? LifeFlowPalette.darkWarning
-                  : LifeFlowPalette.lightWarning, // ← MUTED COLOR
+                  : LifeFlowPalette.lightWarning,
               onTap: () async {
                 final result = await Navigator.push(
                   context,
@@ -301,7 +297,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
               icon: Icons.task_alt,
               color: Theme.of(context).brightness == Brightness.dark
                   ? LifeFlowPalette.darkPrimary
-                  : LifeFlowPalette.lightPrimary, // ← MUTED COLOR
+                  : LifeFlowPalette.lightPrimary,
               onTap: () async {
                 final result = await Navigator.push(
                   context,
@@ -379,7 +375,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     );
   }
 
-  // Help Card Widget - UPDATED FOR NEW THEME
   Widget _buildHelpCard(LifeFlowScreenColors colors) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final primaryColor = isDark
@@ -391,7 +386,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         color: colors.card,
         borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
         border: Border.all(color: Theme.of(context).dividerColor, width: 1),
-        // ✨ ENHANCED: Better shadow for more depth
         boxShadow: [
           BoxShadow(
             color: Colors.black.withOpacity(isDark ? 0.20 : 0.06),
@@ -413,15 +407,12 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           padding: const EdgeInsets.all(16),
           child: Row(
             children: [
-              // Icon with enhanced design
               Container(
-                width: 52, // ✨ ENHANCED: Slightly larger (was 48)
+                width: 52,
                 height: 52,
                 decoration: BoxDecoration(
-                  // ✨ ENHANCED: Increased opacity
                   color: primaryColor.withOpacity(isDark ? 0.18 : 0.15),
                   borderRadius: BorderRadius.circular(16),
-                  // ✨ NEW: Add subtle glow effect
                   boxShadow: [
                     BoxShadow(
                       color: primaryColor.withOpacity(0.25),
@@ -433,8 +424,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 child: Icon(Icons.help_outline, color: primaryColor, size: 28),
               ),
               const SizedBox(width: 16),
-
-              // Text
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -443,7 +432,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       'Need Help?',
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
                         color: primaryColor,
-                        fontWeight: FontWeight.w700, // ✨ ENHANCED: Bolder
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -454,8 +443,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                   ],
                 ),
               ),
-
-              // Arrow with subtle animation hint
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
@@ -541,7 +528,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     }
   }
 
-  //ADD THIS METHOD to generate data for the chart
   Future<List<MonthlyComparisonData>> _getMonthlyComparisonData(
     WidgetRef ref,
   ) async {
@@ -549,11 +535,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       final state = ref.read(moneyProvider);
       final allTransactions = state.transactions;
 
-      print(
-        '📊 Generating monthly comparison data from ${allTransactions.length} transactions',
-      );
-
-      // Get all unique months from transactions
       final monthsSet =
           allTransactions
               .map((t) => DateTime(t.date.year, t.date.month, 1))
@@ -561,7 +542,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
               .toList()
             ..sort();
 
-      // Ensure we have at least 12 months of data
       final now = DateTime.now();
       final dataStartMonth = DateTime(now.year, now.month - 11, 1);
 
@@ -578,19 +558,16 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       }
       monthsSet.sort();
 
-      // Calculate data for each month
       List<MonthlyComparisonData> monthlyData = [];
 
       for (var month in monthsSet) {
         final nextMonth = DateTime(month.year, month.month + 1, 1);
 
-        // Filter transactions for this month
         final monthTransactions = allTransactions.where((transaction) {
           return !transaction.date.isBefore(month) &&
               transaction.date.isBefore(nextMonth);
         }).toList();
 
-        //  Calculate totals using the CORRECT field (isPersonal)
         double totalIncome = 0;
         double totalExpense = 0;
         double personalIncome = 0;
@@ -600,9 +577,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
         for (var transaction in monthTransactions) {
           final amount = transaction.amount;
-
-          //  CORRECT: Use isPersonal boolean field
-          // final isPersonal = transaction.isPersonal;
           final isPersonal = transaction.scope == TransactionScope.personal;
 
           if (transaction.type == TransactionType.income) {
@@ -622,16 +596,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           }
         }
 
-        // Debug output
-        if (monthTransactions.isNotEmpty) {
-          print(
-            '${month.month}/${month.year}: ${monthTransactions.length} transactions',
-          );
-          print('  Total: Income=$totalIncome, Expense=$totalExpense');
-          print('  Personal: Income=$personalIncome, Expense=$personalExpense');
-          print('  Business: Income=$businessIncome, Expense=$businessExpense');
-        }
-
         monthlyData.add(
           MonthlyComparisonData(
             month: month,
@@ -645,33 +609,13 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         );
       }
 
-      print(
-        ' Generated ${monthlyData.length} months of data with scope filtering',
-      );
-
-      // Print summary
-      final totalPersonalExpense = monthlyData.fold(
-        0.0,
-        (sum, d) => sum + d.personalExpense,
-      );
-      final totalBusinessExpense = monthlyData.fold(
-        0.0,
-        (sum, d) => sum + d.businessExpense,
-      );
-      print(
-        '📊 Summary: Personal Expense=$totalPersonalExpense, Business Expense=$totalBusinessExpense',
-      );
-
       return monthlyData;
     } catch (e) {
       print('❌ Error generating monthly comparison data: $e');
-      print('Stack trace: ${StackTrace.current}');
       rethrow;
     }
   }
 
-  //  ADD THIS WIDGET to your dashboard build method
-  // Place it after your summary cards and before upcoming bills
   Widget _buildMonthlyComparisonSection(BuildContext context, WidgetRef ref) {
     final selectedMonth = ref.watch(moneyProvider).selectedMonth;
 
@@ -712,15 +656,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                     'Error loading data',
                     style: TextStyle(color: Colors.red[600]),
                   ),
-                  const SizedBox(height: 8),
-                  Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Text(
-                      snapshot.error.toString(),
-                      style: const TextStyle(fontSize: 10, color: Colors.grey),
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
                 ],
               ),
             ),
@@ -758,7 +693,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     );
   }
 
-  // UPDATED: Professional summary cards with muted colors
+  // SUMMARY CARDS — updated to show SVG symbol for AED, text for all others
+
   Widget _buildSummaryCards(DashboardState state, LifeFlowScreenColors colors) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
@@ -766,50 +702,56 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       children: [
         Expanded(
           child: _buildSummaryCard(
-            'Income',
-            'AED ${state.totalIncome.toStringAsFixed(0)}',
-            'This month',
-            Icons.arrow_downward,
-            LifeFlowFeatureColors.incomeCard(context),
-            isDark ? LifeFlowPalette.darkSuccess : LifeFlowPalette.lightSuccess,
+            label: 'Income',
+            amount: state.totalIncome,
+            subtitle: 'This month',
+            icon: Icons.arrow_downward,
+            bgColor: LifeFlowFeatureColors.incomeCard(context),
+            iconColor: isDark
+                ? LifeFlowPalette.darkSuccess
+                : LifeFlowPalette.lightSuccess,
           ),
         ),
         const SizedBox(width: 12),
         Expanded(
           child: _buildSummaryCard(
-            'Expense',
-            'AED ${state.totalExpense.toStringAsFixed(0)}',
-            'This month',
-            Icons.arrow_upward,
-            LifeFlowFeatureColors.expenseCard(context),
-            isDark ? LifeFlowPalette.darkDanger : LifeFlowPalette.lightDanger,
+            label: 'Expense',
+            amount: state.totalExpense,
+            subtitle: 'This month',
+            icon: Icons.arrow_upward,
+            bgColor: LifeFlowFeatureColors.expenseCard(context),
+            iconColor: isDark
+                ? LifeFlowPalette.darkDanger
+                : LifeFlowPalette.lightDanger,
           ),
         ),
         const SizedBox(width: 12),
         Expanded(
           child: _buildSummaryCard(
-            'Balance',
-            'AED ${state.balance.toStringAsFixed(0)}',
-            'Available',
-            Icons.account_balance_wallet,
-            LifeFlowFeatureColors.balanceCard(context),
-            isDark ? LifeFlowPalette.darkPrimary : LifeFlowPalette.lightPrimary,
+            label: 'Balance',
+            amount: state.balance,
+            subtitle: 'Available',
+            icon: Icons.account_balance_wallet,
+            bgColor: LifeFlowFeatureColors.balanceCard(context),
+            iconColor: isDark
+                ? LifeFlowPalette.darkPrimary
+                : LifeFlowPalette.lightPrimary,
           ),
         ),
       ],
     );
   }
 
-  // NEW: Professional summary card builder
-  Widget _buildSummaryCard(
-    String label,
-    String value,
-    String subtitle,
-    IconData icon,
-    Color bgColor,
-    Color iconColor,
-  ) {
+  Widget _buildSummaryCard({
+    required String label,
+    required double amount,
+    required String subtitle,
+    required IconData icon,
+    required Color bgColor,
+    required Color iconColor,
+  }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final currency = CurrencyService.instance.current;
 
     return AnimatedCard(
       child: Container(
@@ -817,7 +759,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         decoration: BoxDecoration(
           color: bgColor,
           borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
-          // ✨ ENHANCED: Add subtle border for better definition
           border: Border.all(
             color: iconColor.withOpacity(isDark ? 0.25 : 0.15),
             width: 1.5,
@@ -833,12 +774,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Icon with enhanced background
+            // Icon
             Container(
               width: 40,
               height: 40,
               decoration: BoxDecoration(
-                // ✨ ENHANCED: Increased opacity from 0.15 to 0.20 for better contrast
                 color: iconColor.withOpacity(isDark ? 0.20 : 0.18),
                 borderRadius: BorderRadius.circular(14),
               ),
@@ -850,15 +790,49 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             Text(label, style: Theme.of(context).textTheme.bodySmall),
             const SizedBox(height: 4),
 
-            // Value - slightly larger and bolder
-            Text(
-              value,
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                color: iconColor,
-                fontWeight: FontWeight.w700,
-                fontSize: 19, // ✨ ENHANCED: Slightly larger (was 18)
-                letterSpacing: -0.5, // ✨ ENHANCED: Tighter spacing for numbers
-              ),
+            // Amount row: SVG symbol (AED) or text symbol + formatted number
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                // Symbol — SVG for AED, text for everything else
+                if (currency.pngAsset != null)
+                  Image.asset(
+                    currency.pngAsset!,
+                    width: 15,
+                    height: 15,
+                    color: iconColor,
+                    colorBlendMode: BlendMode.srcIn,
+                  )
+                else
+                  Text(
+                    currency.symbol,
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      color: iconColor,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 20,
+                      letterSpacing: 0,
+                    ),
+                  ),
+                const SizedBox(width: 4),
+                // Number only — no symbol
+                Expanded(
+                  // ← changed from Flexible
+                  child: FittedBox(
+                    // ← ADD FittedBox to auto-shrink
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      currency.format(amount, showSymbol: false),
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        color: iconColor,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 20,
+                        letterSpacing: -0.5,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 2),
 
@@ -870,7 +844,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     );
   }
 
-  // UPDATED: Professional quick actions
   Widget _buildQuickActions(LifeFlowScreenColors colors) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
@@ -879,8 +852,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       children: [
         Text('Quick Actions', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 12),
-
-        // Row 1: Income & Expense
         Row(
           children: [
             Expanded(
@@ -935,8 +906,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           ],
         ),
         const SizedBox(height: 12),
-
-        // Row 2: Bill & Task
         Row(
           children: [
             Expanded(
@@ -987,8 +956,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           ],
         ),
         const SizedBox(height: 12),
-
-        // Row 3: Asset & Service
         Row(
           children: [
             Expanded(
@@ -1066,7 +1033,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     );
   }
 
-  // NEW: Professional quick action button
   Widget _buildQuickActionButton(
     LifeFlowScreenColors colors,
     String label,
@@ -1100,15 +1066,12 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           ),
           child: Column(
             children: [
-              // ✨ ENHANCED: Better icon background visibility
               Container(
-                width: 48, // ✨ ENHANCED: Slightly larger (was 42)
+                width: 48,
                 height: 48,
                 decoration: BoxDecoration(
-                  // ✨ ENHANCED: Increased opacity from 0.14 to 0.18
                   color: accentColor.withOpacity(isDark ? 0.18 : 0.16),
                   borderRadius: BorderRadius.circular(16),
-                  // ✨ NEW: Add subtle inner glow
                   boxShadow: [
                     BoxShadow(
                       color: accentColor.withOpacity(0.2),
@@ -1117,23 +1080,15 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                     ),
                   ],
                 ),
-                child: Icon(
-                  icon,
-                  color: accentColor,
-                  size: 22,
-                ), // ✨ ENHANCED: Slightly larger icon
+                child: Icon(icon, color: accentColor, size: 22),
               ),
               const SizedBox(height: 12),
-
-              // Label
               Text(
                 label,
                 style: Theme.of(context).textTheme.labelLarge,
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 4),
-
-              // Subtitle
               Text(
                 subtitle,
                 style: Theme.of(context).textTheme.bodySmall,
@@ -1150,7 +1105,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     return Text(title, style: Theme.of(context).textTheme.titleLarge);
   }
 
-  // NEW: Empty state card
   Widget _buildEmptyCard(
     LifeFlowScreenColors colors,
     IconData icon,
@@ -1201,7 +1155,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     );
   }
 
-  // UPDATED: Professional bill card
   Widget _buildBillCard(Bill bill, LifeFlowScreenColors colors) {
     final daysUntil = bill.nextDueDate.difference(DateTime.now()).inDays;
     final isOverdue = daysUntil < 0;
@@ -1266,7 +1219,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       ),
                     ),
                     Text(
-                      '${bill.currency} ${bill.amount.toStringAsFixed(0)}',
+                      CurrencyService.instance.current.format(bill.amount),
+                      //'${bill.currency} ${bill.amount.toStringAsFixed(0)}',
                       style: Theme.of(context).textTheme.labelLarge?.copyWith(
                         color: isOverdue ? categoryColor : null,
                       ),
@@ -1281,13 +1235,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     );
   }
 
-  // UPDATED: Professional task card
   Widget _buildTaskCard(TaskItem task, LifeFlowScreenColors colors) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primaryColor = isDark
-        ? LifeFlowPalette.darkPrimary
-        : LifeFlowPalette.lightPrimary;
-
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(16),
@@ -1339,11 +1287,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         ? LifeFlowPalette.darkPurple
         : LifeFlowPalette.lightPurple;
 
-    // ✅ Get asset name from preloaded map
     final state = ref.watch(dashboardProvider);
     final assetName = state.assetNames[service.assetId] ?? 'Unknown Asset';
 
-    // One-time service
     if (service.nextDueDate == null) {
       return Container(
         margin: const EdgeInsets.only(bottom: 12),
@@ -1362,7 +1308,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         ),
         child: Row(
           children: [
-            // Icon
             Container(
               width: 48,
               height: 48,
@@ -1373,8 +1318,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
               child: Icon(Icons.build_outlined, color: purpleColor, size: 22),
             ),
             const SizedBox(width: 14),
-
-            // Content
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1398,7 +1341,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       );
     }
 
-    // Recurring service
     final daysUntil = service.nextDueDate!.difference(DateTime.now()).inDays;
     final dueText = daysUntil < 0
         ? 'Overdue by ${daysUntil.abs()} day${daysUntil.abs() == 1 ? '' : 's'}'
@@ -1423,7 +1365,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       ),
       child: Row(
         children: [
-          // Icon
           Container(
             width: 48,
             height: 48,
@@ -1434,8 +1375,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             child: Icon(Icons.build_outlined, color: purpleColor, size: 22),
           ),
           const SizedBox(width: 14),
-
-          // Content
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1461,7 +1400,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     );
   }
 
-  // ✅ NEW: Extracted UI builder
   Widget _buildServiceCardUI(
     LifeFlowScreenColors colors,
     Color purpleColor,
@@ -1553,7 +1491,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   }
 }
 
-// Month Picker Dialog (unchanged - already professional)
+// Month Picker Dialog
+
 class _MonthPickerDialog extends StatefulWidget {
   final DateTime initialDate;
 
@@ -1583,7 +1522,6 @@ class _MonthPickerDialogState extends State<_MonthPickerDialog> {
         height: 400,
         child: Column(
           children: [
-            // Year selector
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -1611,8 +1549,6 @@ class _MonthPickerDialogState extends State<_MonthPickerDialog> {
               ],
             ),
             const Divider(),
-
-            // Month grid
             Expanded(
               child: GridView.builder(
                 gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(

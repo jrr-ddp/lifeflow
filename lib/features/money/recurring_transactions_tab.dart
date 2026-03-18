@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lifeflow/data/models/transaction.dart';
+import 'package:lifeflow/services/currency_service.dart';
 import '../recurring/recurring_controller.dart';
 import '../recurring/add_recurring_screen.dart';
 import '../recurring/recurring_screen.dart';
@@ -159,7 +160,8 @@ class _RecurringTransactionsTabState
           style: const TextStyle(fontSize: 12),
         ),
         trailing: Text(
-          '${recurring.currency} ${recurring.amount.toStringAsFixed(0)}',
+          // '${recurring.currency} ${recurring.amount.toStringAsFixed(0)}',
+          CurrencyService.instance.format(recurring.amount),
           style: TextStyle(
             fontWeight: FontWeight.bold,
             color: isIncome ? Colors.green : Colors.red,

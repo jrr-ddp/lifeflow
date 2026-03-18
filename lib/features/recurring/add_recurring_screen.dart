@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lifeflow/data/models/transaction.dart';
+import 'package:lifeflow/services/currency_service.dart';
 import '../../data/models/recurring_transaction.dart';
 import '../../data/models/category.dart';
 import '../../data/repositories/recurring_transaction_repository.dart';
@@ -108,7 +109,7 @@ class _AddRecurringScreenState extends ConsumerState<AddRecurringScreen> {
       recurring
         ..title = _titleController.text.trim()
         ..amount = double.parse(_amountController.text)
-        ..currency = 'AED'
+        ..currency = CurrencyService.instance.code
         ..categoryId = _selectedCategory!.id
         ..type = _type
         ..scope = _scope
@@ -199,9 +200,9 @@ class _AddRecurringScreenState extends ConsumerState<AddRecurringScreen> {
                     // Amount
                     TextFormField(
                       controller: _amountController,
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         labelText: 'Amount',
-                        prefixText: 'AED ',
+                        prefixText: CurrencyService.instance.code + ' ',
                         border: OutlineInputBorder(),
                       ),
                       keyboardType: TextInputType.number,

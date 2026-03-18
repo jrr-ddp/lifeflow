@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lifeflow/services/currency_service.dart';
 import '../../core/widgets/icon_picker.dart';
 import '../../data/models/transaction.dart';
 import '../../data/models/category.dart';
@@ -126,7 +127,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
         ..note = _noteController.text.trim().isEmpty
             ? null
             : _noteController.text.trim()
-        ..currency = 'AED'
+        ..currency = CurrencyService.instance.code
         ..createdAt = widget.transaction?.createdAt ?? DateTime.now()
         ..updatedAt = DateTime.now();
 
@@ -198,10 +199,10 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                     // Amount field
                     TextFormField(
                       controller: _amountController,
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         labelText: 'Amount',
-                        prefixText: 'AED ',
-                        border: OutlineInputBorder(),
+                        prefixText: '${CurrencyService.instance.symbol} ',
+                        border: const OutlineInputBorder(),
                       ),
                       keyboardType: TextInputType.number,
                       validator: Validators.amount,

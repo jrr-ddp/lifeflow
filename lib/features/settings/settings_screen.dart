@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lifeflow/data/models/currency_model.dart';
 import 'package:lifeflow/services/backup_reminder_service.dart';
+import 'package:lifeflow/services/currency_service.dart';
 import 'package:lifeflow/widgets/backup_reminder_settings_widget.dart';
+import 'package:lifeflow/widgets/currency_selector_dialog.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -800,14 +803,28 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     _SettingsTile(
                       icon: Icons.attach_money,
                       title: 'Currency',
-                      subtitle: 'AED - Dirham',
-                      onTap: () {
+                      subtitle:
+                          '${CurrencyService.instance.code} - ${CurrencyService.instance.name}',
+                      onTap: () async {
                         HapticFeedback.lightImpact();
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Currency settings coming soon!'),
-                          ),
+                        final result = await showDialog<Currency>(
+                          context: context,
+                          builder: (context) => const CurrencySelector(),
                         );
+
+                        if (result != null && mounted) {
+                          // Refresh UI to show new currency
+                          setState(() {});
+
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                '✅ Currency changed to ${result.code}',
+                              ),
+                              backgroundColor: Colors.green,
+                            ),
+                          );
+                        }
                       },
                     ),
                   ],

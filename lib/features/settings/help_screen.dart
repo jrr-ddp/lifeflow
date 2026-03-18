@@ -1,558 +1,571 @@
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:lifeflow/app/theme/lifeflow_theme.dart';
 
+/// Help Screen with Data Management and Currency sections
 class HelpScreen extends StatelessWidget {
   const HelpScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final colors = LifeFlowScreenTheme.services(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primary = Theme.of(context).colorScheme.primary;
-
     return Scaffold(
-      backgroundColor: colors.body,
-      appBar: AppBar(
-        backgroundColor: colors.header,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        title: const Text('Help & Support'),
-      ),
+      appBar: AppBar(title: const Text('Help & Support')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          _HelpSectionCard(
-            title: '🚀 Quick Start',
-            colors: colors,
-            isDark: isDark,
+          _buildWelcomeSection(),
+          const SizedBox(height: 24),
+
+          _buildSection(
+            context,
+            icon: Icons.account_balance_wallet,
+            title: 'Money Management',
             items: [
               _HelpItem(
-                icon: Icons.dashboard,
-                title: 'Dashboard',
-                description:
-                    'Your central hub showing income, expenses, upcoming bills, tasks, and services.',
+                question: 'How do I add a transaction?',
+                answer:
+                    'Tap the + button on the Money tab, select Income or Expense, enter the amount, choose a category, and save.',
               ),
               _HelpItem(
-                icon: Icons.add_circle,
-                title: 'Adding Items',
-                description:
-                    'Tap the + button to add transactions, bills, tasks, or services from any screen.',
+                question: 'Can I track both personal and business expenses?',
+                answer:
+                    'Yes! When adding a transaction, use the toggle to switch between Personal and Business scope.',
               ),
               _HelpItem(
-                icon: Icons.lock,
-                title: 'App Security',
-                description:
-                    'Enable PIN or biometric lock in Settings → Security to protect your data.',
+                question: 'How do I view monthly reports?',
+                answer:
+                    'Go to the Money tab → Reports. You\'ll see charts showing expenses by category and monthly trends.',
               ),
             ],
           ),
+
           const SizedBox(height: 16),
 
-          _HelpSectionCard(
-            title: '🎉 What\'s New in v1.0',
-            colors: colors,
-            isDark: isDark,
+          _buildSection(
+            context,
+            icon: Icons.receipt_long,
+            title: 'Bills & Payments',
             items: [
               _HelpItem(
-                icon: Icons.bolt,
-                title: 'Quick Add Feature',
-                description:
-                    'Repeat recent transactions with one tap. See Quick Add sections at the top of Money tabs.',
+                question: 'How do bill reminders work?',
+                answer:
+                    'LifeFlow sends notifications 1 day before bills are due and on the due date. Enable notifications in Settings.',
               ),
               _HelpItem(
-                icon: Icons.copy,
-                title: 'Copy Transactions',
-                description:
-                    'Duplicate any transaction with pre-filled data for faster entry.',
+                question: 'What happens when I mark a bill as paid?',
+                answer:
+                    'The bill moves to "Paid" tab and the next due date is automatically calculated based on recurrence (monthly, yearly, etc.).',
               ),
               _HelpItem(
-                icon: Icons.file_download_outlined,
-                title: 'Data Export',
-                description:
-                    'Export your data as CSV files with flexible filtering options.',
-              ),
-              _HelpItem(
-                icon: Icons.repeat,
-                title: 'Recurring Transactions',
-                description:
-                    'Automate regular income and expenses like salary or rent.',
+                question: 'Can I create a bill reminder for expenses?',
+                answer:
+                    'Yes! After marking a bill as paid, you can choose to automatically create an expense transaction.',
               ),
             ],
           ),
-          const SizedBox(height: 16),
-          _HelpSectionCard(
-            title: '💰 Money Management',
-            colors: colors,
-            isDark: isDark,
-            items: [
-              _HelpItem(
-                icon: Icons.attach_money,
-                title: 'Adding Transactions',
-                description:
-                    'Go to Money tab → tap + → select Income or Expense → fill details → Save.',
-              ),
-              _HelpItem(
-                icon: Icons.bolt,
-                title: 'Quick Add (Time Saver)',
-                description:
-                    'Repeat recent transactions with 1 tap. See the Quick Add section at the top of Expenses and Income tabs. Tap + on any recent transaction to duplicate it quickly.',
-              ),
-              _HelpItem(
-                icon: Icons.copy,
-                title: 'Copy Transaction',
-                description:
-                    'Tap any transaction → tap Copy → the form opens pre-filled → adjust if needed → Save.',
-              ),
-              _HelpItem(
-                icon: Icons.calendar_today,
-                title: 'Smart Date Picker',
-                description:
-                    'Use Today and Yesterday buttons for faster date selection instead of opening the calendar every time.',
-              ),
-              _HelpItem(
-                icon: Icons.star,
-                title: 'Favorite Categories',
-                description:
-                    'Go to Settings → Manage Categories → tap star on your most-used categories. Favorites appear at the top for faster access.',
-              ),
-              _HelpItem(
-                icon: Icons.category,
-                title: 'Categories',
-                description:
-                    'Organize transactions by category. You can customize them in Settings → Manage Categories.',
-              ),
-              _HelpItem(
-                icon: Icons.bar_chart,
-                title: 'Reports',
-                description:
-                    'View spending patterns, summaries, and trends in the Reports tab.',
-              ),
-              _HelpItem(
-                icon: Icons.repeat,
-                title: 'Recurring Transactions',
-                description:
-                    'Automate regular income and expense entries like salary or subscriptions in Money → Recurring.',
-              ),
-            ],
-          ),
+
           const SizedBox(height: 16),
 
-          _HelpSectionCard(
-            title: '📄 Bills & Payments',
-            colors: colors,
-            isDark: isDark,
+          _buildSection(
+            context,
+            icon: Icons.task_alt,
+            title: 'Tasks',
             items: [
               _HelpItem(
-                icon: Icons.receipt,
-                title: 'Adding Bills',
-                description:
-                    'Tap + in Bills → enter name, amount, due date, and recurrence → Save.',
+                question: 'How do I create a task?',
+                answer:
+                    'Tap the + button on the Tasks tab, enter a title, optional description, set a due date, and choose priority.',
               ),
               _HelpItem(
-                icon: Icons.check_circle,
-                title: 'Marking as Paid',
-                description:
-                    'Tap the Pay button on any bill, or open the bill and choose Mark Paid.',
-              ),
-              _HelpItem(
-                icon: Icons.notifications,
-                title: 'Bill Reminders',
-                description:
-                    'You can receive reminders for upcoming and overdue bills from Settings.',
-              ),
-              _HelpItem(
-                icon: Icons.replay,
-                title: 'Mark as Unpaid',
-                description:
-                    'In the Paid tab, open a bill and choose Mark as Unpaid to restore it.',
+                question: 'What are task priorities?',
+                answer:
+                    'Low (green), Medium (orange), and High (red). High priority tasks appear at the top of your list.',
               ),
             ],
           ),
+
           const SizedBox(height: 16),
 
-          _HelpSectionCard(
-            title: '🔄 Understanding Bills vs Auto Transactions',
-            colors: colors,
-            isDark: isDark,
+          _buildSection(
+            context,
+            icon: Icons.build_circle,
+            title: 'Services & Assets',
             items: [
               _HelpItem(
-                icon: Icons.receipt_long,
-                title: 'Bills & Reminders',
-                description:
-                    '• Track bills you need to pay\n'
-                    '• Get reminders before due dates\n'
-                    '• Mark as paid/unpaid\n'
-                    '• Optionally create expense when paid\n\n'
-                    '📌 Example: Rent, Internet, Credit Card',
+                question: 'What are assets?',
+                answer:
+                    'Assets are items you own that need maintenance: cars, home appliances, office equipment. Create an asset first, then add service records.',
               ),
               _HelpItem(
-                icon: Icons.repeat,
-                title: 'Auto Transactions (Recurring)',
-                description:
-                    '• Automatically create transactions\n'
-                    '• Runs on schedule (daily/weekly/monthly)\n'
-                    '• Perfect for predictable income/expenses\n'
-                    '• No manual entry needed\n\n'
-                    '📌 Example: Salary, Daily Coffee, Weekly Groceries',
+                question: 'How do service reminders work?',
+                answer:
+                    'Set an interval (e.g., every 90 days) and LifeFlow will remind you 7 days before service is due.',
               ),
               _HelpItem(
-                icon: Icons.lightbulb_outline,
-                title: 'Which Should I Use?',
-                description:
-                    '💡 Need to remember to PAY? → Use Bills\n'
-                    '💡 Want auto-tracking? → Use Recurring\n'
-                    '💡 Both work together perfectly!',
+                question:
+                    'What\'s the difference between one-time and recurring services?',
+                answer:
+                    'One-time services (like a repair) are completed once. Recurring services (like oil changes) repeat automatically based on your interval.',
               ),
             ],
           ),
+
           const SizedBox(height: 16),
 
-          _HelpSectionCard(
-            title: '📋 Tasks',
-            colors: colors,
-            isDark: isDark,
+          _buildSection(
+            context,
+            icon: Icons.repeat,
+            title: 'Recurring Transactions',
             items: [
               _HelpItem(
-                icon: Icons.add_task,
-                title: 'Creating Tasks',
-                description:
-                    'Add tasks with title, description, due date, and priority.',
+                question: 'What are recurring transactions?',
+                answer:
+                    'Automatic income or expenses that repeat on a schedule (daily, weekly, monthly, etc.). Perfect for salary, rent, or subscriptions.',
               ),
               _HelpItem(
-                icon: Icons.warning,
-                title: 'Overdue Tasks',
-                description:
-                    'Tasks past their due date appear in the Overdue tab with clear indicators.',
+                question: 'When are recurring transactions created?',
+                answer:
+                    'LifeFlow automatically generates transactions based on your schedule. Check the Recurring tab to manage them.',
               ),
               _HelpItem(
-                icon: Icons.check_box,
-                title: 'Completing Tasks',
-                description:
-                    'Tap the checkbox on any task to mark it complete. You can undo it later.',
+                question: 'Can I pause a recurring transaction?',
+                answer:
+                    'Yes! Tap the transaction → Toggle "Active" switch. You can also set an end date.',
               ),
             ],
           ),
+
           const SizedBox(height: 16),
 
-          _HelpSectionCard(
-            title: '🔧 Services & Assets',
-            colors: colors,
-            isDark: isDark,
+          // ══════════════════════════════════════════════════════════════
+          // ✅ NEW: DATA MANAGEMENT SECTION
+          // ══════════════════════════════════════════════════════════════
+          _buildSection(
+            context,
+            icon: Icons.backup,
+            iconColor: Colors.blue,
+            title: 'Data Management',
             items: [
               _HelpItem(
-                icon: Icons.inventory_2_outlined,
-                title: 'Assets First',
-                description:
-                    'Create an asset first, then add service records for that asset.',
+                question:
+                    'What\'s the difference between Backup and CSV Export?',
+                answer: '''Create Backup (.json file):
+• 100% accurate - preserves everything
+• Best for: Device migration, full restore
+• Includes: All data, settings, payment history, completion status
+
+Export CSV (.csv file):
+• For Excel analysis and data portability
+• Best for: Data analysis, importing to other apps
+• May not preserve: Payment history, task completion, some date details
+
+💡 Recommendation: Use "Create Backup" for device changes. Use CSV for Excel work.''',
               ),
               _HelpItem(
-                icon: Icons.build,
-                title: 'Tracking Services',
-                description:
-                    'Log maintenance for cars, AC units, appliances, office equipment, and more.',
+                question: 'How do I backup my data?',
+                answer: '''Step-by-step:
+1. Go to Settings → Data Management
+2. Tap "Create Backup"
+3. Choose where to save (Google Drive, local storage)
+4. Done! You'll get a .json file
+
+💡 Tip: Create backups before major changes or monthly for safety.''',
               ),
               _HelpItem(
-                icon: Icons.schedule,
-                title: 'Service Intervals',
-                description:
-                    'Set recurring intervals such as monthly, quarterly, or yearly.',
+                question: 'How do I restore from backup?',
+                answer: '''Step-by-step:
+1. Settings → Data Management → "Restore Backup"
+2. Select your .json backup file
+3. Choose restore mode:
+   • Merge: Add to existing data (keeps everything)
+   • Replace: Delete existing data first (clean slate)
+4. Review what will be restored
+5. Tap "Restore" to complete
+
+⚠️ Important: The app shows you exactly what will be restored before you confirm.''',
               ),
               _HelpItem(
-                icon: Icons.alarm,
-                title: 'Service Reminders',
-                description:
-                    'Get notified when recurring services are due soon or overdue.',
+                question: 'What are Backup Reminders?',
+                answer: '''LifeFlow can remind you to create backups regularly:
+
+Setup:
+• Settings → Data Management → Backup Reminders
+• Choose frequency: Weekly, Bi-weekly, or Monthly
+• Get notified when it's time to backup
+
+💡 Tip: Enable reminders and set to "Monthly" for peace of mind.''',
+              ),
+              _HelpItem(
+                question: 'How do I export data to Excel?',
+                answer: '''For specific modules:
+1. Settings → "Export Data (CSV)"
+2. Select modules (Transactions, Bills, Tasks, etc.)
+3. Tap Export
+4. Open in Excel, Google Sheets, or Numbers
+
+For everything at once:
+1. Settings → "Export All Data (ZIP)"
+2. Get a ZIP file with all CSVs
+3. Extract and analyze
+
+💡 Use case: Monthly expense reports, tax preparation, data analysis.''',
+              ),
+              _HelpItem(
+                question: 'Can I import CSV files?',
+                answer: '''Yes, but with caution:
+
+Settings → "Import CSV (Advanced)"
+
+⚠️ Warning - CSV import may NOT preserve:
+• Bill payment history
+• Task completion status
+• Category favorites
+• Personal/Business scope
+• Some date/time details
+
+✅ Best Practice: For accurate data migration, use "Restore Backup" instead of CSV import.
+
+💡 When to use CSV import: Moving data from other apps, bulk importing expenses from spreadsheets.''',
+              ),
+              _HelpItem(
+                question: 'What if I lose my data?',
+                answer: '''Prevention:
+1. Enable Backup Reminders (Settings → Data Management)
+2. Save backups to cloud storage (Google Drive, Dropbox)
+3. Create backups before major changes
+
+Recovery:
+• If you have a .json backup → Restore Backup
+• If you only have CSV files → Import CSV (less accurate)
+• No backup → Unfortunately, local data cannot be recovered
+
+💡 Pro Tip: Save your backup files to cloud storage so they're accessible from any device.''',
               ),
             ],
           ),
+
           const SizedBox(height: 16),
 
-          _HelpSectionCard(
-            title: '💡 Tips & Best Practices',
-            colors: colors,
-            isDark: isDark,
+          // ══════════════════════════════════════════════════════════════
+          // ✅ NEW: CURRENCY SECTION
+          // ══════════════════════════════════════════════════════════════
+          _buildSection(
+            context,
+            icon: Icons.attach_money,
+            iconColor: Colors.green,
+            title: 'Currency & Formatting',
             items: [
               _HelpItem(
-                icon: Icons.calendar_today,
-                title: 'Record Daily',
-                description:
-                    'Log transactions and updates regularly to keep your records accurate.',
+                question: 'How do I change my currency?',
+                answer: '''Step-by-step:
+1. Go to Settings → Appearance
+2. Tap on "Currency"
+3. Search or select from popular currencies
+4. Tap to confirm
+
+💡 Your selection applies to all new transactions immediately.''',
               ),
               _HelpItem(
-                icon: Icons.bolt,
-                title: 'Use Quick Add',
-                description:
-                    'Quick Add is the fastest way to repeat frequent transactions like groceries, coffee, or fuel.',
+                question: 'Which currencies are supported?',
+                answer: '''LifeFlow supports 16 major currencies:
+
+Middle East:
+• AED (UAE Dirham) د.إ
+• SAR (Saudi Riyal) ر.س
+• QAR (Qatari Riyal) ر.ق
+• OMR (Omani Rial) ر.ع.
+• KWD (Kuwaiti Dinar) د.ك
+
+Asia:
+• INR (Indian Rupee) ₹
+• JPY (Japanese Yen) ¥
+• CNY (Chinese Yuan) ¥
+• SGD (Singapore Dollar) S\$
+• HKD (Hong Kong Dollar) HK\$
+
+Americas & Europe:
+• USD (US Dollar) \$
+• CAD (Canadian Dollar) C\$
+• EUR (Euro) €
+• GBP (British Pound) £
+• CHF (Swiss Franc) Fr
+• AUD (Australian Dollar) A\$
+
+💡 Can't find your currency? LifeFlow focuses on the most commonly used currencies. You can still enter amounts manually.''',
               ),
               _HelpItem(
-                icon: Icons.star,
-                title: 'Favorite Your Top Categories',
-                description:
-                    'Keep your most-used categories starred for faster entry.',
+                question:
+                    'What happens to my existing transactions when I change currency?',
+                answer: '''Important to understand:
+
+• Existing transactions keep their original currency
+  Example: Old transactions stay as "AED 100"
+
+• New transactions use the new currency
+  Example: New transactions will be "₹ 100"
+
+• Your data is safe - Changing currency doesn't convert or delete anything
+
+💡 Best Practice: If you need all transactions in one currency, set it before adding data. For multi-currency tracking, this works perfectly!''',
               ),
               _HelpItem(
-                icon: Icons.note,
-                title: 'Add Notes',
-                description:
-                    'Use notes to remember details behind transactions, tasks, or services.',
+                question: 'How does currency formatting work?',
+                answer: '''LifeFlow uses locale-specific formatting:
+
+US/UK Style (AED, USD, GBP, INR):
+• 1,234.56 (comma separator, period decimal)
+
+European Style (EUR):
+• 1.234,56 (period separator, comma decimal)
+
+Japan (JPY):
+• 1,235 (no decimals - yen doesn't use cents)
+
+Middle East (OMR, KWD):
+• 1,234.567 (3 decimal places)
+
+🎨 The app automatically formats amounts based on your selected currency!''',
               ),
               _HelpItem(
-                icon: Icons.trending_up,
-                title: 'Check Reports Weekly',
-                description:
-                    'A short weekly review helps you stay aware of patterns and spending.',
+                question: 'Can I use multiple currencies?',
+                answer: '''Not in one transaction, but you can:
+
+1. Track different currencies in different transactions
+2. Each transaction stores its currency
+3. Switch currency anytime in Settings
+4. View reports per currency
+
+💡 Use case: If you travel or work internationally, you can add expenses in the local currency by switching before adding the transaction.''',
               ),
               _HelpItem(
-                icon: Icons.file_download_outlined,
-                title: 'Export Your Data',
-                description:
-                    'Settings → Data Management offers two export options: '
-                    'Export All for quick ZIP backups with everything, or '
-                    'Custom Export to choose specific data types (transactions, bills, tasks, services) '
-                    'and date ranges (this month, this year, or custom dates). '
-                    'All files are CSV format and can be opened in Excel or Google Sheets.',
+                question: 'Why doesn\'t LifeFlow convert between currencies?',
+                answer: '''By design for accuracy:
+
+• Exchange rates change daily
+• Offline-first app (works without internet)
+• Avoids confusion from auto-conversion
+• You know the exact amount you paid
+
+💡 Alternative: Use a currency converter before entering the amount, then add it in your preferred currency.''',
               ),
               _HelpItem(
-                icon: Icons.dark_mode,
-                title: 'Use Dark Mode',
-                description:
-                    'Dark mode can reduce eye strain and improve night-time usability.',
+                question: 'What\'s that symbol in my currency cards?',
+                answer: '''You might see:
+
+• د.إ for AED (UAE Dirham) - Shows as an icon
+• ₹ for INR (Indian Rupee) - Native symbol
+• \$ for USD - Standard symbol
+• € for EUR - Standard symbol
+
+💡 LifeFlow uses authentic currency symbols for a professional, native feel in each region.''',
               ),
             ],
           ),
+
           const SizedBox(height: 16),
 
-          _HelpSectionCard(
-            title: '🔧 Troubleshooting',
-            colors: colors,
-            isDark: isDark,
+          _buildSection(
+            context,
+            icon: Icons.settings,
+            title: 'Settings & Customization',
             items: [
               _HelpItem(
-                icon: Icons.notifications_off,
-                title: 'Notifications Not Working?',
-                description:
-                    'Check app notification permission and ensure reminders are enabled in Settings.',
+                question: 'How do I enable dark mode?',
+                answer:
+                    'Settings → Appearance → Theme. Choose Light, Dark, or System Default.',
               ),
               _HelpItem(
-                icon: Icons.delete,
-                title: 'Can’t Delete Category?',
-                description:
-                    'Only custom categories can be deleted. Default categories are protected.',
+                question: 'Can I customize categories?',
+                answer:
+                    'Yes! Settings → Manage Categories. Add custom categories with your own icons and colors.',
               ),
               _HelpItem(
-                icon: Icons.refresh,
-                title: 'App Running Slow?',
-                description:
-                    'Try reopening the app and cleaning up very old completed items if needed.',
+                question: 'How do I change my PIN?',
+                answer:
+                    'Settings → Security → Change PIN. Enter your current PIN, then set a new one.',
               ),
             ],
           ),
-          const SizedBox(height: 16),
 
-          Container(
-            decoration: BoxDecoration(
-              color: colors.card,
-              borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
-              border: Border.all(
-                color: Theme.of(context).dividerColor,
-                width: 1,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(isDark ? 0.12 : 0.03),
-                  blurRadius: 14,
-                  offset: const Offset(0, 6),
-                ),
-              ],
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '📧 Need More Help?',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 12),
-                  RichText(
-                    text: TextSpan(
-                      style: Theme.of(context).textTheme.bodyMedium,
-                      children: [
-                        const TextSpan(text: 'Contact us at: '),
-                        TextSpan(
-                          text: 'jrr_ddp@yahoo.com',
-                          style: TextStyle(
-                            color: primary,
-                            decoration: TextDecoration.underline,
-                          ),
-                          recognizer: TapGestureRecognizer()
-                            ..onTap = () async {
-                              final emailUri = Uri(
-                                scheme: 'mailto',
-                                path: 'jrr_ddp@yahoo.com',
-                              );
-                              await launchUrl(emailUri);
-                            },
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  RichText(
-                    text: TextSpan(
-                      style: Theme.of(context).textTheme.bodyMedium,
-                      children: [
-                        const TextSpan(text: 'Visit: '),
-                        TextSpan(
-                          text: 'watermelontech.netlify.app',
-                          style: TextStyle(
-                            color: primary,
-                            decoration: TextDecoration.underline,
-                          ),
-                          recognizer: TapGestureRecognizer()
-                            ..onTap = () async {
-                              final url = Uri.parse(
-                                'https://watermelontech.netlify.app/',
-                              );
-                              await launchUrl(
-                                url,
-                                mode: LaunchMode.externalApplication,
-                              );
-                            },
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Text(
-                        'Version 1.0 [Pilot]',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                      const Spacer(),
-                      TextButton(
-                        onPressed: () async {
-                          final emailUri = Uri(
-                            scheme: 'mailto',
-                            path: 'jrr_ddp@yahoo.com',
-                            query:
-                                'subject=LifeFlow App Feedback'
-                                '&body=Hi Team,%0D%0A%0D%0A'
-                                'I would like to share the following feedback:%0D%0A',
-                          );
-                          await launchUrl(emailUri);
-                        },
-                        child: const Text('Send Feedback'),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
+          const SizedBox(height: 24),
+
+          _buildContactSection(context),
 
           const SizedBox(height: 24),
         ],
       ),
     );
   }
-}
 
-class _HelpSectionCard extends StatelessWidget {
-  final String title;
-  final List<_HelpItem> items;
-  final LifeFlowScreenColors colors;
-  final bool isDark;
-
-  const _HelpSectionCard({
-    required this.title,
-    required this.items,
-    required this.colors,
-    required this.isDark,
-  });
-
-  @override
-  Widget build(BuildContext context) {
+  Widget _buildWelcomeSection() {
     return Container(
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
-        border: Border.all(color: Theme.of(context).dividerColor, width: 1),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(isDark ? 0.12 : 0.03),
-            blurRadius: 14,
-            offset: const Offset(0, 6),
+        gradient: const LinearGradient(
+          colors: [
+            Color.fromARGB(255, 100, 170, 228),
+            Color.fromARGB(255, 112, 172, 233),
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.2),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(
+                  Icons.help_outline,
+                  color: Colors.white,
+                  size: 32,
+                ),
+              ),
+              const SizedBox(width: 16),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Welcome to LifeFlow',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    SizedBox(height: 4),
+                    Text(
+                      'Your complete financial companion',
+                      style: TextStyle(color: Colors.white70, fontSize: 14),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          const Text(
+            'Find answers to common questions below, or contact us for additional support.',
+            style: TextStyle(color: Colors.white, fontSize: 14),
           ),
         ],
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title, style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 12),
-            ...items.map((item) => _HelpExpansionTile(item: item)),
-          ],
-        ),
+    );
+  }
+
+  Widget _buildSection(
+    BuildContext context, {
+    required IconData icon,
+    required String title,
+    required List<_HelpItem> items,
+    Color? iconColor,
+  }) {
+    return Card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: (iconColor ?? Theme.of(context).colorScheme.primary)
+                        .withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Icon(
+                    icon,
+                    color: iconColor ?? Theme.of(context).colorScheme.primary,
+                    size: 24,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Text(
+                  title,
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1),
+          ...items.map((item) => _buildHelpItem(context, item)),
+        ],
       ),
     );
   }
-}
 
-class _HelpExpansionTile extends StatelessWidget {
-  final _HelpItem item;
-
-  const _HelpExpansionTile({required this.item});
-
-  @override
-  Widget build(BuildContext context) {
-    final primary = Theme.of(context).colorScheme.primary;
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: Theme.of(context).dividerColor, width: 1),
+  Widget _buildHelpItem(BuildContext context, _HelpItem item) {
+    return ExpansionTile(
+      title: Text(
+        item.question,
+        style: const TextStyle(fontWeight: FontWeight.w600),
       ),
-      child: Theme(
-        data: Theme.of(context).copyWith(
-          dividerColor: Colors.transparent,
-          splashColor: Colors.transparent,
-          highlightColor: Colors.transparent,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Text(
+            item.answer,
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(height: 1.6),
+          ),
         ),
-        child: ExpansionTile(
-          tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
-          childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
-          leading: Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: primary.withOpacity(0.12),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Icon(item.icon, color: primary, size: 20),
-          ),
-          title: Text(
-            item.title,
-            style: Theme.of(context).textTheme.labelLarge,
-          ),
+      ],
+    );
+  }
+
+  Widget _buildContactSection(BuildContext context) {
+    return Card(
+      color: Theme.of(context).colorScheme.primaryContainer.withOpacity(0.3),
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
           children: [
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                item.description,
-                style: Theme.of(
-                  context,
-                ).textTheme.bodyMedium?.copyWith(height: 1.5),
-              ),
+            Icon(
+              Icons.support_agent,
+              size: 48,
+              color: Theme.of(context).colorScheme.primary,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'Need More Help?',
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Can\'t find what you\'re looking for?',
+              style: Theme.of(context).textTheme.bodyMedium,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 16),
+            // ✅ YOUR EXACT EMAIL BUTTON CODE
+            TextButton(
+              onPressed: () async {
+                final emailUri = Uri(
+                  scheme: 'mailto',
+                  path: 'jrr_ddp@yahoo.com',
+                  query:
+                      'subject=LifeFlow App Feedback'
+                      '&body=Hi Team,%0D%0A%0D%0A'
+                      'I would like to share the following feedback:%0D%0A',
+                );
+                await launchUrl(emailUri);
+              },
+              child: const Text('Send Feedback'),
             ),
           ],
         ),
@@ -562,13 +575,8 @@ class _HelpExpansionTile extends StatelessWidget {
 }
 
 class _HelpItem {
-  final IconData icon;
-  final String title;
-  final String description;
+  final String question;
+  final String answer;
 
-  _HelpItem({
-    required this.icon,
-    required this.title,
-    required this.description,
-  });
+  _HelpItem({required this.question, required this.answer});
 }

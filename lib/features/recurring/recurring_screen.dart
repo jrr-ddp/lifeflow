@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lifeflow/data/models/transaction.dart';
+import 'package:lifeflow/services/currency_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'recurring_controller.dart';
 import 'add_recurring_screen.dart';
@@ -290,11 +291,11 @@ class _RecurringScreenState extends ConsumerState<RecurringScreen>
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text(
-                    recurring.currency,
+                    CurrencyService.instance.code,
                     style: const TextStyle(fontSize: 10, color: Colors.grey),
                   ),
                   Text(
-                    recurring.amount.toStringAsFixed(2),
+                    CurrencyService.instance.current.format(recurring.amount),
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
@@ -355,8 +356,9 @@ class _RecurringScreenState extends ConsumerState<RecurringScreen>
                 _DetailRow(
                   icon: Icons.attach_money,
                   label: 'Amount',
-                  value:
-                      '${recurring.currency} ${recurring.amount.toStringAsFixed(2)}',
+                  value: CurrencyService.instance.current.format(
+                    recurring.amount,
+                  ),
                 ),
                 _DetailRow(
                   icon: Icons.repeat,

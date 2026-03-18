@@ -4,6 +4,7 @@ import 'package:lifeflow/core/utils/encryption_service.dart';
 import 'package:lifeflow/data/models/bill.dart';
 import 'package:lifeflow/data/repositories/recurring_transaction_repository.dart';
 import 'package:lifeflow/services/backup_reminder_service.dart';
+import 'package:lifeflow/services/currency_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../data/local/isar_service.dart';
 import '../data/repositories/category_repository.dart';
@@ -52,6 +53,8 @@ Future<void> _initializeInBackground() async {
 
     // Seed categories (only runs once on first launch)
     await CategoryRepository().seedDefaultCategories();
+
+    await CurrencyService.instance.initialize();
 
     // Initialize notifications
     await NotificationService.instance.initialize();

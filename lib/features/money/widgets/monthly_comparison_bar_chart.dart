@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:intl/intl.dart';
+import 'package:lifeflow/services/currency_service.dart';
 
 /// 📊 ENHANCED MONTHLY COMPARISON CHART
 /// With Year, Range, Personal/Business, and Income/Expense filters
@@ -652,20 +653,22 @@ class _EnhancedMonthlyComparisonChartState
 
   String _formatCurrency(double value) {
     if (value.abs() >= 1000000) {
-      return 'AED ${(value / 1000000).toStringAsFixed(1)}M';
+      return '${CurrencyService.instance.format(value)} ${(value / 1000000).toStringAsFixed(1)}M';
     } else if (value.abs() >= 1000) {
-      return 'AED ${(value / 1000).toStringAsFixed(1)}K';
+      return '${CurrencyService.instance.format(value)} ${(value / 1000).toStringAsFixed(1)}K';
     }
-    return 'AED ${value.toStringAsFixed(0)}';
+    return '${CurrencyService.instance.format(value)} ${value.toStringAsFixed(0)}';
   }
 
   String _formatShortCurrency(double value) {
     if (value >= 1000000) {
-      return '${(value / 1000000).toStringAsFixed(1)}M';
+      return '${CurrencyService.instance.format(value)}';
+      // return '${CurrencyService.instance.format(value)} ${(value / 1000000).toStringAsFixed(1)}M';
     } else if (value >= 1000) {
-      return '${(value / 1000).toStringAsFixed(0)}K';
+      return '${CurrencyService.instance.format(value)}';
+      // return '${CurrencyService.instance.format(value)} ${(value / 1000).toStringAsFixed(0)}K';
     }
-    return value.toStringAsFixed(0);
+    return '${CurrencyService.instance.format(value)}';
   }
 }
 

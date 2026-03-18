@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lifeflow/data/models/category.dart';
+import 'package:lifeflow/services/currency_service.dart';
 import 'bills_controller.dart';
 import 'add_edit_bill_screen.dart';
 import '../../data/models/bill.dart';
@@ -619,7 +620,8 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
         title: const Text('Mark as Paid'),
         content: Text(
           'Mark "${bill.name}" as paid?\n\n'
-          'Amount: ${bill.currency} ${bill.amount.toStringAsFixed(2)}',
+          // 'Amount: ${bill.currency} ${bill.amount.toStringAsFixed(2)}',
+          'Amount: ${CurrencyService.instance.format(bill.amount)}',
         ),
         actions: [
           TextButton(
@@ -734,7 +736,8 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
                 _DetailRow(
                   icon: Icons.attach_money,
                   label: 'Amount',
-                  value: '${bill.currency} ${bill.amount.toStringAsFixed(2)}',
+                  // value: '${bill.currency} ${bill.amount.toStringAsFixed(2)}',
+                  value: CurrencyService.instance.format(bill.amount),
                 ),
                 _DetailRow(
                   icon: Icons.calendar_today,
