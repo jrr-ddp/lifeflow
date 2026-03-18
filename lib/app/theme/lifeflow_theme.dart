@@ -277,6 +277,23 @@ class LifeFlowTheme {
         ),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       ),
+      // Dialog Theme for Light Mode
+      dialogTheme: const DialogThemeData(
+        backgroundColor: LifeFlowPalette.lightElevated,
+        surfaceTintColor: Colors.transparent,
+        titleTextStyle: TextStyle(
+          fontSize: 20,
+          fontWeight: FontWeight.w600,
+          color: LifeFlowPalette.lightTextPrimary, // Dark text on white
+        ),
+        contentTextStyle: TextStyle(
+          fontSize: 14,
+          color: LifeFlowPalette.lightTextSecondary,
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(20)),
+        ),
+      ),
     );
   }
 
@@ -410,6 +427,23 @@ class LifeFlowTheme {
           color: LifeFlowPalette.darkTextPrimary,
         ),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      ),
+      // Dialog Theme for Dark Mode
+      dialogTheme: const DialogThemeData(
+        backgroundColor: LifeFlowPalette.darkElevated,
+        surfaceTintColor: Colors.transparent,
+        titleTextStyle: TextStyle(
+          fontSize: 20,
+          fontWeight: FontWeight.w600,
+          color: LifeFlowPalette.darkTextPrimary, // White text on dark
+        ),
+        contentTextStyle: TextStyle(
+          fontSize: 14,
+          color: LifeFlowPalette.darkTextSecondary,
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(20)),
+        ),
       ),
     );
   }

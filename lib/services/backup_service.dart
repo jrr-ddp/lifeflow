@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:lifeflow/services/backup_reminder_service.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:file_picker/file_picker.dart';
@@ -143,8 +144,10 @@ class BackupService {
         text:
             'LifeFlow backup created on ${DateTime.now().toString().split(' ')[0]}',
       );
+      // Record backup creation
+      await BackupReminderService.instance.recordBackup();
 
-      print(' Backup created: $filename');
+      print('✅ Backup created: $filename');
     } catch (e) {
       print('❌ Backup failed: $e');
       rethrow;

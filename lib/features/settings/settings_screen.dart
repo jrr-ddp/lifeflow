@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lifeflow/services/backup_reminder_service.dart';
+import 'package:lifeflow/widgets/backup_reminder_settings_widget.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -21,7 +23,7 @@ import 'package:lifeflow/services/notifications/notification_service.dart';
 import 'package:lifeflow/services/security/biometric_service.dart';
 import 'package:lifeflow/services/security/secure_storage_service.dart';
 import '../../services/csv_export_service.dart';
-import '../../services/backup_service .dart';
+import '../../services/backup_service.dart';
 import '../../services/csv_import_service.dart';
 import '../../widgets/restore_preview_dialog.dart';
 import 'package:lifeflow/features/settings/export_data_dialog.dart';
@@ -163,7 +165,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: const Text(
-            '✅ Test notification sent! Check your notification tray.',
+            'Test notification sent! Check your notification tray.',
           ),
           backgroundColor: Theme.of(context).brightness == Brightness.dark
               ? LifeFlowPalette.darkSuccess
@@ -280,7 +282,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
       if (!mounted) return;
 
-      _showExportSuccessDialog(); // ✅ UPDATED
+      _showExportSuccessDialog(); // UPDATED
     } catch (e) {
       ErrorHandler.logError('ExportIndividual', e);
 
@@ -308,7 +310,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
       if (!mounted) return;
 
-      _showExportSuccessDialog(); // ✅ UPDATED
+      _showExportSuccessDialog(); // UPDATED
     } catch (e) {
       ErrorHandler.logError('ExportZIP', e);
 
@@ -361,7 +363,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             children: [
               Icon(Icons.check_circle, color: Colors.white),
               SizedBox(width: 12),
-              Expanded(child: Text('✅ Backup created successfully!')),
+              Expanded(child: Text('Backup created successfully!')),
             ],
           ),
           backgroundColor: Colors.green,
@@ -460,7 +462,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('✅ Restored $count items successfully!'),
+          content: Text('Restored $count items successfully!'),
           backgroundColor: Colors.green,
           duration: const Duration(seconds: 3),
         ),
@@ -549,7 +551,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('✅ Imported $total items!\n$details'),
+          content: Text('Imported $total items!\n$details'),
           backgroundColor: Colors.green,
           duration: const Duration(seconds: 4),
         ),
@@ -575,7 +577,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
-  // ✅ UPDATED: Warning dialog before CSV import
+  // UPDATED: Warning dialog before CSV import
   Future<void> _showImportCsvWarning() async {
     HapticFeedback.lightImpact();
 
@@ -654,7 +656,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
-  // ✅ UPDATED: Export success dialog with tips
+  Future<void> _fixBackupReminders() async {
+    final prefs = await SharedPreferences.getInstance();
+
+    // Clear all backup reminder data
+    await prefs.remove('last_backup_date');
+    await prefs.remove('backup_reminder_enabled');
+    await prefs.remove('backup_reminder_frequency');
+
+    // Set defaults
+    await prefs.setBool('backup_reminder_enabled', true);
+    await prefs.setInt('backup_reminder_frequency', 7);
+
+    print('✅ Reset backup reminder settings');
+  }
+
+  // UPDATED: Export success dialog with tips
   void _showExportSuccessDialog() {
     showDialog(
       context: context,
@@ -671,7 +688,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              '✅ Data exported successfully!',
+              'Data exported successfully!',
               style: TextStyle(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 16),
@@ -835,7 +852,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 const SizedBox(height: 16),
 
                 // ══════════════════════════════════════════════════════════════
-                // ✅ UPDATED DATA MANAGEMENT SECTION
+                // UPDATED DATA MANAGEMENT SECTION
                 // ══════════════════════════════════════════════════════════════
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -846,7 +863,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                    // ✅ HELP BUTTON
+                    // HELP BUTTON
                     IconButton(
                       icon: const Icon(Icons.help_outline, size: 22),
                       tooltip: 'Help: Understanding Data Management',
@@ -870,7 +887,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   colors: colors,
                   isDark: isDark,
                   children: [
-                    // ✅ EXPORT CSV (Individual)
+                    // EXPORT CSV (Individual)
                     _SettingsTile(
                       icon: Icons.upload_file,
                       title: 'Export Data (CSV)',
@@ -892,7 +909,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     ),
                     const SizedBox(height: 8),
 
-                    // ✅ EXPORT ALL ZIP
+                    // EXPORT ALL ZIP
                     _SettingsTile(
                       icon: Icons.folder_zip,
                       title: 'Export All Data (ZIP)',
@@ -917,7 +934,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     const Divider(),
                     const SizedBox(height: 8),
 
-                    // ✅ CREATE BACKUP (100% ACCURATE)
+                    // CREATE BACKUP (100% ACCURATE)
                     _SettingsTile(
                       icon: Icons.backup,
                       title: 'Create Backup',
@@ -934,9 +951,44 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         _createBackup();
                       },
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 16),
 
-                    // ✅ RESTORE BACKUP (100% ACCURATE)
+                    // _SettingsTile(
+                    //   icon: Icons.bug_report,
+                    //   title: 'DEBUG: Check SharedPreferences',
+                    //   subtitle: 'See what\'s stored',
+                    //   iconColor: Colors.red,
+                    //   onTap: () async {
+                    //     final prefs = await SharedPreferences.getInstance();
+                    //     final lastBackup = prefs.getString('last_backup_date');
+                    //     final enabled = prefs.getBool(
+                    //       'backup_reminder_enabled',
+                    //     );
+                    //     final freq = prefs.getInt('backup_reminder_frequency');
+
+                    //     showDialog(
+                    //       context: context,
+                    //       builder: (context) => AlertDialog(
+                    //         title: Text('Debug Info'),
+                    //         content: Text(
+                    //           'last_backup_date: $lastBackup\n'
+                    //           'enabled: $enabled\n'
+                    //           'frequency: $freq',
+                    //         ),
+                    //         actions: [
+                    //           TextButton(
+                    //             onPressed: () => Navigator.pop(context),
+                    //             child: Text('OK'),
+                    //           ),
+                    //         ],
+                    //       ),
+                    //     );
+                    //   },
+                    // ),
+                    BackupReminderSettingsWidget(),
+
+                    const SizedBox(height: 16),
+                    // RESTORE BACKUP (100% ACCURATE)
                     _SettingsTile(
                       icon: Icons.restore,
                       title: 'Restore Backup',
@@ -957,7 +1009,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     const Divider(),
                     const SizedBox(height: 8),
 
-                    // ✅ IMPORT CSV (WITH WARNING)
+                    // IMPORT CSV (WITH WARNING)
                     _SettingsTile(
                       icon: Icons.file_upload,
                       title: 'Import CSV (Advanced)',
@@ -969,7 +1021,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         color: Colors.orange,
                         size: 20,
                       ),
-                      onTap: _showImportCsvWarning, // ✅ Shows warning first
+                      onTap: _showImportCsvWarning, // Shows warning first
                     ),
                   ],
                 ),
