@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:lifeflow/data/models/currency_model.dart';
+import 'package:lifeflow/services/currency_service.dart';
 import '../../../data/models/service_record.dart';
 import '../../../data/models/transaction.dart';
 import '../../../data/repositories/transaction_repository.dart';
@@ -54,7 +56,8 @@ class ServiceToMoneyAutomation {
                   if (service.cost != null)
                     _DetailRow(
                       label: 'Cost',
-                      value: 'AED ${service.cost!.toStringAsFixed(2)}',
+                      value:
+                          '${Currencies.fromCode(service.currency ?? CurrencyService.instance.code).format(service.cost!)}',
                     ),
                   if (service.cost != null) const SizedBox(height: 4),
                   _DetailRow(label: 'Date', value: _formatDate(DateTime.now())),
@@ -105,8 +108,7 @@ class ServiceToMoneyAutomation {
         ..amount = service.cost!
         ..categoryId = categoryId
         ..date = DateTime.now()
-        ..currency =
-            'AED' // Default currency
+        ..currency = service.currency ?? CurrencyService.instance.code
         ..scope = TransactionScope
             .personal // Default to personal
         ..note =
@@ -118,7 +120,7 @@ class ServiceToMoneyAutomation {
 
       // Show success message
       context.showSuccess(
-        '✅ Expense created: AED ${service.cost!.toStringAsFixed(2)}',
+        '✅ Expense created: ${Currencies.fromCode(service.currency ?? CurrencyService.instance.code).format(service.cost!)} for ${service.serviceType} of $assetName',
       );
     } catch (e) {
       ErrorHandler.logError('ServiceToMoneyAutomation.createExpense', e);

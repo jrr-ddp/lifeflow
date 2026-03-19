@@ -137,6 +137,275 @@ class HelpScreen extends StatelessWidget {
 
           const SizedBox(height: 16),
 
+          // ✅ ENHANCED CURRENCY SECTION
+          _buildSection(
+            context,
+            icon: Icons.currency_exchange,
+            iconColor: Colors.green,
+            title: 'Multi-Currency Support',
+            items: [
+              _HelpItem(
+                question: 'How do I change my currency?',
+                answer: '''Step-by-step:
+1. Go to Settings → Appearance
+2. Tap on "Currency"
+3. Search or select from 16 supported currencies
+4. Tap to confirm
+
+💡 Your selection becomes the default for all new transactions, bills, and services.''',
+              ),
+              _HelpItem(
+                question: 'Which currencies are supported?',
+                answer: '''LifeFlow supports 16 major currencies:
+
+🌍 Middle East:
+• AED (UAE Dirham) د.إ
+• SAR (Saudi Riyal) ر.س
+• QAR (Qatari Riyal) ر.ق
+• OMR (Omani Rial) ر.ع.
+• KWD (Kuwaiti Dinar) د.ك
+
+🌏 Asia-Pacific:
+• INR (Indian Rupee) ₹
+• JPY (Japanese Yen) ¥
+• CNY (Chinese Yuan) ¥
+• SGD (Singapore Dollar) S\$
+• HKD (Hong Kong Dollar) HK\$
+• AUD (Australian Dollar) A\$
+
+🌎 Americas & Europe:
+• USD (US Dollar) \$
+• CAD (Canadian Dollar) C\$
+• EUR (Euro) €
+• GBP (British Pound) £
+• CHF (Swiss Franc) Fr
+
+💡 Each currency displays with its proper symbol and formatting!''',
+              ),
+              _HelpItem(
+                question: 'Can I use different currencies for different items?',
+                answer: '''Yes! LifeFlow supports per-item currency:
+
+✅ Each transaction can have its own currency
+✅ Each bill can have its own currency
+✅ Each recurring transaction can have its own currency
+✅ Each service cost can have its own currency
+
+How it works:
+1. When adding/editing, tap the currency selector (د.إ AED ▼)
+2. Choose the currency for that specific item
+3. The item will always display in its original currency
+
+💡 Perfect for: International expenses, foreign subscriptions, multi-currency income.''',
+              ),
+              _HelpItem(
+                question: 'How do I add a transaction in a different currency?',
+                answer: '''Step-by-step:
+1. Tap + to add transaction
+2. In the Amount field, tap the currency selector (د.إ AED ▼)
+3. Search or select your desired currency
+4. Enter the amount
+5. Complete and save
+
+Example:
+• Your default: AED
+• You pay a US subscription: \$50 USD
+• Just select USD before entering 50
+• Transaction saves as "\$50 USD"
+
+💡 The currency selector appears inline with the amount field for easy access!''',
+              ),
+              _HelpItem(
+                question:
+                    'What happens to existing data when I change my default currency?',
+                answer: '''Important to understand:
+
+✅ Existing transactions keep their original currency
+   Example: Old "AED 100" stays "AED 100"
+
+✅ New transactions use the new default currency
+   Example: After changing to USD, new ones are "\$ 100"
+
+✅ No data is converted or lost
+✅ You can still change currency per-transaction
+
+💡 Best Practice: Your data is completely safe. The default currency only affects NEW items, not existing ones.''',
+              ),
+              _HelpItem(
+                question: 'How does currency formatting work?',
+                answer: '''LifeFlow uses locale-specific formatting:
+
+US/UK Style (USD, GBP, AED, INR):
+• 1,234.56 (comma thousands, period decimal)
+
+European Style (EUR):
+• 1.234,56 (period thousands, comma decimal)
+
+Japan (JPY):
+• 1,235 (no decimals - yen doesn't use cents)
+
+High-precision (OMR, KWD):
+• 1,234.567 (3 decimal places)
+
+🎨 The app automatically formats based on your selected currency!''',
+              ),
+              _HelpItem(
+                question: 'Can I see my total spending across all currencies?',
+                answer: '''Currently, LifeFlow shows totals per currency:
+
+Dashboard view:
+• Total in AED: د.إ 5,000
+• Total in USD: \$1,200
+• Total in EUR: €800
+
+Why no automatic conversion?
+• Exchange rates change daily
+• Offline-first app (works without internet)
+• Maintains accuracy of actual amounts spent
+• Avoids confusion from auto-conversion
+
+💡 Tip: Most users set one primary currency and occasionally use others for specific items.''',
+              ),
+              _HelpItem(
+                question: 'Why doesn\'t LifeFlow convert between currencies?',
+                answer: '''By design for accuracy and simplicity:
+
+Reasons:
+• Exchange rates fluctuate constantly
+• Offline-first app (no internet required)
+• You paid in a specific currency - we show exactly that
+• Avoids confusion from automatic conversions
+• Maintains transaction accuracy
+
+Alternative:
+1. Use a currency converter app first
+2. Convert the amount yourself
+3. Add it in your preferred currency
+
+💡 This approach ensures you always see the exact amount you actually paid.''',
+              ),
+              _HelpItem(
+                question: 'How do currency badges work?',
+                answer: '''Smart currency indicators:
+
+When you see a currency badge:
+┌────────────────────────┐
+│ Office     \$ 100  USD │
+│ 14/3/2026  Business ↑  │
+└────────────────────────┘
+
+The "USD" badge appears when:
+✅ Transaction currency differs from your default
+✅ Helps you quickly spot foreign currency items
+
+No badge shown when:
+✅ Transaction uses your default currency
+✅ Keeps the interface clean
+
+💡 Quick visual way to identify multi-currency transactions!''',
+              ),
+              _HelpItem(
+                question: 'Can I change currency for recurring transactions?',
+                answer: '''Yes! Recurring transactions support currency:
+
+Setting up:
+1. Create/Edit recurring transaction
+2. Tap currency selector in Amount field
+3. Choose currency (e.g., USD for Netflix)
+4. Save
+
+What happens:
+✅ All auto-created transactions use that currency
+✅ If you set recurring as USD, all generated transactions are USD
+✅ Each recurring can have different currency
+
+Example:
+• Salary (recurring): AED 15,000
+• Netflix (recurring): \$12.99 USD
+• Spotify (recurring): €9.99 EUR
+
+💡 Perfect for international subscriptions and multi-currency income!''',
+              ),
+              _HelpItem(
+                question: 'Do bills support multi-currency?',
+                answer: '''Yes! Each bill can have its own currency:
+
+How it works:
+1. Create/Edit bill
+2. Tap currency selector in Amount field
+3. Choose currency
+4. Save
+
+Features:
+✅ Paid bills show in their original currency
+✅ Reminders show correct currency
+✅ When marked paid, creates expense in bill's currency
+✅ Recurring bills auto-calculate in their currency
+
+Example bills:
+• Rent: AED 5,000 (monthly)
+• Netflix: \$15.99 USD (monthly)
+• Cloud Storage: €19.99 EUR (yearly)
+
+💡 Automation creates expenses in the correct currency automatically!''',
+              ),
+              _HelpItem(
+                question: 'How does currency work with service costs?',
+                answer: '''Services support optional currency:
+
+When adding service cost:
+1. Enter service details
+2. In Cost field, tap currency selector
+3. Choose currency
+4. Enter amount
+
+Features:
+✅ Each service can have different currency
+✅ Service history shows in original currency
+✅ Mark complete → Creates expense in service's currency
+
+Example:
+• Car service: AED 350
+• Laptop repair: \$200 USD
+• Software license: €99 EUR
+
+💡 Great for tracking international purchases and services!''',
+              ),
+              _HelpItem(
+                question: 'What are best practices for multi-currency usage?',
+                answer: '''Recommendations:
+
+1️⃣ Set Your Primary Currency First
+• Go to Settings → Currency
+• Choose your main currency (where you live)
+• This becomes default for all new items
+
+2️⃣ Use Per-Item Currency for Exceptions
+• International subscriptions → Their currency
+• Foreign transactions → Local currency
+• Travel expenses → Destination currency
+
+3️⃣ Keep It Simple
+• Most items in your default currency
+• Only change when necessary
+• Clear at a glance what's foreign currency
+
+4️⃣ Consistent Naming
+• "Netflix (USD)" in the note field
+• Helps remember it's a foreign subscription
+
+5️⃣ Regular Review
+• Check currency badges monthly
+• Ensure recurring items have correct currency
+• Update if subscription currency changed
+
+💡 Result: Clear, organized, accurate multi-currency tracking!''',
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 16),
+
           //DATA MANAGEMENT SECTION
           _buildSection(
             context,
@@ -238,116 +507,6 @@ Recovery:
 • No backup → Unfortunately, local data cannot be recovered
 
 💡 Pro Tip: Save your backup files to cloud storage so they're accessible from any device.''',
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 16),
-          //CURRENCY SECTION
-          _buildSection(
-            context,
-            icon: Icons.attach_money,
-            iconColor: Colors.green,
-            title: 'Currency & Formatting',
-            items: [
-              _HelpItem(
-                question: 'How do I change my currency?',
-                answer: '''Step-by-step:
-1. Go to Settings → Appearance
-2. Tap on "Currency"
-3. Search or select from popular currencies
-4. Tap to confirm
-
-💡 Your selection applies to all new transactions immediately and all new transactions will use this currency.''',
-              ),
-              _HelpItem(
-                question: 'Which currencies are supported?',
-                answer: '''LifeFlow supports 16 major currencies:
-
-Middle East:
-• AED (UAE Dirham) د.إ
-• SAR (Saudi Riyal) ر.س
-• QAR (Qatari Riyal) ر.ق
-• OMR (Omani Rial) ر.ع.
-• KWD (Kuwaiti Dinar) د.ك
-
-Asia:
-• INR (Indian Rupee) ₹
-• JPY (Japanese Yen) ¥
-• CNY (Chinese Yuan) ¥
-• SGD (Singapore Dollar) S\$
-• HKD (Hong Kong Dollar) HK\$
-
-Americas & Europe:
-• USD (US Dollar) \$
-• CAD (Canadian Dollar) C\$
-• EUR (Euro) €
-• GBP (British Pound) £
-• CHF (Swiss Franc) Fr
-• AUD (Australian Dollar) A\$
-
-💡 Can't find your currency? LifeFlow focuses on the most commonly used currencies. You can still enter amounts manually.''',
-              ),
-              _HelpItem(
-                question:
-                    'What happens to my existing transactions when I change currency?',
-                answer: '''Important to understand:
-
-• Existing transactions keep their original currency
-  Example: Old transactions stay as "AED 100"
-
-• New transactions use the new currency
-  Example: New transactions will be "₹ 100"
-
-• Your data is safe - Changing currency doesn't convert or delete anything
-
-💡 Best Practice: If you need all transactions in one currency, set it before adding data. For multi-currency tracking, this works perfectly!''',
-              ),
-              _HelpItem(
-                question: 'How does currency formatting work?',
-                answer: '''LifeFlow uses locale-specific formatting:
-
-US/UK Style (AED, USD, GBP, INR):
-• 1,234.56 (comma separator, period decimal)
-
-European Style (EUR):
-• 1.234,56 (period separator, comma decimal)
-
-Japan (JPY):
-• 1,235 (no decimals - yen doesn't use cents)
-
-Middle East (OMR, KWD):
-• 1,234.567 (3 decimal places)
-
-🎨 The app automatically formats amounts based on your selected currency!''',
-              ),
-              _HelpItem(
-                question: 'Can I use multiple currencies?',
-                answer: '''Not in one transaction, but you can:
-
-1. Track different currencies in different transactions
-2. Each transaction stores its currency
-3. Switch currency anytime in Settings
-4. View reports per currency
-
-💡 Use case: If you travel or work internationally, you can add expenses in the local currency by switching before adding the transaction.''',
-              ),
-              _HelpItem(
-                question: 'Why doesn\'t LifeFlow convert between currencies?',
-                answer: '''By design for accuracy:
-
-• Exchange rates change daily
-• Offline-first app (works without internet)
-• Avoids confusion from auto-conversion
-• You know the exact amount you paid
-
-💡 Alternative: Use a currency converter before entering the amount, then add it in your preferred currency.''',
-              ),
-
-              _HelpItem(
-                question: 'Why cant I convert between currencies?',
-                answer: '''LifeFlow is an offline-first app designed for 
-   users who work in one primary currency. To maintain accuracy and simplicity, we do not include automatic currency conversion.''',
               ),
             ],
           ),
@@ -480,11 +639,13 @@ Middle East (OMR, KWD):
                   ),
                 ),
                 const SizedBox(width: 12),
-                Text(
-                  title,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                Expanded(
+                  child: Text(
+                    title,
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -542,7 +703,6 @@ Middle East (OMR, KWD):
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 16),
-            // ✅ YOUR EXACT EMAIL BUTTON CODE
             TextButton(
               onPressed: () async {
                 final emailUri = Uri(

@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lifeflow/data/models/currency_model.dart';
+import 'package:lifeflow/services/currency_service.dart';
+import 'package:lifeflow/widgets/currency_selector_dialog.dart';
 import '../../data/models/service_record.dart';
 import '../../data/models/asset.dart';
 import '../../data/repositories/service_repository.dart';
@@ -31,6 +35,7 @@ class _AddEditServiceScreenState extends ConsumerState<AddEditServiceScreen> {
   List<Asset> _assets = [];
   bool _loading = false;
   bool _lastServiceDateError = false;
+  late String _selectedCurrency;
 
   @override
   void initState() {
@@ -45,7 +50,11 @@ class _AddEditServiceScreenState extends ConsumerState<AddEditServiceScreen> {
           ? widget.service!.intervalDays
           : 90;
       _lastServiceDate = widget.service!.lastServiceDate;
-      _isRecurring = widget.service!.intervalDays > 0; //Set from data
+      _isRecurring = widget.service!.intervalDays > 0;
+      _selectedCurrency =
+          widget.service!.currency ?? CurrencyService.instance.code;
+    } else {
+      _selectedCurrency = CurrencyService.instance.code;
     }
   }
 
@@ -113,6 +122,7 @@ class _AddEditServiceScreenState extends ConsumerState<AddEditServiceScreen> {
         ..cost = _costController.text.isEmpty
             ? null
             : double.parse(_costController.text)
+        ..currency = _costController.text.isEmpty ? null : _selectedCurrency
         ..notes = _notesController.text.trim().isEmpty
             ? null
             : _notesController.text.trim();
@@ -400,6 +410,7 @@ class _AddEditServiceScreenState extends ConsumerState<AddEditServiceScreen> {
                     const SizedBox(height: 8),
                     DropdownButtonFormField<int>(
                       value: _intervalDays,
+                      isExpanded: true,
                       decoration: const InputDecoration(
                         border: OutlineInputBorder(),
                         prefixIcon: Icon(Icons.repeat),
@@ -440,22 +451,7 @@ class _AddEditServiceScreenState extends ConsumerState<AddEditServiceScreen> {
                   ],
 
                   // Cost
-                  TextFormField(
-                    controller: _costController,
-                    decoration: const InputDecoration(
-                      labelText: 'Cost (Optional)',
-                      prefixText: 'AED ',
-                      border: OutlineInputBorder(),
-                    ),
-                    keyboardType: TextInputType.number,
-                    validator: (value) {
-                      if (value == null || value.trim().isEmpty) return null;
-                      return Validators.positiveNumber(
-                        value,
-                        fieldName: 'Cost',
-                      );
-                    },
-                  ),
+                  _buildCostFieldWithCurrency(),
                   const SizedBox(height: 16),
 
                   // Notes
@@ -589,5 +585,121 @@ class _AddEditServiceScreenState extends ConsumerState<AddEditServiceScreen> {
 
   String _formatDate(DateTime date) {
     return '${date.day}/${date.month}/${date.year}';
+  }
+
+  Widget _buildCostFieldWithCurrency() {
+    final currency = Currencies.fromCode(_selectedCurrency);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Cost (Optional)',
+          style: Theme.of(
+            context,
+          ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+        ),
+        const SizedBox(height: 8),
+
+        TextFormField(
+          controller: _costController,
+          decoration: InputDecoration(
+            border: const OutlineInputBorder(),
+            prefixIcon: InkWell(
+              onTap: () async {
+                HapticFeedback.lightImpact();
+                final selected = await showDialog<Currency>(
+                  context: context,
+                  builder: (context) => const CurrencySelector(),
+                );
+                if (selected != null) {
+                  setState(() {
+                    _selectedCurrency = selected.code;
+                  });
+                }
+              },
+              child: Padding(
+                padding: const EdgeInsets.only(left: 12, right: 8),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (currency.pngAsset != null)
+                      Image.asset(
+                        currency.pngAsset!,
+                        width: 18,
+                        height: 18,
+                        color: Theme.of(context).colorScheme.primary,
+                        colorBlendMode: BlendMode.srcIn,
+                      )
+                    else
+                      Text(
+                        currency.symbol,
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                      ),
+                    const SizedBox(width: 4),
+                    Text(
+                      currency.code,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                    ),
+                    const SizedBox(width: 2),
+                    Icon(
+                      Icons.arrow_drop_down,
+                      size: 18,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            hintText: '0.00',
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 16,
+            ),
+          ),
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+          validator: (value) {
+            if (value == null || value.trim().isEmpty) return null;
+            return Validators.positiveNumber(value, fieldName: 'Cost');
+          },
+        ),
+
+        const SizedBox(height: 6),
+
+        Padding(
+          padding: const EdgeInsets.only(left: 12),
+          child: Row(
+            children: [
+              Icon(
+                Icons.info_outline,
+                size: 12,
+                color: Theme.of(context).colorScheme.primary.withOpacity(0.7),
+              ),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Text(
+                  'Tap currency to change',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.primary.withOpacity(0.7),
+                    fontSize: 11,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
   }
 }

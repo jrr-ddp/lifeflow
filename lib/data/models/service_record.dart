@@ -36,6 +36,9 @@ class ServiceRecord {
   @Name('c')
   double? cost;
 
+  @Name('cur')
+  String? currency;
+
   @Name('n')
   String? notes;
 

@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lifeflow/data/models/category.dart';
+import 'package:lifeflow/data/models/currency_model.dart';
 import 'package:lifeflow/data/repositories/service_repository.dart';
 import 'package:lifeflow/features/services/add_edit_asset_screen.dart';
+import 'package:lifeflow/services/currency_service.dart';
 import 'services_controller.dart';
 // import 'add_edit_asset_screen.dart';
 import 'add_edit_service_screen.dart';
@@ -555,13 +557,33 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
                       style: Theme.of(context).textTheme.labelLarge,
                     ),
                   ),
-                  if (service.cost != null)
-                    Text(
-                      'AED ${service.cost!.toStringAsFixed(2)}',
-                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                  if (service.cost != null) ...[
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _buildCurrencySymbol(
+                          service.currency ?? CurrencyService.instance.code,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          Currencies.fromCode(
+                            service.currency ?? CurrencyService.instance.code,
+                          ).format(service.cost!, showSymbol: false),
+                          style: Theme.of(context).textTheme.labelLarge
+                              ?.copyWith(fontWeight: FontWeight.w700),
+                        ),
+                      ],
                     ),
+                    if (service.currency != null &&
+                        service.currency != CurrencyService.instance.code)
+                      Text(
+                        service.currency!,
+                        style: TextStyle(
+                          fontSize: 10,
+                          color: Theme.of(context).textTheme.bodySmall?.color,
+                        ),
+                      ),
+                  ],
                 ],
               ),
               const SizedBox(height: 8),
@@ -643,7 +665,8 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
         title: const Text('Mark Service Complete'),
         content: Text(
           'Mark "${service.serviceType}" as completed?\n\n'
-          '${service.cost != null ? 'Cost: AED ${service.cost!.toStringAsFixed(2)}' : 'No cost specified'}',
+          // '${service.cost != null ? 'Cost: AED ${service.cost!.toStringAsFixed(2)}' : 'No cost specified'}',
+          '${service.cost != null ? 'Cost: ${Currencies.fromCode(service.currency ?? CurrencyService.instance.code).format(service.cost!)}' : 'No cost specified'}',
         ),
         actions: [
           TextButton(
@@ -749,7 +772,9 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
             if (service.cost != null)
               _DetailRow(
                 label: 'Cost',
-                value: 'AED ${service.cost!.toStringAsFixed(2)}',
+                value: Currencies.fromCode(
+                  service.currency ?? CurrencyService.instance.code,
+                ).format(service.cost!),
               ),
             if (service.notes != null)
               _DetailRow(label: 'Notes', value: service.notes!),
@@ -914,6 +939,34 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
         return Icons.directions_car;
       case AssetGroup.other:
         return Icons.category;
+    }
+  }
+
+  Widget _buildCurrencySymbol(String currencyCode) {
+    final currency = Currencies.fromCode(currencyCode);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    final color = isDark
+        ? LifeFlowPalette.darkPrimary
+        : LifeFlowPalette.lightPrimary;
+
+    if (currency.pngAsset != null) {
+      return Image.asset(
+        currency.pngAsset!,
+        width: 14,
+        height: 14,
+        color: color,
+        colorBlendMode: BlendMode.srcIn,
+      );
+    } else {
+      return Text(
+        currency.symbol,
+        style: TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.bold,
+          color: color,
+        ),
+      );
     }
   }
 }
