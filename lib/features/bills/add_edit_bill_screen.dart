@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lifeflow/data/models/currency_model.dart';
+import 'package:lifeflow/services/currency_service.dart';
+import 'package:lifeflow/widgets/currency_selector_dialog.dart';
 import '../../core/widgets/icon_picker.dart';
 import '../../data/models/bill.dart';
 import '../../data/models/category.dart';
@@ -28,6 +32,7 @@ class _AddEditBillScreenState extends ConsumerState<AddEditBillScreen> {
   List<Category> _categories = [];
   bool _loading = false;
   bool _dueDateError = false;
+  late String _selectedCurrency;
 
   @override
   void initState() {
@@ -39,6 +44,9 @@ class _AddEditBillScreenState extends ConsumerState<AddEditBillScreen> {
       _amountController.text = widget.bill!.amount.toString();
       _recurrence = widget.bill!.recurrence;
       _dueDate = widget.bill!.dueDate;
+      _selectedCurrency = widget.bill!.currency;
+    } else {
+      _selectedCurrency = CurrencyService.instance.code;
     }
   }
 
@@ -83,7 +91,7 @@ class _AddEditBillScreenState extends ConsumerState<AddEditBillScreen> {
       bill
         ..name = _nameController.text
         ..amount = double.parse(_amountController.text)
-        ..currency = 'AED'
+        ..currency = _selectedCurrency
         ..categoryId = _selectedCategory!.id
         ..dueDate = _dueDate
         ..recurrence = _recurrence
@@ -144,16 +152,8 @@ class _AddEditBillScreenState extends ConsumerState<AddEditBillScreen> {
                     const SizedBox(height: 16),
 
                     // Amount
-                    TextFormField(
-                      controller: _amountController,
-                      decoration: const InputDecoration(
-                        labelText: 'Amount',
-                        prefixText: 'AED ',
-                        border: OutlineInputBorder(),
-                      ),
-                      keyboardType: TextInputType.number,
-                      validator: Validators.amount,
-                    ),
+                    _buildAmountFieldWithCurrency(),
+
                     const SizedBox(height: 16),
 
                     // Category dropdown - FIXED VERSION
@@ -328,5 +328,118 @@ class _AddEditBillScreenState extends ConsumerState<AddEditBillScreen> {
 
   String _formatDate(DateTime date) {
     return '${date.day}/${date.month}/${date.year}';
+  }
+
+  Widget _buildAmountFieldWithCurrency() {
+    final currency = Currencies.fromCode(_selectedCurrency);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Amount',
+          style: Theme.of(
+            context,
+          ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+        ),
+        const SizedBox(height: 8),
+
+        TextFormField(
+          controller: _amountController,
+          decoration: InputDecoration(
+            border: const OutlineInputBorder(),
+            prefixIcon: InkWell(
+              onTap: () async {
+                HapticFeedback.lightImpact();
+                final selected = await showDialog<Currency>(
+                  context: context,
+                  builder: (context) => const CurrencySelector(),
+                );
+                if (selected != null) {
+                  setState(() {
+                    _selectedCurrency = selected.code;
+                  });
+                }
+              },
+              child: Padding(
+                padding: const EdgeInsets.only(left: 12, right: 8),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (currency.pngAsset != null)
+                      Image.asset(
+                        currency.pngAsset!,
+                        width: 18,
+                        height: 18,
+                        color: Theme.of(context).colorScheme.primary,
+                        colorBlendMode: BlendMode.srcIn,
+                      )
+                    else
+                      Text(
+                        currency.symbol,
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                      ),
+                    const SizedBox(width: 4),
+                    Text(
+                      currency.code,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                    ),
+                    const SizedBox(width: 2),
+                    Icon(
+                      Icons.arrow_drop_down,
+                      size: 18,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            hintText: '0.00',
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 16,
+            ),
+          ),
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+          validator: Validators.amount,
+        ),
+
+        const SizedBox(height: 6),
+
+        Padding(
+          padding: const EdgeInsets.only(left: 12),
+          child: Row(
+            children: [
+              Icon(
+                Icons.info_outline,
+                size: 12,
+                color: Theme.of(context).colorScheme.primary.withOpacity(0.7),
+              ),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Text(
+                  'Tap currency to change',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.primary.withOpacity(0.7),
+                    fontSize: 11,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
   }
 }

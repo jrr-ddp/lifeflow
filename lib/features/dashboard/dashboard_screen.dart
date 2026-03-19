@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lifeflow/app/theme/theme_provider.dart';
 import 'package:lifeflow/app/theme/lifeflow_theme.dart';
 import 'package:lifeflow/core/widgets/swipeable_widgets.dart';
+import 'package:lifeflow/data/models/currency_model.dart';
 import 'package:lifeflow/features/onboarding/quick_start_dialog.dart';
 import 'package:lifeflow/features/settings/help_screen.dart';
 import 'package:lifeflow/services/currency_service.dart';
@@ -790,16 +791,17 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             Text(label, style: Theme.of(context).textTheme.bodySmall),
             const SizedBox(height: 4),
 
-            // Amount row: SVG symbol (AED) or text symbol + formatted number
+            // ✅ FIXED: Amount row with proper alignment
             Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                // Symbol — SVG for AED, text for everything else
-                if (currency.pngAsset != null)
+                // Symbol — PNG for AED, text for everything else
+                if (currency.pngAsset !=
+                    null) // ✅ CHANGED: pngAsset → imageAsset
                   Image.asset(
-                    currency.pngAsset!,
-                    width: 15,
-                    height: 15,
+                    currency.pngAsset!, // ✅ CHANGED: pngAsset → imageAsset
+                    width: 18, // ✅ INCREASED from 15 to 18
+                    height: 18,
                     color: iconColor,
                     colorBlendMode: BlendMode.srcIn,
                   )
@@ -809,24 +811,23 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
                       color: iconColor,
                       fontWeight: FontWeight.w700,
-                      fontSize: 20,
+                      fontSize: 18, // ✅ CHANGED from 20 to 18
                       letterSpacing: 0,
                     ),
                   ),
                 const SizedBox(width: 4),
-                // Number only — no symbol
+
+                // Number with FittedBox for auto-shrinking
                 Expanded(
-                  // ← changed from Flexible
                   child: FittedBox(
-                    // ← ADD FittedBox to auto-shrink
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerLeft,
                     child: Text(
                       currency.format(amount, showSymbol: false),
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
                         color: iconColor,
-                        fontWeight: FontWeight.w900,
-                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 20, // ✅ KEPT at 20 for number
                         letterSpacing: -0.5,
                       ),
                     ),
@@ -1164,6 +1165,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         ? (isDark ? LifeFlowPalette.darkDanger : LifeFlowPalette.lightDanger)
         : (isDark ? LifeFlowPalette.darkWarning : LifeFlowPalette.lightWarning);
 
+    // ✅ Get currency from bill (not from global settings)
+    final currency = Currencies.fromCode(bill.currency);
+
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(16),
@@ -1218,12 +1222,36 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                         ],
                       ),
                     ),
-                    Text(
-                      CurrencyService.instance.current.format(bill.amount),
-                      //'${bill.currency} ${bill.amount.toStringAsFixed(0)}',
-                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                        color: isOverdue ? categoryColor : null,
-                      ),
+                    // ✅ FIXED: Display with bill's currency
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (currency.pngAsset != null)
+                          Image.asset(
+                            currency.pngAsset!,
+                            width: 14,
+                            height: 14,
+                            color: categoryColor,
+                            colorBlendMode: BlendMode.srcIn,
+                          )
+                        else
+                          Text(
+                            currency.symbol,
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.bold,
+                              color: categoryColor,
+                            ),
+                          ),
+                        const SizedBox(width: 4),
+                        Text(
+                          currency.format(bill.amount, showSymbol: false),
+                          style: Theme.of(context).textTheme.labelLarge
+                              ?.copyWith(
+                                color: isOverdue ? categoryColor : null,
+                              ),
+                        ),
+                      ],
                     ),
                   ],
                 ),

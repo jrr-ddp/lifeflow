@@ -4,10 +4,10 @@ import 'package:lifeflow/features/dashboard/dashboard_conroller.dart';
 import 'package:lifeflow/features/money/recurring_transactions_tab.dart';
 import 'package:lifeflow/features/recurring/add_recurring_screen.dart';
 import 'package:lifeflow/services/currency_service.dart';
+import 'package:lifeflow/data/models/currency_model.dart';
 import 'money_controller.dart';
 import 'add_transaction_screen.dart';
 import '../../data/models/transaction.dart';
-//import 'package:fl_chart/fl_chart.dart';
 import 'reports_screen.dart';
 import '../../core/widgets/icon_picker.dart';
 import '../../data/repositories/category_repository.dart';
@@ -35,7 +35,6 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
     _tabController = TabController(length: 4, vsync: this);
     _loadCategories();
 
-    // Load data on init
     Future.microtask(() {
       ref.read(moneyProvider.notifier).loadData();
     });
@@ -77,7 +76,6 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
     );
 
     if (confirm == true) {
-      // Your delete logic here
       ref.read(moneyProvider.notifier).deleteTransaction(id);
     }
   }
@@ -86,7 +84,6 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
   Widget build(BuildContext context) {
     final state = ref.watch(moneyProvider);
     final colors = LifeFlowScreenTheme.money(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
       backgroundColor: colors.body,
@@ -159,11 +156,10 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
           ? const Center(child: CircularProgressIndicator())
           : Column(
               children: [
-                //Month Header - FIXED: Only show on first 3 tabs, stays fixed
+                // Month Header
                 AnimatedBuilder(
                   animation: _tabController,
                   builder: (context, child) {
-                    // Show month header on Expenses, Income, Reports tabs only
                     if (_tabController.index < 3) {
                       return _buildMonthHeader(state);
                     }
@@ -171,11 +167,10 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                   },
                 ),
 
-                //Month Summary - FIXED: Only show on Expenses and Income tabs
+                // Month Summary
                 AnimatedBuilder(
                   animation: _tabController,
                   builder: (context, child) {
-                    // Show summary on Expenses and Income tabs only
                     if (_tabController.index < 2) {
                       return _buildMonthSummary(state);
                     }
@@ -183,7 +178,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                   },
                 ),
 
-                //Tab Content
+                // Tab Content
                 Expanded(
                   child: TabBarView(
                     controller: _tabController,
@@ -242,7 +237,6 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
     );
   }
 
-  // NEW: Month Header with Navigation
   Widget _buildMonthHeader(MoneyState state) {
     final monthNames = [
       'January',
@@ -380,9 +374,10 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
     final state = ref.watch(moneyProvider);
     return Column(
       children: [
-        //Quick Add Section (show on BOTH Expenses AND Income tabs)
-        _buildQuickAdd(state, type), // Pass the type
-        // Transaction List or Empty State
+        // Quick Add Section
+        _buildQuickAdd(state, type),
+
+        // Transaction List
         Expanded(
           child: transactions.isEmpty
               ? Center(
@@ -443,6 +438,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
     );
   }
 
+  // ✅ UPDATED: Transaction tile with currency from transaction
   Widget _buildTransactionTile(Transaction transaction) {
     final state = ref.watch(moneyProvider);
     final category = state.categories.firstWhere(
@@ -450,6 +446,8 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
       orElse: () => state.categories.first,
     );
 
+    // ✅ Get currency from transaction
+    final currency = Currencies.fromCode(transaction.currency);
     final isIncome = transaction.type == TransactionType.income;
     final accentColor = isIncome
         ? (Theme.of(context).brightness == Brightness.dark
@@ -509,18 +507,56 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
             ],
           ],
         ),
-        trailing: Text(
-          // '${transaction.currency} ${transaction.amount.toStringAsFixed(2)}',
-          CurrencyService.instance.format(transaction.amount),
-          style: Theme.of(context).textTheme.labelLarge?.copyWith(
-            color: accentColor,
-            fontWeight: FontWeight.w700,
-          ),
+        // ✅ UPDATED: Display with transaction's currency
+        trailing: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (currency.pngAsset != null)
+                  Image.asset(
+                    currency.pngAsset!,
+                    width: 14,
+                    height: 14,
+                    color: accentColor,
+                    colorBlendMode: BlendMode.srcIn,
+                  )
+                else
+                  Text(
+                    currency.symbol,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      color: accentColor,
+                    ),
+                  ),
+                const SizedBox(width: 4),
+                Text(
+                  currency.format(transaction.amount, showSymbol: false),
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    color: accentColor,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+            // Show currency code if different from default
+            if (transaction.currency != CurrencyService.instance.code) ...[
+              const SizedBox(height: 2),
+              Text(
+                currency.code,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  fontSize: 10,
+                  color: accentColor.withOpacity(0.7),
+                ),
+              ),
+            ],
+          ],
         ),
         onTap: () => _showTransactionDetails(transaction),
-        onLongPress: () {
-          _showDeleteDialog(transaction);
-        },
+        onLongPress: () => _showDeleteDialog(transaction),
       ),
     );
   }
@@ -558,6 +594,8 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
   void _showTransactionDetails(Transaction transaction) {
     final category = _categoryCache[transaction.categoryId];
     final isIncome = transaction.type == TransactionType.income;
+    // ✅ Get currency from transaction
+    final currency = Currencies.fromCode(transaction.currency);
 
     showModalBottomSheet(
       context: context,
@@ -575,7 +613,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Header with icon and category name
+                // Header
                 Row(
                   children: [
                     Container(
@@ -620,13 +658,11 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                 ),
                 const SizedBox(height: 24),
 
-                // Transaction details
+                // Transaction details - ✅ Show with transaction's currency
                 _DetailRow(
                   icon: Icons.attach_money,
                   label: 'Amount',
-                  value:
-                      // '${transaction.currency} ${transaction.amount.toStringAsFixed(2)}',
-                      CurrencyService.instance.format(transaction.amount),
+                  value: currency.format(transaction.amount),
                 ),
                 _DetailRow(
                   icon: Icons.calendar_today,
@@ -645,6 +681,13 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                       ? 'Personal'
                       : 'Business',
                 ),
+                // ✅ Show currency if different from default
+                if (transaction.currency != CurrencyService.instance.code)
+                  _DetailRow(
+                    icon: Icons.currency_exchange,
+                    label: 'Currency',
+                    value: '${currency.code} - ${currency.name}',
+                  ),
                 if (transaction.note != null && transaction.note!.isNotEmpty)
                   _DetailRow(
                     icon: Icons.note,
@@ -653,10 +696,9 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                   ),
                 const SizedBox(height: 24),
 
-                //THREE BUTTON ROW: Delete, Copy, Edit
+                // Action buttons
                 Row(
                   children: [
-                    // Delete Button
                     Expanded(
                       child: OutlinedButton.icon(
                         onPressed: () {
@@ -669,8 +711,6 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                       ),
                     ),
                     const SizedBox(width: 8),
-
-                    //Copy Button
                     Expanded(
                       child: OutlinedButton.icon(
                         onPressed: () {
@@ -686,8 +726,6 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                       ),
                     ),
                     const SizedBox(width: 8),
-
-                    // Edit Button
                     Expanded(
                       child: FilledButton.icon(
                         onPressed: () async {
@@ -720,7 +758,6 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
     );
   }
 
-  // NEW: Copy Transaction Method
   void _copyTransaction(Transaction transaction) async {
     final result = await Navigator.push(
       context,
@@ -731,6 +768,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
             'amount': transaction.amount.toString(),
             'categoryId': transaction.categoryId,
             'scope': transaction.scope,
+            'currency': transaction.currency, // ✅ Include currency
             'note': transaction.note != null
                 ? '${transaction.note} (Copy)'
                 : null,
@@ -741,16 +779,14 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
 
     if (result == true) {
       _loadData();
-
       if (!mounted) return;
-
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('✅ Transaction copied successfully'),
+          content: const Text('✅ Transaction copied successfully'),
           backgroundColor: Theme.of(context).brightness == Brightness.dark
               ? LifeFlowPalette.darkSuccess
               : LifeFlowPalette.lightSuccess,
-          duration: Duration(seconds: 2),
+          duration: const Duration(seconds: 2),
         ),
       );
     }
@@ -760,24 +796,10 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
     return IconPicker.getIcon(iconKey);
   }
 
-  // IconData _getCategoryIcon(String? iconKey) {
-  //   final iconMap = {
-  //     'restaurant': Icons.restaurant,
-  //     'directions_car': Icons.directions_car,
-  //     'shopping_cart': Icons.shopping_cart,
-  //     'movie': Icons.movie,
-  //     'local_hospital': Icons.local_hospital,
-  //     'account_balance_wallet': Icons.account_balance_wallet,
-  //   };
-  //   return iconMap[iconKey] ?? Icons.category;
-  // }
-
-  //  Format date helper
   String _formatDate(DateTime date) {
     return '${date.day}/${date.month}/${date.year}';
   }
 
-  // NEW: Quick Add Section
   Widget _buildQuickAdd(MoneyState state, TransactionType type) {
     final recentTransactions = state.recentTransactions
         .where((t) => t.type == type)
@@ -915,9 +937,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
     );
   }
 
-  // NEW: Quick Add Transaction Handler
   void _quickAddTransaction(Transaction template) async {
-    // Open add screen with pre-filled data
     final result = await Navigator.push(
       context,
       MaterialPageRoute(
@@ -927,6 +947,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
             'amount': template.amount.toString(),
             'categoryId': template.categoryId,
             'scope': template.scope,
+            'currency': template.currency, // ✅ Include currency
             'note': template.note,
           },
         ),
@@ -939,7 +960,6 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
   }
 }
 
-// Detail Row Widget (outside _MoneyScreenState class)
 class _DetailRow extends StatelessWidget {
   final IconData icon;
   final String label;

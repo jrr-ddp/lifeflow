@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lifeflow/data/models/currency_model.dart';
 import 'package:lifeflow/data/models/transaction.dart';
 import 'package:lifeflow/services/currency_service.dart';
 import '../recurring/recurring_controller.dart';
@@ -159,14 +160,38 @@ class _RecurringTransactionsTabState
           'Next: ${_formatDate(recurring.nextDueDate!)}',
           style: const TextStyle(fontSize: 12),
         ),
-        trailing: Text(
-          // '${recurring.currency} ${recurring.amount.toStringAsFixed(0)}',
-          CurrencyService.instance.format(recurring.amount),
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            color: isIncome ? Colors.green : Colors.red,
-            fontSize: 16,
-          ),
+        trailing: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _buildCurrencySymbol(recurring.currency, isIncome),
+                const SizedBox(width: 4),
+                Text(
+                  Currencies.fromCode(
+                    recurring.currency,
+                  ).format(recurring.amount, showSymbol: false),
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: isIncome ? Colors.green : Colors.red,
+                    fontSize: 16,
+                  ),
+                ),
+              ],
+            ),
+            if (recurring.currency != CurrencyService.instance.code)
+              Text(
+                recurring.currency,
+                style: TextStyle(
+                  fontSize: 10,
+                  color: (isIncome ? Colors.green : Colors.red).withOpacity(
+                    0.7,
+                  ),
+                ),
+              ),
+          ],
         ),
         onTap: () async {
           final result = await Navigator.push(
@@ -204,5 +229,29 @@ class _RecurringTransactionsTabState
 
   String _formatDate(DateTime date) {
     return '${date.day}/${date.month}/${date.year}';
+  }
+
+  Widget _buildCurrencySymbol(String currencyCode, bool isIncome) {
+    final currency = Currencies.fromCode(currencyCode);
+    final color = isIncome ? Colors.green : Colors.red;
+
+    if (currency.pngAsset != null) {
+      return Image.asset(
+        currency.pngAsset!,
+        width: 14,
+        height: 14,
+        color: color,
+        colorBlendMode: BlendMode.srcIn,
+      );
+    } else {
+      return Text(
+        currency.symbol,
+        style: TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.bold,
+          color: color,
+        ),
+      );
+    }
   }
 }

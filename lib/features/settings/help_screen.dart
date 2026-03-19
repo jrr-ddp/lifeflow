@@ -137,9 +137,7 @@ class HelpScreen extends StatelessWidget {
 
           const SizedBox(height: 16),
 
-          // ══════════════════════════════════════════════════════════════
-          // ✅ NEW: DATA MANAGEMENT SECTION
-          // ══════════════════════════════════════════════════════════════
+          //DATA MANAGEMENT SECTION
           _buildSection(
             context,
             icon: Icons.backup,
@@ -245,10 +243,7 @@ Recovery:
           ),
 
           const SizedBox(height: 16),
-
-          // ══════════════════════════════════════════════════════════════
-          // ✅ NEW: CURRENCY SECTION
-          // ══════════════════════════════════════════════════════════════
+          //CURRENCY SECTION
           _buildSection(
             context,
             icon: Icons.attach_money,
@@ -263,7 +258,7 @@ Recovery:
 3. Search or select from popular currencies
 4. Tap to confirm
 
-💡 Your selection applies to all new transactions immediately.''',
+💡 Your selection applies to all new transactions immediately and all new transactions will use this currency.''',
               ),
               _HelpItem(
                 question: 'Which currencies are supported?',
@@ -348,16 +343,11 @@ Middle East (OMR, KWD):
 
 💡 Alternative: Use a currency converter before entering the amount, then add it in your preferred currency.''',
               ),
+
               _HelpItem(
-                question: 'What\'s that symbol in my currency cards?',
-                answer: '''You might see:
-
-• د.إ for AED (UAE Dirham) - Shows as an icon
-• ₹ for INR (Indian Rupee) - Native symbol
-• \$ for USD - Standard symbol
-• € for EUR - Standard symbol
-
-💡 LifeFlow uses authentic currency symbols for a professional, native feel in each region.''',
+                question: 'Why cant I convert between currencies?',
+                answer: '''LifeFlow is an offline-first app designed for 
+   users who work in one primary currency. To maintain accuracy and simplicity, we do not include automatic currency conversion.''',
               ),
             ],
           ),

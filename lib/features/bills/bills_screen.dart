@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lifeflow/data/models/category.dart';
+import 'package:lifeflow/data/models/currency_model.dart';
 import 'package:lifeflow/services/currency_service.dart';
 import 'bills_controller.dart';
 import 'add_edit_bill_screen.dart';
@@ -357,17 +358,30 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Text(
-                    bill.currency,
-                    style: Theme.of(context).textTheme.bodySmall,
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _buildCurrencySymbol(bill.currency, false),
+                      const SizedBox(width: 4),
+                      Text(
+                        Currencies.fromCode(
+                          bill.currency,
+                        ).format(bill.amount, showSymbol: false),
+                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                          color: paidColor,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
                   ),
-                  Text(
-                    bill.amount.toStringAsFixed(2),
-                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                      color: paidColor,
-                      fontWeight: FontWeight.w700,
+                  if (bill.currency != CurrencyService.instance.code)
+                    Text(
+                      bill.currency,
+                      style: TextStyle(
+                        fontSize: 10,
+                        color: paidColor.withOpacity(0.7),
+                      ),
                     ),
-                  ),
                 ],
               ),
             ],
@@ -541,18 +555,31 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
                         crossAxisAlignment: CrossAxisAlignment.end,
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Text(
-                            bill.currency,
-                            style: Theme.of(context).textTheme.bodySmall,
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _buildCurrencySymbol(bill.currency, false),
+                              const SizedBox(width: 4),
+                              Text(
+                                Currencies.fromCode(
+                                  bill.currency,
+                                ).format(bill.amount, showSymbol: false),
+                                style: Theme.of(context).textTheme.labelLarge
+                                    ?.copyWith(
+                                      color: accentColor,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                              ),
+                            ],
                           ),
-                          Text(
-                            bill.amount.toStringAsFixed(2),
-                            style: Theme.of(context).textTheme.labelLarge
-                                ?.copyWith(
-                                  color: accentColor,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                          ),
+                          if (bill.currency != CurrencyService.instance.code)
+                            Text(
+                              bill.currency,
+                              style: TextStyle(
+                                fontSize: 10,
+                                color: accentColor.withOpacity(0.7),
+                              ),
+                            ),
                           if (!isPaid)
                             TextButton(
                               onPressed: () {
@@ -620,8 +647,7 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
         title: const Text('Mark as Paid'),
         content: Text(
           'Mark "${bill.name}" as paid?\n\n'
-          // 'Amount: ${bill.currency} ${bill.amount.toStringAsFixed(2)}',
-          'Amount: ${CurrencyService.instance.format(bill.amount)}',
+          'Amount: ${Currencies.fromCode(bill.currency).format(bill.amount)}',
         ),
         actions: [
           TextButton(
@@ -736,8 +762,7 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
                 _DetailRow(
                   icon: Icons.attach_money,
                   label: 'Amount',
-                  // value: '${bill.currency} ${bill.amount.toStringAsFixed(2)}',
-                  value: CurrencyService.instance.format(bill.amount),
+                  value: Currencies.fromCode(bill.currency).format(bill.amount),
                 ),
                 _DetailRow(
                   icon: Icons.calendar_today,
@@ -918,6 +943,35 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
 
   IconData _getCategoryIcon(String? iconKey) {
     return IconPicker.getIcon(iconKey ?? 'receipt');
+  }
+
+  Widget _buildCurrencySymbol(String currencyCode, bool isOverdue) {
+    final currency = Currencies.fromCode(currencyCode);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    // Use red/orange for overdue, primary for normal
+    final color = isOverdue
+        ? (isDark ? LifeFlowPalette.darkDanger : LifeFlowPalette.lightDanger)
+        : (isDark ? LifeFlowPalette.darkWarning : LifeFlowPalette.lightWarning);
+
+    if (currency.pngAsset != null) {
+      return Image.asset(
+        currency.pngAsset!,
+        width: 14,
+        height: 14,
+        color: color,
+        colorBlendMode: BlendMode.srcIn,
+      );
+    } else {
+      return Text(
+        currency.symbol,
+        style: TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.bold,
+          color: color,
+        ),
+      );
+    }
   }
 }
 

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lifeflow/data/models/currency_model.dart';
 import 'package:lifeflow/data/models/transaction.dart';
 import 'package:lifeflow/services/currency_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -290,19 +291,32 @@ class _RecurringScreenState extends ConsumerState<RecurringScreen>
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Text(
-                    CurrencyService.instance.code,
-                    style: const TextStyle(fontSize: 10, color: Colors.grey),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _buildCurrencySymbol(recurring.currency, isIncome),
+                      const SizedBox(width: 4),
+                      Text(
+                        Currencies.fromCode(
+                          recurring.currency,
+                        ).format(recurring.amount, showSymbol: false),
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: isIncome ? Colors.green : Colors.red,
+                        ),
+                      ),
+                    ],
                   ),
-                  Text(
-                    CurrencyService.instance.current.format(recurring.amount),
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: isIncome ? Colors.green : Colors.red,
+                  if (recurring.currency != CurrencyService.instance.code)
+                    Text(
+                      recurring.currency,
+                      style: TextStyle(
+                        fontSize: 10,
+                        color: (isIncome ? Colors.green : Colors.red)
+                            .withOpacity(0.7),
+                      ),
                     ),
-                  ),
-                  // Active/Inactive toggle
                   Switch(
                     value: recurring.isActive,
                     onChanged: (value) {
@@ -356,9 +370,9 @@ class _RecurringScreenState extends ConsumerState<RecurringScreen>
                 _DetailRow(
                   icon: Icons.attach_money,
                   label: 'Amount',
-                  value: CurrencyService.instance.current.format(
-                    recurring.amount,
-                  ),
+                  value: Currencies.fromCode(
+                    recurring.currency,
+                  ).format(recurring.amount),
                 ),
                 _DetailRow(
                   icon: Icons.repeat,
@@ -664,6 +678,30 @@ class _RecurringScreenState extends ConsumerState<RecurringScreen>
 
   String _formatDate(DateTime date) {
     return '${date.day}/${date.month}/${date.year}';
+  }
+
+  Widget _buildCurrencySymbol(String currencyCode, bool isIncome) {
+    final currency = Currencies.fromCode(currencyCode);
+    final color = isIncome ? Colors.green : Colors.red;
+
+    if (currency.pngAsset != null) {
+      return Image.asset(
+        currency.pngAsset!,
+        width: 14,
+        height: 14,
+        color: color,
+        colorBlendMode: BlendMode.srcIn,
+      );
+    } else {
+      return Text(
+        currency.symbol,
+        style: TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.bold,
+          color: color,
+        ),
+      );
+    }
   }
 }
 
