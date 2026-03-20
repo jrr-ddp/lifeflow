@@ -813,17 +813,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         );
 
                         if (result != null && mounted) {
+                          await CurrencyService.instance.setCurrency(result);
                           // Refresh UI to show new currency
                           setState(() {});
 
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                '✅ Currency changed to ${result.code}',
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  '✅ Currency changed to ${result.code}',
+                                ),
+                                backgroundColor: Colors.green,
+                                duration: const Duration(seconds: 2),
                               ),
-                              backgroundColor: Colors.green,
-                            ),
-                          );
+                            );
+                          }
                         }
                       },
                     ),

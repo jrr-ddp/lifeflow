@@ -4,6 +4,7 @@ import '../data/models/currency_model.dart';
 import '../services/currency_service.dart';
 
 /// Currency selector dialog
+/// ✅ Returns Currency object to caller
 class CurrencySelector extends StatefulWidget {
   const CurrencySelector({super.key});
 
@@ -14,7 +15,6 @@ class CurrencySelector extends StatefulWidget {
 class _CurrencySelectorState extends State<CurrencySelector> {
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
-  bool _showAllCurrencies = false;
 
   @override
   void dispose() {
@@ -91,57 +91,11 @@ class _CurrencySelectorState extends State<CurrencySelector> {
                   final isSelected =
                       currency.code == CurrencyService.instance.code;
 
-                  return ListTile(
-                    leading: Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: Theme.of(
-                          context,
-                        ).colorScheme.primary.withOpacity(0.1),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Center(
-                        child: currency.pngAsset != null
-                            ? Image.asset(
-                                currency.pngAsset!,
-                                width: 24,
-                                height: 24,
-                                color: Theme.of(context).colorScheme.primary,
-                                colorBlendMode: BlendMode.srcIn,
-                              )
-                            : Text(
-                                currency.symbol,
-                                style: TextStyle(
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.bold,
-                                  color: Theme.of(context).colorScheme.primary,
-                                ),
-                              ),
-                      ),
-                    ),
-                    title: Text(
-                      currency.name,
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                    subtitle: Text(
-                      '${currency.code} • ${currency.symbol}',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Theme.of(context).textTheme.bodySmall?.color,
-                      ),
-                    ),
-                    trailing: isSelected
-                        ? Icon(
-                            Icons.check_circle,
-                            color: Theme.of(context).colorScheme.primary,
-                          )
-                        : null,
-                    selected: isSelected,
+                  return _CurrencyTile(
+                    currency: currency,
+                    isSelected: isSelected,
                     onTap: () {
                       HapticFeedback.lightImpact();
-                      // ✅ CRITICAL FIX: Only return the selected currency
-                      // DO NOT update global currency service here!
                       Navigator.pop(context, currency);
                     },
                   );
@@ -185,7 +139,7 @@ class _CurrencyTile extends StatelessWidget {
         ),
         child: Row(
           children: [
-            // Currency symbol container — SVG for AED, text for others
+            // Currency symbol container
             Container(
               width: 48,
               height: 48,
@@ -235,7 +189,7 @@ class _CurrencyTile extends StatelessWidget {
               ),
             ),
 
-            // Example format — SVG + amount side by side
+            // Example format
             Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
