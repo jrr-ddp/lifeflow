@@ -1,62 +1,108 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:lifeflow/services/currency_service.dart';
+import 'package:lifeflow/data/models/currency_model.dart';
+import 'package:lifeflow/app/theme/lifeflow_theme.dart';
 import 'money_controller.dart';
 import '../../core/widgets/icon_picker.dart';
 
-class ReportsScreen extends ConsumerWidget {
+class ReportsScreen extends ConsumerStatefulWidget {
   const ReportsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ReportsScreen> createState() => _ReportsScreenState();
+}
+
+class _ReportsScreenState extends ConsumerState<ReportsScreen> {
+  String? _selectedCurrency;
+
+  @override
+  Widget build(BuildContext context) {
     final state = ref.watch(moneyProvider);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     if (state.transactions.isEmpty) {
-      return const Center(
+      return Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.insert_chart, size: 64, color: Colors.grey),
-            SizedBox(height: 16),
-            Text('No data to display', style: TextStyle(color: Colors.grey)),
-            SizedBox(height: 8),
+            Icon(
+              Icons.insert_chart,
+              size: 64,
+              color: Theme.of(context).colorScheme.secondary.withOpacity(0.3),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'No data to display',
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                color: Theme.of(context).textTheme.bodySmall?.color,
+              ),
+            ),
+            const SizedBox(height: 8),
             Text(
               'Add some transactions to see reports',
-              style: TextStyle(color: Colors.grey, fontSize: 12),
+              style: Theme.of(context).textTheme.bodySmall,
             ),
           ],
         ),
       );
     }
 
-    // Check if selected month has any expenses
-    final hasExpenses = state.expenses.isNotEmpty;
+    // Get all currencies used in this month
+    final allCurrencies = {
+      ...state.totalIncomeByCurrency.keys,
+      ...state.totalExpenseByCurrency.keys,
+    }.toList();
+
+    // Sort: default currency first
+    final defaultCurrency = CurrencyService.instance.code;
+    allCurrencies.sort((a, b) {
+      if (a == defaultCurrency) return -1;
+      if (b == defaultCurrency) return 1;
+      return a.compareTo(b);
+    });
+
+    // Set initial selected currency if not set
+    if (_selectedCurrency == null && allCurrencies.isNotEmpty) {
+      _selectedCurrency = defaultCurrency;
+      if (!allCurrencies.contains(defaultCurrency)) {
+        _selectedCurrency = allCurrencies.first;
+      }
+    }
+
+    final selectedCurrency = _selectedCurrency ?? defaultCurrency;
+    final currency = Currencies.fromCode(selectedCurrency);
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Summary cards
-          _buildSummaryCards(state),
+          // ✅ CURRENCY FILTER (if multiple currencies)
+          if (allCurrencies.length > 1) ...[
+            _buildCurrencyFilter(allCurrencies, selectedCurrency, isDark),
+            const SizedBox(height: 24),
+          ],
+
+          // Summary cards (always fit in one row)
+          _buildSummaryCards(state, context, isDark, selectedCurrency),
           const SizedBox(height: 24),
 
-          // Expense breakdown section
-          if (hasExpenses) ...[
-            // Category breakdown (Pie Chart)
-            const Text(
+          // Expense breakdown
+          if (_hasExpensesInCurrency(state, selectedCurrency)) ...[
+            Text(
               'Expenses by Category',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              style: Theme.of(
+                context,
+              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 16),
-            _buildPieChart(state, context),
+            _buildPieChart(state, context, selectedCurrency),
             const SizedBox(height: 32),
-
-            // Category list with amounts
-            _buildCategoryList(state, context),
+            _buildCategoryList(state, context, isDark, selectedCurrency),
           ] else ...[
-            // No expenses for this month
             Center(
               child: Column(
                 children: [
@@ -64,17 +110,21 @@ class ReportsScreen extends ConsumerWidget {
                   Icon(
                     Icons.pie_chart_outline,
                     size: 64,
-                    color: Colors.grey[400],
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.secondary.withOpacity(0.3),
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    'No expenses this month',
-                    style: TextStyle(color: Colors.grey[600], fontSize: 16),
+                    'No expenses in ${currency.code}',
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      color: Theme.of(context).textTheme.bodySmall?.color,
+                    ),
                   ),
                   const SizedBox(height: 8),
                   Text(
                     'Add expenses to see category breakdown',
-                    style: TextStyle(color: Colors.grey[500], fontSize: 12),
+                    style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ],
               ),
@@ -85,101 +135,224 @@ class ReportsScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildSummaryCards(MoneyState state) {
-    final balance = state.totalIncome - state.totalExpense;
-    final savingsRate = state.totalIncome > 0
-        ? (balance / state.totalIncome * 100)
-        : 0.0;
+  // CURRENCY FILTER
+  Widget _buildCurrencyFilter(
+    List<String> currencies,
+    String selectedCurrency,
+    bool isDark,
+  ) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF182537) : Colors.white,
+        borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
+        border: Border.all(color: Theme.of(context).dividerColor),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(isDark ? 0.12 : 0.03),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Icon(
+            Icons.currency_exchange,
+            color: Theme.of(context).colorScheme.primary,
+          ),
+          const SizedBox(width: 12),
+          Text(
+            'Currency:',
+            style: Theme.of(
+              context,
+            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.primary.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: Theme.of(context).colorScheme.primary.withOpacity(0.3),
+                ),
+              ),
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<String>(
+                  value: selectedCurrency,
+                  isExpanded: true,
+                  icon: Icon(
+                    Icons.arrow_drop_down,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                  items: currencies.map((currencyCode) {
+                    final curr = Currencies.fromCode(currencyCode);
+                    final isDefault =
+                        currencyCode == CurrencyService.instance.code;
+
+                    return DropdownMenuItem(
+                      value: currencyCode,
+                      child: Row(
+                        children: [
+                          // Currency icon/symbol
+                          SizedBox(
+                            width: 24,
+                            child: curr.pngAsset != null
+                                ? Image.asset(
+                                    curr.pngAsset!,
+                                    width: 18,
+                                    height: 18,
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.primary,
+                                    colorBlendMode: BlendMode.srcIn,
+                                  )
+                                : Text(
+                                    curr.symbol,
+                                    style: TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.bold,
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.primary,
+                                    ),
+                                  ),
+                          ),
+                          const SizedBox(width: 8),
+
+                          // Currency name and code
+                          Expanded(
+                            child: Text(
+                              '${curr.code} · ${curr.name}', // ← single line instead of Column
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w500,
+                                fontSize: 13,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+
+                          // Default badge
+                          if (isDefault) ...[
+                            const SizedBox(width: 4),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.primary.withOpacity(0.15),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: Text(
+                                'Default',
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w600,
+                                  color: Theme.of(context).colorScheme.primary,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    );
+                  }).toList(),
+                  onChanged: (value) {
+                    if (value != null) {
+                      HapticFeedback.lightImpact();
+                      setState(() {
+                        _selectedCurrency = value;
+                      });
+                    }
+                  },
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  bool _hasExpensesInCurrency(MoneyState state, String currencyCode) {
+    return state.expenses.any((e) => e.currency == currencyCode);
+  }
+
+  // ✅ COMPACT SUMMARY CARDS (Always fit in one row)
+  Widget _buildSummaryCards(
+    MoneyState state,
+    BuildContext context,
+    bool isDark,
+    String currencyCode,
+  ) {
+    final currency = Currencies.fromCode(currencyCode);
+    final income = state.totalIncomeByCurrency[currencyCode] ?? 0;
+    final expense = state.totalExpenseByCurrency[currencyCode] ?? 0;
+    final balance = state.balanceByCurrency[currencyCode] ?? 0;
+    final savingsRate = income > 0 ? (balance / income * 100) : 0.0;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
+        Text(
           'Monthly Summary',
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          style: Theme.of(
+            context,
+          ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 12),
         Row(
           children: [
+            // Income
             Expanded(
-              child: Card(
-                color: Colors.green.withOpacity(0.1),
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    children: [
-                      const Icon(Icons.trending_up, color: Colors.green),
-                      const SizedBox(height: 8),
-                      const Text('Income', style: TextStyle(fontSize: 12)),
-                      const SizedBox(height: 4),
-                      Text(
-                        CurrencyService.instance.format(
-                          state.totalIncome,
-                          showSymbol: false,
-                        ),
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.green,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+              child: _buildCompactCard(
+                context: context,
+                isDark: isDark,
+                currency: currency,
+                label: 'Income',
+                amount: income,
+                icon: Icons.trending_up,
+                color: isDark
+                    ? LifeFlowPalette.darkSuccess
+                    : LifeFlowPalette.lightSuccess,
               ),
             ),
             const SizedBox(width: 8),
+
+            // Expense
             Expanded(
-              child: Card(
-                color: Colors.red.withOpacity(0.1),
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    children: [
-                      const Icon(Icons.trending_down, color: Colors.red),
-                      const SizedBox(height: 8),
-                      const Text('Expenses', style: TextStyle(fontSize: 12)),
-                      const SizedBox(height: 4),
-                      Text(
-                        CurrencyService.instance.format(
-                          state.totalExpense,
-                          showSymbol: false,
-                        ),
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.red,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+              child: _buildCompactCard(
+                context: context,
+                isDark: isDark,
+                currency: currency,
+                label: 'Expense',
+                amount: expense,
+                icon: Icons.trending_down,
+                color: isDark
+                    ? LifeFlowPalette.darkDanger
+                    : LifeFlowPalette.lightDanger,
               ),
             ),
             const SizedBox(width: 8),
+
+            // Balance
             Expanded(
-              child: Card(
-                color: Colors.blue.withOpacity(0.1),
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    children: [
-                      const Icon(Icons.savings, color: Colors.blue),
-                      const SizedBox(height: 8),
-                      const Text('Savings', style: TextStyle(fontSize: 12)),
-                      const SizedBox(height: 4),
-                      Text(
-                        //'${savingsRate.toStringAsFixed(0)}%',
-                        '${CurrencyService.instance.format(balance)} (${savingsRate.toStringAsFixed(0)}%)',
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.blue,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+              child: _buildCompactCard(
+                context: context,
+                isDark: isDark,
+                currency: currency,
+                label: 'Balance',
+                amount: balance,
+                icon: Icons.savings,
+                color: isDark
+                    ? LifeFlowPalette.darkPrimary
+                    : LifeFlowPalette.lightPrimary,
+                subtitle: '${savingsRate.toStringAsFixed(0)}%',
               ),
             ),
           ],
@@ -188,14 +361,97 @@ class ReportsScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildPieChart(MoneyState state, BuildContext context) {
-    final categoryData = _calculateCategoryData(state);
+  // ✅ COMPACT CARD (fits in 1/3 screen width)
+  Widget _buildCompactCard({
+    required BuildContext context,
+    required bool isDark,
+    required Currency currency,
+    required String label,
+    required double amount,
+    required IconData icon,
+    required Color color,
+    String? subtitle,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.15),
+        borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
+        border: Border.all(color: color.withOpacity(0.3)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: color, size: 24),
+          const SizedBox(height: 8),
+          Text(label, style: Theme.of(context).textTheme.bodySmall),
+          const SizedBox(height: 4),
+
+          // Amount with currency symbol
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (currency.pngAsset != null)
+                  Image.asset(
+                    currency.pngAsset!,
+                    width: 12,
+                    height: 12,
+                    color: color,
+                    colorBlendMode: BlendMode.srcIn,
+                  )
+                else
+                  Text(
+                    currency.symbol,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: color,
+                    ),
+                  ),
+                const SizedBox(width: 4),
+                Text(
+                  currency.format(amount, showSymbol: false),
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: color,
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          // Subtitle (like savings %)
+          if (subtitle != null) ...[
+            const SizedBox(height: 2),
+            Text(
+              subtitle,
+              style: TextStyle(fontSize: 11, color: color.withOpacity(0.8)),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPieChart(
+    MoneyState state,
+    BuildContext context,
+    String currencyCode,
+  ) {
+    final categoryData = _calculateCategoryData(state, currencyCode);
 
     if (categoryData.isEmpty) {
-      return const SizedBox(
-        height: 250,
-        child: Center(child: Text('No expense data available')),
-      );
+      return const SizedBox.shrink();
+    }
+
+    final totalExpense = state.totalExpenseByCurrency[currencyCode] ?? 0;
+
+    if (totalExpense == 0) {
+      return const SizedBox.shrink();
     }
 
     return SizedBox(
@@ -203,7 +459,7 @@ class ReportsScreen extends ConsumerWidget {
       child: PieChart(
         PieChartData(
           sections: categoryData.entries.map((entry) {
-            final percentage = (entry.value / state.totalExpense * 100);
+            final percentage = (entry.value / totalExpense * 100);
             return PieChartSectionData(
               value: entry.value,
               title: '${percentage.toStringAsFixed(0)}%',
@@ -224,35 +480,64 @@ class ReportsScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildCategoryList(MoneyState state, BuildContext context) {
-    final categoryData = _calculateCategoryData(state);
+  Widget _buildCategoryList(
+    MoneyState state,
+    BuildContext context,
+    bool isDark,
+    String currencyCode,
+  ) {
+    final categoryData = _calculateCategoryData(state, currencyCode);
     final sortedCategories = categoryData.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
+
+    final currency = Currencies.fromCode(currencyCode);
+    final totalExpense = state.totalExpenseByCurrency[currencyCode] ?? 0;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
+        Text(
           'Category Breakdown',
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          style: Theme.of(
+            context,
+          ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 16),
         ...sortedCategories.map((entry) {
-          final percentage = (entry.value / state.totalExpense * 100);
+          final percentage = totalExpense > 0
+              ? (entry.value / totalExpense * 100)
+              : 0.0;
           final category = state.categories.firstWhere(
             (c) => c.id == entry.key,
             orElse: () => state.categories.first,
           );
 
-          return Card(
+          return Container(
             margin: const EdgeInsets.only(bottom: 8),
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF182537) : Colors.white,
+              borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
+              border: Border.all(color: Theme.of(context).dividerColor),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(isDark ? 0.12 : 0.03),
+                  blurRadius: 8,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+            ),
             child: ListTile(
-              leading: CircleAvatar(
-                backgroundColor: _getCategoryColor(entry.key).withOpacity(0.2),
+              leading: Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: _getCategoryColor(entry.key).withOpacity(0.15),
+                  borderRadius: BorderRadius.circular(12),
+                ),
                 child: Icon(
                   IconPicker.getIcon(category.iconKey),
                   color: _getCategoryColor(entry.key),
-                  size: 20,
+                  size: 22,
                 ),
               ),
               title: Text(
@@ -260,13 +545,36 @@ class ReportsScreen extends ConsumerWidget {
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
               subtitle: Text('${percentage.toStringAsFixed(1)}%'),
-              trailing: Text(
-                // 'AED ${entry.value.toStringAsFixed(0)}',
-                CurrencyService.instance.format(entry.value),
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 16,
-                ),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (currency.pngAsset != null)
+                    Image.asset(
+                      currency.pngAsset!,
+                      width: 14,
+                      height: 14,
+                      color: _getCategoryColor(entry.key),
+                      colorBlendMode: BlendMode.srcIn,
+                    )
+                  else
+                    Text(
+                      currency.symbol,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                        color: _getCategoryColor(entry.key),
+                      ),
+                    ),
+                  const SizedBox(width: 4),
+                  Text(
+                    currency.format(entry.value, showSymbol: false),
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                      color: _getCategoryColor(entry.key),
+                    ),
+                  ),
+                ],
               ),
             ),
           );
@@ -275,12 +583,17 @@ class ReportsScreen extends ConsumerWidget {
     );
   }
 
-  Map<int, double> _calculateCategoryData(MoneyState state) {
+  Map<int, double> _calculateCategoryData(
+    MoneyState state,
+    String currencyCode,
+  ) {
     final Map<int, double> categoryTotals = {};
 
     for (var transaction in state.expenses) {
-      categoryTotals[transaction.categoryId] =
-          (categoryTotals[transaction.categoryId] ?? 0) + transaction.amount;
+      if (transaction.currency == currencyCode) {
+        categoryTotals[transaction.categoryId] =
+            (categoryTotals[transaction.categoryId] ?? 0) + transaction.amount;
+      }
     }
 
     return categoryTotals;
@@ -288,16 +601,16 @@ class ReportsScreen extends ConsumerWidget {
 
   Color _getCategoryColor(int categoryId) {
     final colors = [
-      Colors.red,
-      Colors.blue,
-      Colors.green,
-      Colors.orange,
-      Colors.purple,
-      Colors.teal,
-      Colors.pink,
-      Colors.indigo,
-      Colors.amber,
-      Colors.cyan,
+      LifeFlowPalette.lightDanger,
+      LifeFlowPalette.lightPrimary,
+      LifeFlowPalette.lightSuccess,
+      LifeFlowPalette.lightWarning,
+      LifeFlowPalette.lightPurple,
+      const Color(0xFF00BCD4),
+      const Color(0xFFE91E63),
+      const Color(0xFF3F51B5),
+      const Color(0xFFFFC107),
+      const Color(0xFF00BCD4),
     ];
     return colors[categoryId % colors.length];
   }

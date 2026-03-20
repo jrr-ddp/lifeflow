@@ -9,50 +9,59 @@ import '../../data/models/task_item.dart';
 import '../../data/models/service_record.dart';
 
 class DashboardState {
-  final double totalIncome;
-  final double totalExpense;
-  final double balance;
+  //  Store totals per currency
+  final Map<String, double> totalIncomeByCurrency;
+  final Map<String, double> totalExpenseByCurrency;
+  final Map<String, double> balanceByCurrency;
+  final Map<String, double> expenseOnlyCurrencies; //  NEW
+
   final List<Bill> upcomingBills;
   final List<TaskItem> todayTasks;
   final List<ServiceRecord> upcomingServices;
-  final Map<int, String> assetNames; // ✅ NEW: Preloaded asset names
+  final Map<int, String> assetNames;
   final bool isLoading;
   final String? error;
   final DateTime? selectedMonth;
 
   DashboardState({
-    this.totalIncome = 0.0,
-    this.totalExpense = 0.0,
-    this.balance = 0.0,
+    this.totalIncomeByCurrency = const {},
+    this.totalExpenseByCurrency = const {},
+    this.balanceByCurrency = const {},
+    this.expenseOnlyCurrencies = const {}, //  NEW
     this.upcomingBills = const [],
     this.todayTasks = const [],
     this.upcomingServices = const [],
-    this.assetNames = const {}, // ✅ NEW
+    this.assetNames = const {},
     this.isLoading = false,
     this.error,
     this.selectedMonth,
   });
 
   DashboardState copyWith({
-    double? totalIncome,
-    double? totalExpense,
-    double? balance,
+    Map<String, double>? totalIncomeByCurrency,
+    Map<String, double>? totalExpenseByCurrency,
+    Map<String, double>? balanceByCurrency,
+    Map<String, double>? expenseOnlyCurrencies, //  NEW
     List<Bill>? upcomingBills,
     List<TaskItem>? todayTasks,
     List<ServiceRecord>? upcomingServices,
-    Map<int, String>? assetNames, // ✅ NEW
+    Map<int, String>? assetNames,
     bool? isLoading,
     String? error,
     DateTime? selectedMonth,
   }) {
     return DashboardState(
-      totalIncome: totalIncome ?? this.totalIncome,
-      totalExpense: totalExpense ?? this.totalExpense,
-      balance: balance ?? this.balance,
+      totalIncomeByCurrency:
+          totalIncomeByCurrency ?? this.totalIncomeByCurrency,
+      totalExpenseByCurrency:
+          totalExpenseByCurrency ?? this.totalExpenseByCurrency,
+      balanceByCurrency: balanceByCurrency ?? this.balanceByCurrency,
+      expenseOnlyCurrencies:
+          expenseOnlyCurrencies ?? this.expenseOnlyCurrencies, //  NEW
       upcomingBills: upcomingBills ?? this.upcomingBills,
       todayTasks: todayTasks ?? this.todayTasks,
       upcomingServices: upcomingServices ?? this.upcomingServices,
-      assetNames: assetNames ?? this.assetNames, // ✅ NEW
+      assetNames: assetNames ?? this.assetNames,
       isLoading: isLoading ?? this.isLoading,
       error: error,
       selectedMonth: selectedMonth ?? this.selectedMonth,
@@ -67,7 +76,7 @@ class DashboardController extends StateNotifier<DashboardState> {
   final _billRepo = BillRepository();
   final _taskRepo = TaskRepository();
   final _serviceRepo = ServiceRepository();
-  final _assetRepo = AssetRepository(); // ✅ NEW
+  final _assetRepo = AssetRepository();
 
   Future<void> loadDashboard() async {
     state = state.copyWith(isLoading: true, error: null);
@@ -75,16 +84,45 @@ class DashboardController extends StateNotifier<DashboardState> {
     try {
       final month = state.selectedMonth ?? DateTime.now();
       final currentMonth = DateTime(month.year, month.month, 1);
+      final nextMonth = DateTime(month.year, month.month + 1, 1);
 
-      // Load monthly totals for selected month
-      final income = await _transactionRepo.getTotalByType(
-        TransactionType.income,
+      //  Get all transactions for the month
+      final allTransactions = await _transactionRepo.getTransactionsInRange(
         currentMonth,
+        nextMonth,
       );
-      final expense = await _transactionRepo.getTotalByType(
-        TransactionType.expense,
-        currentMonth,
-      );
+
+      //  Calculate totals PER CURRENCY
+      final incomeByCurrency = <String, double>{};
+      final expenseByCurrency = <String, double>{};
+
+      for (final transaction in allTransactions) {
+        final currency = transaction.currency;
+        final amount = transaction.amount;
+
+        if (transaction.type == TransactionType.income) {
+          incomeByCurrency[currency] =
+              (incomeByCurrency[currency] ?? 0) + amount;
+        } else if (transaction.type == TransactionType.expense) {
+          expenseByCurrency[currency] =
+              (expenseByCurrency[currency] ?? 0) + amount;
+        }
+      }
+
+      //  FINAL LOGIC: Balance ONLY for currencies with INCOME
+      final balanceByCurrency = <String, double>{};
+      incomeByCurrency.forEach((currency, income) {
+        final expense = expenseByCurrency[currency] ?? 0;
+        balanceByCurrency[currency] = income - expense;
+      });
+
+      //  NEW: Expense-only currencies (for "Total Spent" section)
+      final expenseOnlyCurrencies = <String, double>{};
+      expenseByCurrency.forEach((currency, expense) {
+        if (!incomeByCurrency.containsKey(currency)) {
+          expenseOnlyCurrencies[currency] = expense;
+        }
+      });
 
       // Load upcoming bills (next 7 days from TODAY)
       final now = DateTime.now();
@@ -134,7 +172,7 @@ class DashboardController extends StateNotifier<DashboardState> {
               .toList()
             ..sort((a, b) => a.nextDueDate!.compareTo(b.nextDueDate!));
 
-      // ✅ OPTIMIZATION: Preload asset names for all services
+      // Preload asset names
       final assetIds = upcomingServices.map((s) => s.assetId).toSet();
       final allAssets = await _assetRepo.getAll();
 
@@ -145,22 +183,25 @@ class DashboardController extends StateNotifier<DashboardState> {
         }
       }
 
-      print(
-        '✅ Dashboard loaded: ${upcomingServices.length} services, ${assetNameMap.length} assets preloaded',
-      );
+      // print(' Dashboard loaded with proper multi-currency logic:');
+      // print('   Income: $incomeByCurrency');
+      // print('   Expense: $expenseByCurrency');
+      // print('   Balance (income currencies only): $balanceByCurrency');
+      // print('   Expense-only: $expenseOnlyCurrencies');
 
       state = state.copyWith(
-        totalIncome: income,
-        totalExpense: expense,
-        balance: income - expense,
+        totalIncomeByCurrency: incomeByCurrency,
+        totalExpenseByCurrency: expenseByCurrency,
+        balanceByCurrency: balanceByCurrency,
+        expenseOnlyCurrencies: expenseOnlyCurrencies,
         upcomingBills: upcomingBills,
         todayTasks: todayTasks,
         upcomingServices: upcomingServices,
-        assetNames: assetNameMap, // ✅ NEW: Store preloaded names
+        assetNames: assetNameMap,
         isLoading: false,
       );
     } catch (e) {
-      print('❌ Dashboard error: $e');
+      //print('❌ Dashboard error: $e');
       state = state.copyWith(isLoading: false, error: e.toString());
     }
   }

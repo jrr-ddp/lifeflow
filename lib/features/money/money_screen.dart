@@ -256,7 +256,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
     final colors = LifeFlowScreenTheme.money(context);
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 1),
       color: colors.header,
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -294,12 +294,31 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
     );
   }
 
+  //  Multi-currency month summary
+
   Widget _buildMonthSummary(MoneyState state) {
     final colors = LifeFlowScreenTheme.money(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    // Get default currency
+    final defaultCurrency = CurrencyService.instance.code;
+
+    // Get totals for default currency
+    final defaultIncome = state.totalIncomeByCurrency[defaultCurrency] ?? 0;
+    final defaultExpense = state.totalExpenseByCurrency[defaultCurrency] ?? 0;
+    final defaultBalance = state.balanceByCurrency[defaultCurrency] ?? 0;
+
+    // Check if there are other currencies
+    final allIncomeCurrencies = state.totalIncomeByCurrency.keys.toSet();
+    final allExpenseCurrencies = state.totalExpenseByCurrency.keys.toSet();
+    final allCurrencies = {...allIncomeCurrencies, ...allExpenseCurrencies};
+    final otherCurrencies = allCurrencies
+        .where((c) => c != defaultCurrency)
+        .toList();
 
     return Container(
       color: colors.body,
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
@@ -308,37 +327,383 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
           border: Border.all(color: Theme.of(context).dividerColor, width: 1),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(
-                Theme.of(context).brightness == Brightness.dark ? 0.12 : 0.03,
-              ),
+              color: Colors.black.withOpacity(isDark ? 0.12 : 0.03),
               blurRadius: 14,
               offset: const Offset(0, 6),
             ),
           ],
         ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceAround,
+        child: Column(
           children: [
-            _buildSummaryItem(
-              'Income',
-              state.totalIncome,
-              Theme.of(context).brightness == Brightness.dark
-                  ? LifeFlowPalette.darkSuccess
-                  : LifeFlowPalette.lightSuccess,
+            // ✅ MAIN ROW - Default currency (compact like before)
+            Row(
+              children: [
+                // ← remove mainAxisAlignment.spaceAround
+                Expanded(
+                  // ← wrap each item in Expanded
+                  child: _buildSummaryItem(
+                    'Income',
+                    defaultIncome,
+                    defaultCurrency,
+                    isDark
+                        ? LifeFlowPalette.darkSuccess
+                        : LifeFlowPalette.lightSuccess,
+                  ),
+                ),
+                Expanded(
+                  child: _buildSummaryItem(
+                    'Expense',
+                    defaultExpense,
+                    defaultCurrency,
+                    isDark
+                        ? LifeFlowPalette.darkDanger
+                        : LifeFlowPalette.lightDanger,
+                  ),
+                ),
+                Expanded(
+                  child: _buildSummaryItem(
+                    'Balance',
+                    defaultBalance,
+                    defaultCurrency,
+                    defaultBalance >= 0
+                        ? (isDark
+                              ? LifeFlowPalette.darkSuccess
+                              : LifeFlowPalette.lightSuccess)
+                        : (isDark
+                              ? LifeFlowPalette.darkDanger
+                              : LifeFlowPalette.lightDanger),
+                  ),
+                ),
+              ],
             ),
-            _buildSummaryItem(
-              'Expense',
-              state.totalExpense,
-              Theme.of(context).brightness == Brightness.dark
-                  ? LifeFlowPalette.darkDanger
-                  : LifeFlowPalette.lightDanger,
+
+            // ✅ OTHER CURRENCIES BUTTON (if exists)
+            if (otherCurrencies.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              InkWell(
+                onTap: () {
+                  HapticFeedback.lightImpact();
+                  _showMultiCurrencyDetails(state, colors);
+                },
+                borderRadius: BorderRadius.circular(8),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.primary.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: Theme.of(
+                        context,
+                      ).colorScheme.primary.withOpacity(0.3),
+                      width: 1,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.currency_exchange,
+                        size: 16,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        '+ ${otherCurrencies.length} more ${otherCurrencies.length == 1 ? "currency" : "currencies"}',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.primary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Icon(
+                        Icons.arrow_forward_ios,
+                        size: 12,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ✅ COMPACT SUMMARY ITEM (same as before)
+  Widget _buildSummaryItem(
+    String label,
+    double amount,
+    String currencyCode,
+    Color color,
+  ) {
+    final currency = Currencies.fromCode(currencyCode);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Text(label, style: Theme.of(context).textTheme.bodySmall),
+        const SizedBox(height: 4),
+
+        // Symbol + amount row — auto shrinks to fit
+        FittedBox(
+          // ← KEY FIX
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              // PNG or text symbol
+              if (currency.pngAsset != null)
+                Image.asset(
+                  currency.pngAsset!,
+                  width: 13,
+                  height: 13,
+                  color: color,
+                  colorBlendMode: BlendMode.srcIn,
+                )
+              else
+                Text(
+                  currency.symbol,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                    color: color,
+                  ),
+                ),
+              const SizedBox(width: 3),
+              Text(
+                currency.format(amount, showSymbol: false),
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: color,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ✅ EXPANDABLE MULTI-CURRENCY DETAILS DIALOG
+  void _showMultiCurrencyDetails(
+    MoneyState state,
+    LifeFlowScreenColors colors,
+  ) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) => Container(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.of(context).size.height * 0.75,
+        ),
+        decoration: BoxDecoration(
+          color: colors.card,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Handle bar
+            Container(
+              margin: const EdgeInsets.only(top: 12),
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: Theme.of(context).dividerColor,
+                borderRadius: BorderRadius.circular(2),
+              ),
             ),
-            _buildSummaryItem(
-              'Balance',
-              state.totalIncome - state.totalExpense,
-              Theme.of(context).brightness == Brightness.dark
-                  ? LifeFlowPalette.darkPrimary
-                  : LifeFlowPalette.lightPrimary,
+
+            // Header
+            Padding(
+              padding: const EdgeInsets.all(20),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.currency_exchange,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                  const SizedBox(width: 12),
+                  Text(
+                    'All Currencies',
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const Spacer(),
+                  IconButton(
+                    icon: const Icon(Icons.close),
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                ],
+              ),
+            ),
+
+            const Divider(height: 1),
+
+            // ✅ SCROLLABLE CONTENT WITH 4 SECTIONS
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // ✅ SECTION 1: Income
+                    if (state.totalIncomeByCurrency.isNotEmpty) ...[
+                      _buildSectionHeader(
+                        'Income',
+                        Icons.arrow_downward,
+                        isDark
+                            ? LifeFlowPalette.darkSuccess
+                            : LifeFlowPalette.lightSuccess,
+                      ),
+                      const SizedBox(height: 12),
+                      ...state.totalIncomeByCurrency.entries.map((entry) {
+                        final currency = Currencies.fromCode(entry.key);
+                        return _buildCurrencyDetailRow(
+                          currency,
+                          entry.value,
+                          isDark
+                              ? LifeFlowPalette.darkSuccess
+                              : LifeFlowPalette.lightSuccess,
+                          colors,
+                        );
+                      }),
+                      const SizedBox(height: 24),
+                    ],
+
+                    // ✅ SECTION 2: Expense
+                    if (state.totalExpenseByCurrency.isNotEmpty) ...[
+                      _buildSectionHeader(
+                        'Expense',
+                        Icons.arrow_upward,
+                        isDark
+                            ? LifeFlowPalette.darkDanger
+                            : LifeFlowPalette.lightDanger,
+                      ),
+                      const SizedBox(height: 12),
+                      ...state.totalExpenseByCurrency.entries.map((entry) {
+                        final currency = Currencies.fromCode(entry.key);
+                        return _buildCurrencyDetailRow(
+                          currency,
+                          entry.value,
+                          isDark
+                              ? LifeFlowPalette.darkDanger
+                              : LifeFlowPalette.lightDanger,
+                          colors,
+                        );
+                      }),
+                      const SizedBox(height: 24),
+                    ],
+
+                    // ✅ SECTION 3: Balance (Only currencies with income)
+                    if (state.balanceByCurrency.isNotEmpty) ...[
+                      _buildSectionHeader(
+                        'Balance (Net Position)',
+                        Icons.account_balance_wallet,
+                        isDark
+                            ? LifeFlowPalette.darkPrimary
+                            : LifeFlowPalette.lightPrimary,
+                      ),
+                      const SizedBox(height: 12),
+                      ...state.balanceByCurrency.entries.map((entry) {
+                        final currency = Currencies.fromCode(entry.key);
+                        final isPositive = entry.value >= 0;
+                        return _buildCurrencyDetailRow(
+                          currency,
+                          entry.value,
+                          isPositive
+                              ? (isDark
+                                    ? LifeFlowPalette.darkSuccess
+                                    : LifeFlowPalette.lightSuccess)
+                              : (isDark
+                                    ? LifeFlowPalette.darkDanger
+                                    : LifeFlowPalette.lightDanger),
+                          colors,
+                        );
+                      }),
+                      const SizedBox(height: 24),
+                    ],
+
+                    // ✅ SECTION 4: Total Spent (Expense-only currencies)
+                    if (state.expenseOnlyCurrencies.isNotEmpty) ...[
+                      _buildSectionHeader(
+                        'Total Spent (No Income)',
+                        Icons.money_off,
+                        isDark
+                            ? LifeFlowPalette.darkWarning
+                            : LifeFlowPalette.lightWarning,
+                      ),
+                      const SizedBox(height: 8),
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color:
+                              (isDark
+                                      ? LifeFlowPalette.darkWarning
+                                      : LifeFlowPalette.lightWarning)
+                                  .withOpacity(0.1),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color:
+                                (isDark
+                                        ? LifeFlowPalette.darkWarning
+                                        : LifeFlowPalette.lightWarning)
+                                    .withOpacity(0.3),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.info_outline,
+                              size: 16,
+                              color: isDark
+                                  ? LifeFlowPalette.darkWarning
+                                  : LifeFlowPalette.lightWarning,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'These currencies have expenses but no income',
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(
+                                      color: isDark
+                                          ? LifeFlowPalette.darkWarning
+                                          : LifeFlowPalette.lightWarning,
+                                    ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      ...state.expenseOnlyCurrencies.entries.map((entry) {
+                        final currency = Currencies.fromCode(entry.key);
+                        return _buildCurrencyDetailRow(
+                          currency,
+                          entry.value,
+                          isDark
+                              ? LifeFlowPalette.darkWarning
+                              : LifeFlowPalette.lightWarning,
+                          colors,
+                        );
+                      }),
+                    ],
+                  ],
+                ),
+              ),
             ),
           ],
         ),
@@ -346,19 +711,147 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
     );
   }
 
-  Widget _buildSummaryItem(String label, double amount, Color color) {
-    return Column(
+  // ✅ SECTION HEADER
+  Widget _buildSectionHeader(String title, IconData icon, Color color) {
+    return Row(
       children: [
-        Text(label, style: Theme.of(context).textTheme.bodySmall),
-        const SizedBox(height: 6),
-        Text(
-          amount.toStringAsFixed(2),
-          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w700,
-            color: color,
+        Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: color.withOpacity(0.15),
+            borderRadius: BorderRadius.circular(8),
           ),
+          child: Icon(icon, size: 20, color: color),
+        ),
+        const SizedBox(width: 12),
+        Text(
+          title,
+          style: Theme.of(
+            context,
+          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
         ),
       ],
+    );
+  }
+
+  // ✅ CURRENCY DETAIL ROW (in modal)
+  Widget _buildCurrencyDetailRow(
+    Currency currency,
+    double amount,
+    Color color,
+    LifeFlowScreenColors colors,
+  ) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: colors.elevatedCard,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color.withOpacity(0.2), width: 1),
+      ),
+      child: Row(
+        children: [
+          // Currency icon/symbol
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: color.withOpacity(0.15),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Center(
+              child: currency.pngAsset != null
+                  ? Image.asset(
+                      currency.pngAsset!,
+                      width: 20,
+                      height: 20,
+                      color: color,
+                      colorBlendMode: BlendMode.srcIn,
+                    )
+                  : Text(
+                      currency.symbol,
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                        color: color,
+                      ),
+                    ),
+            ),
+          ),
+          const SizedBox(width: 16),
+
+          // Currency name and code
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  currency.name,
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  currency.code,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+            ),
+          ),
+
+          // Amount
+          Text(
+            currency.format(amount, showSymbol: false),
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+              fontWeight: FontWeight.w700,
+              color: color,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ✅ NEW: Helper method to display currency row
+  Widget _buildCurrencyRow(Currency currency, double amount, Color color) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Row(
+            children: [
+              if (currency.pngAsset != null)
+                Image.asset(
+                  currency.pngAsset!,
+                  width: 16,
+                  height: 16,
+                  color: color,
+                  colorBlendMode: BlendMode.srcIn,
+                )
+              else
+                Text(
+                  currency.symbol,
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: color,
+                  ),
+                ),
+              const SizedBox(width: 8),
+              Text(currency.code, style: Theme.of(context).textTheme.bodySmall),
+            ],
+          ),
+          Text(
+            currency.format(amount, showSymbol: false),
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+              color: color,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -416,6 +909,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
               : RefreshIndicator(
                   onRefresh: _loadData,
                   child: ListView.builder(
+                    padding: const EdgeInsets.only(bottom: 90),
                     itemCount: transactions.length,
                     itemBuilder: (context, index) {
                       final transaction = transactions[index];
@@ -438,7 +932,6 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
     );
   }
 
-  // ✅ UPDATED: Transaction tile with currency from transaction
   Widget _buildTransactionTile(Transaction transaction) {
     final state = ref.watch(moneyProvider);
     final category = state.categories.firstWhere(
@@ -446,7 +939,6 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
       orElse: () => state.categories.first,
     );
 
-    // ✅ Get currency from transaction
     final currency = Currencies.fromCode(transaction.currency);
     final isIncome = transaction.type == TransactionType.income;
     final accentColor = isIncome
@@ -458,7 +950,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
               : LifeFlowPalette.lightDanger);
 
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
         color: LifeFlowScreenTheme.money(context).card,
         borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
@@ -474,15 +966,22 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
         ],
       ),
       child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 12, // ← was 16
+          vertical: 4, // ← was 8
+        ),
         leading: Container(
-          width: 44,
-          height: 44,
+          width: 40, // ← was 44
+          height: 40, // ← was 44
           decoration: BoxDecoration(
             color: accentColor.withOpacity(0.14),
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(12), // ← was 14
           ),
-          child: Icon(_getCategoryIcon(category.iconKey), color: accentColor),
+          child: Icon(
+            _getCategoryIcon(category.iconKey),
+            color: accentColor,
+            size: 20, // ← ADD size
+          ),
         ),
         title: Text(
           category.name,
@@ -491,13 +990,13 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const SizedBox(height: 4),
+            const SizedBox(height: 2), // ← was 4
             Text(
               '${transaction.date.day}/${transaction.date.month}/${transaction.date.year}',
               style: Theme.of(context).textTheme.bodySmall,
             ),
             if (transaction.note != null) ...[
-              const SizedBox(height: 2),
+              const SizedBox(height: 1), // ← was 2
               Text(
                 transaction.note!,
                 style: Theme.of(context).textTheme.bodySmall,
@@ -507,10 +1006,10 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
             ],
           ],
         ),
-        // ✅ UPDATED: Display with transaction's currency
         trailing: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.end,
+          mainAxisSize: MainAxisSize.min, // ← ADD THIS
           children: [
             Row(
               mainAxisSize: MainAxisSize.min,
@@ -518,8 +1017,8 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                 if (currency.pngAsset != null)
                   Image.asset(
                     currency.pngAsset!,
-                    width: 14,
-                    height: 14,
+                    width: 13, // ← was 14
+                    height: 13, // ← was 14
                     color: accentColor,
                     colorBlendMode: BlendMode.srcIn,
                   )
@@ -527,12 +1026,12 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                   Text(
                     currency.symbol,
                     style: TextStyle(
-                      fontSize: 14,
+                      fontSize: 13, // ← was 14
                       fontWeight: FontWeight.bold,
                       color: accentColor,
                     ),
                   ),
-                const SizedBox(width: 4),
+                const SizedBox(width: 3), // ← was 4
                 Text(
                   currency.format(transaction.amount, showSymbol: false),
                   style: Theme.of(context).textTheme.labelLarge?.copyWith(
@@ -542,9 +1041,9 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                 ),
               ],
             ),
-            // Show currency code if different from default
-            if (transaction.currency != CurrencyService.instance.code) ...[
-              const SizedBox(height: 2),
+            if (transaction.currency != CurrencyService.instance.code ||
+                currency.pngAsset != null) ...[
+              const SizedBox(height: 1), // ← was 2
               Text(
                 currency.code,
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -594,7 +1093,6 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
   void _showTransactionDetails(Transaction transaction) {
     final category = _categoryCache[transaction.categoryId];
     final isIncome = transaction.type == TransactionType.income;
-    // ✅ Get currency from transaction
     final currency = Currencies.fromCode(transaction.currency);
 
     showModalBottomSheet(
@@ -613,7 +1111,6 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Header
                 Row(
                   children: [
                     Container(
@@ -658,7 +1155,6 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                 ),
                 const SizedBox(height: 24),
 
-                // Transaction details - ✅ Show with transaction's currency
                 _DetailRow(
                   icon: Icons.attach_money,
                   label: 'Amount',
@@ -681,7 +1177,6 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                       ? 'Personal'
                       : 'Business',
                 ),
-                // ✅ Show currency if different from default
                 if (transaction.currency != CurrencyService.instance.code)
                   _DetailRow(
                     icon: Icons.currency_exchange,
@@ -696,7 +1191,6 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                   ),
                 const SizedBox(height: 24),
 
-                // Action buttons
                 Row(
                   children: [
                     Expanded(
@@ -768,7 +1262,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
             'amount': transaction.amount.toString(),
             'categoryId': transaction.categoryId,
             'scope': transaction.scope,
-            'currency': transaction.currency, // ✅ Include currency
+            'currency': transaction.currency,
             'note': transaction.note != null
                 ? '${transaction.note} (Copy)'
                 : null,
@@ -821,9 +1315,9 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
 
     return Container(
       color: colors.body,
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+        padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 16),
         decoration: BoxDecoration(
           color: colors.card,
           borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
@@ -947,7 +1441,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
             'amount': template.amount.toString(),
             'categoryId': template.categoryId,
             'scope': template.scope,
-            'currency': template.currency, // ✅ Include currency
+            'currency': template.currency,
             'note': template.note,
           },
         ),

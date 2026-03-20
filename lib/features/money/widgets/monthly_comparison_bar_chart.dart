@@ -1,28 +1,22 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:intl/intl.dart';
 import 'package:lifeflow/services/currency_service.dart';
-
-/// 📊 ENHANCED MONTHLY COMPARISON CHART
-/// With Year, Range, Personal/Business, and Income/Expense filters
-///
-/// Features:
-/// - Year selector (2024, 2025, 2026, etc.)
-/// - Month range (1, 3, 6, 12 months)
-/// - Personal/Business/All filter
-/// - Income/Expense/Both toggle
-/// - Responsive and beautiful UI
+import 'package:lifeflow/data/models/currency_model.dart';
 
 class EnhancedMonthlyComparisonChart extends StatefulWidget {
   final List<MonthlyComparisonData> allData;
-  final DateTime selectedMonth; // From dashboard month selector
+  final DateTime selectedMonth;
   final Function(MonthlyComparisonData)? onBarTap;
+  final List<String>? availableCurrencies;
 
   const EnhancedMonthlyComparisonChart({
     super.key,
     required this.allData,
-    required this.selectedMonth, // NEW: Selected month from dashboard
+    required this.selectedMonth,
     this.onBarTap,
+    this.availableCurrencies,
   });
 
   @override
@@ -34,11 +28,12 @@ class _EnhancedMonthlyComparisonChartState
     extends State<EnhancedMonthlyComparisonChart> {
   int touchedGroupIndex = -1;
 
-  // Filter states
   late int selectedYear;
-  int monthRange = 3; // DEFAULT: 3 months (current selected month only)
-  String typeFilter = 'All'; // All, Personal, Business
-  String dataFilter = 'Both'; // Income, Expense, Both
+  int monthRange = 3;
+  String typeFilter = 'All';
+  String dataFilter = 'Both';
+  // null = show ALL currencies combined (default)
+  String? selectedCurrency;
 
   late List<int> availableYears;
 
@@ -47,18 +42,20 @@ class _EnhancedMonthlyComparisonChartState
     super.initState();
     selectedYear = widget.selectedMonth.year;
     availableYears = _getAvailableYears();
+    // Default: no currency filter (show all combined)
+    selectedCurrency = null;
   }
 
   @override
   void didUpdateWidget(EnhancedMonthlyComparisonChart oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // Update year when selected month changes from dashboard
     if (oldWidget.selectedMonth != widget.selectedMonth) {
-      setState(() {
-        selectedYear = widget.selectedMonth.year;
-      });
+      setState(() => selectedYear = widget.selectedMonth.year);
     }
   }
+
+  Currency get _displayCurrency =>
+      Currencies.fromCode(selectedCurrency ?? CurrencyService.instance.code);
 
   @override
   Widget build(BuildContext context) {
@@ -71,12 +68,12 @@ class _EnhancedMonthlyComparisonChartState
         : const Color(0xFFB86C6C);
     final textColor = isDark ? Colors.white : Colors.black87;
     final gridColor = isDark ? Colors.white24 : Colors.black12;
+    final cardBg = isDark ? const Color(0xFF182537) : const Color(0xFFF8F7F4);
 
-    // Get filtered data
     final filteredData = _getFilteredData();
     final maxY = _getMaxY(filteredData);
+    final yInterval = _getNiceInterval(maxY);
 
-    // CORRECT: Only check if we have actual data (no fallback)
     final hasData =
         filteredData.isNotEmpty &&
         filteredData.any(
@@ -85,86 +82,105 @@ class _EnhancedMonthlyComparisonChartState
               (dataFilter != 'Income' ? d.expense > 0 : false),
         );
 
+    final currencies =
+        widget.availableCurrencies ?? [CurrencyService.instance.code];
+    final showCurrencyFilter = currencies.length > 1;
+
+    final barW = monthRange <= 3
+        ? 18.0
+        : monthRange <= 6
+        ? 14.0
+        : 10.0;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Header
+        // ── Header + legend
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-          child: Text(
-            'Monthly Comparison',
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w600,
-              color: textColor,
-            ),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Monthly Comparison',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: textColor,
+                  ),
+                ),
+              ),
+              if (hasData) ...[
+                if (dataFilter != 'Expense') _legendDot('Income', incomeColor),
+                if (dataFilter == 'Both') const SizedBox(width: 10),
+                if (dataFilter != 'Income') _legendDot('Expense', expenseColor),
+              ],
+            ],
           ),
         ),
 
-        // Filter row
+        // ── Filters: ROW 1 — year + range + type
+        // ── Filters: ROW 2 — data + currency (only if multi-currency)
+        // Using Wrap so they never overflow — chips wrap to next line
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 8,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Year filter
-              _buildFilterDropdown(
-                context,
-                value: selectedYear.toString(),
-                items: availableYears.map((y) => y.toString()).toList(),
-                onChanged: (value) {
-                  setState(() {
-                    selectedYear = int.parse(value!);
-                  });
-                },
-                isDark: isDark,
+              // Row 1
+              Row(
+                children: [
+                  _filterChip(
+                    value: selectedYear.toString(),
+                    items: availableYears.map((y) => y.toString()).toList(),
+                    onChanged: (v) =>
+                        setState(() => selectedYear = int.parse(v!)),
+                    isDark: isDark,
+                  ),
+                  const SizedBox(width: 6),
+                  _filterChip(
+                    value: '$monthRange month${monthRange > 1 ? 's' : ''}',
+                    items: ['1 month', '3 months', '6 months', '12 months'],
+                    onChanged: (v) => setState(
+                      () => monthRange = int.parse(v!.split(' ')[0]),
+                    ),
+                    isDark: isDark,
+                  ),
+                  const SizedBox(width: 6),
+                  _filterChip(
+                    value: typeFilter,
+                    items: ['All', 'Personal', 'Business'],
+                    onChanged: (v) => setState(() => typeFilter = v!),
+                    isDark: isDark,
+                  ),
+                ],
               ),
-
-              // Month range filter (1, 3, 6, 12)
-              _buildFilterDropdown(
-                context,
-                value: '$monthRange month${monthRange > 1 ? 's' : ''}',
-                items: ['1 month', '3 months', '6 months', '12 months'],
-                onChanged: (value) {
-                  setState(() {
-                    monthRange = int.parse(value!.split(' ')[0]);
-                    print(
-                      '📊 Month range changed to: $monthRange month(s) ending at ${widget.selectedMonth.month}/${widget.selectedMonth.year}',
-                    );
-                  });
-                },
-                isDark: isDark,
-              ),
-
-              // Personal/Business filter
-              _buildFilterDropdown(
-                context,
-                value: typeFilter,
-                items: ['All', 'Personal', 'Business'],
-                onChanged: (value) {
-                  setState(() {
-                    typeFilter = value!;
-                    print(
-                      '📊 Type filter changed to: $typeFilter (will filter by SCOPE field)',
-                    );
-                  });
-                },
-                isDark: isDark,
-              ),
-
-              // Income/Expense filter
-              _buildFilterDropdown(
-                context,
-                value: dataFilter,
-                items: ['Both', 'Income', 'Expense'],
-                onChanged: (value) {
-                  setState(() {
-                    dataFilter = value!;
-                    print('📊 Data filter changed to: $dataFilter');
-                  });
-                },
-                isDark: isDark,
+              const SizedBox(height: 6),
+              // Row 2
+              Row(
+                children: [
+                  Expanded(
+                    // ← ADD Expanded
+                    child: _filterChip(
+                      value: dataFilter,
+                      items: ['Both', 'Income', 'Expense'],
+                      onChanged: (v) => setState(() => dataFilter = v!),
+                      isDark: isDark,
+                    ),
+                  ),
+                  if (showCurrencyFilter) ...[
+                    const SizedBox(width: 6),
+                    Expanded(
+                      // ← ADD Expanded
+                      child: _currencyChip(
+                        currencies: currencies,
+                        selected: selectedCurrency,
+                        onChanged: (v) => setState(() => selectedCurrency = v),
+                        isDark: isDark,
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ],
           ),
@@ -172,45 +188,30 @@ class _EnhancedMonthlyComparisonChartState
 
         const SizedBox(height: 12),
 
-        // Legend
-        if (hasData)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                if (dataFilter != 'Expense')
-                  _buildLegendItem('Income', incomeColor),
-                if (dataFilter == 'Both') const SizedBox(width: 24),
-                if (dataFilter != 'Income')
-                  _buildLegendItem('Expense', expenseColor),
-              ],
-            ),
-          ),
-
-        // Chart or empty state
+        // ── Chart or empty state
         if (!hasData)
-          Container(
-            height: 280,
-            alignment: Alignment.center,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(Icons.bar_chart, size: 48, color: Colors.grey[400]),
-                const SizedBox(height: 12),
-                Text(
-                  _getEmptyStateMessage(),
-                  style: TextStyle(color: Colors.grey[600], fontSize: 14),
-                  textAlign: TextAlign.center,
-                ),
-              ],
+          SizedBox(
+            height: 200,
+            child: Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.bar_chart, size: 44, color: Colors.grey[400]),
+                  const SizedBox(height: 10),
+                  Text(
+                    _emptyMessage(),
+                    style: TextStyle(color: Colors.grey[500], fontSize: 13),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ),
             ),
           )
         else
-          SizedBox(
-            height: 280,
-            child: Padding(
-              padding: const EdgeInsets.all(16),
+          Padding(
+            padding: const EdgeInsets.only(left: 6, right: 12),
+            child: SizedBox(
+              height: 230,
               child: BarChart(
                 BarChartData(
                   alignment: BarChartAlignment.spaceAround,
@@ -218,52 +219,50 @@ class _EnhancedMonthlyComparisonChartState
                   minY: 0,
                   barTouchData: BarTouchData(
                     enabled: true,
-                    touchCallback: (FlTouchEvent event, barTouchResponse) {
+                    touchCallback: (event, response) {
                       setState(() {
                         if (!event.isInterestedForInteractions ||
-                            barTouchResponse == null ||
-                            barTouchResponse.spot == null) {
+                            response?.spot == null) {
                           touchedGroupIndex = -1;
                           return;
                         }
                         touchedGroupIndex =
-                            barTouchResponse.spot!.touchedBarGroupIndex;
-
-                        if (event is FlTapUpEvent) {
-                          final monthData = filteredData[touchedGroupIndex];
-                          widget.onBarTap?.call(monthData);
+                            response!.spot!.touchedBarGroupIndex;
+                        if (event is FlTapUpEvent &&
+                            touchedGroupIndex < filteredData.length) {
+                          widget.onBarTap?.call(
+                            filteredData[touchedGroupIndex],
+                          );
                         }
                       });
                     },
                     touchTooltipData: BarTouchTooltipData(
-                      getTooltipColor: (group) =>
-                          isDark ? const Color(0xFF182537) : Colors.white,
+                      getTooltipColor: (_) => cardBg,
                       tooltipRoundedRadius: 8,
-                      tooltipPadding: const EdgeInsets.all(8),
-                      tooltipMargin: 8,
-                      getTooltipItem: (group, groupIndex, rod, rodIndex) {
-                        final monthData = filteredData[groupIndex];
-                        final isIncome =
-                            rodIndex == 0 && dataFilter != 'Expense';
-                        final value = isIncome
-                            ? monthData.income
-                            : monthData.expense;
-                        final label = isIncome ? 'Income' : 'Expense';
-
+                      tooltipPadding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      tooltipMargin: 6,
+                      getTooltipItem: (group, gi, rod, ri) {
+                        if (gi >= filteredData.length) return null;
+                        final d = filteredData[gi];
+                        final isInc = ri == 0 && dataFilter != 'Expense';
+                        final val = isInc ? d.income : d.expense;
                         return BarTooltipItem(
-                          '$label\n',
+                          '${d.monthShort}  ${isInc ? 'Income' : 'Expense'}\n',
                           TextStyle(
-                            color: textColor,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 12,
+                            color: textColor.withOpacity(0.65),
+                            fontSize: 11,
+                            fontWeight: FontWeight.w500,
                           ),
                           children: [
                             TextSpan(
-                              text: _formatCurrency(value),
+                              text: _fmtTooltip(val),
                               style: TextStyle(
-                                color: isIncome ? incomeColor : expenseColor,
+                                color: isInc ? incomeColor : expenseColor,
                                 fontSize: 14,
-                                fontWeight: FontWeight.w600,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                           ],
@@ -272,44 +271,50 @@ class _EnhancedMonthlyComparisonChartState
                     ),
                   ),
                   titlesData: FlTitlesData(
-                    show: true,
                     bottomTitles: AxisTitles(
                       sideTitles: SideTitles(
                         showTitles: true,
-                        getTitlesWidget: (value, meta) {
-                          final index = value.toInt();
-                          if (index < 0 || index >= filteredData.length) {
+                        reservedSize: 26,
+                        getTitlesWidget: (v, _) {
+                          final i = v.toInt();
+                          if (i < 0 || i >= filteredData.length) {
                             return const SizedBox();
                           }
-                          final monthData = filteredData[index];
+                          final isCurrent =
+                              filteredData[i].month.month ==
+                                  widget.selectedMonth.month &&
+                              filteredData[i].month.year ==
+                                  widget.selectedMonth.year;
                           return Padding(
-                            padding: const EdgeInsets.only(top: 8),
+                            padding: const EdgeInsets.only(top: 5),
                             child: Text(
-                              monthData.monthShort,
+                              filteredData[i].monthShort,
                               style: TextStyle(
-                                color: textColor.withOpacity(0.7),
-                                fontSize: 11,
-                                fontWeight: FontWeight.w500,
+                                fontSize: 10,
+                                fontWeight: isCurrent
+                                    ? FontWeight.w700
+                                    : FontWeight.w400,
+                                color: isCurrent
+                                    ? Theme.of(context).colorScheme.primary
+                                    : textColor.withOpacity(0.5),
                               ),
                             ),
                           );
                         },
-                        reservedSize: 28,
                       ),
                     ),
                     leftTitles: AxisTitles(
                       sideTitles: SideTitles(
                         showTitles: true,
-                        reservedSize: 45,
-                        getTitlesWidget: (value, meta) {
-                          return Text(
-                            _formatShortCurrency(value),
-                            style: TextStyle(
-                              color: textColor.withOpacity(0.6),
-                              fontSize: 10,
-                            ),
-                          );
-                        },
+                        reservedSize: 46,
+                        interval: yInterval,
+                        getTitlesWidget: (v, _) => Text(
+                          _fmtAxis(v),
+                          style: TextStyle(
+                            fontSize: 10,
+                            color: textColor.withOpacity(0.45),
+                          ),
+                        ),
                       ),
                     ),
                     topTitles: const AxisTitles(
@@ -322,196 +327,311 @@ class _EnhancedMonthlyComparisonChartState
                   gridData: FlGridData(
                     show: true,
                     drawVerticalLine: false,
-                    horizontalInterval: maxY > 0 ? maxY / 5 : 1,
-                    getDrawingHorizontalLine: (value) {
-                      return FlLine(
-                        color: gridColor,
-                        strokeWidth: 1,
-                        dashArray: [5, 5],
-                      );
-                    },
+                    horizontalInterval: yInterval,
+                    getDrawingHorizontalLine: (_) => FlLine(
+                      color: gridColor,
+                      strokeWidth: 0.7,
+                      dashArray: [4, 4],
+                    ),
                   ),
                   borderData: FlBorderData(
                     show: true,
                     border: Border(
-                      bottom: BorderSide(color: gridColor, width: 1),
-                      left: BorderSide(color: gridColor, width: 1),
+                      bottom: BorderSide(color: gridColor),
+                      left: BorderSide(color: gridColor),
                     ),
                   ),
-                  barGroups: filteredData.asMap().entries.map((entry) {
-                    final index = entry.key;
-                    final data = entry.value;
-                    final isTouched = index == touchedGroupIndex;
-
-                    List<BarChartRodData> rods = [];
-
-                    if (dataFilter != 'Expense') {
-                      rods.add(
-                        BarChartRodData(
-                          toY: data.income,
-                          color: incomeColor,
-                          width: isTouched ? 16 : 14,
-                          borderRadius: const BorderRadius.vertical(
-                            top: Radius.circular(4),
-                          ),
-                        ),
-                      );
-                    }
-
-                    if (dataFilter != 'Income') {
-                      rods.add(
-                        BarChartRodData(
-                          toY: data.expense,
-                          color: expenseColor,
-                          width: isTouched ? 16 : 14,
-                          borderRadius: const BorderRadius.vertical(
-                            top: Radius.circular(4),
-                          ),
-                        ),
-                      );
-                    }
-
+                  barGroups: filteredData.asMap().entries.map((e) {
+                    final i = e.key;
+                    final d = e.value;
+                    final touched = i == touchedGroupIndex;
+                    final w = touched ? barW + 2 : barW;
                     return BarChartGroupData(
-                      x: index,
-                      barRods: rods,
-                      barsSpace: 4,
+                      x: i,
+                      barsSpace: 3,
+                      barRods: [
+                        if (dataFilter != 'Expense')
+                          BarChartRodData(
+                            toY: d.income,
+                            color: incomeColor.withOpacity(
+                              touched ? 1.0 : 0.85,
+                            ),
+                            width: w,
+                            borderRadius: const BorderRadius.vertical(
+                              top: Radius.circular(4),
+                            ),
+                          ),
+                        if (dataFilter != 'Income')
+                          BarChartRodData(
+                            toY: d.expense,
+                            color: expenseColor.withOpacity(
+                              touched ? 1.0 : 0.85,
+                            ),
+                            width: w,
+                            borderRadius: const BorderRadius.vertical(
+                              top: Radius.circular(4),
+                            ),
+                          ),
+                      ],
                     );
                   }).toList(),
                 ),
-                swapAnimationDuration: const Duration(milliseconds: 250),
+                swapAnimationDuration: const Duration(milliseconds: 280),
                 swapAnimationCurve: Curves.easeInOut,
               ),
             ),
           ),
 
-        // Summary
+        // ── Summary strip
         if (hasData)
-          _buildSummary(filteredData, incomeColor, expenseColor, textColor),
+          _summaryStrip(
+            filteredData,
+            incomeColor,
+            expenseColor,
+            textColor,
+            cardBg,
+          ),
+
+        const SizedBox(height: 4),
       ],
     );
   }
 
-  String _getEmptyStateMessage() {
-    if (typeFilter == 'Personal') {
-      return 'No Personal transactions\nfor selected period';
-    } else if (typeFilter == 'Business') {
-      return 'No Business transactions\nfor selected period';
-    } else {
-      return 'No data for selected filters';
-    }
-  }
+  // WIDGETS
 
-  Widget _buildFilterDropdown(
-    BuildContext context, {
+  Widget _legendDot(String label, Color color) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Container(
+        width: 7,
+        height: 7,
+        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+      ),
+      const SizedBox(width: 4),
+      Text(
+        label,
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w500,
+          color: Theme.of(context).brightness == Brightness.dark
+              ? Colors.white60
+              : Colors.black54,
+        ),
+      ),
+    ],
+  );
+
+  Widget _filterChip({
     required String value,
     required List<String> items,
     required ValueChanged<String?> onChanged,
     required bool isDark,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF182537) : Colors.white,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: isDark ? Colors.white24 : Colors.black12),
+  }) => Container(
+    height: 30,
+    padding: const EdgeInsets.symmetric(horizontal: 8),
+    decoration: BoxDecoration(
+      color: isDark ? const Color(0xFF1E2D3D) : Colors.white,
+      borderRadius: BorderRadius.circular(8),
+      border: Border.all(color: isDark ? Colors.white12 : Colors.black12),
+    ),
+    child: DropdownButtonHideUnderline(
+      child: DropdownButton<String>(
+        value: value,
+        isDense: true,
+        style: TextStyle(
+          fontSize: 12,
+          color: isDark ? Colors.white : Colors.black87,
+          fontWeight: FontWeight.w500,
+        ),
+        icon: Icon(
+          Icons.arrow_drop_down,
+          size: 16,
+          color: isDark ? Colors.white38 : Colors.black38,
+        ),
+        dropdownColor: isDark ? const Color(0xFF182537) : Colors.white,
+        items: items
+            .map((s) => DropdownMenuItem(value: s, child: Text(s)))
+            .toList(),
+        onChanged: onChanged,
       ),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<String>(
-          value: value,
-          isDense: true,
+    ),
+  );
+
+  // Currency chip — null = "All currencies"
+  Widget _currencyChip({
+    required List<String> currencies,
+    required String? selected,
+    required ValueChanged<String?> onChanged,
+    required bool isDark,
+  }) {
+    // Build the items list: first item is "All" (null value)
+    final allItems = <DropdownMenuItem<String>>[
+      DropdownMenuItem<String>(
+        value: '__all__',
+        child: Text(
+          'All currencies',
           style: TextStyle(
             fontSize: 12,
             color: isDark ? Colors.white : Colors.black87,
-            fontWeight: FontWeight.w500,
+          ),
+        ),
+      ),
+      ...currencies.map(
+        (code) => DropdownMenuItem<String>(
+          value: code,
+          child: _currencyRow(code, isDark),
+        ),
+      ),
+    ];
+
+    final currentValue = selected ?? '__all__';
+
+    return Container(
+      height: 30,
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF1E2D3D) : Colors.white,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: isDark ? Colors.white12 : Colors.black12),
+      ),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<String>(
+          value: currentValue,
+          isDense: true,
+          icon: Icon(
+            Icons.arrow_drop_down,
+            size: 16,
+            color: isDark ? Colors.white38 : Colors.black38,
           ),
           dropdownColor: isDark ? const Color(0xFF182537) : Colors.white,
-          items: items.map((String item) {
-            return DropdownMenuItem<String>(value: item, child: Text(item));
-          }).toList(),
-          onChanged: onChanged,
+          selectedItemBuilder: (_) {
+            // Compact display for selected item
+            final allOptions = ['__all__', ...currencies];
+            return allOptions.map<Widget>((code) {
+              if (code == '__all__') {
+                return Center(
+                  child: Text(
+                    'All',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: isDark ? Colors.white : Colors.black87,
+                    ),
+                  ),
+                );
+              }
+              return _currencyRow(code, isDark, compact: true);
+            }).toList();
+          },
+          items: allItems,
+          onChanged: (v) => onChanged(v == '__all__' ? null : v),
         ),
       ),
     );
   }
 
-  Widget _buildLegendItem(String label, Color color) {
+  Widget _currencyRow(String code, bool isDark, {bool compact = false}) {
+    final curr = Currencies.fromCode(code);
+    final isDefault = code == CurrencyService.instance.code;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(
-          width: 14,
-          height: 14,
-          decoration: BoxDecoration(
-            color: color,
-            borderRadius: BorderRadius.circular(3),
+        if (curr.pngAsset != null)
+          Image.asset(
+            curr.pngAsset!,
+            width: compact ? 12 : 14,
+            height: compact ? 12 : 14,
+            color: isDark ? Colors.white70 : Colors.black87,
+            colorBlendMode: BlendMode.srcIn,
+          )
+        else
+          Text(
+            curr.symbol,
+            style: TextStyle(
+              fontSize: compact ? 11 : 13,
+              fontWeight: FontWeight.bold,
+              color: isDark ? Colors.white : Colors.black87,
+            ),
           ),
-        ),
-        const SizedBox(width: 6),
+        const SizedBox(width: 4),
         Text(
-          label,
+          curr.code,
           style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w500,
-            color: Theme.of(context).brightness == Brightness.dark
-                ? Colors.white70
-                : Colors.black87,
+            color: isDark ? Colors.white : Colors.black87,
           ),
         ),
+        if (!compact && isDefault) ...[
+          const SizedBox(width: 5),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.primary.withOpacity(0.2),
+              borderRadius: BorderRadius.circular(3),
+            ),
+            child: Text(
+              'Default',
+              style: TextStyle(
+                fontSize: 9,
+                fontWeight: FontWeight.w600,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+            ),
+          ),
+        ],
       ],
     );
   }
 
-  Widget _buildSummary(
+  Widget _summaryStrip(
     List<MonthlyComparisonData> data,
     Color incomeColor,
     Color expenseColor,
     Color textColor,
+    Color cardBg,
   ) {
-    final totalIncome = data.fold<double>(
-      0.0,
-      (sum, item) => sum + item.income,
-    );
-    final totalExpense = data.fold<double>(
-      0.0,
-      (sum, item) => sum + item.expense,
-    );
-    final netSavings = totalIncome - totalExpense;
+    final totalIncome = data.fold<double>(0, (s, d) => s + d.income);
+    final totalExpense = data.fold<double>(0, (s, d) => s + d.expense);
+    final net = totalIncome - totalExpense;
 
     return Container(
-      margin: const EdgeInsets.all(16),
-      padding: const EdgeInsets.all(14),
+      margin: const EdgeInsets.fromLTRB(16, 6, 16, 12),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       decoration: BoxDecoration(
-        color: Theme.of(context).brightness == Brightness.dark
-            ? const Color(0xFF182537)
-            : const Color(0xFFF8F7F4),
-        borderRadius: BorderRadius.circular(12),
+        color: cardBg,
+        borderRadius: BorderRadius.circular(10),
       ),
       child: Row(
         children: [
           if (dataFilter != 'Expense')
             Expanded(
-              child: _buildSummaryItem(
-                'Total Income',
-                _formatCurrency(totalIncome),
+              child: _summaryCol(
+                'Income',
+                _fmtTooltip(totalIncome),
                 incomeColor,
+                textColor,
               ),
             ),
-          if (dataFilter == 'Both') const SizedBox(width: 12),
+          if (dataFilter != 'Expense' && dataFilter != 'Income')
+            Container(width: 1, height: 28, color: textColor.withOpacity(0.1)),
           if (dataFilter != 'Income')
             Expanded(
-              child: _buildSummaryItem(
-                'Total Expense',
-                _formatCurrency(totalExpense),
+              child: _summaryCol(
+                'Expense',
+                _fmtTooltip(totalExpense),
                 expenseColor,
+                textColor,
               ),
             ),
           if (dataFilter == 'Both') ...[
-            const SizedBox(width: 12),
+            Container(width: 1, height: 28, color: textColor.withOpacity(0.1)),
             Expanded(
-              child: _buildSummaryItem(
-                'Net Savings',
-                _formatCurrency(netSavings),
-                netSavings >= 0 ? incomeColor : expenseColor,
+              child: _summaryCol(
+                'Net',
+                _fmtTooltip(net),
+                net >= 0 ? incomeColor : expenseColor,
+                textColor,
               ),
             ),
           ],
@@ -520,157 +640,168 @@ class _EnhancedMonthlyComparisonChartState
     );
   }
 
-  Widget _buildSummaryItem(String label, String value, Color color) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 11,
-            color: Theme.of(context).brightness == Brightness.dark
-                ? Colors.white60
-                : Colors.black54,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
+  Widget _summaryCol(
+    String label,
+    String value,
+    Color valueColor,
+    Color textColor,
+  ) => Column(
+    crossAxisAlignment: CrossAxisAlignment.center,
+    children: [
+      Text(
+        label,
+        style: TextStyle(fontSize: 11, color: textColor.withOpacity(0.48)),
+      ),
+      const SizedBox(height: 3),
+      FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
           value,
           style: TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.bold,
-            color: color,
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+            color: valueColor,
           ),
         ),
-      ],
-    );
+      ),
+    ],
+  );
+
+  // FORMATTERS
+
+  String _fmtTooltip(double v) {
+    final sym = _displayCurrency.symbol;
+    if (v.abs() >= 1000000) return '$sym${(v / 1000000).toStringAsFixed(2)}M';
+    if (v.abs() >= 1000) return '$sym${(v / 1000).toStringAsFixed(1)}K';
+    return _displayCurrency.format(v);
   }
 
-  List<int> _getAvailableYears() {
-    final currentYear = DateTime.now().year;
-
-    if (widget.allData.isEmpty) {
-      return [currentYear, currentYear - 1, currentYear - 2];
-    }
-
-    final yearsFromData = widget.allData.map((d) => d.month.year).toSet();
-    final allYears = {
-      ...yearsFromData,
-      currentYear,
-      currentYear - 1,
-      currentYear - 2,
-    };
-
-    return allYears.toList()..sort((a, b) => b.compareTo(a));
+  String _fmtAxis(double v) {
+    if (v == 0) return '0';
+    if (v >= 1000000) return '${(v / 1000000).toStringAsFixed(1)}M';
+    if (v >= 1000) return '${(v / 1000).toStringAsFixed(0)}K';
+    return v.toStringAsFixed(0);
   }
 
-  // FIX #1: Month range based on SELECTED MONTH (not "last X months from today")
-  List<MonthlyComparisonData> _getFilteredData() {
-    // Use the selected month from dashboard as END month
-    final endMonth = DateTime(
-      widget.selectedMonth.year,
-      widget.selectedMonth.month,
-      1,
-    );
+  // MATH
 
-    // Calculate START month by going back (monthRange - 1) months
-    final startMonth = DateTime(
-      endMonth.year,
-      endMonth.month - monthRange + 1,
-      1,
-    );
-
-    print(
-      '📊 Filtering: ${monthRange}mo ending at ${endMonth.month}/${endMonth.year}',
-    );
-    print(
-      '   Date range: ${startMonth.month}/${startMonth.year} to ${endMonth.month}/${endMonth.year}',
-    );
-
-    // Filter by date range
-    var filtered = widget.allData.where((data) {
-      final isInRange =
-          !data.month.isBefore(startMonth) && !data.month.isAfter(endMonth);
-      return isInRange;
-    }).toList();
-
-    print('   Found ${filtered.length} months in range');
-
-    // Sort by date
-    filtered.sort((a, b) => a.month.compareTo(b.month));
-
-    // FIX #2: Filter by ACTUAL scope field (no fallback!)
-    if (typeFilter != 'All') {
-      filtered = filtered.map((data) {
-        if (typeFilter == 'Personal') {
-          // ONLY use actual personal data (from scope field)
-          return MonthlyComparisonData(
-            month: data.month,
-            income: data.personalIncome,
-            expense: data.personalExpense,
-            personalIncome: data.personalIncome,
-            personalExpense: data.personalExpense,
-            businessIncome: 0,
-            businessExpense: 0,
-          );
-        } else {
-          // ONLY use actual business data (from scope field)
-          return MonthlyComparisonData(
-            month: data.month,
-            income: data.businessIncome,
-            expense: data.businessExpense,
-            personalIncome: 0,
-            personalExpense: 0,
-            businessIncome: data.businessIncome,
-            businessExpense: data.businessExpense,
-          );
-        }
-      }).toList();
-
-      print(
-        '   After $typeFilter filter: income=${filtered.fold(0.0, (sum, d) => sum + d.income)}, expense=${filtered.fold(0.0, (sum, d) => sum + d.expense)}',
-      );
+  double _getNiceInterval(double maxY) {
+    if (maxY <= 0) return 20;
+    final raw = maxY / 5;
+    final mag = math.pow(10, (math.log(raw) / math.ln10).floor()).toDouble();
+    final norm = raw / mag;
+    double nice;
+    if (norm <= 1.5) {
+      nice = 1;
+    } else if (norm <= 3) {
+      nice = 2;
+    } else if (norm <= 7) {
+      nice = 5;
+    } else {
+      nice = 10;
     }
-
-    return filtered;
+    return nice * mag;
   }
 
   double _getMaxY(List<MonthlyComparisonData> data) {
-    double maxValue = 0;
-
-    for (var month in data) {
-      if (dataFilter != 'Expense' && month.income > maxValue) {
-        maxValue = month.income;
-      }
-      if (dataFilter != 'Income' && month.expense > maxValue) {
-        maxValue = month.expense;
-      }
+    double max = 0;
+    for (final m in data) {
+      if (dataFilter != 'Expense' && m.income > max) max = m.income;
+      if (dataFilter != 'Income' && m.expense > max) max = m.expense;
     }
-
-    if (maxValue == 0) return 100;
-    return (maxValue * 1.2).ceilToDouble();
+    if (max == 0) return 100;
+    final interval = _getNiceInterval(max * 1.2);
+    return ((max * 1.2) / interval).ceil() * interval;
   }
 
-  String _formatCurrency(double value) {
-    if (value.abs() >= 1000000) {
-      return '${CurrencyService.instance.format(value)} ${(value / 1000000).toStringAsFixed(1)}M';
-    } else if (value.abs() >= 1000) {
-      return '${CurrencyService.instance.format(value)} ${(value / 1000).toStringAsFixed(1)}K';
+  // DATA
+
+  String _emptyMessage() {
+    if (selectedCurrency != null) {
+      return 'No ${dataFilter == 'Both' ? 'transactions' : dataFilter.toLowerCase()} in ${Currencies.fromCode(selectedCurrency!).code}\nfor this period';
     }
-    return '${CurrencyService.instance.format(value)} ${value.toStringAsFixed(0)}';
+    if (typeFilter == 'Personal')
+      return 'No personal transactions\nfor this period';
+    if (typeFilter == 'Business')
+      return 'No business transactions\nfor this period';
+    return 'No data for selected filters';
   }
 
-  String _formatShortCurrency(double value) {
-    if (value >= 1000000) {
-      return '${CurrencyService.instance.format(value)}';
-      // return '${CurrencyService.instance.format(value)} ${(value / 1000000).toStringAsFixed(1)}M';
-    } else if (value >= 1000) {
-      return '${CurrencyService.instance.format(value)}';
-      // return '${CurrencyService.instance.format(value)} ${(value / 1000).toStringAsFixed(0)}K';
+  List<int> _getAvailableYears() {
+    final cur = DateTime.now().year;
+    final fromData = widget.allData.map((d) => d.month.year).toSet();
+    return {...fromData, cur, cur - 1, cur - 2}.toList()
+      ..sort((a, b) => b.compareTo(a));
+  }
+
+  List<MonthlyComparisonData> _getFilteredData() {
+    final end = DateTime(selectedYear, widget.selectedMonth.month, 1);
+    final start = DateTime(end.year, end.month - monthRange + 1, 1);
+
+    // 1. Filter by date range
+    var data =
+        widget.allData
+            .where((d) => !d.month.isBefore(start) && !d.month.isAfter(end))
+            .toList()
+          ..sort((a, b) => a.month.compareTo(b.month));
+
+    // 2. Filter by personal/business scope
+    if (typeFilter != 'All') {
+      data = data.map((d) {
+        final p = typeFilter == 'Personal';
+        return MonthlyComparisonData(
+          month: d.month,
+          income: p ? d.personalIncome : d.businessIncome,
+          expense: p ? d.personalExpense : d.businessExpense,
+          personalIncome: d.personalIncome,
+          personalExpense: d.personalExpense,
+          businessIncome: d.businessIncome,
+          businessExpense: d.businessExpense,
+        );
+      }).toList();
     }
-    return '${CurrencyService.instance.format(value)}';
+
+    // 3. Filter by currency — ONLY show amounts for the selected currency
+    // This requires the parent to pass per-currency data.
+    // If selectedCurrency is set, filter the allData to only include
+    // transactions for that currency using the currencyBreakdown map.
+    if (selectedCurrency != null) {
+      data = data.map((d) {
+        double inc;
+        double exp;
+
+        if (d.incomeByCode.isNotEmpty || d.expenseByCode.isNotEmpty) {
+          // Maps are populated — filter precisely
+          inc = d.incomeByCode[selectedCurrency] ?? 0.0;
+          exp = d.expenseByCode[selectedCurrency] ?? 0.0;
+        } else {
+          // Maps not populated yet — fall back:
+          // show total only if selectedCurrency is the default currency
+          final isDefault = selectedCurrency == CurrencyService.instance.code;
+          inc = isDefault ? d.income : 0.0;
+          exp = isDefault ? d.expense : 0.0;
+        }
+
+        return MonthlyComparisonData(
+          month: d.month,
+          income: inc,
+          expense: exp,
+          personalIncome: d.personalIncome,
+          personalExpense: d.personalExpense,
+          businessIncome: d.businessIncome,
+          businessExpense: d.businessExpense,
+          incomeByCode: d.incomeByCode,
+          expenseByCode: d.expenseByCode,
+        );
+      }).toList();
+    }
+
+    return data;
   }
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// DATA MODEL — extended with per-currency breakdown maps
 
 class MonthlyComparisonData {
   final DateTime month;
@@ -681,6 +812,11 @@ class MonthlyComparisonData {
   final double businessIncome;
   final double businessExpense;
 
+  /// Per-currency totals — key = currency code (e.g. 'AED', 'USD')
+  /// These are populated by the dashboard controller
+  final Map<String, double> incomeByCode;
+  final Map<String, double> expenseByCode;
+
   MonthlyComparisonData({
     required this.month,
     required this.income,
@@ -689,6 +825,8 @@ class MonthlyComparisonData {
     required this.personalExpense,
     required this.businessIncome,
     required this.businessExpense,
+    this.incomeByCode = const {},
+    this.expenseByCode = const {},
   });
 
   String get monthShort => DateFormat('MMM').format(month);

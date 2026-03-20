@@ -12,53 +12,50 @@ class CurrencySelector extends StatefulWidget {
 }
 
 class _CurrencySelectorState extends State<CurrencySelector> {
+  final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
   bool _showAllCurrencies = false;
 
   @override
-  Widget build(BuildContext context) {
-    final currentCurrency = CurrencyService.instance.current;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
-    final filteredCurrencies = _searchQuery.isEmpty
-        ? (_showAllCurrencies ? Currencies.all : Currencies.popular)
-        : Currencies.all
-              .where(
-                (c) =>
-                    c.code.toLowerCase().contains(_searchQuery.toLowerCase()) ||
-                    c.name.toLowerCase().contains(_searchQuery.toLowerCase()),
-              )
-              .toList();
+  @override
+  Widget build(BuildContext context) {
+    final currencies = Currencies.all;
+    final filteredCurrencies = currencies.where((currency) {
+      if (_searchQuery.isEmpty) return true;
+      final query = _searchQuery.toLowerCase();
+      return currency.code.toLowerCase().contains(query) ||
+          currency.name.toLowerCase().contains(query);
+    }).toList();
 
     return Dialog(
-      backgroundColor: isDark ? Colors.grey[900] : Colors.white,
       child: Container(
         constraints: const BoxConstraints(maxHeight: 600, maxWidth: 400),
         child: Column(
-          mainAxisSize: MainAxisSize.min,
           children: [
             // Header
-            Container(
+            Padding(
               padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                border: Border(
-                  bottom: BorderSide(color: Theme.of(context).dividerColor),
-                ),
-              ),
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
-                      Icon(
-                        Icons.attach_money,
-                        color: Theme.of(context).colorScheme.primary,
-                      ),
+                      const Icon(Icons.currency_exchange),
                       const SizedBox(width: 12),
-                      Text(
-                        'Select Currency',
-                        style: Theme.of(context).textTheme.titleLarge,
+                      const Expanded(
+                        child: Text(
+                          'Select Currency',
+                          style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                       ),
-                      const Spacer(),
                       IconButton(
                         icon: const Icon(Icons.close),
                         onPressed: () => Navigator.pop(context),
@@ -66,105 +63,89 @@ class _CurrencySelectorState extends State<CurrencySelector> {
                     ],
                   ),
                   const SizedBox(height: 12),
+                  // Search field
                   TextField(
-                    decoration: InputDecoration(
+                    controller: _searchController,
+                    decoration: const InputDecoration(
                       hintText: 'Search currency...',
-                      prefixIcon: const Icon(Icons.search),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 12,
-                      ),
+                      prefixIcon: Icon(Icons.search),
+                      border: OutlineInputBorder(),
+                      isDense: true,
                     ),
                     onChanged: (value) {
                       setState(() {
                         _searchQuery = value;
-                        if (value.isNotEmpty) {
-                          _showAllCurrencies = true;
-                        }
                       });
                     },
                   ),
                 ],
               ),
             ),
-
+            const Divider(height: 1),
             // Currency list
-            Flexible(
+            Expanded(
               child: ListView.builder(
-                shrinkWrap: true,
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                itemCount:
-                    filteredCurrencies.length +
-                    (_searchQuery.isEmpty && !_showAllCurrencies ? 1 : 0),
+                itemCount: filteredCurrencies.length,
                 itemBuilder: (context, index) {
-                  if (_searchQuery.isEmpty &&
-                      !_showAllCurrencies &&
-                      index == filteredCurrencies.length) {
-                    return Padding(
-                      padding: const EdgeInsets.all(8),
-                      child: OutlinedButton.icon(
-                        onPressed: () {
-                          setState(() {
-                            _showAllCurrencies = true;
-                          });
-                        },
-                        icon: const Icon(Icons.expand_more),
-                        label: Text(
-                          'Show all ${Currencies.all.length} currencies',
-                        ),
-                      ),
-                    );
-                  }
-
                   final currency = filteredCurrencies[index];
-                  final isSelected = currency.code == currentCurrency.code;
+                  final isSelected =
+                      currency.code == CurrencyService.instance.code;
 
-                  return _CurrencyTile(
-                    currency: currency,
-                    isSelected: isSelected,
-                    onTap: () async {
-                      HapticFeedback.lightImpact();
-                      await CurrencyService.instance.setCurrency(currency);
-                      if (!mounted) return;
-                      Navigator.pop(context, currency);
-                    },
-                  );
-                },
-              ),
-            ),
-
-            // Footer
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Theme.of(
-                  context,
-                ).colorScheme.primaryContainer.withOpacity(0.3),
-                border: Border(
-                  top: BorderSide(color: Theme.of(context).dividerColor),
-                ),
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.info_outline,
-                    size: 16,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Currency applies to all new transactions',
+                  return ListTile(
+                    leading: Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: Theme.of(
+                          context,
+                        ).colorScheme.primary.withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Center(
+                        child: currency.pngAsset != null
+                            ? Image.asset(
+                                currency.pngAsset!,
+                                width: 24,
+                                height: 24,
+                                color: Theme.of(context).colorScheme.primary,
+                                colorBlendMode: BlendMode.srcIn,
+                              )
+                            : Text(
+                                currency.symbol,
+                                style: TextStyle(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.bold,
+                                  color: Theme.of(context).colorScheme.primary,
+                                ),
+                              ),
+                      ),
+                    ),
+                    title: Text(
+                      currency.name,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    subtitle: Text(
+                      '${currency.code} • ${currency.symbol}',
                       style: TextStyle(
                         fontSize: 12,
                         color: Theme.of(context).textTheme.bodySmall?.color,
                       ),
                     ),
-                  ),
-                ],
+                    trailing: isSelected
+                        ? Icon(
+                            Icons.check_circle,
+                            color: Theme.of(context).colorScheme.primary,
+                          )
+                        : null,
+                    selected: isSelected,
+                    onTap: () {
+                      HapticFeedback.lightImpact();
+                      // ✅ CRITICAL FIX: Only return the selected currency
+                      // DO NOT update global currency service here!
+                      Navigator.pop(context, currency);
+                    },
+                  );
+                },
               ),
             ),
           ],

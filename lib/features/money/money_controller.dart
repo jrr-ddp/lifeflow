@@ -81,41 +81,61 @@ class MoneyState {
       ..sort((a, b) => b.date.compareTo(a.date));
   }
 
-  // Total income for selected month
-  double get totalIncome {
-    return incomes.fold(0, (sum, t) => sum + t.amount);
+  // ✅ Total income BY CURRENCY for selected month
+  Map<String, double> get totalIncomeByCurrency {
+    final result = <String, double>{};
+    for (final transaction in incomes) {
+      final currency = transaction.currency;
+      result[currency] = (result[currency] ?? 0) + transaction.amount;
+    }
+    return result;
   }
 
-  // Total expense for selected month
-  double get totalExpense {
-    return expenses.fold(0, (sum, t) => sum + t.amount);
+  // ✅ Total expense BY CURRENCY for selected month
+  Map<String, double> get totalExpenseByCurrency {
+    final result = <String, double>{};
+    for (final transaction in expenses) {
+      final currency = transaction.currency;
+      result[currency] = (result[currency] ?? 0) + transaction.amount;
+    }
+    return result;
   }
 
-  // Balance for selected month
-  double get balance {
-    return totalIncome - totalExpense;
+  // ✅ FINAL LOGIC: Balance ONLY for currencies with INCOME
+  Map<String, double> get balanceByCurrency {
+    final result = <String, double>{};
+
+    // Only calculate balance for currencies that have income
+    totalIncomeByCurrency.forEach((currency, income) {
+      final expense = totalExpenseByCurrency[currency] ?? 0;
+      result[currency] = income - expense;
+    });
+
+    return result;
   }
-  // double get totalIncome => transactions
-  //     .where((t) => t.type == TransactionType.income)
-  //     .fold(0.0, (sum, t) => sum + t.amount);
 
-  // double get totalExpense => transactions
-  //     .where((t) => t.type == TransactionType.expense)
-  //     .fold(0.0, (sum, t) => sum + t.amount);
+  // ✅ NEW: Expense-only currencies (for "Total Spent" section)
+  Map<String, double> get expenseOnlyCurrencies {
+    final result = <String, double>{};
 
-  // List<Transaction> get expenses =>
-  //     transactions.where((t) => t.type == TransactionType.expense).toList();
+    // Get currencies that have expense but NO income
+    totalExpenseByCurrency.forEach((currency, expense) {
+      if (!totalIncomeByCurrency.containsKey(currency)) {
+        result[currency] = expense;
+      }
+    });
+
+    return result;
+  }
 
   List<Transaction> get income =>
       transactions.where((t) => t.type == TransactionType.income).toList();
 
   // Get recent unique transactions (last 5 different categories)
   List<Transaction> get recentTransactions {
-    // Get all transactions, sorted by date (newest first)
     final allTransactions = [...transactions]
       ..sort((a, b) => b.date.compareTo(a.date));
 
-    // Track seen categories to avoid duplicates
     final seenCategories = <int>{};
     final recent = <Transaction>[];
 
@@ -155,33 +175,25 @@ class MoneyController extends StateNotifier<MoneyState> {
     }
   }
 
-  //Change selected month
   void changeMonth(DateTime month) {
     state = state.copyWith(selectedMonth: month);
   }
 
-  /// Fetch transactions for a specific month range
   Future<List<Transaction>> getTransactionsForMonth(
     DateTime startDate,
     DateTime endDate,
   ) async {
-    // Use the existing transaction repository
     return await _transactionRepo.getTransactionsInRange(startDate, endDate);
   }
 
   Future<void> deleteTransaction(int id) async {
     try {
       await _transactionRepo.delete(id);
-      await loadData(); // Refresh data
+      await loadData();
     } catch (e) {
       state = state.copyWith(error: e.toString());
     }
   }
-
-  // void changeMonth(DateTime month) {
-  //   state = state.copyWith(selectedMonth: month);
-  //   loadData();
-  // }
 }
 
 final moneyProvider = StateNotifierProvider<MoneyController, MoneyState>(
