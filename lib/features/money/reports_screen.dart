@@ -23,7 +23,13 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     final state = ref.watch(moneyProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    if (state.transactions.isEmpty) {
+    // ✅ CRITICAL FIX: Get transactions for CURRENT MONTH only
+    final currentMonthTransactions = _getCurrentMonthTransactions(state);
+
+    if (currentMonthTransactions.isEmpty) {
+      // ✅ Reset selected currency when month has no transactions
+      _selectedCurrency = null;
+
       return Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -50,29 +56,23 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
       );
     }
 
-    // Get all currencies used in this month
-    final allCurrencies = {
-      ...state.totalIncomeByCurrency.keys,
-      ...state.totalExpenseByCurrency.keys,
-    }.toList();
+    // ✅ Get currencies from CURRENT MONTH ONLY
+    final allCurrencies = _getAvailableCurrencies(currentMonthTransactions);
 
-    // Sort: default currency first
-    final defaultCurrency = CurrencyService.instance.code;
-    allCurrencies.sort((a, b) {
-      if (a == defaultCurrency) return -1;
-      if (b == defaultCurrency) return 1;
-      return a.compareTo(b);
-    });
-
-    // Set initial selected currency if not set
-    if (_selectedCurrency == null && allCurrencies.isNotEmpty) {
-      _selectedCurrency = defaultCurrency;
-      if (!allCurrencies.contains(defaultCurrency)) {
+    // ✅ Validate and auto-reset selected currency
+    if (_selectedCurrency == null ||
+        !allCurrencies.contains(_selectedCurrency)) {
+      final defaultCurrency = CurrencyService.instance.code;
+      if (allCurrencies.contains(defaultCurrency)) {
+        _selectedCurrency = defaultCurrency;
+      } else if (allCurrencies.isNotEmpty) {
         _selectedCurrency = allCurrencies.first;
+      } else {
+        _selectedCurrency = defaultCurrency;
       }
     }
 
-    final selectedCurrency = _selectedCurrency ?? defaultCurrency;
+    final selectedCurrency = _selectedCurrency!;
     final currency = Currencies.fromCode(selectedCurrency);
 
     return SingleChildScrollView(
@@ -80,18 +80,26 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // ✅ CURRENCY FILTER (if multiple currencies)
+          // ✅ CURRENCY FILTER (only show if multiple currencies in current month)
           if (allCurrencies.length > 1) ...[
             _buildCurrencyFilter(allCurrencies, selectedCurrency, isDark),
             const SizedBox(height: 24),
           ],
 
-          // Summary cards (always fit in one row)
-          _buildSummaryCards(state, context, isDark, selectedCurrency),
+          // Summary cards
+          _buildSummaryCards(
+            currentMonthTransactions,
+            context,
+            isDark,
+            selectedCurrency,
+          ),
           const SizedBox(height: 24),
 
           // Expense breakdown
-          if (_hasExpensesInCurrency(state, selectedCurrency)) ...[
+          if (_hasExpensesInCurrency(
+            currentMonthTransactions,
+            selectedCurrency,
+          )) ...[
             Text(
               'Expenses by Category',
               style: Theme.of(
@@ -99,9 +107,20 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
               ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 16),
-            _buildPieChart(state, context, selectedCurrency),
+            _buildPieChart(
+              currentMonthTransactions,
+              state,
+              context,
+              selectedCurrency,
+            ),
             const SizedBox(height: 32),
-            _buildCategoryList(state, context, isDark, selectedCurrency),
+            _buildCategoryList(
+              currentMonthTransactions,
+              state,
+              context,
+              isDark,
+              selectedCurrency,
+            ),
           ] else ...[
             Center(
               child: Column(
@@ -133,6 +152,40 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         ],
       ),
     );
+  }
+
+  // ✅ NEW: Get transactions for current selected month ONLY
+  List<dynamic> _getCurrentMonthTransactions(MoneyState state) {
+    final selectedMonth = state.selectedMonth ?? DateTime.now();
+    final startOfMonth = DateTime(selectedMonth.year, selectedMonth.month, 1);
+    final endOfMonth = DateTime(selectedMonth.year, selectedMonth.month + 1, 0);
+
+    return state.transactions.where((transaction) {
+      final date = transaction.date;
+      return date.isAfter(startOfMonth.subtract(const Duration(days: 1))) &&
+          date.isBefore(endOfMonth.add(const Duration(days: 1)));
+    }).toList();
+  }
+
+  // ✅ FIXED: Get currencies from current month's transactions only
+  List<String> _getAvailableCurrencies(List<dynamic> transactions) {
+    final currencies = <String>{};
+
+    // Add currencies from current month's transactions
+    for (var transaction in transactions) {
+      currencies.add(transaction.currency);
+    }
+
+    // Convert to list and sort (default currency first)
+    final defaultCurrency = CurrencyService.instance.code;
+    final currencyList = currencies.toList();
+    currencyList.sort((a, b) {
+      if (a == defaultCurrency) return -1;
+      if (b == defaultCurrency) return 1;
+      return a.compareTo(b);
+    });
+
+    return currencyList;
   }
 
   // CURRENCY FILTER
@@ -225,7 +278,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                           // Currency name and code
                           Expanded(
                             child: Text(
-                              '${curr.code} · ${curr.name}', // ← single line instead of Column
+                              '${curr.code} · ${curr.name}',
                               style: const TextStyle(
                                 fontWeight: FontWeight.w500,
                                 fontSize: 13,
@@ -279,21 +332,37 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     );
   }
 
-  bool _hasExpensesInCurrency(MoneyState state, String currencyCode) {
-    return state.expenses.any((e) => e.currency == currencyCode);
+  bool _hasExpensesInCurrency(List<dynamic> transactions, String currencyCode) {
+    return transactions.any(
+      (t) =>
+          t.currency == currencyCode && t.type.toString().contains('expense'),
+    );
   }
 
-  // ✅ COMPACT SUMMARY CARDS (Always fit in one row)
+  // ✅ FIXED: Calculate from current month transactions only
   Widget _buildSummaryCards(
-    MoneyState state,
+    List<dynamic> transactions,
     BuildContext context,
     bool isDark,
     String currencyCode,
   ) {
     final currency = Currencies.fromCode(currencyCode);
-    final income = state.totalIncomeByCurrency[currencyCode] ?? 0;
-    final expense = state.totalExpenseByCurrency[currencyCode] ?? 0;
-    final balance = state.balanceByCurrency[currencyCode] ?? 0;
+
+    // Calculate totals from current month transactions
+    double income = 0;
+    double expense = 0;
+
+    for (var transaction in transactions) {
+      if (transaction.currency == currencyCode) {
+        if (transaction.type.toString().contains('income')) {
+          income += transaction.amount;
+        } else if (transaction.type.toString().contains('expense')) {
+          expense += transaction.amount;
+        }
+      }
+    }
+
+    final balance = income - expense;
     final savingsRate = income > 0 ? (balance / income * 100) : 0.0;
 
     return Column(
@@ -361,7 +430,6 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     );
   }
 
-  // ✅ COMPACT CARD (fits in 1/3 screen width)
   Widget _buildCompactCard({
     required BuildContext context,
     required bool isDark,
@@ -424,7 +492,6 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             ),
           ),
 
-          // Subtitle (like savings %)
           if (subtitle != null) ...[
             const SizedBox(height: 2),
             Text(
@@ -438,17 +505,22 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   }
 
   Widget _buildPieChart(
+    List<dynamic> transactions,
     MoneyState state,
     BuildContext context,
     String currencyCode,
   ) {
-    final categoryData = _calculateCategoryData(state, currencyCode);
+    final categoryData = _calculateCategoryData(transactions, currencyCode);
 
     if (categoryData.isEmpty) {
       return const SizedBox.shrink();
     }
 
-    final totalExpense = state.totalExpenseByCurrency[currencyCode] ?? 0;
+    // Calculate total from current month
+    final totalExpense = categoryData.values.fold<double>(
+      0,
+      (sum, val) => sum + val,
+    );
 
     if (totalExpense == 0) {
       return const SizedBox.shrink();
@@ -481,17 +553,21 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   }
 
   Widget _buildCategoryList(
+    List<dynamic> transactions,
     MoneyState state,
     BuildContext context,
     bool isDark,
     String currencyCode,
   ) {
-    final categoryData = _calculateCategoryData(state, currencyCode);
+    final categoryData = _calculateCategoryData(transactions, currencyCode);
     final sortedCategories = categoryData.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
 
     final currency = Currencies.fromCode(currencyCode);
-    final totalExpense = state.totalExpenseByCurrency[currencyCode] ?? 0;
+    final totalExpense = categoryData.values.fold<double>(
+      0,
+      (sum, val) => sum + val,
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -584,13 +660,14 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   }
 
   Map<int, double> _calculateCategoryData(
-    MoneyState state,
+    List<dynamic> transactions,
     String currencyCode,
   ) {
     final Map<int, double> categoryTotals = {};
 
-    for (var transaction in state.expenses) {
-      if (transaction.currency == currencyCode) {
+    for (var transaction in transactions) {
+      if (transaction.currency == currencyCode &&
+          transaction.type.toString().contains('expense')) {
         categoryTotals[transaction.categoryId] =
             (categoryTotals[transaction.categoryId] ?? 0) + transaction.amount;
       }
