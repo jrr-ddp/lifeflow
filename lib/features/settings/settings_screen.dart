@@ -1135,6 +1135,39 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         child: const Text('Test'),
                       ),
                     ),
+                    // REPLACE the _SettingsTile with a simpler standalone ListTile:
+                    ListTile(
+                      leading: Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: Colors.orange.withOpacity(0.1),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Icon(
+                          Icons.notifications_active_outlined,
+                          color: Colors.orange,
+                          size: 20,
+                        ),
+                      ),
+                      title: const Text('Reset Onboarding'),
+                      subtitle: const Text('Test currency setup flow'),
+                      trailing: TextButton(
+                        // ← TextButton instead of ElevatedButton
+                        onPressed: () async {
+                          final prefs = await SharedPreferences.getInstance();
+                          await prefs.remove('has_setup_currency');
+                          await prefs.remove('first_launch');
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Reset! Restart app to test'),
+                            ),
+                          );
+                        },
+                        child: const Text(
+                          'Reset',
+                        ), // ← short label, no overflow
+                      ),
+                    ),
                     const SizedBox(height: 8),
                     _SettingsSwitchTile(
                       icon: Icons.receipt_long_outlined,

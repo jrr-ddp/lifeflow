@@ -6,6 +6,7 @@ import 'package:lifeflow/app/theme/lifeflow_theme.dart';
 import 'package:lifeflow/core/widgets/swipeable_widgets.dart';
 import 'package:lifeflow/data/models/currency_model.dart';
 import 'package:lifeflow/features/onboarding/quick_start_dialog.dart';
+import 'package:lifeflow/features/onboarding/currency_onboarding_dialog.dart';
 import 'package:lifeflow/features/settings/help_screen.dart';
 import 'package:lifeflow/services/currency_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -53,11 +54,19 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final isFirstLaunch = prefs.getBool('first_launch') ?? true;
 
     if (isFirstLaunch && mounted) {
-      Future.delayed(const Duration(milliseconds: 800), () {
-        if (mounted) {
-          QuickStartDialog.show(context);
-          prefs.setBool('first_launch', false);
-        }
+      Future.delayed(const Duration(milliseconds: 800), () async {
+        if (!mounted) return;
+
+        //  STEP 1: Show currency onboarding FIRST
+        await CurrencyOnboardingDialog.showIfNeeded(context);
+
+        if (!mounted) return;
+
+        //  STEP 2: Then show quick start guide
+        QuickStartDialog.show(context);
+
+        // Mark first launch as complete
+        prefs.setBool('first_launch', false);
       });
     }
   }
@@ -628,7 +637,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final selectedMonth = ref.watch(moneyProvider).selectedMonth;
     final dashboardState = ref.watch(dashboardProvider);
 
-    // ✅ Get all currencies used
+    //  Get all currencies used
     final allCurrencies = {
       ...dashboardState.totalIncomeByCurrency.keys,
       ...dashboardState.totalExpenseByCurrency.keys,
@@ -740,7 +749,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
     return Column(
       children: [
-        // ✅ MAIN ROW - 3 cards with default currency (like before)
+        //  MAIN ROW - 3 cards with default currency (like before)
         Row(
           children: [
             Expanded(
@@ -787,7 +796,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           ],
         ),
 
-        // ✅ OTHER CURRENCIES BUTTON (if exists)
+        //  OTHER CURRENCIES BUTTON (if exists)
         if (otherCurrencies.isNotEmpty) ...[
           const SizedBox(height: 12),
           InkWell(
@@ -1740,14 +1749,14 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
             const Divider(height: 1),
 
-            // ✅ SCROLLABLE CONTENT WITH 4 SECTIONS
+            //  SCROLLABLE CONTENT WITH 4 SECTIONS
             Flexible(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.all(20),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // ✅ SECTION 1: Income
+                    //  SECTION 1: Income
                     if (state.totalIncomeByCurrency.isNotEmpty) ...[
                       _buildDashboardSectionHeader(
                         'Income',
@@ -1771,7 +1780,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       const SizedBox(height: 24),
                     ],
 
-                    // ✅ SECTION 2: Expense
+                    //  SECTION 2: Expense
                     if (state.totalExpenseByCurrency.isNotEmpty) ...[
                       _buildDashboardSectionHeader(
                         'Expense',
@@ -1795,7 +1804,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       const SizedBox(height: 24),
                     ],
 
-                    // ✅ SECTION 3: Balance (Only currencies with income)
+                    //  SECTION 3: Balance (Only currencies with income)
                     if (state.balanceByCurrency.isNotEmpty) ...[
                       _buildDashboardSectionHeader(
                         'Balance (Net Position)',
@@ -1824,7 +1833,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       const SizedBox(height: 24),
                     ],
 
-                    // ✅ SECTION 4: Total Spent (Expense-only currencies)
+                    //  SECTION 4: Total Spent (Expense-only currencies)
                     if (state.expenseOnlyCurrencies.isNotEmpty) ...[
                       _buildDashboardSectionHeader(
                         'Total Spent (No Income)',
