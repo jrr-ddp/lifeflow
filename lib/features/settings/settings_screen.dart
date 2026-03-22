@@ -1,8 +1,9 @@
+import 'package:firebase_crashlytics/firebase_crashlytics.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lifeflow/data/models/currency_model.dart';
-import 'package:lifeflow/services/backup_reminder_service.dart';
 import 'package:lifeflow/services/currency_service.dart';
 import 'package:lifeflow/widgets/backup_reminder_settings_widget.dart';
 import 'package:lifeflow/widgets/currency_selector_dialog.dart';
@@ -1168,6 +1169,97 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         ), // ← short label, no overflow
                       ),
                     ),
+                    //FireBase Test Tiles (Only in Debug Mode)
+                    if (kDebugMode) ...[
+                      const SizedBox(height: 16),
+                      _SettingsSectionCard(
+                        title: '🧪 Developer Tools (Debug Only)',
+                        colors: colors,
+                        isDark: isDark,
+                        children: [
+                          // Test Crashlytics
+                          _SettingsTile(
+                            icon: Icons.bug_report,
+                            title: 'Test Crash (Fatal)',
+                            subtitle: 'Force crash to test Crashlytics',
+                            iconColor: Colors.red,
+                            trailing: ElevatedButton(
+                              onPressed: () {
+                                // This will crash the app and send report to Firebase
+                                throw Exception(
+                                  'Test crash from Settings screen',
+                                );
+                              },
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.red,
+                              ),
+                              child: const Text('Crash Now'),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+
+                          // Test Non-Fatal Error
+                          _SettingsTile(
+                            icon: Icons.error_outline,
+                            title: 'Test Non-Fatal Error',
+                            subtitle: 'Log error without crashing',
+                            iconColor: Colors.orange,
+                            trailing: ElevatedButton(
+                              onPressed: () async {
+                                try {
+                                  throw Exception('Test non-fatal error');
+                                } catch (error, stackTrace) {
+                                  // Log non-fatal error
+                                  await FirebaseCrashlytics.instance
+                                      .recordError(
+                                        error,
+                                        stackTrace,
+                                        reason: 'Test error from Settings',
+                                        fatal: false,
+                                      );
+
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text(
+                                        'Non-fatal error logged to Crashlytics',
+                                      ),
+                                      backgroundColor: Colors.orange,
+                                    ),
+                                  );
+                                }
+                              },
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.orange,
+                              ),
+                              child: const Text('Test'),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+
+                          // Force Upload Logs
+                          _SettingsTile(
+                            icon: Icons.upload,
+                            title: 'Force Upload Crashlytics',
+                            subtitle: 'Send pending crash reports now',
+                            iconColor: Colors.blue,
+                            trailing: ElevatedButton(
+                              onPressed: () async {
+                                await FirebaseCrashlytics.instance
+                                    .sendUnsentReports();
+
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('Crash reports uploaded!'),
+                                    backgroundColor: Colors.green,
+                                  ),
+                                );
+                              },
+                              child: const Text('Upload'),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                     const SizedBox(height: 8),
                     _SettingsSwitchTile(
                       icon: Icons.receipt_long_outlined,

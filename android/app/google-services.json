@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "252516401338",
+    "project_id": "lifeflow-wmapp",
+    "storage_bucket": "lifeflow-wmapp.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:252516401338:android:327dfd6f0f18e183844283",
+        "android_client_info": {
+          "package_name": "com.WaterMelon.lifeflow"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDOwUVnnUA_LaJka9ImQXwphgSvf4bCahI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

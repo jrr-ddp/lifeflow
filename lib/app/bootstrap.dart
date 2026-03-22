@@ -1,11 +1,12 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:lifeflow/core/utils/encryption_service.dart';
 import 'package:lifeflow/data/models/bill.dart';
 import 'package:lifeflow/data/repositories/recurring_transaction_repository.dart';
+import 'package:lifeflow/firebase_options.dart';
 import 'package:lifeflow/services/backup_reminder_service.dart';
 import 'package:lifeflow/services/currency_service.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../data/local/isar_service.dart';
 import '../data/repositories/category_repository.dart';
 import '../services/notifications/notification_service.dart';
@@ -13,9 +14,15 @@ import '../data/repositories/bill_repository.dart';
 import '../data/repositories/task_repository.dart';
 import '../data/repositories/service_repository.dart';
 //import '../data/local/migrate_categories.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_crashlytics/firebase_crashlytics.dart';
+import 'package:firebase_analytics/firebase_analytics.dart';
+// import 'firebase_options.dart';
 
 Future<void> bootstrap(FutureOr<Widget> Function() builder) async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  await _initializeFirebase();
 
   // Open DB once here before building the app
   await IsarService.open();
@@ -23,26 +30,52 @@ Future<void> bootstrap(FutureOr<Widget> Function() builder) async {
   // Now build and run the app
   runApp(await builder());
 
-  // await EncryptionService.instance.initialize();
-
-  // // Seed default categories on first run
-  // await CategoryRepository().seedDefaultCategories();
-
-  // // Run migration once
-  // //await CategoryMigration.addDefaultCategories();
-
-  // // Fix orphaned categories (run this to clean up existing data)
-  // //await CategoryRepository().fixOrphanedCategories();
-
-  // // Initialize notifications
-  // await NotificationService.instance.initialize();
-
-  // // Reschedule all notifications on app start
-  // await _rescheduleAllNotifications();
-
-  // // Auto-generate due recurring transactions
-  // await _generateRecurringTransactions();
   Future.microtask(() => _initializeInBackground());
+}
+
+// Initialize Firebase and Crashlytics
+Future<void> _initializeFirebase() async {
+  try {
+    // Initialize Firebase
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
+
+    // ✅ Setup Crashlytics error handlers
+    // Catch all Flutter framework errors
+    FlutterError.onError = (errorDetails) {
+      FirebaseCrashlytics.instance.recordFlutterFatalError(errorDetails);
+
+      // Also print to console in debug mode
+      if (kDebugMode) {
+        FlutterError.presentError(errorDetails);
+      }
+    };
+
+    // Catch all async errors not caught by Flutter
+    PlatformDispatcher.instance.onError = (error, stack) {
+      FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
+      return true; // Prevents error from propagating
+    };
+
+    // ✅ Initialize Analytics (optional but recommended)
+    await FirebaseAnalytics.instance.setAnalyticsCollectionEnabled(true);
+
+    if (kDebugMode) {
+      print('✅ Firebase initialized successfully');
+      print('✅ Crashlytics enabled');
+      print('✅ Analytics enabled');
+    }
+  } catch (e, stackTrace) {
+    // If Firebase fails to initialize, log it but don't crash the app
+    if (kDebugMode) {
+      print('❌ Firebase initialization failed: $e');
+      print('Stack trace: $stackTrace');
+    }
+
+    // App can still run without Firebase (Isar will work)
+    // But you should fix this before production!
+  }
 }
 
 /// Background initialization (runs while splash screen shows)
@@ -59,10 +92,10 @@ Future<void> _initializeInBackground() async {
     // Initialize notifications
     await NotificationService.instance.initialize();
 
-    // // ✅ ADD THESE 3 LINES:
+    // // ADD THESE 3 LINES:
     // final prefs = await SharedPreferences.getInstance();
     // await prefs.remove('backup_reminder_frequency');
-    // print('✅ Cleared old backup reminder data');
+    // print('Cleared old backup reminder data');
 
     // ADD THIS: Check if backup reminder is due
     await BackupReminderService.instance.checkAndNotify();
@@ -74,9 +107,16 @@ Future<void> _initializeInBackground() async {
     await _generateRecurringTransactions();
 
     print('🎉 Background initialization complete!');
-  } catch (e) {
+  } catch (e, stackTrace) {
     print('⚠️ Background initialization error: $e');
     // Don't crash the app - it's already running!
+    // ✅ Log initialization errors to Crashlytics
+    await FirebaseCrashlytics.instance.recordError(
+      e,
+      stackTrace,
+      reason: 'Background initialization failed',
+      fatal: false,
+    );
   }
 }
 
@@ -116,8 +156,15 @@ Future<void> _rescheduleAllNotifications() async {
     }
 
     //print('Rescheduled all notifications on app start');
-  } catch (e) {
+  } catch (e, stackTrace) {
     // print('⚠️ Error rescheduling notifications: $e');
+    // ✅ Log notification errors to Crashlytics
+    await FirebaseCrashlytics.instance.recordError(
+      e,
+      stackTrace,
+      reason: 'Failed to reschedule notifications',
+      fatal: false,
+    );
   }
 }
 
@@ -129,7 +176,14 @@ Future<void> _generateRecurringTransactions() async {
     if (count > 0) {
       // print('Auto-generated $count recurring transaction(s)');
     }
-  } catch (e) {
+  } catch (e, stackTrace) {
     // print('⚠️ Failed to generate recurring transactions: $e');
+    // ✅ Log recurring transaction errors to Crashlytics
+    await FirebaseCrashlytics.instance.recordError(
+      e,
+      stackTrace,
+      reason: 'Failed to generate recurring transactions',
+      fatal: false,
+    );
   }
 }

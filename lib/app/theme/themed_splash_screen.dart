@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'dart:async';
 import 'package:lifeflow/app/theme/lifeflow_theme.dart';
 import 'package:lifeflow/app/theme/theme_provider.dart';
 

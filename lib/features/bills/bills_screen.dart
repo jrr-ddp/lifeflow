@@ -9,7 +9,6 @@ import '../../data/models/bill.dart';
 import '../dashboard/dashboard_conroller.dart';
 import '../../core/widgets/icon_picker.dart';
 import '../../services/automation/bill_to_money_automation.dart';
-import '../../data/repositories/category_repository.dart';
 import '../../core/widgets/swipeable_widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:lifeflow/app/theme/lifeflow_theme.dart';

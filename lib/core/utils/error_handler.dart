@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_crashlytics/firebase_crashlytics.dart';
+import 'package:flutter/foundation.dart';
 
 /// Centralized error handling utility
 /// Converts technical errors into user-friendly messages
@@ -60,6 +62,14 @@ class ErrorHandler {
     if (!context.mounted) return;
 
     final message = getErrorMessage(error);
+
+    // ✅ Log to Crashlytics (non-fatal)
+    _logToCrashlytics(
+      error,
+      StackTrace.current,
+      context: 'ErrorSnackBar',
+      fatal: false,
+    );
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -158,7 +168,19 @@ class ErrorHandler {
     required String title,
     required String message,
     bool showRetry = true,
+    dynamic error,
+    StackTrace? stackTrace,
   }) async {
+    // ✅ Log to Crashlytics if error provided
+    if (error != null) {
+      _logToCrashlytics(
+        error,
+        stackTrace ?? StackTrace.current,
+        context: 'ErrorDialog: $title',
+        fatal: false,
+      );
+    }
+
     return showDialog<bool>(
       context: context,
       barrierDismissible: false,
@@ -191,24 +213,149 @@ class ErrorHandler {
     );
   }
 
-  /// Log error for debugging (in debug mode only)
+  // ══════════════════════════════════════════════════════════════════════════
+  // ✅ UPDATED: Enhanced logError with Firebase Crashlytics
+  // ══════════════════════════════════════════════════════════════════════════
+
+  /// Log error for debugging and crash reporting
+  ///
+  /// Parameters:
+  /// - [context]: Where the error occurred (e.g., 'LoginScreen.login')
+  /// - [error]: The error object
+  /// - [stackTrace]: Optional stack trace
+  /// - [additionalData]: Optional key-value pairs for debugging
+  /// - [fatal]: Whether this error should be marked as fatal (default: false)
   static void logError(
     String context,
     dynamic error, [
     StackTrace? stackTrace,
+    Map<String, dynamic>? additionalData,
+    bool fatal = false,
   ]) {
-    // Only log in debug mode
-    assert(() {
+    // ✅ Always log to Crashlytics (production + debug)
+    _logToCrashlytics(
+      error,
+      stackTrace ?? StackTrace.current,
+      context: context,
+      additionalData: additionalData,
+      fatal: fatal,
+    );
+
+    // Print to console in debug mode
+    if (kDebugMode) {
       print('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
       print('❌ ERROR in $context');
       print('Message: $error');
+      if (additionalData != null) {
+        print('Additional Data: $additionalData');
+      }
       if (stackTrace != null) {
         print('Stack Trace:');
         print(stackTrace.toString().split('\n').take(5).join('\n'));
       }
       print('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-      return true;
-    }());
+    }
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // ✅ NEW: Firebase Crashlytics integration
+  // ══════════════════════════════════════════════════════════════════════════
+
+  /// Internal method to log errors to Firebase Crashlytics
+  static void _logToCrashlytics(
+    dynamic error,
+    StackTrace stackTrace, {
+    required String context,
+    Map<String, dynamic>? additionalData,
+    bool fatal = false,
+  }) {
+    try {
+      // Set custom keys for better debugging
+      FirebaseCrashlytics.instance.setCustomKey('error_context', context);
+      FirebaseCrashlytics.instance.setCustomKey(
+        'user_friendly_message',
+        getErrorMessage(error),
+      );
+
+      // Add additional data if provided
+      if (additionalData != null) {
+        additionalData.forEach((key, value) {
+          FirebaseCrashlytics.instance.setCustomKey(key, value.toString());
+        });
+      }
+
+      // Record the error
+      FirebaseCrashlytics.instance.recordError(
+        error,
+        stackTrace,
+        reason: context,
+        fatal: fatal,
+      );
+    } catch (e) {
+      // If Crashlytics fails, silently continue
+      // Don't want logging to crash the app!
+      if (kDebugMode) {
+        print('⚠️ Failed to log to Crashlytics: $e');
+      }
+    }
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // ✅ NEW: User tracking for Crashlytics
+  // ══════════════════════════════════════════════════════════════════════════
+
+  /// Set user identifier for crash tracking
+  /// Call this after user logs in
+  static Future<void> setUserId(String userId) async {
+    try {
+      await FirebaseCrashlytics.instance.setUserIdentifier(userId);
+      if (kDebugMode) {
+        print('✅ Crashlytics user ID set: $userId');
+      }
+    } catch (e) {
+      if (kDebugMode) {
+        print('⚠️ Failed to set Crashlytics user ID: $e');
+      }
+    }
+  }
+
+  /// Clear user identifier for crash tracking
+  /// Call this after user logs out
+  static Future<void> clearUserId() async {
+    try {
+      await FirebaseCrashlytics.instance.setUserIdentifier('');
+      if (kDebugMode) {
+        print('✅ Crashlytics user ID cleared');
+      }
+    } catch (e) {
+      if (kDebugMode) {
+        print('⚠️ Failed to clear Crashlytics user ID: $e');
+      }
+    }
+  }
+
+  /// Set custom key-value pair for current session
+  /// Useful for debugging specific scenarios
+  static void setCustomKey(String key, dynamic value) {
+    try {
+      FirebaseCrashlytics.instance.setCustomKey(key, value.toString());
+    } catch (e) {
+      if (kDebugMode) {
+        print('⚠️ Failed to set custom key: $e');
+      }
+    }
+  }
+
+  /// Log a custom event (breadcrumb) for debugging
+  /// Helps track user actions leading to a crash
+  static void logEvent(String message) {
+    try {
+      FirebaseCrashlytics.instance.log(message);
+    } catch (e) {
+      if (kDebugMode) {
+        print('⚠️ Failed to log event: $e');
+      }
+    }
   }
 }
 
