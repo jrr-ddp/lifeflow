@@ -1614,13 +1614,13 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
         border: Border.all(color: Theme.of(context).dividerColor, width: 1),
         boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(
-              Theme.of(context).brightness == Brightness.dark ? 0.12 : 0.03,
-            ),
-            blurRadius: 14,
-            offset: const Offset(0, 6),
-          ),
+          // BoxShadow(
+          //   color: Colors.black.withOpacity(
+          //     Theme.of(context).brightness == Brightness.dark ? 0.12 : 0.03,
+          //   ),
+          //   blurRadius: 14,
+          //   offset: const Offset(0, 6),
+          // ),
         ],
       ),
       child: ClipRRect(
@@ -2040,7 +2040,7 @@ class _MonthPickerDialogState extends State<_MonthPickerDialog> {
       title: const Text('Select Month'),
       content: SizedBox(
         width: 300,
-        height: 400,
+        height: 300,
         child: Column(
           children: [
             Row(
@@ -2091,7 +2091,9 @@ class _MonthPickerDialogState extends State<_MonthPickerDialog> {
                     child: Container(
                       decoration: BoxDecoration(
                         color: isSelected
-                            ? Theme.of(context).colorScheme.primaryContainer
+                            ? Theme.of(
+                                context,
+                              ).colorScheme.primary.withOpacity(0.1)
                             : null,
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(
@@ -2120,8 +2122,8 @@ class _MonthPickerDialogState extends State<_MonthPickerDialog> {
                               ? FontWeight.bold
                               : FontWeight.normal,
                           color: isSelected
-                              ? Theme.of(context).colorScheme.primary
-                              : null,
+                              ? Colors.white
+                              : Theme.of(context).textTheme.bodyMedium?.color,
                         ),
                       ),
                     ),

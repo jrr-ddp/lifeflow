@@ -1137,129 +1137,129 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       ),
                     ),
                     // REPLACE the _SettingsTile with a simpler standalone ListTile:
-                    ListTile(
-                      leading: Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: Colors.orange.withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: const Icon(
-                          Icons.notifications_active_outlined,
-                          color: Colors.orange,
-                          size: 20,
-                        ),
-                      ),
-                      title: const Text('Reset Onboarding'),
-                      subtitle: const Text('Test currency setup flow'),
-                      trailing: TextButton(
-                        // ← TextButton instead of ElevatedButton
-                        onPressed: () async {
-                          final prefs = await SharedPreferences.getInstance();
-                          await prefs.remove('has_setup_currency');
-                          await prefs.remove('first_launch');
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Reset! Restart app to test'),
-                            ),
-                          );
-                        },
-                        child: const Text(
-                          'Reset',
-                        ), // ← short label, no overflow
-                      ),
-                    ),
+                    // ListTile(
+                    //   leading: Container(
+                    //     padding: const EdgeInsets.all(8),
+                    //     decoration: BoxDecoration(
+                    //       color: Colors.orange.withOpacity(0.1),
+                    //       borderRadius: BorderRadius.circular(8),
+                    //     ),
+                    //     child: const Icon(
+                    //       Icons.notifications_active_outlined,
+                    //       color: Colors.orange,
+                    //       size: 20,
+                    //     ),
+                    //   ),
+                    //   title: const Text('Reset Onboarding'),
+                    //   subtitle: const Text('Test currency setup flow'),
+                    //   trailing: TextButton(
+                    //     // ← TextButton instead of ElevatedButton
+                    //     onPressed: () async {
+                    //       final prefs = await SharedPreferences.getInstance();
+                    //       await prefs.remove('has_setup_currency');
+                    //       await prefs.remove('first_launch');
+                    //       ScaffoldMessenger.of(context).showSnackBar(
+                    //         const SnackBar(
+                    //           content: Text('Reset! Restart app to test'),
+                    //         ),
+                    //       );
+                    //     },
+                    //     child: const Text(
+                    //       'Reset',
+                    //     ), // ← short label, no overflow
+                    //   ),
+                    // ),
                     //FireBase Test Tiles (Only in Debug Mode)
-                    if (kDebugMode) ...[
-                      const SizedBox(height: 16),
-                      _SettingsSectionCard(
-                        title: '🧪 Developer Tools (Debug Only)',
-                        colors: colors,
-                        isDark: isDark,
-                        children: [
-                          // Test Crashlytics
-                          _SettingsTile(
-                            icon: Icons.bug_report,
-                            title: 'Test Crash (Fatal)',
-                            subtitle: 'Force crash to test Crashlytics',
-                            iconColor: Colors.red,
-                            trailing: ElevatedButton(
-                              onPressed: () {
-                                // This will crash the app and send report to Firebase
-                                throw Exception(
-                                  'Test crash from Settings screen',
-                                );
-                              },
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.red,
-                              ),
-                              child: const Text('Crash Now'),
-                            ),
-                          ),
-                          const SizedBox(height: 8),
+                    // if (kDebugMode) ...[
+                    //   const SizedBox(height: 16),
+                    //   _SettingsSectionCard(
+                    //     title: '🧪 Developer Tools (Debug Only)',
+                    //     colors: colors,
+                    //     isDark: isDark,
+                    //     children: [
+                    //       // Test Crashlytics
+                    //       _SettingsTile(
+                    //         icon: Icons.bug_report,
+                    //         title: 'Test Crash (Fatal)',
+                    //         subtitle: 'Force crash to test Crashlytics',
+                    //         iconColor: Colors.red,
+                    //         trailing: ElevatedButton(
+                    //           onPressed: () {
+                    //             // This will crash the app and send report to Firebase
+                    //             throw Exception(
+                    //               'Test crash from Settings screen',
+                    //             );
+                    //           },
+                    //           style: ElevatedButton.styleFrom(
+                    //             backgroundColor: Colors.red,
+                    //           ),
+                    //           child: const Text('Crash Now'),
+                    //         ),
+                    //       ),
+                    //       const SizedBox(height: 8),
 
-                          // Test Non-Fatal Error
-                          _SettingsTile(
-                            icon: Icons.error_outline,
-                            title: 'Test Non-Fatal Error',
-                            subtitle: 'Log error without crashing',
-                            iconColor: Colors.orange,
-                            trailing: ElevatedButton(
-                              onPressed: () async {
-                                try {
-                                  throw Exception('Test non-fatal error');
-                                } catch (error, stackTrace) {
-                                  // Log non-fatal error
-                                  await FirebaseCrashlytics.instance
-                                      .recordError(
-                                        error,
-                                        stackTrace,
-                                        reason: 'Test error from Settings',
-                                        fatal: false,
-                                      );
+                    //       // Test Non-Fatal Error
+                    //       _SettingsTile(
+                    //         icon: Icons.error_outline,
+                    //         title: 'Test Non-Fatal Error',
+                    //         subtitle: 'Log error without crashing',
+                    //         iconColor: Colors.orange,
+                    //         trailing: ElevatedButton(
+                    //           onPressed: () async {
+                    //             try {
+                    //               throw Exception('Test non-fatal error');
+                    //             } catch (error, stackTrace) {
+                    //               // Log non-fatal error
+                    //               await FirebaseCrashlytics.instance
+                    //                   .recordError(
+                    //                     error,
+                    //                     stackTrace,
+                    //                     reason: 'Test error from Settings',
+                    //                     fatal: false,
+                    //                   );
 
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text(
-                                        'Non-fatal error logged to Crashlytics',
-                                      ),
-                                      backgroundColor: Colors.orange,
-                                    ),
-                                  );
-                                }
-                              },
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.orange,
-                              ),
-                              child: const Text('Test'),
-                            ),
-                          ),
-                          const SizedBox(height: 8),
+                    //               ScaffoldMessenger.of(context).showSnackBar(
+                    //                 const SnackBar(
+                    //                   content: Text(
+                    //                     'Non-fatal error logged to Crashlytics',
+                    //                   ),
+                    //                   backgroundColor: Colors.orange,
+                    //                 ),
+                    //               );
+                    //             }
+                    //           },
+                    //           style: ElevatedButton.styleFrom(
+                    //             backgroundColor: Colors.orange,
+                    //           ),
+                    //           child: const Text('Test'),
+                    //         ),
+                    //       ),
+                    //       const SizedBox(height: 8),
 
-                          // Force Upload Logs
-                          _SettingsTile(
-                            icon: Icons.upload,
-                            title: 'Force Upload Crashlytics',
-                            subtitle: 'Send pending crash reports now',
-                            iconColor: Colors.blue,
-                            trailing: ElevatedButton(
-                              onPressed: () async {
-                                await FirebaseCrashlytics.instance
-                                    .sendUnsentReports();
+                    //       // Force Upload Logs
+                    //       _SettingsTile(
+                    //         icon: Icons.upload,
+                    //         title: 'Force Upload Crashlytics',
+                    //         subtitle: 'Send pending crash reports now',
+                    //         iconColor: Colors.blue,
+                    //         trailing: ElevatedButton(
+                    //           onPressed: () async {
+                    //             await FirebaseCrashlytics.instance
+                    //                 .sendUnsentReports();
 
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text('Crash reports uploaded!'),
-                                    backgroundColor: Colors.green,
-                                  ),
-                                );
-                              },
-                              child: const Text('Upload'),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
+                    //             ScaffoldMessenger.of(context).showSnackBar(
+                    //               const SnackBar(
+                    //                 content: Text('Crash reports uploaded!'),
+                    //                 backgroundColor: Colors.green,
+                    //               ),
+                    //             );
+                    //           },
+                    //           child: const Text('Upload'),
+                    //         ),
+                    //       ),
+                    //     ],
+                    //   ),
+                    // ],
                     const SizedBox(height: 8),
                     _SettingsSwitchTile(
                       icon: Icons.receipt_long_outlined,
