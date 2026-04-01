@@ -136,13 +136,11 @@ Future<void> _rescheduleAllNotifications() async {
       }
     }
 
-    // Get all incomplete tasks
+    // Get all incomplete tasks and reschedule their reminders
     final tasks = await taskRepo.getAll();
     for (final task in tasks) {
-      if (!task.isCompleted &&
-          task.dueDate != null &&
-          task.dueDate!.isAfter(DateTime.now())) {
-        await NotificationService.instance.scheduleTaskReminder(task);
+      if (!task.isCompleted && task.dueDate != null) {
+        await NotificationService.instance.scheduleTaskReminders(task);
       }
     }
 

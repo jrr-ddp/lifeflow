@@ -395,17 +395,192 @@ The modal shows 4 sections:
           _buildSection(
             context,
             icon: Icons.task_alt,
+            iconColor: Colors.deepPurple,
             title: 'Tasks',
             items: [
               _HelpItem(
                 question: 'How do I create a task?',
-                answer:
-                    'Tap the + button on the Tasks tab, enter a title, optional description, set a due date, and choose priority.',
+                answer: '''Tap the + button on the Tasks tab:
+
+1. Enter a title (required)
+2. Add an optional description
+3. Set a due date and time
+4. Choose a priority: Low / Medium / High
+5. Set a task type: Personal, Work, Health, Shopping, Other
+6. Add sub-tasks for step-by-step checklists
+7. Set reminder times
+8. Choose notification intensity
+9. Toggle "Reminder Only" if no action is needed — just a nudge
+10. Tap Save
+
+💡 Tip: Use the Smart Defaults button to pre-fill common reminder times based on the due date.''',
               ),
               _HelpItem(
                 question: 'What are task priorities?',
-                answer:
-                    'Low (green), Medium (orange), and High (red). High priority tasks appear at the top of your list.',
+                answer: '''Three priority levels control how urgent a task is:
+
+🟢 Low — routine, no time pressure
+🟠 Medium — should be done on time
+🔴 High — urgent, appears at the top of lists
+
+Tasks are sorted by priority within each view so the most important items are always visible first.''',
+              ),
+              _HelpItem(
+                question: 'What are task types?',
+                answer: '''Task types help you categorise and visually identify tasks:
+
+👤 Personal — daily life, errands
+💼 Work — professional / job-related
+❤️ Health — fitness, medical, wellness
+🛒 Shopping — purchases, lists
+📋 Other — anything else
+
+Each type shows a unique icon and color badge on the task card.''',
+              ),
+              _HelpItem(
+                question: 'What is a Reminder-Only task?',
+                answer: '''A Reminder-Only task is a pure alert — no action item needed.
+
+When enabled:
+• The notification shows "🔔 Reminder: [title]" instead of "Task due: [title]"
+• Useful for: medication reminders, meeting alerts, check-ins
+
+Toggle "Reminder Only" when creating or editing a task.''',
+              ),
+              _HelpItem(
+                question: 'How do sub-tasks work?',
+                answer: '''Sub-tasks let you break a task into steps:
+
+Adding sub-tasks:
+1. In the task editor, scroll to Sub-tasks
+2. Tap "+ Add sub-task" and type a step
+3. Add as many steps as needed
+
+Completing sub-tasks:
+• Tap the checkbox next to each step
+• Progress is shown as a count (e.g. 2/5 done)
+• When you check the last sub-task, LifeFlow asks if you want to mark the whole task as complete
+
+💡 Sub-tasks are reset (titles kept, checkboxes cleared) when a recurring task auto-creates its next occurrence.''',
+              ),
+              _HelpItem(
+                question: 'How do task reminders work?',
+                answer: '''You can set one or more reminder times per task:
+
+Setting reminders:
+1. In the task editor, tap "Add Reminder"
+2. Choose from Smart Defaults (e.g. "1 day before", "1 hour before")
+3. Or tap "Custom…" to pick an exact date and time
+
+Smart Defaults available:
+• At due time
+• 15 min before
+• 30 min before
+• 1 hour before
+• 3 hours before
+• Morning of (9 AM on due date)
+• 1 day before (9 AM)
+• 3 days before (9 AM)
+• 1 week before (9 AM)
+
+💡 You can combine multiple reminders — e.g. 1 week before + 1 day before + 1 hour before.
+
+If no reminder is set and the task has a due date, LifeFlow defaults to 9 AM on the due date. If 9 AM has already passed, a reminder fires 15 minutes from now.''',
+              ),
+              _HelpItem(
+                question: 'What are the notification intensity levels?',
+                answer: '''Three levels control how loudly and visibly you are alerted:
+
+🔵 Light
+• Quiet banner in notification shade
+• Brief sound, no vibration
+• Best for: Low-priority reminders you don't want to be interrupted by
+
+🟠 Medium (default)
+• Heads-up banner that floats over the screen
+• Sound + vibration
+• Best for: Regular tasks and due-date reminders
+
+🔴 Strong
+• Maximum priority — shows on lock screen
+• Alarm/ringtone sound
+• Bypasses Do Not Disturb
+• Best for: Urgent tasks, medication, critical deadlines
+
+You can customise the sound for each level in Settings → Notification Sounds → Open.''',
+              ),
+              _HelpItem(
+                question: 'How do recurring tasks work?',
+                answer: '''Recurring tasks auto-create the next occurrence when you complete one:
+
+Setting up recurrence:
+1. Enable "Recurring" toggle in the task editor
+2. Choose recurrence type:
+   • Daily
+   • Weekly
+   • Bi-weekly (every 2 weeks)
+   • Monthly
+   • Yearly
+3. Set interval (e.g. "every 2 weeks" with type Weekly)
+
+What happens on completion:
+• The completed task is marked done
+• A new task is created with the next due date
+• Sub-tasks are reset (checkbox cleared, titles kept)
+• Reminder times are shifted to match the new due date
+
+Limits:
+• Recurrences are capped 2 years into the future to prevent runaway creation''',
+              ),
+              _HelpItem(
+                question: 'What views are available in the Tasks tab?',
+                answer: '''The Tasks tab has 5 filter views:
+
+📅 Today — tasks due today (incomplete only)
+📆 Upcoming — future tasks beyond today
+⏰ Overdue — past-due incomplete tasks
+📋 All — every incomplete task
+✅ Completed — finished tasks sorted by completion date
+
+Switch between views using the filter chips at the top of the Tasks screen.''',
+              ),
+              _HelpItem(
+                question: 'How does the Task Calendar work?',
+                answer: '''The calendar shows tasks plotted on specific dates:
+
+Navigation:
+• Tap ‹ › to move one month at a time
+• Tap « » to move one year at a time
+• Tap the month/year label to jump directly using the date picker
+• Tap "Today" button to return to the current month
+
+Reading the calendar:
+• Dots under dates indicate tasks due on that day
+• Tap a date to see all tasks for that day in a list below
+
+💡 Great for seeing your workload at a glance before scheduling new tasks.''',
+              ),
+              _HelpItem(
+                question: 'How do I mark a task complete?',
+                answer: '''Three ways to complete a task:
+
+1. Swipe right on any task card → marks complete instantly
+2. Tap the circle checkbox at the left of the task card
+3. Open the task → tap "Mark Complete"
+
+When completed:
+• Task moves to the Completed view
+• Any scheduled reminders are automatically cancelled
+• If recurring, the next occurrence is created automatically''',
+              ),
+              _HelpItem(
+                question: 'Can I delete tasks?',
+                answer: '''Yes:
+
+• Swipe left on a task card → reveals Delete
+• Or open the task → tap the delete icon in the top-right corner
+
+⚠️ Deletion is permanent. Completed tasks can be found in the Completed view before deletion.''',
               ),
             ],
           ),

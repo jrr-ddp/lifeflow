@@ -42,39 +42,83 @@ const TaskItemSchema = CollectionSchema(
       name: r'dd',
       type: IsarType.dateTime,
     ),
-    r'lt': PropertySchema(
+    r'ir': PropertySchema(
       id: 5,
+      name: r'ir',
+      type: IsarType.bool,
+    ),
+    r'iro': PropertySchema(
+      id: 6,
+      name: r'iro',
+      type: IsarType.bool,
+    ),
+    r'lt': PropertySchema(
+      id: 7,
       name: r'lt',
       type: IsarType.long,
     ),
     r'ni': PropertySchema(
-      id: 6,
+      id: 8,
       name: r'ni',
       type: IsarType.long,
     ),
+    r'nint': PropertySchema(
+      id: 9,
+      name: r'nint',
+      type: IsarType.byte,
+      enumMap: _TaskItemnotificationIntensityEnumValueMap,
+    ),
     r'p': PropertySchema(
-      id: 7,
+      id: 10,
       name: r'p',
       type: IsarType.byte,
       enumMap: _TaskItempriorityEnumValueMap,
     ),
     r'ra': PropertySchema(
-      id: 8,
+      id: 11,
       name: r'ra',
       type: IsarType.dateTime,
     ),
+    r'rci': PropertySchema(
+      id: 12,
+      name: r'rci',
+      type: IsarType.long,
+    ),
+    r'rct': PropertySchema(
+      id: 13,
+      name: r'rct',
+      type: IsarType.byte,
+      enumMap: _TaskItemrecurrenceTypeEnumValueMap,
+    ),
+    r'rts': PropertySchema(
+      id: 14,
+      name: r'rts',
+      type: IsarType.dateTimeList,
+    ),
+    r'st': PropertySchema(
+      id: 15,
+      name: r'st',
+      type: IsarType.objectList,
+      target: r'SubTask',
+    ),
     r't': PropertySchema(
-      id: 9,
+      id: 16,
       name: r't',
       type: IsarType.string,
     ),
+    r'typ': PropertySchema(
+      id: 17,
+      name: r'typ',
+      type: IsarType.byte,
+      enumMap: _TaskItemtaskTypeEnumValueMap,
+    ),
     r'u': PropertySchema(
-      id: 10,
+      id: 18,
       name: r'u',
       type: IsarType.string,
     ),
     r'ua': PropertySchema(
-      id: 11,
+      id: 19,
       name: r'ua',
       type: IsarType.dateTime,
     )
@@ -191,7 +235,7 @@ const TaskItemSchema = CollectionSchema(
     )
   },
   links: {},
-  embeddedSchemas: {},
+  embeddedSchemas: {r'SubTask': SubTaskSchema},
   getId: _taskItemGetId,
   getLinks: _taskItemGetLinks,
   attach: _taskItemAttach,
@@ -210,6 +254,15 @@ int _taskItemEstimateSize(
       bytesCount += 3 + value.length * 3;
     }
   }
+  bytesCount += 3 + object.reminderTimes.length * 8;
+  bytesCount += 3 + object.subTasks.length * 3;
+  {
+    final offsets = allOffsets[SubTask]!;
+    for (var i = 0; i < object.subTasks.length; i++) {
+      final value = object.subTasks[i];
+      bytesCount += SubTaskSchema.estimateSize(value, offsets, allOffsets);
+    }
+  }
   bytesCount += 3 + object.title.length * 3;
   bytesCount += 3 + object.uid.length * 3;
   return bytesCount;
@@ -226,13 +279,26 @@ void _taskItemSerialize(
   writer.writeDateTime(offsets[2], object.createdAt);
   writer.writeString(offsets[3], object.description);
   writer.writeDateTime(offsets[4], object.dueDate);
-  writer.writeLong(offsets[5], object.linkedTransactionId);
-  writer.writeLong(offsets[6], object.notificationId);
-  writer.writeByte(offsets[7], object.priority.index);
-  writer.writeDateTime(offsets[8], object.remindAt);
-  writer.writeString(offsets[9], object.title);
-  writer.writeString(offsets[10], object.uid);
-  writer.writeDateTime(offsets[11], object.updatedAt);
+  writer.writeBool(offsets[5], object.isRecurring);
+  writer.writeBool(offsets[6], object.isReminderOnly);
+  writer.writeLong(offsets[7], object.linkedTransactionId);
+  writer.writeLong(offsets[8], object.notificationId);
+  writer.writeByte(offsets[9], object.notificationIntensity.index);
+  writer.writeByte(offsets[10], object.priority.index);
+  writer.writeDateTime(offsets[11], object.remindAt);
+  writer.writeLong(offsets[12], object.recurrenceInterval);
+  writer.writeByte(offsets[13], object.recurrenceType.index);
+  writer.writeDateTimeList(offsets[14], object.reminderTimes);
+  writer.writeObjectList<SubTask>(
+    offsets[15],
+    allOffsets,
+    SubTaskSchema.serialize,
+    object.subTasks,
+  );
+  writer.writeString(offsets[16], object.title);
+  writer.writeByte(offsets[17], object.taskType.index);
+  writer.writeString(offsets[18], object.uid);
+  writer.writeDateTime(offsets[19], object.updatedAt);
 }
 
 TaskItem _taskItemDeserialize(
@@ -248,15 +314,35 @@ TaskItem _taskItemDeserialize(
   object.description = reader.readStringOrNull(offsets[3]);
   object.dueDate = reader.readDateTimeOrNull(offsets[4]);
   object.id = id;
-  object.linkedTransactionId = reader.readLongOrNull(offsets[5]);
-  object.notificationId = reader.readLongOrNull(offsets[6]);
+  object.isRecurring = reader.readBool(offsets[5]);
+  object.isReminderOnly = reader.readBool(offsets[6]);
+  object.linkedTransactionId = reader.readLongOrNull(offsets[7]);
+  object.notificationId = reader.readLongOrNull(offsets[8]);
+  object.notificationIntensity = _TaskItemnotificationIntensityValueEnumMap[
+          reader.readByteOrNull(offsets[9])] ??
+      NotificationIntensity.light;
   object.priority =
-      _TaskItempriorityValueEnumMap[reader.readByteOrNull(offsets[7])] ??
+      _TaskItempriorityValueEnumMap[reader.readByteOrNull(offsets[10])] ??
           TaskPriority.low;
-  object.remindAt = reader.readDateTimeOrNull(offsets[8]);
-  object.title = reader.readString(offsets[9]);
-  object.uid = reader.readString(offsets[10]);
-  object.updatedAt = reader.readDateTime(offsets[11]);
+  object.remindAt = reader.readDateTimeOrNull(offsets[11]);
+  object.recurrenceInterval = reader.readLong(offsets[12]);
+  object.recurrenceType =
+      _TaskItemrecurrenceTypeValueEnumMap[reader.readByteOrNull(offsets[13])] ??
+          RecurrenceType.daily;
+  object.reminderTimes = reader.readDateTimeList(offsets[14]) ?? [];
+  object.subTasks = reader.readObjectList<SubTask>(
+        offsets[15],
+        SubTaskSchema.deserialize,
+        allOffsets,
+        SubTask(),
+      ) ??
+      [];
+  object.title = reader.readString(offsets[16]);
+  object.taskType =
+      _TaskItemtaskTypeValueEnumMap[reader.readByteOrNull(offsets[17])] ??
+          TaskType.personal;
+  object.uid = reader.readString(offsets[18]);
+  object.updatedAt = reader.readDateTime(offsets[19]);
   return object;
 }
 
@@ -278,34 +364,107 @@ P _taskItemDeserializeProp<P>(
     case 4:
       return (reader.readDateTimeOrNull(offset)) as P;
     case 5:
-      return (reader.readLongOrNull(offset)) as P;
+      return (reader.readBool(offset)) as P;
     case 6:
-      return (reader.readLongOrNull(offset)) as P;
+      return (reader.readBool(offset)) as P;
     case 7:
+      return (reader.readLongOrNull(offset)) as P;
+    case 8:
+      return (reader.readLongOrNull(offset)) as P;
+    case 9:
+      return (_TaskItemnotificationIntensityValueEnumMap[
+              reader.readByteOrNull(offset)] ??
+          NotificationIntensity.light) as P;
+    case 10:
       return (_TaskItempriorityValueEnumMap[reader.readByteOrNull(offset)] ??
           TaskPriority.low) as P;
-    case 8:
-      return (reader.readDateTimeOrNull(offset)) as P;
-    case 9:
-      return (reader.readString(offset)) as P;
-    case 10:
-      return (reader.readString(offset)) as P;
     case 11:
+      return (reader.readDateTimeOrNull(offset)) as P;
+    case 12:
+      return (reader.readLong(offset)) as P;
+    case 13:
+      return (_TaskItemrecurrenceTypeValueEnumMap[
+              reader.readByteOrNull(offset)] ??
+          RecurrenceType.daily) as P;
+    case 14:
+      return (reader.readDateTimeList(offset) ?? []) as P;
+    case 15:
+      return (reader.readObjectList<SubTask>(
+            offset,
+            SubTaskSchema.deserialize,
+            allOffsets,
+            SubTask(),
+          ) ??
+          []) as P;
+    case 16:
+      return (reader.readString(offset)) as P;
+    case 17:
+      return (_TaskItemtaskTypeValueEnumMap[reader.readByteOrNull(offset)] ??
+          TaskType.personal) as P;
+    case 18:
+      return (reader.readString(offset)) as P;
+    case 19:
       return (reader.readDateTime(offset)) as P;
     default:
       throw IsarError('Unknown property with id $propertyId');
   }
 }
 
+const _TaskItemnotificationIntensityEnumValueMap = {
+  'light': 0,
+  'medium': 1,
+  'strong': 2,
+};
+const _TaskItemnotificationIntensityValueEnumMap = {
+  0: NotificationIntensity.light,
+  1: NotificationIntensity.medium,
+  2: NotificationIntensity.strong,
+};
 const _TaskItempriorityEnumValueMap = {
   'low': 0,
   'medium': 1,
   'high': 2,
+  'urgent': 3,
 };
 const _TaskItempriorityValueEnumMap = {
   0: TaskPriority.low,
   1: TaskPriority.medium,
   2: TaskPriority.high,
+  3: TaskPriority.urgent,
+};
+const _TaskItemrecurrenceTypeEnumValueMap = {
+  'daily': 0,
+  'weekly': 1,
+  'biweekly': 2,
+  'monthly': 3,
+  'yearly': 4,
+};
+const _TaskItemrecurrenceTypeValueEnumMap = {
+  0: RecurrenceType.daily,
+  1: RecurrenceType.weekly,
+  2: RecurrenceType.biweekly,
+  3: RecurrenceType.monthly,
+  4: RecurrenceType.yearly,
+};
+const _TaskItemtaskTypeEnumValueMap = {
+  'personal': 0,
+  'work': 1,
+  'shopping': 2,
+  'health': 3,
+  'birthday': 4,
+  'appointment': 5,
+  'financial': 6,
+  'custom': 7,
+};
+const _TaskItemtaskTypeValueEnumMap = {
+  0: TaskType.personal,
+  1: TaskType.work,
+  2: TaskType.shopping,
+  3: TaskType.health,
+  4: TaskType.birthday,
+  5: TaskType.appointment,
+  6: TaskType.financial,
+  7: TaskType.custom,
 };
 
 Id _taskItemGetId(TaskItem object) {
@@ -1601,6 +1760,26 @@ extension TaskItemQueryFilter
     });
   }
 
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition> isRecurringEqualTo(
+      bool value) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'ir',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition> isReminderOnlyEqualTo(
+      bool value) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'iro',
+        value: value,
+      ));
+    });
+  }
+
   QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition>
       linkedTransactionIdIsNull() {
     return QueryBuilder.apply(this, (query) {
@@ -1748,6 +1927,62 @@ extension TaskItemQueryFilter
     });
   }
 
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition>
+      notificationIntensityEqualTo(NotificationIntensity value) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'nint',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition>
+      notificationIntensityGreaterThan(
+    NotificationIntensity value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        include: include,
+        property: r'nint',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition>
+      notificationIntensityLessThan(
+    NotificationIntensity value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.lessThan(
+        include: include,
+        property: r'nint',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition>
+      notificationIntensityBetween(
+    NotificationIntensity lower,
+    NotificationIntensity upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.between(
+        property: r'nint',
+        lower: lower,
+        includeLower: includeLower,
+        upper: upper,
+        includeUpper: includeUpper,
+      ));
+    });
+  }
+
   QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition> priorityEqualTo(
       TaskPriority value) {
     return QueryBuilder.apply(this, (query) {
@@ -1867,6 +2102,348 @@ extension TaskItemQueryFilter
         upper: upper,
         includeUpper: includeUpper,
       ));
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition>
+      recurrenceIntervalEqualTo(int value) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'rci',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition>
+      recurrenceIntervalGreaterThan(
+    int value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        include: include,
+        property: r'rci',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition>
+      recurrenceIntervalLessThan(
+    int value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.lessThan(
+        include: include,
+        property: r'rci',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition>
+      recurrenceIntervalBetween(
+    int lower,
+    int upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.between(
+        property: r'rci',
+        lower: lower,
+        includeLower: includeLower,
+        upper: upper,
+        includeUpper: includeUpper,
+      ));
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition> recurrenceTypeEqualTo(
+      RecurrenceType value) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'rct',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition>
+      recurrenceTypeGreaterThan(
+    RecurrenceType value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        include: include,
+        property: r'rct',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition>
+      recurrenceTypeLessThan(
+    RecurrenceType value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.lessThan(
+        include: include,
+        property: r'rct',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition> recurrenceTypeBetween(
+    RecurrenceType lower,
+    RecurrenceType upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.between(
+        property: r'rct',
+        lower: lower,
+        includeLower: includeLower,
+        upper: upper,
+        includeUpper: includeUpper,
+      ));
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition>
+      reminderTimesElementEqualTo(DateTime value) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'rts',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition>
+      reminderTimesElementGreaterThan(
+    DateTime value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        include: include,
+        property: r'rts',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition>
+      reminderTimesElementLessThan(
+    DateTime value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.lessThan(
+        include: include,
+        property: r'rts',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition>
+      reminderTimesElementBetween(
+    DateTime lower,
+    DateTime upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.between(
+        property: r'rts',
+        lower: lower,
+        includeLower: includeLower,
+        upper: upper,
+        includeUpper: includeUpper,
+      ));
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition>
+      reminderTimesLengthEqualTo(int length) {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(
+        r'rts',
+        length,
+        true,
+        length,
+        true,
+      );
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition>
+      reminderTimesIsEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(
+        r'rts',
+        0,
+        true,
+        0,
+        true,
+      );
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition>
+      reminderTimesIsNotEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(
+        r'rts',
+        0,
+        false,
+        999999,
+        true,
+      );
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition>
+      reminderTimesLengthLessThan(
+    int length, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(
+        r'rts',
+        0,
+        true,
+        length,
+        include,
+      );
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition>
+      reminderTimesLengthGreaterThan(
+    int length, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(
+        r'rts',
+        length,
+        include,
+        999999,
+        true,
+      );
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition>
+      reminderTimesLengthBetween(
+    int lower,
+    int upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(
+        r'rts',
+        lower,
+        includeLower,
+        upper,
+        includeUpper,
+      );
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition> subTasksLengthEqualTo(
+      int length) {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(
+        r'st',
+        length,
+        true,
+        length,
+        true,
+      );
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition> subTasksIsEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(
+        r'st',
+        0,
+        true,
+        0,
+        true,
+      );
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition> subTasksIsNotEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(
+        r'st',
+        0,
+        false,
+        999999,
+        true,
+      );
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition>
+      subTasksLengthLessThan(
+    int length, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(
+        r'st',
+        0,
+        true,
+        length,
+        include,
+      );
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition>
+      subTasksLengthGreaterThan(
+    int length, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(
+        r'st',
+        length,
+        include,
+        999999,
+        true,
+      );
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition> subTasksLengthBetween(
+    int lower,
+    int upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(
+        r'st',
+        lower,
+        includeLower,
+        upper,
+        includeUpper,
+      );
     });
   }
 
@@ -1996,6 +2573,59 @@ extension TaskItemQueryFilter
       return query.addFilterCondition(FilterCondition.greaterThan(
         property: r't',
         value: '',
+      ));
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition> taskTypeEqualTo(
+      TaskType value) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'typ',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition> taskTypeGreaterThan(
+    TaskType value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        include: include,
+        property: r'typ',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition> taskTypeLessThan(
+    TaskType value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.lessThan(
+        include: include,
+        property: r'typ',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition> taskTypeBetween(
+    TaskType lower,
+    TaskType upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.between(
+        property: r'typ',
+        lower: lower,
+        includeLower: includeLower,
+        upper: upper,
+        includeUpper: includeUpper,
       ));
     });
   }
@@ -2185,7 +2815,14 @@ extension TaskItemQueryFilter
 }
 
 extension TaskItemQueryObject
-    on QueryBuilder<TaskItem, TaskItem, QFilterCondition> {}
+    on QueryBuilder<TaskItem, TaskItem, QFilterCondition> {
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition> subTasksElement(
+      FilterQuery<SubTask> q) {
+    return QueryBuilder.apply(this, (query) {
+      return query.object(q, r'st');
+    });
+  }
+}
 
 extension TaskItemQueryLinks
     on QueryBuilder<TaskItem, TaskItem, QFilterCondition> {}
@@ -2251,6 +2888,30 @@ extension TaskItemQuerySortBy on QueryBuilder<TaskItem, TaskItem, QSortBy> {
     });
   }
 
+  QueryBuilder<TaskItem, TaskItem, QAfterSortBy> sortByIsRecurring() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'ir', Sort.asc);
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterSortBy> sortByIsRecurringDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'ir', Sort.desc);
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterSortBy> sortByIsReminderOnly() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'iro', Sort.asc);
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterSortBy> sortByIsReminderOnlyDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'iro', Sort.desc);
+    });
+  }
+
   QueryBuilder<TaskItem, TaskItem, QAfterSortBy> sortByLinkedTransactionId() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'lt', Sort.asc);
@@ -2273,6 +2934,19 @@ extension TaskItemQuerySortBy on QueryBuilder<TaskItem, TaskItem, QSortBy> {
   QueryBuilder<TaskItem, TaskItem, QAfterSortBy> sortByNotificationIdDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'ni', Sort.desc);
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterSortBy> sortByNotificationIntensity() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'nint', Sort.asc);
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterSortBy>
+      sortByNotificationIntensityDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'nint', Sort.desc);
     });
   }
 
@@ -2300,6 +2974,31 @@ extension TaskItemQuerySortBy on QueryBuilder<TaskItem, TaskItem, QSortBy> {
     });
   }
 
+  QueryBuilder<TaskItem, TaskItem, QAfterSortBy> sortByRecurrenceInterval() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'rci', Sort.asc);
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterSortBy>
+      sortByRecurrenceIntervalDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'rci', Sort.desc);
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterSortBy> sortByRecurrenceType() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'rct', Sort.asc);
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterSortBy> sortByRecurrenceTypeDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'rct', Sort.desc);
+    });
+  }
+
   QueryBuilder<TaskItem, TaskItem, QAfterSortBy> sortByTitle() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r't', Sort.asc);
@@ -2309,6 +3008,18 @@ extension TaskItemQuerySortBy on QueryBuilder<TaskItem, TaskItem, QSortBy> {
   QueryBuilder<TaskItem, TaskItem, QAfterSortBy> sortByTitleDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r't', Sort.desc);
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterSortBy> sortByTaskType() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'typ', Sort.asc);
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterSortBy> sortByTaskTypeDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'typ', Sort.desc);
     });
   }
 
@@ -2411,6 +3122,30 @@ extension TaskItemQuerySortThenBy
     });
   }
 
+  QueryBuilder<TaskItem, TaskItem, QAfterSortBy> thenByIsRecurring() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'ir', Sort.asc);
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterSortBy> thenByIsRecurringDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'ir', Sort.desc);
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterSortBy> thenByIsReminderOnly() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'iro', Sort.asc);
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterSortBy> thenByIsReminderOnlyDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'iro', Sort.desc);
+    });
+  }
+
   QueryBuilder<TaskItem, TaskItem, QAfterSortBy> thenByLinkedTransactionId() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'lt', Sort.asc);
@@ -2433,6 +3168,19 @@ extension TaskItemQuerySortThenBy
   QueryBuilder<TaskItem, TaskItem, QAfterSortBy> thenByNotificationIdDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'ni', Sort.desc);
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterSortBy> thenByNotificationIntensity() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'nint', Sort.asc);
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterSortBy>
+      thenByNotificationIntensityDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'nint', Sort.desc);
     });
   }
 
@@ -2460,6 +3208,31 @@ extension TaskItemQuerySortThenBy
     });
   }
 
+  QueryBuilder<TaskItem, TaskItem, QAfterSortBy> thenByRecurrenceInterval() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'rci', Sort.asc);
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterSortBy>
+      thenByRecurrenceIntervalDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'rci', Sort.desc);
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterSortBy> thenByRecurrenceType() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'rct', Sort.asc);
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterSortBy> thenByRecurrenceTypeDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'rct', Sort.desc);
+    });
+  }
+
   QueryBuilder<TaskItem, TaskItem, QAfterSortBy> thenByTitle() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r't', Sort.asc);
@@ -2469,6 +3242,18 @@ extension TaskItemQuerySortThenBy
   QueryBuilder<TaskItem, TaskItem, QAfterSortBy> thenByTitleDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r't', Sort.desc);
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterSortBy> thenByTaskType() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'typ', Sort.asc);
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterSortBy> thenByTaskTypeDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'typ', Sort.desc);
     });
   }
 
@@ -2530,6 +3315,18 @@ extension TaskItemQueryWhereDistinct
     });
   }
 
+  QueryBuilder<TaskItem, TaskItem, QDistinct> distinctByIsRecurring() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'ir');
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QDistinct> distinctByIsReminderOnly() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'iro');
+    });
+  }
+
   QueryBuilder<TaskItem, TaskItem, QDistinct> distinctByLinkedTransactionId() {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'lt');
@@ -2539,6 +3336,13 @@ extension TaskItemQueryWhereDistinct
   QueryBuilder<TaskItem, TaskItem, QDistinct> distinctByNotificationId() {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'ni');
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QDistinct>
+      distinctByNotificationIntensity() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'nint');
     });
   }
 
@@ -2554,10 +3358,34 @@ extension TaskItemQueryWhereDistinct
     });
   }
 
+  QueryBuilder<TaskItem, TaskItem, QDistinct> distinctByRecurrenceInterval() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'rci');
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QDistinct> distinctByRecurrenceType() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'rct');
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QDistinct> distinctByReminderTimes() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'rts');
+    });
+  }
+
   QueryBuilder<TaskItem, TaskItem, QDistinct> distinctByTitle(
       {bool caseSensitive = true}) {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r't', caseSensitive: caseSensitive);
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QDistinct> distinctByTaskType() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'typ');
     });
   }
 
@@ -2613,6 +3441,18 @@ extension TaskItemQueryProperty
     });
   }
 
+  QueryBuilder<TaskItem, bool, QQueryOperations> isRecurringProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'ir');
+    });
+  }
+
+  QueryBuilder<TaskItem, bool, QQueryOperations> isReminderOnlyProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'iro');
+    });
+  }
+
   QueryBuilder<TaskItem, int?, QQueryOperations> linkedTransactionIdProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'lt');
@@ -2622,6 +3462,13 @@ extension TaskItemQueryProperty
   QueryBuilder<TaskItem, int?, QQueryOperations> notificationIdProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'ni');
+    });
+  }
+
+  QueryBuilder<TaskItem, NotificationIntensity, QQueryOperations>
+      notificationIntensityProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'nint');
     });
   }
 
@@ -2637,9 +3484,41 @@ extension TaskItemQueryProperty
     });
   }
 
+  QueryBuilder<TaskItem, int, QQueryOperations> recurrenceIntervalProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'rci');
+    });
+  }
+
+  QueryBuilder<TaskItem, RecurrenceType, QQueryOperations>
+      recurrenceTypeProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'rct');
+    });
+  }
+
+  QueryBuilder<TaskItem, List<DateTime>, QQueryOperations>
+      reminderTimesProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'rts');
+    });
+  }
+
+  QueryBuilder<TaskItem, List<SubTask>, QQueryOperations> subTasksProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'st');
+    });
+  }
+
   QueryBuilder<TaskItem, String, QQueryOperations> titleProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r't');
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskType, QQueryOperations> taskTypeProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'typ');
     });
   }
 
@@ -2655,3 +3534,365 @@ extension TaskItemQueryProperty
     });
   }
 }
+
+// **************************************************************************
+// IsarEmbeddedGenerator
+// **************************************************************************
+
+// coverage:ignore-file
+// ignore_for_file: duplicate_ignore, non_constant_identifier_names, constant_identifier_names, invalid_use_of_protected_member, unnecessary_cast, prefer_const_constructors, lines_longer_than_80_chars, require_trailing_commas, inference_failure_on_function_invocation, unnecessary_parenthesis, unnecessary_raw_strings, unnecessary_null_checks, join_return_with_assignment, prefer_final_locals, avoid_js_rounded_ints, avoid_positional_boolean_parameters, always_specify_types
+
+const SubTaskSchema = Schema(
+  name: r'SubTask',
+  id: -8959948632899078842,
+  properties: {
+    r'isCompleted': PropertySchema(
+      id: 0,
+      name: r'isCompleted',
+      type: IsarType.bool,
+    ),
+    r'title': PropertySchema(
+      id: 1,
+      name: r'title',
+      type: IsarType.string,
+    ),
+    r'uid': PropertySchema(
+      id: 2,
+      name: r'uid',
+      type: IsarType.string,
+    )
+  },
+  estimateSize: _subTaskEstimateSize,
+  serialize: _subTaskSerialize,
+  deserialize: _subTaskDeserialize,
+  deserializeProp: _subTaskDeserializeProp,
+);
+
+int _subTaskEstimateSize(
+  SubTask object,
+  List<int> offsets,
+  Map<Type, List<int>> allOffsets,
+) {
+  var bytesCount = offsets.last;
+  bytesCount += 3 + object.title.length * 3;
+  bytesCount += 3 + object.uid.length * 3;
+  return bytesCount;
+}
+
+void _subTaskSerialize(
+  SubTask object,
+  IsarWriter writer,
+  List<int> offsets,
+  Map<Type, List<int>> allOffsets,
+) {
+  writer.writeBool(offsets[0], object.isCompleted);
+  writer.writeString(offsets[1], object.title);
+  writer.writeString(offsets[2], object.uid);
+}
+
+SubTask _subTaskDeserialize(
+  Id id,
+  IsarReader reader,
+  List<int> offsets,
+  Map<Type, List<int>> allOffsets,
+) {
+  final object = SubTask();
+  object.isCompleted = reader.readBool(offsets[0]);
+  object.title = reader.readString(offsets[1]);
+  object.uid = reader.readString(offsets[2]);
+  return object;
+}
+
+P _subTaskDeserializeProp<P>(
+  IsarReader reader,
+  int propertyId,
+  int offset,
+  Map<Type, List<int>> allOffsets,
+) {
+  switch (propertyId) {
+    case 0:
+      return (reader.readBool(offset)) as P;
+    case 1:
+      return (reader.readString(offset)) as P;
+    case 2:
+      return (reader.readString(offset)) as P;
+    default:
+      throw IsarError('Unknown property with id $propertyId');
+  }
+}
+
+extension SubTaskQueryFilter
+    on QueryBuilder<SubTask, SubTask, QFilterCondition> {
+  QueryBuilder<SubTask, SubTask, QAfterFilterCondition> isCompletedEqualTo(
+      bool value) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'isCompleted',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<SubTask, SubTask, QAfterFilterCondition> titleEqualTo(
+    String value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'title',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<SubTask, SubTask, QAfterFilterCondition> titleGreaterThan(
+    String value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        include: include,
+        property: r'title',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<SubTask, SubTask, QAfterFilterCondition> titleLessThan(
+    String value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.lessThan(
+        include: include,
+        property: r'title',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<SubTask, SubTask, QAfterFilterCondition> titleBetween(
+    String lower,
+    String upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.between(
+        property: r'title',
+        lower: lower,
+        includeLower: includeLower,
+        upper: upper,
+        includeUpper: includeUpper,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<SubTask, SubTask, QAfterFilterCondition> titleStartsWith(
+    String value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.startsWith(
+        property: r'title',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<SubTask, SubTask, QAfterFilterCondition> titleEndsWith(
+    String value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.endsWith(
+        property: r'title',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<SubTask, SubTask, QAfterFilterCondition> titleContains(
+      String value,
+      {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.contains(
+        property: r'title',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<SubTask, SubTask, QAfterFilterCondition> titleMatches(
+      String pattern,
+      {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.matches(
+        property: r'title',
+        wildcard: pattern,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<SubTask, SubTask, QAfterFilterCondition> titleIsEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'title',
+        value: '',
+      ));
+    });
+  }
+
+  QueryBuilder<SubTask, SubTask, QAfterFilterCondition> titleIsNotEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        property: r'title',
+        value: '',
+      ));
+    });
+  }
+
+  QueryBuilder<SubTask, SubTask, QAfterFilterCondition> uidEqualTo(
+    String value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'uid',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<SubTask, SubTask, QAfterFilterCondition> uidGreaterThan(
+    String value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        include: include,
+        property: r'uid',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<SubTask, SubTask, QAfterFilterCondition> uidLessThan(
+    String value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.lessThan(
+        include: include,
+        property: r'uid',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<SubTask, SubTask, QAfterFilterCondition> uidBetween(
+    String lower,
+    String upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.between(
+        property: r'uid',
+        lower: lower,
+        includeLower: includeLower,
+        upper: upper,
+        includeUpper: includeUpper,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<SubTask, SubTask, QAfterFilterCondition> uidStartsWith(
+    String value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.startsWith(
+        property: r'uid',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<SubTask, SubTask, QAfterFilterCondition> uidEndsWith(
+    String value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.endsWith(
+        property: r'uid',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<SubTask, SubTask, QAfterFilterCondition> uidContains(
+      String value,
+      {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.contains(
+        property: r'uid',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<SubTask, SubTask, QAfterFilterCondition> uidMatches(
+      String pattern,
+      {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.matches(
+        property: r'uid',
+        wildcard: pattern,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<SubTask, SubTask, QAfterFilterCondition> uidIsEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'uid',
+        value: '',
+      ));
+    });
+  }
+
+  QueryBuilder<SubTask, SubTask, QAfterFilterCondition> uidIsNotEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        property: r'uid',
+        value: '',
+      ));
+    });
+  }
+}
+
+extension SubTaskQueryObject
+    on QueryBuilder<SubTask, SubTask, QFilterCondition> {}

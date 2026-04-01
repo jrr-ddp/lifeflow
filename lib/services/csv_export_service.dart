@@ -360,6 +360,13 @@ class CsvExportService {
         'Description',
         'Due Date',
         'Priority',
+        'Task Type',
+        'Reminder Only',
+        'Is Recurring',
+        'Recurrence Type',
+        'Recurrence Interval',
+        'Reminder Times',
+        'Sub Tasks',
         'Completed',
         'Completed At',
         'Remind At',
@@ -371,11 +378,25 @@ class CsvExportService {
 
     // Data rows
     for (var t in tasks) {
+      final reminderTimesStr = t.reminderTimes
+          .map(_dateTimeFormat.format)
+          .join('|');
+      final subTasksStr = t.subTasks
+          .map((s) => '${s.isCompleted ? '[x]' : '[ ]'} ${s.title}')
+          .join('|');
+
       rows.add([
         t.title,
         t.description ?? '',
         t.dueDate != null ? _dateFormat.format(t.dueDate!) : '',
         t.priority.name.toUpperCase(),
+        t.taskType.name.toUpperCase(),
+        t.isReminderOnly ? 'YES' : 'NO',
+        t.isRecurring ? 'YES' : 'NO',
+        t.isRecurring ? t.recurrenceType.name.toUpperCase() : '',
+        t.isRecurring ? t.recurrenceInterval.toString() : '',
+        reminderTimesStr,
+        subTasksStr,
         t.isCompleted ? 'YES' : 'NO',
         t.completedAt != null ? _dateTimeFormat.format(t.completedAt!) : '',
         t.remindAt != null ? _dateTimeFormat.format(t.remindAt!) : '',

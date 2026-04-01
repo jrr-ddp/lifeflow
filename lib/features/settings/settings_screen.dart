@@ -1136,6 +1136,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         child: const Text('Test'),
                       ),
                     ),
+                    _SettingsTile(
+                      icon: Icons.music_note_outlined,
+                      title: 'Notification Sounds',
+                      subtitle: 'Customise sounds per channel in system settings',
+                      trailing: ElevatedButton(
+                        onPressed: () => NotificationService.instance
+                            .openNotificationSettings(),
+                        child: const Text('Open'),
+                      ),
+                    ),
                     // REPLACE the _SettingsTile with a simpler standalone ListTile:
                     // ListTile(
                     //   leading: Container(

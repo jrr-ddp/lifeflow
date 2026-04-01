@@ -2,28 +2,98 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/repositories/task_repository.dart';
 import '../../data/models/task_item.dart';
 
+// ── Filter State ─────────────────────────────────────────────────────────────
+
+class TaskFilterState {
+  final Set<TaskType> selectedTypes;
+  final Set<TaskPriority> selectedPriorities;
+  final bool remindersOnly;
+
+  const TaskFilterState({
+    this.selectedTypes = const {},
+    this.selectedPriorities = const {},
+    this.remindersOnly = false,
+  });
+
+  bool get isActive =>
+      selectedTypes.isNotEmpty ||
+      selectedPriorities.isNotEmpty ||
+      remindersOnly;
+
+  int get activeCount =>
+      (selectedTypes.isNotEmpty ? 1 : 0) +
+      (selectedPriorities.isNotEmpty ? 1 : 0) +
+      (remindersOnly ? 1 : 0);
+
+  bool matches(TaskItem task) {
+    if (remindersOnly && !task.isReminderOnly) return false;
+    if (selectedTypes.isNotEmpty && !selectedTypes.contains(task.taskType)) {
+      return false;
+    }
+    if (selectedPriorities.isNotEmpty &&
+        !selectedPriorities.contains(task.priority)) {
+      return false;
+    }
+    return true;
+  }
+
+  TaskFilterState copyWith({
+    Set<TaskType>? selectedTypes,
+    Set<TaskPriority>? selectedPriorities,
+    bool? remindersOnly,
+  }) {
+    return TaskFilterState(
+      selectedTypes: selectedTypes ?? this.selectedTypes,
+      selectedPriorities: selectedPriorities ?? this.selectedPriorities,
+      remindersOnly: remindersOnly ?? this.remindersOnly,
+    );
+  }
+
+  static const empty = TaskFilterState();
+}
+
+// ── Tasks State ───────────────────────────────────────────────────────────────
+
 class TasksState {
   final List<TaskItem> tasks;
   final bool isLoading;
   final String? error;
+  final TaskFilterState filter;
 
-  TasksState({this.tasks = const [], this.isLoading = false, this.error});
+  TasksState({
+    this.tasks = const [],
+    this.isLoading = false,
+    this.error,
+    this.filter = TaskFilterState.empty,
+  });
 
-  TasksState copyWith({List<TaskItem>? tasks, bool? isLoading, String? error}) {
+  TasksState copyWith({
+    List<TaskItem>? tasks,
+    bool? isLoading,
+    String? error,
+    TaskFilterState? filter,
+  }) {
     return TasksState(
       tasks: tasks ?? this.tasks,
       isLoading: isLoading ?? this.isLoading,
       error: error,
+      filter: filter ?? this.filter,
     );
   }
 
-  // Get today's tasks (due today, not completed)
+  // ── Filtered task lists ──────────────────────────────────────────────────
+
+  List<TaskItem> _filtered(List<TaskItem> list) {
+    if (!filter.isActive) return list;
+    return list.where(filter.matches).toList();
+  }
+
   List<TaskItem> get todayTasks {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final tomorrow = today.add(const Duration(days: 1));
 
-    return tasks
+    final raw = tasks
         .where(
           (t) =>
               !t.isCompleted &&
@@ -37,18 +107,15 @@ class TasksState {
           b.dueDate ?? DateTime(2100),
         ),
       );
+    return _filtered(raw);
   }
 
-  // Get upcoming tasks (future dates after today, not completed)
   List<TaskItem> get upcomingTasks {
-    final now = DateTime.now();
-    final tomorrow = DateTime(
-      now.year,
-      now.month,
-      now.day,
+    final tomorrow = DateTime.now().copyWith(
+      hour: 0, minute: 0, second: 0, millisecond: 0, microsecond: 0,
     ).add(const Duration(days: 1));
 
-    return tasks
+    final raw = tasks
         .where(
           (t) =>
               !t.isCompleted &&
@@ -61,17 +128,22 @@ class TasksState {
           b.dueDate ?? DateTime(2100),
         ),
       );
+    return _filtered(raw);
   }
 
-  // Get overdue tasks (past due dates, not completed)
+  // Overdue excludes reminder-only tasks (reminders don't become "overdue")
   List<TaskItem> get overdueTasks {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
+    final today = DateTime.now().copyWith(
+      hour: 0, minute: 0, second: 0, millisecond: 0, microsecond: 0,
+    );
 
-    return tasks
+    final raw = tasks
         .where(
           (t) =>
-              !t.isCompleted && t.dueDate != null && t.dueDate!.isBefore(today),
+              !t.isCompleted &&
+              !t.isReminderOnly &&
+              t.dueDate != null &&
+              t.dueDate!.isBefore(today),
         )
         .toList()
       ..sort(
@@ -79,28 +151,60 @@ class TasksState {
           b.dueDate ?? DateTime(2100),
         ),
       );
+    return _filtered(raw);
   }
 
-  // Get completed tasks (regardless of date)
   List<TaskItem> get completedTasks {
-    return tasks.where((t) => t.isCompleted).toList()..sort(
-      (a, b) => (b.completedAt ?? DateTime(2000)).compareTo(
-        a.completedAt ?? DateTime(2000),
-      ),
-    );
+    final raw = tasks.where((t) => t.isCompleted).toList()
+      ..sort(
+        (a, b) => (b.completedAt ?? DateTime(2000)).compareTo(
+          a.completedAt ?? DateTime(2000),
+        ),
+      );
+    return _filtered(raw);
   }
 
-  // Get tasks without due date (not completed)
   List<TaskItem> get noDateTasks {
+    final raw = tasks
+        .where((t) => !t.isCompleted && t.dueDate == null)
+        .toList()
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return _filtered(raw);
+  }
+
+  // Unfiltered counts for tab badges
+  int get rawTodayCount {
     final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final tomorrow = today.add(const Duration(days: 1));
     return tasks
         .where(
-          (task) => !task.isCompleted && task.dueDate == null,
-        ) // ✅ Tasks with no due date
-        .toList()
-      ..sort((a, b) => b.createdAt.compareTo(a.createdAt)); // Most recent first
+          (t) =>
+              !t.isCompleted &&
+              t.dueDate != null &&
+              !t.dueDate!.isBefore(today) &&
+              t.dueDate!.isBefore(tomorrow),
+        )
+        .length;
+  }
+
+  int get rawOverdueCount {
+    final today = DateTime.now().copyWith(
+      hour: 0, minute: 0, second: 0, millisecond: 0, microsecond: 0,
+    );
+    return tasks
+        .where(
+          (t) =>
+              !t.isCompleted &&
+              !t.isReminderOnly &&
+              t.dueDate != null &&
+              t.dueDate!.isBefore(today),
+        )
+        .length;
   }
 }
+
+// ── Controller ────────────────────────────────────────────────────────────────
 
 class TasksController extends StateNotifier<TasksState> {
   TasksController() : super(TasksState());
@@ -109,7 +213,6 @@ class TasksController extends StateNotifier<TasksState> {
 
   Future<void> loadData() async {
     state = state.copyWith(isLoading: true, error: null);
-
     try {
       final tasks = await _taskRepo.getAll();
       state = state.copyWith(tasks: tasks, isLoading: false);
@@ -134,6 +237,14 @@ class TasksController extends StateNotifier<TasksState> {
     } catch (e) {
       state = state.copyWith(error: e.toString());
     }
+  }
+
+  void updateFilter(TaskFilterState filter) {
+    state = state.copyWith(filter: filter);
+  }
+
+  void clearFilter() {
+    state = state.copyWith(filter: TaskFilterState.empty);
   }
 }
 

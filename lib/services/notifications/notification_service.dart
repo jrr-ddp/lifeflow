@@ -1,9 +1,15 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/timezone.dart' as tz;
 import 'package:timezone/data/latest_all.dart' as tz;
 import '../../data/models/bill.dart';
 import '../../data/models/task_item.dart';
 import '../../data/models/service_record.dart';
+
+// MethodChannel for native Android helpers (notification settings + alarm URI)
+const _settingsChannel = MethodChannel('com.WaterMelon.lifeflow/settings');
 
 class NotificationService {
   NotificationService._();
@@ -13,399 +19,490 @@ class NotificationService {
       FlutterLocalNotificationsPlugin();
 
   bool _initialized = false;
+  String? _alarmSoundUri; // fetched from native on first init
 
-  // Initialize notification service
+  // ── Initialise ─────────────────────────────────────────────────────────────
+
   Future<void> initialize() async {
     if (_initialized) return;
 
     try {
-      // Initialize timezone
+      // 1. Timezone — use the device's actual local timezone
       tz.initializeTimeZones();
-
-      // Set local location to ensure proper timezone handling
-      final String timeZoneName = 'Asia/Dubai'; // Default to UAE timezone
+      final timeZoneName = await FlutterTimezone.getLocalTimezone();
       tz.setLocalLocation(tz.getLocation(timeZoneName));
 
-      // Android settings with proper channel configuration
-      const androidSettings = AndroidInitializationSettings(
-        '@mipmap/ic_launcher',
-      );
-
-      // iOS settings
+      // 2. Flutter local notifications plugin
+      const androidSettings =
+          AndroidInitializationSettings('@mipmap/ic_launcher');
       const iosSettings = DarwinInitializationSettings(
         requestAlertPermission: true,
         requestBadgePermission: true,
         requestSoundPermission: true,
       );
-
-      const initSettings = InitializationSettings(
-        android: androidSettings,
-        iOS: iosSettings,
-      );
-
-      final initialized = await _notifications.initialize(
-        initSettings,
+      await _notifications.initialize(
+        const InitializationSettings(
+            android: androidSettings, iOS: iosSettings),
         onDidReceiveNotificationResponse: _onNotificationTapped,
       );
 
-      if (initialized == false) {
-        //print('⚠️ Notification initialization returned false');
-      }
-
-      // Request permissions
+      // 3. Request permissions (Android 13+ / iOS)
       await _requestPermissions();
 
+      // 4. Fetch alarm sound URI from native (used for 'strong' channel)
+      try {
+        _alarmSoundUri = await _settingsChannel
+            .invokeMethod<String>('getAlarmSoundUri');
+      } catch (_) {
+        // not critical — strong channel falls back to default sound
+      }
+
+      // 5. Create all channels upfront so sounds are set correctly
+      await _createNotificationChannels();
+
       _initialized = true;
-      //print('✅ Notification service initialized successfully');
-    } catch (e) {
-      //print('❌ Error initializing notifications: $e');
+    } catch (e, st) {
+      if (kDebugMode) {
+        print('❌ NotificationService.initialize error: $e');
+        print(st);
+      }
       rethrow;
     }
   }
 
-  // Request notification permissions
-  Future<void> _requestPermissions() async {
-    // Android 13+ requires explicit permission
+  // ── Channel creation ───────────────────────────────────────────────────────
+
+  Future<void> _createNotificationChannels() async {
     final androidImpl = _notifications
         .resolvePlatformSpecificImplementation<
-          AndroidFlutterLocalNotificationsPlugin
-        >();
+            AndroidFlutterLocalNotificationsPlugin>();
+    if (androidImpl == null) return;
 
-    if (androidImpl != null) {
-      // Request notification permission (Android 13+)
-      final granted = await androidImpl.requestNotificationsPermission();
-      //print('📱 Notification permission granted: $granted');
+    // ── Task channels ──────────────────────────────────────────────────────
 
-      // Request exact alarm permission
-      final exactAlarmGranted = await androidImpl
-          .requestExactAlarmsPermission();
-      //print('⏰ Exact alarm permission granted: $exactAlarmGranted');
-    }
-
-    // iOS permissions
-    final iosImpl = _notifications
-        .resolvePlatformSpecificImplementation<
-          IOSFlutterLocalNotificationsPlugin
-        >();
-
-    if (iosImpl != null) {
-      final granted = await iosImpl.requestPermissions(
-        alert: true,
-        badge: true,
-        sound: true,
-      );
-      //print('🍎 iOS notification permission granted: $granted');
-    }
-  }
-
-  // Handle notification tap
-  void _onNotificationTapped(NotificationResponse response) {
-    // Handle navigation when notification is tapped
-    //print('Notification tapped: ${response.payload}');
-  }
-
-  // Schedule bill reminder
-  Future<void> scheduleBillReminder(Bill bill) async {
-    if (!_initialized) await initialize();
-
-    try {
-      final now = DateTime.now();
-      final dueDate = bill.nextDueDate;
-
-      //print('📅 Scheduling notification for bill: ${bill.name}');
-      //print('   Due date: $dueDate');
-
-      // Don't schedule if already passed
-      if (dueDate.isBefore(now)) {
-        //print('   ⏭️  Skipped - due date is in the past');
-        return;
-      }
-
-      // Calculate reminder time (1 day before, at 9 AM)
-      final reminderDate = DateTime(
-        dueDate.year,
-        dueDate.month,
-        dueDate.day - 1,
-        9, // 9 AM
-        0,
-      );
-
-      // Only schedule if reminder is in the future
-      if (reminderDate.isAfter(now)) {
-        final tzReminderDate = tz.TZDateTime.from(reminderDate, tz.local);
-        //print('   ⏰ Scheduling reminder for: $tzReminderDate');
-
-        await _notifications.zonedSchedule(
-          bill.id, // Use bill ID as notification ID
-          '💰 Bill Reminder',
-          '${bill.name} is due tomorrow (${bill.currency} ${bill.amount.toStringAsFixed(2)})',
-          tzReminderDate,
-          NotificationDetails(
-            android: AndroidNotificationDetails(
-              'bills_channel',
-              'Bill Reminders',
-              channelDescription: 'Reminders for upcoming bills',
-              importance: Importance.high,
-              priority: Priority.high,
-              icon: '@mipmap/ic_launcher',
-            ),
-            iOS: const DarwinNotificationDetails(
-              presentAlert: true,
-              presentBadge: true,
-              presentSound: true,
-            ),
-          ),
-          androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-          payload: 'bill_${bill.id}',
-        );
-        //print('  Reminder scheduled successfully');
-      } else {
-        //print('   ⏭️  Skipped - reminder date is in the past');
-      }
-
-      // Also schedule for due date
-      final dueDateReminder = DateTime(
-        dueDate.year,
-        dueDate.month,
-        dueDate.day,
-        9, // 9 AM on due date
-        0,
-      );
-
-      if (dueDateReminder.isAfter(now)) {
-        final tzDueDateReminder = tz.TZDateTime.from(dueDateReminder, tz.local);
-        //print('   ⏰ Scheduling due date reminder for: $tzDueDateReminder');
-
-        await _notifications.zonedSchedule(
-          bill.id + 10000, // Different ID for due date notification
-          '⚠️ Bill Due Today',
-          '${bill.name} is due today (${bill.currency} ${bill.amount.toStringAsFixed(2)})',
-          tzDueDateReminder,
-          NotificationDetails(
-            android: AndroidNotificationDetails(
-              'bills_channel',
-              'Bill Reminders',
-              channelDescription: 'Reminders for upcoming bills',
-              importance: Importance.max,
-              priority: Priority.max,
-              icon: '@mipmap/ic_launcher',
-            ),
-            iOS: const DarwinNotificationDetails(
-              presentAlert: true,
-              presentBadge: true,
-              presentSound: true,
-            ),
-          ),
-          androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-          payload: 'bill_${bill.id}',
-        );
-        //print('  Due date reminder scheduled successfully');
-      }
-    } catch (e) {
-      //print('   ❌ Error scheduling bill notification: $e');
-      rethrow;
-    }
-  }
-
-  // Schedule task reminder
-  Future<void> scheduleTaskReminder(TaskItem task) async {
-    if (!_initialized) await initialize();
-    if (task.dueDate == null) return;
-
-    final now = DateTime.now();
-    final dueDate = task.dueDate!;
-
-    // Don't schedule if already passed
-    if (dueDate.isBefore(now)) return;
-
-    // Schedule for due date at 9 AM
-    final reminderDate = DateTime(
-      dueDate.year,
-      dueDate.month,
-      dueDate.day,
-      9, // 9 AM
-      0,
+    // Light: appears silently in shade, brief default sound
+    await androidImpl.createNotificationChannel(
+      const AndroidNotificationChannel(
+        'tasks_light_channel',
+        'Light Alerts',
+        description: 'Quiet task reminders — appears in notification shade with brief sound',
+        importance: Importance.defaultImportance,
+        playSound: true,
+      ),
     );
 
-    if (reminderDate.isAfter(now)) {
-      await _notifications.zonedSchedule(
-        task.id + 20000, // Offset to avoid conflicts with bills
-        '✅ Task Reminder',
-        'Task due today: ${task.title}',
-        tz.TZDateTime.from(reminderDate, tz.local),
-        NotificationDetails(
-          android: AndroidNotificationDetails(
-            'tasks_channel',
-            'Task Reminders',
-            channelDescription: 'Reminders for upcoming tasks',
-            importance: Importance.high,
-            priority: Priority.high,
-            icon: '@mipmap/ic_launcher',
-          ),
-          iOS: const DarwinNotificationDetails(
-            presentAlert: true,
-            presentBadge: true,
-            presentSound: true,
-          ),
-        ),
-        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-        payload: 'task_${task.id}',
-      );
-    }
-  }
-
-  // Schedule service reminder
-  // Schedule service reminder
-  Future<void> scheduleServiceReminder(ServiceRecord service) async {
-    if (!_initialized) await initialize();
-
-    //Check if nextDueDate is null (one-time service)
-    if (service.nextDueDate == null) {
-      //print('⏭️ Skipping notification for one-time service: ${service.serviceType}');
-      return;
-    }
-
-    final now = DateTime.now();
-    final dueDate = service.nextDueDate!; // Safe to use ! here after null check
-
-    // Don't schedule if already passed
-    if (dueDate.isBefore(now)) return;
-
-    // Schedule 7 days before
-    final sevenDaysBefore = DateTime(
-      dueDate.year,
-      dueDate.month,
-      dueDate.day - 7,
-      9, // 9 AM
-      0,
+    // Medium: heads-up (peek) banner + sound when screen is on
+    await androidImpl.createNotificationChannel(
+      const AndroidNotificationChannel(
+        'tasks_medium_channel',
+        'Medium Alerts',
+        description: 'Task reminders with heads-up banner and sound',
+        importance: Importance.high,
+        playSound: true,
+      ),
     );
 
-    if (sevenDaysBefore.isAfter(now)) {
-      await _notifications.zonedSchedule(
-        service.id + 30000, // Offset to avoid conflicts
-        '🔧 Service Reminder',
-        '${service.serviceType} due in 7 days',
-        tz.TZDateTime.from(sevenDaysBefore, tz.local),
-        NotificationDetails(
-          android: AndroidNotificationDetails(
-            'services_channel',
-            'Service Reminders',
-            channelDescription: 'Reminders for upcoming services',
-            importance: Importance.high,
-            priority: Priority.high,
-            icon: '@mipmap/ic_launcher',
-          ),
-          iOS: const DarwinNotificationDetails(
-            presentAlert: true,
-            presentBadge: true,
-            presentSound: true,
-          ),
-        ),
-        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-        payload: 'service_${service.id}',
-      );
-    }
-
-    // Also schedule for due date
-    final dueDateReminder = DateTime(
-      dueDate.year,
-      dueDate.month,
-      dueDate.day,
-      9,
-      0,
+    // Strong: max importance + alarm/ringtone sound + full-screen intent
+    await androidImpl.createNotificationChannel(
+      AndroidNotificationChannel(
+        'tasks_strong_channel',
+        'Strong Alerts',
+        description:
+            'Urgent reminders with full-screen alert and alarm sound',
+        importance: Importance.max,
+        playSound: true,
+        sound: _alarmSoundUri != null
+            ? UriAndroidNotificationSound(_alarmSoundUri!)
+            : null, // null = use channel default (notification sound)
+      ),
     );
 
-    if (dueDateReminder.isAfter(now)) {
-      await _notifications.zonedSchedule(
-        service.id + 40000,
-        '⚠️ Service Due Today',
-        '${service.serviceType} is due today',
-        tz.TZDateTime.from(dueDateReminder, tz.local),
-        NotificationDetails(
-          android: AndroidNotificationDetails(
-            'services_channel',
-            'Service Reminders',
-            channelDescription: 'Reminders for upcoming services',
-            importance: Importance.max,
-            priority: Priority.max,
-            icon: '@mipmap/ic_launcher',
-          ),
-          iOS: const DarwinNotificationDetails(
-            presentAlert: true,
-            presentBadge: true,
-            presentSound: true,
-          ),
-        ),
-        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-        payload: 'service_${service.id}',
-      );
-    }
-  }
+    // ── Other channels ─────────────────────────────────────────────────────
 
-  // Cancel specific notification
-  Future<void> cancelNotification(int id) async {
-    await _notifications.cancel(id);
-    await _notifications.cancel(id + 10000); // Cancel due date notification too
-  }
+    await androidImpl.createNotificationChannel(
+      const AndroidNotificationChannel(
+        'bills_channel',
+        'Bill Reminders',
+        description: 'Reminders for upcoming bills',
+        importance: Importance.high,
+        playSound: true,
+      ),
+    );
 
-  // Cancel all notifications
-  Future<void> cancelAllNotifications() async {
-    await _notifications.cancelAll();
-  }
+    await androidImpl.createNotificationChannel(
+      const AndroidNotificationChannel(
+        'services_channel',
+        'Service Reminders',
+        description: 'Reminders for upcoming services',
+        importance: Importance.high,
+        playSound: true,
+      ),
+    );
 
-  // Show immediate notification (for testing)
-  Future<void> showTestNotification() async {
-    if (!_initialized) await initialize();
-
-    await _notifications.show(
-      0,
-      '🎉 Notifications Enabled!',
-      'LifeFlow will now remind you about bills, tasks, and services',
-      const NotificationDetails(
-        android: AndroidNotificationDetails(
-          'test_channel',
-          'Test Notifications',
-          channelDescription: 'Test notifications',
-          importance: Importance.max,
-          priority: Priority.max,
-        ),
-        iOS: DarwinNotificationDetails(
-          presentAlert: true,
-          presentBadge: true,
-          presentSound: true,
-        ),
+    await androidImpl.createNotificationChannel(
+      const AndroidNotificationChannel(
+        'test_channel',
+        'Test Notifications',
+        description: 'Test notifications',
+        importance: Importance.max,
+        playSound: true,
       ),
     );
   }
 
-  // Reschedule all notifications (call this on app start)
-  Future<void> rescheduleAll() async {
-    // This will be called from bootstrap to reschedule notifications
-    // after app restart or device reboot
-    //print('Rescheduling all notifications...');
+  // ── Permissions ────────────────────────────────────────────────────────────
+
+  Future<void> _requestPermissions() async {
+    final androidImpl = _notifications
+        .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin>();
+
+    if (androidImpl != null) {
+      await androidImpl.requestNotificationsPermission();
+      await androidImpl.requestExactAlarmsPermission();
+    }
+
+    final iosImpl = _notifications
+        .resolvePlatformSpecificImplementation<
+            IOSFlutterLocalNotificationsPlugin>();
+    if (iosImpl != null) {
+      await iosImpl.requestPermissions(
+          alert: true, badge: true, sound: true);
+    }
   }
 
-  // Get all pending notifications (for debugging)
+  /// Returns true if exact alarms are permitted on this device.
+  Future<bool> canScheduleExactAlarms() async {
+    final androidImpl = _notifications
+        .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin>();
+    if (androidImpl == null) return true;
+    return (await androidImpl.requestExactAlarmsPermission()) ?? false;
+  }
+
+  // ── Notification tap ───────────────────────────────────────────────────────
+
+  void _onNotificationTapped(NotificationResponse response) {
+    if (kDebugMode) print('Notification tapped: ${response.payload}');
+  }
+
+  // ── Task Notifications ─────────────────────────────────────────────────────
+
+  /// Schedule reminders for a task.
+  /// Uses `task.reminderTimes` if set, otherwise defaults to 9 AM on due date.
+  /// ID scheme: 50000 + task.id * 10 + index  (up to 10 reminders)
+  Future<void> scheduleTaskReminders(TaskItem task) async {
+    if (!_initialized) await initialize();
+    if (task.dueDate == null || task.isCompleted) return;
+
+    await cancelTaskNotifications(task.id);
+
+    final now = DateTime.now();
+    final dueDate = task.dueDate!;
+
+    List<DateTime> times;
+    if (task.reminderTimes.isNotEmpty) {
+      times = task.reminderTimes;
+    } else {
+      // Default: 9 AM on the due date. If that's already past (e.g. task set
+      // for today after 9 AM), fall back to 15 minutes from now so the user
+      // still gets reminded instead of silently getting no notification.
+      final defaultTime =
+          DateTime(dueDate.year, dueDate.month, dueDate.day, 9, 0);
+      times = [
+        defaultTime.isAfter(now)
+            ? defaultTime
+            : now.add(const Duration(minutes: 15))
+      ];
+    }
+
+    final intensity = task.notificationIntensity;
+
+    // Per-intensity channel + presentation settings
+    final channelId = switch (intensity) {
+      NotificationIntensity.light  => 'tasks_light_channel',
+      NotificationIntensity.medium => 'tasks_medium_channel',
+      NotificationIntensity.strong => 'tasks_strong_channel',
+    };
+    final channelName = switch (intensity) {
+      NotificationIntensity.light  => 'Light Alerts',
+      NotificationIntensity.medium => 'Medium Alerts',
+      NotificationIntensity.strong => 'Strong Alerts',
+    };
+    final importance = switch (intensity) {
+      NotificationIntensity.light  => Importance.defaultImportance,
+      NotificationIntensity.medium => Importance.high,
+      NotificationIntensity.strong => Importance.max,
+    };
+    final priority = intensity == NotificationIntensity.strong
+        ? Priority.max
+        : Priority.high;
+    final fullScreenIntent = intensity == NotificationIntensity.strong;
+    // Sound: strong uses alarm URI if available, others use channel default
+    final AndroidNotificationSound? sound = (intensity == NotificationIntensity.strong &&
+            _alarmSoundUri != null)
+        ? UriAndroidNotificationSound(_alarmSoundUri!)
+        : null;
+
+    final isReminder = task.isReminderOnly;
+    final title = isReminder
+        ? '🔔 Reminder'
+        : switch (intensity) {
+            NotificationIntensity.strong => '🚨 Urgent Task',
+            NotificationIntensity.medium => '⏰ Task Reminder',
+            NotificationIntensity.light  => '✅ Task',
+          };
+    final body =
+        isReminder ? 'Reminder: ${task.title}' : 'Task due: ${task.title}';
+
+    for (var i = 0; i < times.length && i < 10; i++) {
+      final reminderTime = times[i];
+      if (!reminderTime.isAfter(now)) continue;
+
+      final notifId = 50000 + task.id * 10 + i;
+
+      try {
+        await _notifications.zonedSchedule(
+          notifId,
+          title,
+          body,
+          tz.TZDateTime.from(reminderTime, tz.local),
+          NotificationDetails(
+            android: AndroidNotificationDetails(
+              channelId,
+              channelName,
+              importance: importance,
+              priority: priority,
+              icon: '@mipmap/ic_launcher',
+              playSound: true,
+              sound: sound,
+              fullScreenIntent: fullScreenIntent,
+              // alarm category: lets Strong bypass DND + triggers true
+              // full-screen overlay on locked screen
+              category: fullScreenIntent
+                  ? AndroidNotificationCategory.alarm
+                  : null,
+              enableVibration: intensity != NotificationIntensity.light,
+              channelShowBadge: true,
+            ),
+            iOS: const DarwinNotificationDetails(
+              presentAlert: true,
+              presentBadge: true,
+              presentSound: true,
+            ),
+          ),
+          androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+          payload: 'task_${task.id}',
+        );
+        if (kDebugMode) {
+          print('✅ Scheduled notif $notifId for task "${task.title}" at $reminderTime (intensity: $intensity)');
+        }
+      } catch (e) {
+        if (kDebugMode) print('❌ Failed to schedule notif $notifId: $e');
+      }
+    }
+  }
+
+  /// Cancel all notifications for a task.
+  Future<void> cancelTaskNotifications(int taskId) async {
+    for (var i = 0; i < 10; i++) {
+      await _notifications.cancel(50000 + taskId * 10 + i);
+    }
+    await _notifications.cancel(taskId + 20000); // legacy
+  }
+
+  // Backward-compat alias
+  Future<void> scheduleTaskReminder(TaskItem task) =>
+      scheduleTaskReminders(task);
+
+  // ── Bill Notifications ─────────────────────────────────────────────────────
+
+  Future<void> scheduleBillReminder(Bill bill) async {
+    if (!_initialized) await initialize();
+
+    final now = DateTime.now();
+    final dueDate = bill.nextDueDate;
+    if (dueDate.isBefore(now)) return;
+
+    const details = NotificationDetails(
+      android: AndroidNotificationDetails(
+        'bills_channel',
+        'Bill Reminders',
+        importance: Importance.high,
+        priority: Priority.high,
+        icon: '@mipmap/ic_launcher',
+        playSound: true,
+      ),
+      iOS: DarwinNotificationDetails(
+          presentAlert: true, presentBadge: true, presentSound: true),
+    );
+
+    // 1 day before at 9 AM
+    final dayBefore = DateTime(
+        dueDate.year, dueDate.month, dueDate.day - 1, 9, 0);
+    if (dayBefore.isAfter(now)) {
+      await _notifications.zonedSchedule(
+        bill.id,
+        '💰 Bill Reminder',
+        '${bill.name} is due tomorrow (${bill.currency} ${bill.amount.toStringAsFixed(2)})',
+        tz.TZDateTime.from(dayBefore, tz.local),
+        details,
+        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+        payload: 'bill_${bill.id}',
+      );
+    }
+
+    // On due date at 9 AM
+    final dueDay = DateTime(dueDate.year, dueDate.month, dueDate.day, 9, 0);
+    if (dueDay.isAfter(now)) {
+      await _notifications.zonedSchedule(
+        bill.id + 10000,
+        '⚠️ Bill Due Today',
+        '${bill.name} is due today (${bill.currency} ${bill.amount.toStringAsFixed(2)})',
+        tz.TZDateTime.from(dueDay, tz.local),
+        const NotificationDetails(
+          android: AndroidNotificationDetails(
+            'bills_channel',
+            'Bill Reminders',
+            importance: Importance.max,
+            priority: Priority.max,
+            icon: '@mipmap/ic_launcher',
+            playSound: true,
+          ),
+          iOS: DarwinNotificationDetails(
+              presentAlert: true, presentBadge: true, presentSound: true),
+        ),
+        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+        payload: 'bill_${bill.id}',
+      );
+    }
+  }
+
+  // ── Service Notifications ──────────────────────────────────────────────────
+
+  Future<void> scheduleServiceReminder(ServiceRecord service) async {
+    if (!_initialized) await initialize();
+    if (service.nextDueDate == null) return;
+
+    final now = DateTime.now();
+    final dueDate = service.nextDueDate!;
+    if (dueDate.isBefore(now)) return;
+
+    const details = NotificationDetails(
+      android: AndroidNotificationDetails(
+        'services_channel',
+        'Service Reminders',
+        importance: Importance.high,
+        priority: Priority.high,
+        icon: '@mipmap/ic_launcher',
+        playSound: true,
+      ),
+      iOS: DarwinNotificationDetails(
+          presentAlert: true, presentBadge: true, presentSound: true),
+    );
+
+    final sevenDaysBefore = DateTime(
+        dueDate.year, dueDate.month, dueDate.day - 7, 9, 0);
+    if (sevenDaysBefore.isAfter(now)) {
+      await _notifications.zonedSchedule(
+        service.id + 30000,
+        '🔧 Service Reminder',
+        '${service.serviceType} due in 7 days',
+        tz.TZDateTime.from(sevenDaysBefore, tz.local),
+        details,
+        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+        payload: 'service_${service.id}',
+      );
+    }
+
+    final dueDay =
+        DateTime(dueDate.year, dueDate.month, dueDate.day, 9, 0);
+    if (dueDay.isAfter(now)) {
+      await _notifications.zonedSchedule(
+        service.id + 40000,
+        '⚠️ Service Due Today',
+        '${service.serviceType} is due today',
+        tz.TZDateTime.from(dueDay, tz.local),
+        const NotificationDetails(
+          android: AndroidNotificationDetails(
+            'services_channel',
+            'Service Reminders',
+            importance: Importance.max,
+            priority: Priority.max,
+            icon: '@mipmap/ic_launcher',
+            playSound: true,
+          ),
+          iOS: DarwinNotificationDetails(
+              presentAlert: true, presentBadge: true, presentSound: true),
+        ),
+        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+        payload: 'service_${service.id}',
+      );
+    }
+  }
+
+  // ── Settings & System ──────────────────────────────────────────────────────
+
+  /// Opens the app's notification settings page in Android system settings
+  /// so the user can customise sounds per channel.
+  Future<void> openNotificationSettings() async {
+    if (defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      await _settingsChannel.invokeMethod('openNotificationSettings');
+    } catch (e) {
+      if (kDebugMode) print('openNotificationSettings error: $e');
+    }
+  }
+
+  Future<void> cancelNotification(int id) async {
+    await _notifications.cancel(id);
+    await _notifications.cancel(id + 10000);
+  }
+
+  Future<void> cancelAllNotifications() async {
+    await _notifications.cancelAll();
+  }
+
   Future<List<PendingNotificationRequest>> getPendingNotifications() async {
-    return await _notifications.pendingNotificationRequests();
+    return _notifications.pendingNotificationRequests();
   }
 
-  // Check if notifications are enabled
   Future<bool> areNotificationsEnabled() async {
     final androidImpl = _notifications
         .resolvePlatformSpecificImplementation<
-          AndroidFlutterLocalNotificationsPlugin
-        >();
-
+            AndroidFlutterLocalNotificationsPlugin>();
     if (androidImpl != null) {
-      final enabled = await androidImpl.areNotificationsEnabled();
-      return enabled ?? false;
+      return (await androidImpl.areNotificationsEnabled()) ?? false;
     }
-
-    return true; // Assume enabled on other platforms
+    return true;
   }
 
-  // Add this method for immediate testing
+  // ── Test notification ──────────────────────────────────────────────────────
+
+  Future<void> showTestNotification() async {
+    if (!_initialized) await initialize();
+    await _notifications.show(
+      0,
+      '🎉 Notifications Working!',
+      'LifeFlow will remind you about bills, tasks and services',
+      const NotificationDetails(
+        android: AndroidNotificationDetails(
+          'test_channel',
+          'Test Notifications',
+          importance: Importance.max,
+          priority: Priority.max,
+          playSound: true,
+        ),
+        iOS: DarwinNotificationDetails(
+            presentAlert: true, presentBadge: true, presentSound: true),
+      ),
+    );
+  }
+
+  // ── Legacy helpers kept for backward compat ────────────────────────────────
+
+  Future<void> rescheduleAll() async {}
+
   Future<void> scheduleImmediateBillTest(
     String billName,
     double amount,
@@ -413,53 +510,24 @@ class NotificationService {
     DateTime scheduledTime,
   ) async {
     if (!_initialized) await initialize();
-
-    try {
-      final tzScheduledTime = tz.TZDateTime.from(scheduledTime, tz.local);
-      //print('⏰ Scheduling test notification for: $tzScheduledTime');
-      //print('   Current time: ${DateTime.now()}');
-      //print(
-      //  '   Time until notification: ${scheduledTime.difference(DateTime.now()).inSeconds} seconds',
-      //);
-
-      await _notifications.zonedSchedule(
-        99999, // Test notification ID
-        '💰 Bill Reminder',
-        '$billName is due soon ($currency ${amount.toStringAsFixed(2)})',
-        tzScheduledTime,
-        const NotificationDetails(
-          android: AndroidNotificationDetails(
-            'bills_channel',
-            'Bill Reminders',
-            channelDescription: 'Reminders for upcoming bills',
-            importance: Importance.max,
-            priority: Priority.max,
-            icon: '@mipmap/ic_launcher',
-            playSound: true,
-            enableVibration: true,
-            channelShowBadge: true,
-          ),
-          iOS: DarwinNotificationDetails(
-            presentAlert: true,
-            presentBadge: true,
-            presentSound: true,
-          ),
+    await _notifications.zonedSchedule(
+      99999,
+      '💰 Bill Reminder',
+      '$billName is due soon ($currency ${amount.toStringAsFixed(2)})',
+      tz.TZDateTime.from(scheduledTime, tz.local),
+      const NotificationDetails(
+        android: AndroidNotificationDetails(
+          'bills_channel',
+          'Bill Reminders',
+          importance: Importance.max,
+          priority: Priority.max,
+          playSound: true,
         ),
-        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-        payload: 'test_bill',
-      );
-
-      //print('✅ Test notification scheduled successfully');
-
-      // List all pending notifications for debugging
-      final pending = await _notifications.pendingNotificationRequests();
-      //print('📋 Pending notifications: ${pending.length}');
-      for (final notification in pending) {
-        //print('   - ID: ${notification.id}, Title: ${notification.title}');
-      }
-    } catch (e) {
-      //print('❌ Error scheduling test notification: $e');
-      rethrow;
-    }
+        iOS: DarwinNotificationDetails(
+            presentAlert: true, presentBadge: true, presentSound: true),
+      ),
+      androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+      payload: 'test_bill',
+    );
   }
 }

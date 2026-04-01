@@ -465,47 +465,83 @@ class CsvImportService {
   ) async {
     int count = 0;
 
-    final titleIdx = _findColumn(headers, ['title']);
-    final descIdx = _findColumn(headers, ['description', 'desc']);
-    final dueDateIdx = _findColumn(headers, ['due date', 'duedate']);
-    final priorityIdx = _findColumn(headers, ['priority']);
-    final isCompletedIdx = _findColumn(headers, ['completed', 'is completed']);
-    final completedAtIdx = _findColumn(headers, ['completed at']);
+    final titleIdx        = _findColumn(headers, ['title']);
+    final descIdx         = _findColumn(headers, ['description', 'desc']);
+    final dueDateIdx      = _findColumn(headers, ['due date', 'duedate']);
+    final priorityIdx     = _findColumn(headers, ['priority']);
+    final taskTypeIdx     = _findColumn(headers, ['task type', 'tasktype', 'type']);
+    final reminderOnlyIdx = _findColumn(headers, ['reminder only', 'reminderonly']);
+    final isRecurringIdx  = _findColumn(headers, ['is recurring', 'recurring']);
+    final recTypeIdx      = _findColumn(headers, ['recurrence type', 'recurrencetype']);
+    final recIntervalIdx  = _findColumn(headers, ['recurrence interval', 'recurrenceinterval']);
+    final reminderTimesIdx= _findColumn(headers, ['reminder times', 'remindertimes']);
+    final subTasksIdx     = _findColumn(headers, ['sub tasks', 'subtasks']);
+    final isCompletedIdx  = _findColumn(headers, ['completed', 'is completed']);
+    final completedAtIdx  = _findColumn(headers, ['completed at']);
 
     if (titleIdx == -1) {
       throw Exception('Missing required column: title');
     }
 
+    String cell(List<dynamic> row, int idx) =>
+        (idx != -1 && idx < row.length) ? row[idx].toString() : '';
+
     for (final row in rows) {
       if (row.length <= titleIdx) continue;
 
       try {
-        // Parse completion status
-        final isCompleted = isCompletedIdx != -1 && isCompletedIdx < row.length
-            ? row[isCompletedIdx].toString().toUpperCase() == 'YES'
-            : false;
-
-        final completedAt =
-            completedAtIdx != -1 &&
-                completedAtIdx < row.length &&
-                row[completedAtIdx].toString().isNotEmpty
-            ? DateTime.parse(row[completedAtIdx].toString())
+        final isCompleted = cell(row, isCompletedIdx).toUpperCase() == 'YES';
+        final completedAtStr = cell(row, completedAtIdx);
+        final completedAt = completedAtStr.isNotEmpty
+            ? DateTime.tryParse(completedAtStr)
             : null;
+
+        // Parse pipe-separated reminder times
+        final rtStr = cell(row, reminderTimesIdx);
+        final reminderTimes = rtStr.isEmpty
+            ? <DateTime>[]
+            : rtStr
+                .split('|')
+                .map((s) => DateTime.tryParse(s.trim()))
+                .whereType<DateTime>()
+                .toList();
+
+        // Parse pipe-separated sub-tasks "[x] title" or "[ ] title"
+        final stStr = cell(row, subTasksIdx);
+        final subTasks = stStr.isEmpty
+            ? <SubTask>[]
+            : stStr.split('|').map((s) {
+                final done = s.trimLeft().startsWith('[x]');
+                final title = s
+                    .replaceFirst(RegExp(r'^\[.\]\s*'), '')
+                    .trim();
+                return SubTask()
+                  ..uid = ''
+                  ..title = title
+                  ..isCompleted = done;
+              }).toList();
+
+        final isRecurring = cell(row, isRecurringIdx).toUpperCase() == 'YES';
+        final recType = isRecurring
+            ? _parseRecurrenceType(cell(row, recTypeIdx))
+            : RecurrenceType.weekly;
+        final recInterval =
+            int.tryParse(cell(row, recIntervalIdx)) ?? 1;
 
         final task = TaskItem()
           ..title = row[titleIdx].toString()
-          ..description = descIdx != -1 && descIdx < row.length
-              ? row[descIdx].toString()
-              : ''
-          ..dueDate =
-              dueDateIdx != -1 &&
-                  dueDateIdx < row.length &&
-                  row[dueDateIdx].toString().isNotEmpty
-              ? DateTime.parse(row[dueDateIdx].toString())
-              : null
-          ..priority = priorityIdx != -1 && priorityIdx < row.length
-              ? _parseTaskPriority(row[priorityIdx].toString())
-              : TaskPriority.medium
+          ..description = cell(row, descIdx).isEmpty ? null : cell(row, descIdx)
+          ..dueDate = cell(row, dueDateIdx).isEmpty
+              ? null
+              : DateTime.tryParse(cell(row, dueDateIdx))
+          ..priority = _parseTaskPriority(cell(row, priorityIdx))
+          ..taskType = _parseTaskType(cell(row, taskTypeIdx))
+          ..isReminderOnly = cell(row, reminderOnlyIdx).toUpperCase() == 'YES'
+          ..isRecurring = isRecurring
+          ..recurrenceType = recType
+          ..recurrenceInterval = recInterval
+          ..reminderTimes = reminderTimes
+          ..subTasks = subTasks
           ..isCompleted = isCompleted
           ..completedAt = completedAt
           ..createdAt = DateTime.now()
@@ -677,6 +713,32 @@ class CsvImportService {
     if (lower.contains('high')) return TaskPriority.high;
     if (lower.contains('low')) return TaskPriority.low;
     return TaskPriority.medium;
+  }
+
+  TaskType _parseTaskType(String type) {
+    final lower = type.toLowerCase();
+    if (lower.contains('work')) return TaskType.work;
+    if (lower.contains('shopping')) return TaskType.shopping;
+    if (lower.contains('health')) return TaskType.health;
+    if (lower.contains('birthday')) return TaskType.birthday;
+    if (lower.contains('appointment')) return TaskType.appointment;
+    if (lower.contains('financial')) return TaskType.financial;
+    if (lower.contains('custom')) return TaskType.custom;
+    return TaskType.personal;
+  }
+
+  RecurrenceType _parseRecurrenceType(String value) {
+    final lower = value.toLowerCase();
+    if (lower.contains('daily')) return RecurrenceType.daily;
+    if (lower.contains('biweekly') || lower.contains('bi-weekly')) {
+      return RecurrenceType.biweekly;
+    }
+    if (lower.contains('weekly')) return RecurrenceType.weekly;
+    if (lower.contains('monthly')) return RecurrenceType.monthly;
+    if (lower.contains('yearly') || lower.contains('annual')) {
+      return RecurrenceType.yearly;
+    }
+    return RecurrenceType.weekly;
   }
 
   CategoryType _parseCategoryType(String type) {

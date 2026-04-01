@@ -84,21 +84,17 @@ class TaskRepository {
     task.createdAt = DateTime.now();
     task.updatedAt = DateTime.now();
 
-    // Only set isCompleted to false if NOT from backup restore
     if (!isRestore) {
       task.isCompleted = false;
     }
-    // If isRestore = true, we keep the isCompleted value from backup
 
     await isar.writeTxn(() async {
       await isar.taskItems.put(task);
     });
 
-    // Schedule notification if task has due date
-    if (task.dueDate != null &&
-        !task.isCompleted &&
-        task.dueDate!.isAfter(DateTime.now())) {
-      await NotificationService.instance.scheduleTaskReminder(task);
+    // Schedule reminder(s) — service filters out any past times internally
+    if (task.dueDate != null && !task.isCompleted) {
+      await NotificationService.instance.scheduleTaskReminders(task);
     }
 
     return task;
@@ -112,12 +108,10 @@ class TaskRepository {
       await isar.taskItems.put(task);
     });
 
-    // Reschedule notification
-    await NotificationService.instance.cancelNotification(task.id + 20000);
-    if (task.dueDate != null &&
-        !task.isCompleted &&
-        task.dueDate!.isAfter(DateTime.now())) {
-      await NotificationService.instance.scheduleTaskReminder(task);
+    // Cancel old then reschedule — service filters out past times internally
+    await NotificationService.instance.cancelTaskNotifications(task.id);
+    if (task.dueDate != null && !task.isCompleted) {
+      await NotificationService.instance.scheduleTaskReminders(task);
     }
 
     return task;
@@ -136,12 +130,15 @@ class TaskRepository {
       await isar.taskItems.put(task);
     });
 
-    // Cancel/reschedule notification
-    await NotificationService.instance.cancelNotification(id + 20000);
-    if (!task.isCompleted &&
-        task.dueDate != null &&
-        task.dueDate!.isAfter(DateTime.now())) {
-      await NotificationService.instance.scheduleTaskReminder(task);
+    await NotificationService.instance.cancelTaskNotifications(id);
+
+    if (!task.isCompleted && task.dueDate != null) {
+      await NotificationService.instance.scheduleTaskReminders(task);
+    }
+
+    // Auto-create next occurrence for recurring tasks
+    if (task.isCompleted && task.isRecurring && task.dueDate != null) {
+      await _createNextRecurrence(task);
     }
   }
 
@@ -150,8 +147,95 @@ class TaskRepository {
     await isar.writeTxn(() async {
       await isar.taskItems.delete(id);
     });
+    await NotificationService.instance.cancelTaskNotifications(id);
+  }
 
-    // Cancel notification
-    await NotificationService.instance.cancelNotification(id + 20000);
+  // ── Recurring helpers ───────────────────────────────────────────────────────
+
+  Future<void> _createNextRecurrence(TaskItem completed) async {
+    final nextDueDate = _nextDueDate(
+      completed.dueDate!,
+      completed.recurrenceType,
+      completed.recurrenceInterval,
+    );
+    if (nextDueDate == null) return;
+
+    final next = TaskItem()
+      ..title = completed.title
+      ..description = completed.description
+      ..priority = completed.priority
+      ..taskType = completed.taskType
+      ..isReminderOnly = completed.isReminderOnly
+      ..isRecurring = completed.isRecurring
+      ..recurrenceType = completed.recurrenceType
+      ..recurrenceInterval = completed.recurrenceInterval
+      ..dueDate = nextDueDate
+      ..reminderTimes = _shiftReminderTimes(
+        completed.reminderTimes,
+        completed.dueDate!,
+        nextDueDate,
+      )
+      ..subTasks = completed.subTasks
+          .map(
+            (s) => SubTask()
+              ..uid = _uuid.v4()
+              ..title = s.title,
+          )
+          .toList();
+
+    await create(next);
+  }
+
+  DateTime? _nextDueDate(
+    DateTime from,
+    RecurrenceType type,
+    int interval,
+  ) {
+    final safeInterval = interval.clamp(1, 365);
+    DateTime next;
+    switch (type) {
+      case RecurrenceType.daily:
+        next = from.add(Duration(days: safeInterval));
+        break;
+      case RecurrenceType.weekly:
+        next = from.add(Duration(days: 7 * safeInterval));
+        break;
+      case RecurrenceType.biweekly:
+        // biweekly = every 2 weeks; interval is a multiplier on top of that
+        next = from.add(Duration(days: 14 * safeInterval));
+        break;
+      case RecurrenceType.monthly:
+        // Compute target month/year with proper year rollover
+        final rawMonth = from.month + safeInterval;
+        final targetYear = from.year + (rawMonth - 1) ~/ 12;
+        final targetMonth = ((rawMonth - 1) % 12) + 1;
+        // Clamp day to the last valid day in the target month
+        final maxDay = DateTime(targetYear, targetMonth + 1, 0).day;
+        next = DateTime(targetYear, targetMonth, from.day.clamp(1, maxDay));
+        break;
+      case RecurrenceType.yearly:
+        // Handle Feb 29 → Feb 28 in non-leap years
+        final targetYear = from.year + safeInterval;
+        final maxDay = DateTime(targetYear, from.month + 1, 0).day;
+        next = DateTime(targetYear, from.month, from.day.clamp(1, maxDay));
+        break;
+    }
+    // Guard: never create more than 2 years into the future
+    final cap = DateTime.now().add(const Duration(days: 730));
+    if (next.isAfter(cap)) return null;
+    return next;
+  }
+
+  /// Shift stored reminder DateTimes from oldDue → newDue keeping the same offsets.
+  List<DateTime> _shiftReminderTimes(
+    List<DateTime> original,
+    DateTime oldDue,
+    DateTime newDue,
+  ) {
+    return original.map((r) {
+      final offset = oldDue.difference(r);
+      final shifted = newDue.subtract(offset);
+      return DateTime(shifted.year, shifted.month, shifted.day, 9, 0);
+    }).toList();
   }
 }
