@@ -79,46 +79,66 @@ const TaskItemSchema = CollectionSchema(
       name: r'ra',
       type: IsarType.dateTime,
     ),
-    r'rci': PropertySchema(
+    r'rcd': PropertySchema(
       id: 12,
+      name: r'rcd',
+      type: IsarType.longList,
+    ),
+    r'rci': PropertySchema(
+      id: 13,
       name: r'rci',
       type: IsarType.long,
     ),
+    r'rco': PropertySchema(
+      id: 14,
+      name: r'rco',
+      type: IsarType.long,
+    ),
     r'rct': PropertySchema(
-      id: 13,
+      id: 15,
       name: r'rct',
       type: IsarType.byte,
       enumMap: _TaskItemrecurrenceTypeEnumValueMap,
     ),
+    r'red': PropertySchema(
+      id: 16,
+      name: r'red',
+      type: IsarType.dateTime,
+    ),
+    r'rmo': PropertySchema(
+      id: 17,
+      name: r'rmo',
+      type: IsarType.long,
+    ),
     r'rts': PropertySchema(
-      id: 14,
+      id: 18,
       name: r'rts',
       type: IsarType.dateTimeList,
     ),
     r'st': PropertySchema(
-      id: 15,
+      id: 19,
       name: r'st',
       type: IsarType.objectList,
       target: r'SubTask',
     ),
     r't': PropertySchema(
-      id: 16,
+      id: 20,
       name: r't',
       type: IsarType.string,
     ),
     r'typ': PropertySchema(
-      id: 17,
+      id: 21,
       name: r'typ',
       type: IsarType.byte,
       enumMap: _TaskItemtaskTypeEnumValueMap,
     ),
     r'u': PropertySchema(
-      id: 18,
+      id: 22,
       name: r'u',
       type: IsarType.string,
     ),
     r'ua': PropertySchema(
-      id: 19,
+      id: 23,
       name: r'ua',
       type: IsarType.dateTime,
     )
@@ -254,6 +274,7 @@ int _taskItemEstimateSize(
       bytesCount += 3 + value.length * 3;
     }
   }
+  bytesCount += 3 + object.recurrenceDays.length * 8;
   bytesCount += 3 + object.reminderTimes.length * 8;
   bytesCount += 3 + object.subTasks.length * 3;
   {
@@ -286,19 +307,23 @@ void _taskItemSerialize(
   writer.writeByte(offsets[9], object.notificationIntensity.index);
   writer.writeByte(offsets[10], object.priority.index);
   writer.writeDateTime(offsets[11], object.remindAt);
-  writer.writeLong(offsets[12], object.recurrenceInterval);
-  writer.writeByte(offsets[13], object.recurrenceType.index);
-  writer.writeDateTimeList(offsets[14], object.reminderTimes);
+  writer.writeLongList(offsets[12], object.recurrenceDays);
+  writer.writeLong(offsets[13], object.recurrenceInterval);
+  writer.writeLong(offsets[14], object.recurrenceCount);
+  writer.writeByte(offsets[15], object.recurrenceType.index);
+  writer.writeDateTime(offsets[16], object.recurrenceEndDate);
+  writer.writeLong(offsets[17], object.recurrenceMaxOccurrences);
+  writer.writeDateTimeList(offsets[18], object.reminderTimes);
   writer.writeObjectList<SubTask>(
-    offsets[15],
+    offsets[19],
     allOffsets,
     SubTaskSchema.serialize,
     object.subTasks,
   );
-  writer.writeString(offsets[16], object.title);
-  writer.writeByte(offsets[17], object.taskType.index);
-  writer.writeString(offsets[18], object.uid);
-  writer.writeDateTime(offsets[19], object.updatedAt);
+  writer.writeString(offsets[20], object.title);
+  writer.writeByte(offsets[21], object.taskType.index);
+  writer.writeString(offsets[22], object.uid);
+  writer.writeDateTime(offsets[23], object.updatedAt);
 }
 
 TaskItem _taskItemDeserialize(
@@ -325,24 +350,28 @@ TaskItem _taskItemDeserialize(
       _TaskItempriorityValueEnumMap[reader.readByteOrNull(offsets[10])] ??
           TaskPriority.low;
   object.remindAt = reader.readDateTimeOrNull(offsets[11]);
-  object.recurrenceInterval = reader.readLong(offsets[12]);
+  object.recurrenceDays = reader.readLongList(offsets[12]) ?? [];
+  object.recurrenceInterval = reader.readLong(offsets[13]);
+  object.recurrenceCount = reader.readLong(offsets[14]);
   object.recurrenceType =
-      _TaskItemrecurrenceTypeValueEnumMap[reader.readByteOrNull(offsets[13])] ??
+      _TaskItemrecurrenceTypeValueEnumMap[reader.readByteOrNull(offsets[15])] ??
           RecurrenceType.daily;
-  object.reminderTimes = reader.readDateTimeList(offsets[14]) ?? [];
+  object.recurrenceEndDate = reader.readDateTimeOrNull(offsets[16]);
+  object.recurrenceMaxOccurrences = reader.readLongOrNull(offsets[17]);
+  object.reminderTimes = reader.readDateTimeList(offsets[18]) ?? [];
   object.subTasks = reader.readObjectList<SubTask>(
-        offsets[15],
+        offsets[19],
         SubTaskSchema.deserialize,
         allOffsets,
         SubTask(),
       ) ??
       [];
-  object.title = reader.readString(offsets[16]);
+  object.title = reader.readString(offsets[20]);
   object.taskType =
-      _TaskItemtaskTypeValueEnumMap[reader.readByteOrNull(offsets[17])] ??
+      _TaskItemtaskTypeValueEnumMap[reader.readByteOrNull(offsets[21])] ??
           TaskType.personal;
-  object.uid = reader.readString(offsets[18]);
-  object.updatedAt = reader.readDateTime(offsets[19]);
+  object.uid = reader.readString(offsets[22]);
+  object.updatedAt = reader.readDateTime(offsets[23]);
   return object;
 }
 
@@ -381,14 +410,22 @@ P _taskItemDeserializeProp<P>(
     case 11:
       return (reader.readDateTimeOrNull(offset)) as P;
     case 12:
-      return (reader.readLong(offset)) as P;
+      return (reader.readLongList(offset) ?? []) as P;
     case 13:
+      return (reader.readLong(offset)) as P;
+    case 14:
+      return (reader.readLong(offset)) as P;
+    case 15:
       return (_TaskItemrecurrenceTypeValueEnumMap[
               reader.readByteOrNull(offset)] ??
           RecurrenceType.daily) as P;
-    case 14:
+    case 16:
+      return (reader.readDateTimeOrNull(offset)) as P;
+    case 17:
+      return (reader.readLongOrNull(offset)) as P;
+    case 18:
       return (reader.readDateTimeList(offset) ?? []) as P;
-    case 15:
+    case 19:
       return (reader.readObjectList<SubTask>(
             offset,
             SubTaskSchema.deserialize,
@@ -396,14 +433,14 @@ P _taskItemDeserializeProp<P>(
             SubTask(),
           ) ??
           []) as P;
-    case 16:
+    case 20:
       return (reader.readString(offset)) as P;
-    case 17:
+    case 21:
       return (_TaskItemtaskTypeValueEnumMap[reader.readByteOrNull(offset)] ??
           TaskType.personal) as P;
-    case 18:
+    case 22:
       return (reader.readString(offset)) as P;
-    case 19:
+    case 23:
       return (reader.readDateTime(offset)) as P;
     default:
       throw IsarError('Unknown property with id $propertyId');
@@ -2106,6 +2143,151 @@ extension TaskItemQueryFilter
   }
 
   QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition>
+      recurrenceDaysElementEqualTo(int value) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'rcd',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition>
+      recurrenceDaysElementGreaterThan(
+    int value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        include: include,
+        property: r'rcd',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition>
+      recurrenceDaysElementLessThan(
+    int value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.lessThan(
+        include: include,
+        property: r'rcd',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition>
+      recurrenceDaysElementBetween(
+    int lower,
+    int upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.between(
+        property: r'rcd',
+        lower: lower,
+        includeLower: includeLower,
+        upper: upper,
+        includeUpper: includeUpper,
+      ));
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition>
+      recurrenceDaysLengthEqualTo(int length) {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(
+        r'rcd',
+        length,
+        true,
+        length,
+        true,
+      );
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition>
+      recurrenceDaysIsEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(
+        r'rcd',
+        0,
+        true,
+        0,
+        true,
+      );
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition>
+      recurrenceDaysIsNotEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(
+        r'rcd',
+        0,
+        false,
+        999999,
+        true,
+      );
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition>
+      recurrenceDaysLengthLessThan(
+    int length, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(
+        r'rcd',
+        0,
+        true,
+        length,
+        include,
+      );
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition>
+      recurrenceDaysLengthGreaterThan(
+    int length, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(
+        r'rcd',
+        length,
+        include,
+        999999,
+        true,
+      );
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition>
+      recurrenceDaysLengthBetween(
+    int lower,
+    int upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(
+        r'rcd',
+        lower,
+        includeLower,
+        upper,
+        includeUpper,
+      );
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition>
       recurrenceIntervalEqualTo(int value) {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.equalTo(
@@ -2161,6 +2343,62 @@ extension TaskItemQueryFilter
     });
   }
 
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition>
+      recurrenceCountEqualTo(int value) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'rco',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition>
+      recurrenceCountGreaterThan(
+    int value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        include: include,
+        property: r'rco',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition>
+      recurrenceCountLessThan(
+    int value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.lessThan(
+        include: include,
+        property: r'rco',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition>
+      recurrenceCountBetween(
+    int lower,
+    int upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.between(
+        property: r'rco',
+        lower: lower,
+        includeLower: includeLower,
+        upper: upper,
+        includeUpper: includeUpper,
+      ));
+    });
+  }
+
   QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition> recurrenceTypeEqualTo(
       RecurrenceType value) {
     return QueryBuilder.apply(this, (query) {
@@ -2208,6 +2446,154 @@ extension TaskItemQueryFilter
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.between(
         property: r'rct',
+        lower: lower,
+        includeLower: includeLower,
+        upper: upper,
+        includeUpper: includeUpper,
+      ));
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition>
+      recurrenceEndDateIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNull(
+        property: r'red',
+      ));
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition>
+      recurrenceEndDateIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNotNull(
+        property: r'red',
+      ));
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition>
+      recurrenceEndDateEqualTo(DateTime? value) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'red',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition>
+      recurrenceEndDateGreaterThan(
+    DateTime? value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        include: include,
+        property: r'red',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition>
+      recurrenceEndDateLessThan(
+    DateTime? value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.lessThan(
+        include: include,
+        property: r'red',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition>
+      recurrenceEndDateBetween(
+    DateTime? lower,
+    DateTime? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.between(
+        property: r'red',
+        lower: lower,
+        includeLower: includeLower,
+        upper: upper,
+        includeUpper: includeUpper,
+      ));
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition>
+      recurrenceMaxOccurrencesIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNull(
+        property: r'rmo',
+      ));
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition>
+      recurrenceMaxOccurrencesIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNotNull(
+        property: r'rmo',
+      ));
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition>
+      recurrenceMaxOccurrencesEqualTo(int? value) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'rmo',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition>
+      recurrenceMaxOccurrencesGreaterThan(
+    int? value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        include: include,
+        property: r'rmo',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition>
+      recurrenceMaxOccurrencesLessThan(
+    int? value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.lessThan(
+        include: include,
+        property: r'rmo',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition>
+      recurrenceMaxOccurrencesBetween(
+    int? lower,
+    int? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.between(
+        property: r'rmo',
         lower: lower,
         includeLower: includeLower,
         upper: upper,
@@ -2987,6 +3373,18 @@ extension TaskItemQuerySortBy on QueryBuilder<TaskItem, TaskItem, QSortBy> {
     });
   }
 
+  QueryBuilder<TaskItem, TaskItem, QAfterSortBy> sortByRecurrenceCount() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'rco', Sort.asc);
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterSortBy> sortByRecurrenceCountDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'rco', Sort.desc);
+    });
+  }
+
   QueryBuilder<TaskItem, TaskItem, QAfterSortBy> sortByRecurrenceType() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'rct', Sort.asc);
@@ -2996,6 +3394,32 @@ extension TaskItemQuerySortBy on QueryBuilder<TaskItem, TaskItem, QSortBy> {
   QueryBuilder<TaskItem, TaskItem, QAfterSortBy> sortByRecurrenceTypeDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'rct', Sort.desc);
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterSortBy> sortByRecurrenceEndDate() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'red', Sort.asc);
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterSortBy> sortByRecurrenceEndDateDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'red', Sort.desc);
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterSortBy>
+      sortByRecurrenceMaxOccurrences() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'rmo', Sort.asc);
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterSortBy>
+      sortByRecurrenceMaxOccurrencesDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'rmo', Sort.desc);
     });
   }
 
@@ -3221,6 +3645,18 @@ extension TaskItemQuerySortThenBy
     });
   }
 
+  QueryBuilder<TaskItem, TaskItem, QAfterSortBy> thenByRecurrenceCount() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'rco', Sort.asc);
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterSortBy> thenByRecurrenceCountDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'rco', Sort.desc);
+    });
+  }
+
   QueryBuilder<TaskItem, TaskItem, QAfterSortBy> thenByRecurrenceType() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'rct', Sort.asc);
@@ -3230,6 +3666,32 @@ extension TaskItemQuerySortThenBy
   QueryBuilder<TaskItem, TaskItem, QAfterSortBy> thenByRecurrenceTypeDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'rct', Sort.desc);
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterSortBy> thenByRecurrenceEndDate() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'red', Sort.asc);
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterSortBy> thenByRecurrenceEndDateDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'red', Sort.desc);
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterSortBy>
+      thenByRecurrenceMaxOccurrences() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'rmo', Sort.asc);
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterSortBy>
+      thenByRecurrenceMaxOccurrencesDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'rmo', Sort.desc);
     });
   }
 
@@ -3358,15 +3820,40 @@ extension TaskItemQueryWhereDistinct
     });
   }
 
+  QueryBuilder<TaskItem, TaskItem, QDistinct> distinctByRecurrenceDays() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'rcd');
+    });
+  }
+
   QueryBuilder<TaskItem, TaskItem, QDistinct> distinctByRecurrenceInterval() {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'rci');
     });
   }
 
+  QueryBuilder<TaskItem, TaskItem, QDistinct> distinctByRecurrenceCount() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'rco');
+    });
+  }
+
   QueryBuilder<TaskItem, TaskItem, QDistinct> distinctByRecurrenceType() {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'rct');
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QDistinct> distinctByRecurrenceEndDate() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'red');
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QDistinct>
+      distinctByRecurrenceMaxOccurrences() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'rmo');
     });
   }
 
@@ -3484,9 +3971,21 @@ extension TaskItemQueryProperty
     });
   }
 
+  QueryBuilder<TaskItem, List<int>, QQueryOperations> recurrenceDaysProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'rcd');
+    });
+  }
+
   QueryBuilder<TaskItem, int, QQueryOperations> recurrenceIntervalProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'rci');
+    });
+  }
+
+  QueryBuilder<TaskItem, int, QQueryOperations> recurrenceCountProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'rco');
     });
   }
 
@@ -3494,6 +3993,20 @@ extension TaskItemQueryProperty
       recurrenceTypeProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'rct');
+    });
+  }
+
+  QueryBuilder<TaskItem, DateTime?, QQueryOperations>
+      recurrenceEndDateProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'red');
+    });
+  }
+
+  QueryBuilder<TaskItem, int?, QQueryOperations>
+      recurrenceMaxOccurrencesProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'rmo');
     });
   }
 

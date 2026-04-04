@@ -78,6 +78,23 @@ class TaskItem {
   @Name('rci')
   int recurrenceInterval = 1;
 
+  /// Optional date after which no new occurrences are created.
+  @Name('red')
+  DateTime? recurrenceEndDate;
+
+  /// Optional cap on total occurrences (null = unlimited).
+  @Name('rmo')
+  int? recurrenceMaxOccurrences;
+
+  /// How many times this series has spawned a next occurrence so far.
+  @Name('rco')
+  int recurrenceCount = 0;
+
+  /// Days of week for multi-day weekly recurrence (Dart weekday: 1=Mon…7=Sun).
+  /// Empty list = use only the due date's day of week (standard single-day weekly).
+  @Name('rcd')
+  List<int> recurrenceDays = [];
+
   /// Sub-tasks embedded list
   @Name('st')
   List<SubTask> subTasks = [];

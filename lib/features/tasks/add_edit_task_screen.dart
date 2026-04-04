@@ -42,6 +42,9 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
   bool _isRecurring = false;
   RecurrenceType _recurrenceType = RecurrenceType.weekly;
   int _recurrenceInterval = 1;
+  DateTime? _recurrenceEndDate;
+  int? _recurrenceMaxOccurrences;
+  List<int> _recurrenceDays = [];
   List<_SubTaskEntry> _subTasks = [];
   bool _loading = false;
   NlpParseResult? _nlpResult;
@@ -63,6 +66,9 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
       _isRecurring = t.isRecurring;
       _recurrenceType = t.recurrenceType;
       _recurrenceInterval = t.recurrenceInterval;
+      _recurrenceEndDate = t.recurrenceEndDate;
+      _recurrenceMaxOccurrences = t.recurrenceMaxOccurrences;
+      _recurrenceDays = List.from(t.recurrenceDays);
       _subTasks = t.subTasks
           .map(
             (s) => _SubTaskEntry(
@@ -116,9 +122,13 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
 
   void _applyReminderOffsets(List<Duration> offsets) {
     if (_dueDate == null) return;
+    // Anchor = actual task time if the user set one, otherwise 9 AM default.
+    final hasTime = _dueDate!.hour != 0 || _dueDate!.minute != 0;
+    final anchor = hasTime
+        ? _dueDate!
+        : DateTime(_dueDate!.year, _dueDate!.month, _dueDate!.day, 9, 0);
     for (final offset in offsets) {
-      final base = _dueDate!.subtract(offset);
-      final dt = DateTime(base.year, base.month, base.day, 9, 0);
+      final dt = anchor.subtract(offset);
       if (!_reminderTimes.any((r) => r == dt) && dt.isAfter(DateTime.now())) {
         _reminderTimes.add(dt);
       }
@@ -155,6 +165,21 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
 
   Future<void> _saveTask() async {
     if (!_formKey.currentState!.validate()) return;
+
+    // Weekly recurring with no days selected AND no due date → can't determine
+    // which weekday to repeat on.
+    if (_isRecurring &&
+        _recurrenceType == RecurrenceType.weekly &&
+        _recurrenceDays.isEmpty &&
+        _dueDate == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Select at least one repeat day, or set a due date.'),
+        ),
+      );
+      return;
+    }
+
     setState(() => _loading = true);
 
     try {
@@ -173,6 +198,9 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
         ..isRecurring = _isRecurring
         ..recurrenceType = _recurrenceType
         ..recurrenceInterval = _recurrenceInterval
+        ..recurrenceEndDate = _recurrenceEndDate
+        ..recurrenceMaxOccurrences = _recurrenceMaxOccurrences
+        ..recurrenceDays = List.from(_recurrenceDays)
         ..subTasks = _subTasks
             .map(
               (s) => SubTask()
@@ -434,6 +462,10 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
   // ── Due Date ──────────────────────────────────────────────────────────────
 
   Widget _buildDueDatePicker() {
+    // True when the user has explicitly set a time (non-midnight stored in dueDate).
+    final hasTime = _dueDate != null &&
+        (_dueDate!.hour != 0 || _dueDate!.minute != 0);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -451,28 +483,25 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
           ],
         ),
         const SizedBox(height: 8),
+        // ── Date row ────────────────────────────────────────────────────────
         ListTile(
           dense: true,
+          leading: const Icon(Icons.calendar_today),
           title: Text(
             _dueDate == null
                 ? 'No due date set'
                 : DateFormat('EEE, MMM d, yyyy').format(_dueDate!),
           ),
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (_dueDate != null)
-                IconButton(
+          trailing: _dueDate != null
+              ? IconButton(
                   icon: const Icon(Icons.clear, size: 18),
                   onPressed: () => setState(() {
                     _dueDate = null;
                     _reminderTimes.clear();
                   }),
                   tooltip: 'Clear date',
-                ),
-              const Icon(Icons.calendar_today),
-            ],
-          ),
+                )
+              : null,
           onTap: () async {
             final date = await showDatePicker(
               context: context,
@@ -482,7 +511,12 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
             );
             if (date != null) {
               setState(() {
-                _dueDate = date;
+                // Preserve any previously set time when changing the date
+                _dueDate = DateTime(
+                  date.year, date.month, date.day,
+                  hasTime ? _dueDate!.hour : 0,
+                  hasTime ? _dueDate!.minute : 0,
+                );
                 _applySmartDefaults();
               });
             }
@@ -492,6 +526,60 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
             side: BorderSide(color: Theme.of(context).colorScheme.outline),
           ),
         ),
+        // ── Time row (shown only after a date is picked) ─────────────────
+        if (_dueDate != null) ...[
+          const SizedBox(height: 8),
+          ListTile(
+            dense: true,
+            leading: Icon(
+              Icons.access_time,
+              color: hasTime ? Theme.of(context).colorScheme.primary : null,
+            ),
+            title: Text(
+              hasTime
+                  ? 'At ${DateFormat('h:mm a').format(_dueDate!)}'
+                  : 'No time set  (reminders default to 9:00 AM)',
+              style: hasTime ? null : Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+            trailing: hasTime
+                ? IconButton(
+                    icon: const Icon(Icons.clear, size: 18),
+                    onPressed: () => setState(() {
+                      // Strip the time — back to midnight, reminders reset
+                      _dueDate = DateTime(
+                          _dueDate!.year, _dueDate!.month, _dueDate!.day);
+                      _reminderTimes.clear();
+                      _applySmartDefaults();
+                    }),
+                    tooltip: 'Clear time',
+                  )
+                : null,
+            onTap: () async {
+              final initial = hasTime
+                  ? TimeOfDay(hour: _dueDate!.hour, minute: _dueDate!.minute)
+                  : const TimeOfDay(hour: 9, minute: 0);
+              final picked =
+                  await showTimePicker(context: context, initialTime: initial);
+              if (picked != null) {
+                setState(() {
+                  _dueDate = DateTime(
+                    _dueDate!.year, _dueDate!.month, _dueDate!.day,
+                    picked.hour, picked.minute,
+                  );
+                  // Recalculate reminders using the new anchor time
+                  _reminderTimes.clear();
+                  _applySmartDefaults();
+                });
+              }
+            },
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+              side: BorderSide(color: Theme.of(context).colorScheme.outline),
+            ),
+          ),
+        ],
       ],
     );
   }
@@ -689,6 +777,8 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
   }
 
   Future<void> _pickCustomReminder() async {
+    // Default the date picker to the due date (if set) so the user doesn't
+    // have to pick the same date twice.
     final initialDate = _dueDate ?? DateTime.now().add(const Duration(days: 1));
     final date = await showDatePicker(
       context: context,
@@ -717,7 +807,37 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
       return;
     }
 
+    // Warn if reminder is set AFTER the due date (it would fire too late).
+    if (_dueDate != null && reminder.isAfter(_dueDate!)) {
+      if (!mounted) return;
+      final confirm = await showDialog<bool>(
+        context: context,
+        builder: (_) => AlertDialog(
+          title: const Text('Reminder after due date?'),
+          content: Text(
+            'The reminder you picked (${TimeOfDay.fromDateTime(reminder).format(context)} '
+            'on ${date.day}/${date.month}) is after the due date '
+            '(${_dueDate!.day}/${_dueDate!.month}). '
+            'You\'ll be reminded after the task is already due.\n\n'
+            'Add it anyway?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Add anyway'),
+            ),
+          ],
+        ),
+      );
+      if (confirm != true) return;
+    }
+
     if (_reminderTimes.any((r) => r == reminder)) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('That reminder is already added')),
       );
@@ -809,9 +929,7 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
         ),
         subtitle: Text(
-          _isRecurring
-              ? 'Every ${_recurrenceInterval > 1 ? '$_recurrenceInterval ' : ''}${_recurrenceLabel()}'
-              : 'Not set',
+          _isRecurring ? _recurringSummary() : 'Not set',
           style: Theme.of(context).textTheme.bodySmall,
         ),
         children: [
@@ -840,6 +958,11 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
                   .toList(),
               onChanged: (v) => setState(() => _recurrenceType = v!),
             ),
+            // Day-of-week multi-selector (only for weekly)
+            if (_recurrenceType == RecurrenceType.weekly) ...[
+              const SizedBox(height: 12),
+              _buildDayOfWeekPicker(),
+            ],
             const SizedBox(height: 12),
             Row(
               children: [
@@ -861,6 +984,86 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
                 const SizedBox(width: 12),
                 Text(
                   _recurrenceLabel(),
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            // ── Ends: date picker ───────────────────────────────────────────
+            ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(
+                Icons.event_busy,
+                color: _recurrenceEndDate != null
+                    ? Theme.of(context).colorScheme.primary
+                    : null,
+              ),
+              title: Text(
+                _recurrenceEndDate == null
+                    ? 'No end date (repeats indefinitely)'
+                    : 'Ends on ${DateFormat('EEE, MMM d, yyyy').format(_recurrenceEndDate!)}',
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (_recurrenceEndDate != null)
+                    IconButton(
+                      icon: const Icon(Icons.clear, size: 18),
+                      onPressed: () => setState(() => _recurrenceEndDate = null),
+                      tooltip: 'Clear end date',
+                    ),
+                  const Icon(Icons.calendar_today, size: 18),
+                ],
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+                side: BorderSide(color: Theme.of(context).colorScheme.outline),
+              ),
+              onTap: () async {
+                final date = await showDatePicker(
+                  context: context,
+                  initialDate: _recurrenceEndDate ??
+                      (_dueDate ?? DateTime.now()).add(const Duration(days: 90)),
+                  firstDate: (_dueDate ?? DateTime.now()).add(const Duration(days: 1)),
+                  lastDate: DateTime.now().add(const Duration(days: 3650)),
+                  helpText: 'Repeat until this date',
+                );
+                if (date != null) setState(() => _recurrenceEndDate = date);
+              },
+            ),
+            const SizedBox(height: 12),
+            // ── Ends: max occurrences ───────────────────────────────────────
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                const Text('Max repeats'),
+                const SizedBox(width: 12),
+                SizedBox(
+                  width: 80,
+                  child: TextFormField(
+                    initialValue: _recurrenceMaxOccurrences != null
+                        ? '$_recurrenceMaxOccurrences'
+                        : '',
+                    decoration: const InputDecoration(
+                      hintText: '∞',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                    keyboardType: TextInputType.number,
+                    onChanged: (v) => setState(() {
+                      final parsed = int.tryParse(v);
+                      _recurrenceMaxOccurrences =
+                          (parsed != null && parsed > 0) ? parsed : null;
+                    }),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Text(
+                  _recurrenceMaxOccurrences == null
+                      ? 'times (unlimited)'
+                      : 'times',
                   style: Theme.of(context).textTheme.bodyMedium,
                 ),
               ],
@@ -1004,6 +1207,8 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
           ..isRecurring = _isRecurring
           ..recurrenceType = _recurrenceType
           ..recurrenceInterval = _recurrenceInterval
+          ..recurrenceEndDate = _recurrenceEndDate
+          ..recurrenceMaxOccurrences = _recurrenceMaxOccurrences
           ..subTasks = _subTasks
               .map((s) => SubTask()
                 ..uid = s.uid
@@ -1085,6 +1290,82 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
       case TaskPriority.high:   return Colors.deepOrange;
       case TaskPriority.urgent: return Colors.red;
     }
+  }
+
+  String _recurringSummary() {
+    if (_recurrenceType == RecurrenceType.weekly && _recurrenceDays.length > 1) {
+      const names = {1: 'Mon', 2: 'Tue', 3: 'Wed', 4: 'Thu', 5: 'Fri', 6: 'Sat', 7: 'Sun'};
+      final sorted = [..._recurrenceDays]..sort();
+      final dayNames = sorted.map((d) => names[d] ?? '?').join(', ');
+      return 'Every $dayNames';
+    }
+    return 'Every ${_recurrenceInterval > 1 ? '$_recurrenceInterval ' : ''}${_recurrenceLabel()}';
+  }
+
+  Widget _buildDayOfWeekPicker() {
+    const days = [
+      (1, 'Mon'), (2, 'Tue'), (3, 'Wed'), (4, 'Thu'),
+      (5, 'Fri'), (6, 'Sat'), (7, 'Sun'),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Repeat on', style: Theme.of(context).textTheme.bodySmall),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 6,
+          children: days.map((e) {
+            final (num, label) = e;
+            final selected = _recurrenceDays.contains(num);
+            return FilterChip(
+              label: Text(label),
+              selected: selected,
+              onSelected: (v) => setState(() {
+                if (v) {
+                  _recurrenceDays.add(num);
+                  _recurrenceDays.sort();
+                } else {
+                  _recurrenceDays.remove(num);
+                }
+              }),
+            );
+          }).toList(),
+        ),
+        if (_recurrenceDays.isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              'No days selected — uses due date\'s day of week',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        const SizedBox(height: 6),
+        // Quick presets
+        Wrap(
+          spacing: 6,
+          children: [
+            ActionChip(
+              label: const Text('Weekdays'),
+              onPressed: () => setState(() => _recurrenceDays = [1, 2, 3, 4, 5]),
+            ),
+            ActionChip(
+              label: const Text('Weekend'),
+              onPressed: () => setState(() => _recurrenceDays = [6, 7]),
+            ),
+            ActionChip(
+              label: const Text('Mon/Wed/Fri'),
+              onPressed: () => setState(() => _recurrenceDays = [1, 3, 5]),
+            ),
+            ActionChip(
+              label: const Text('Tue/Thu'),
+              onPressed: () => setState(() => _recurrenceDays = [2, 4]),
+            ),
+          ],
+        ),
+      ],
+    );
   }
 
   String _recurrenceTypeName(RecurrenceType t) {

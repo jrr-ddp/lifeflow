@@ -204,16 +204,26 @@ class NotificationService {
     if (task.reminderTimes.isNotEmpty) {
       times = task.reminderTimes;
     } else {
-      // Default: 9 AM on the due date. If that's already past (e.g. task set
-      // for today after 9 AM), fall back to 15 minutes from now so the user
-      // still gets reminded instead of silently getting no notification.
+      // Default: 9 AM on the due date.
+      // The 15-minute fallback only applies when the task is due TODAY and
+      // 9 AM has already passed — NOT for tasks that are days/weeks overdue,
+      // otherwise overdue tasks would keep getting rescheduled every time
+      // the app opens, causing the notification to reappear after clearing.
       final defaultTime =
           DateTime(dueDate.year, dueDate.month, dueDate.day, 9, 0);
-      times = [
-        defaultTime.isAfter(now)
-            ? defaultTime
-            : now.add(const Duration(minutes: 15))
-      ];
+      final today = DateTime(now.year, now.month, now.day);
+      final dueDay = DateTime(dueDate.year, dueDate.month, dueDate.day);
+      final isDueToday = dueDay == today;
+
+      if (defaultTime.isAfter(now)) {
+        times = [defaultTime];
+      } else if (isDueToday) {
+        // Due today but 9 AM passed — remind in 15 minutes
+        times = [now.add(const Duration(minutes: 15))];
+      } else {
+        // Overdue from a previous day — do not reschedule, silently skip
+        return;
+      }
     }
 
     final intensity = task.notificationIntensity;
@@ -255,58 +265,208 @@ class NotificationService {
     final body =
         isReminder ? 'Reminder: ${task.title}' : 'Task due: ${task.title}';
 
+    // For recurring tasks with interval==1 we can use native repeating
+    // notifications (matchDateTimeComponents) so the OS fires them
+    // indefinitely without needing new DB records each time.
+    //
+    // Supported mappings:
+    //   daily   → DateTimeComponents.time           (fires same time every day)
+    //   weekly  → DateTimeComponents.dayOfWeekAndTime
+    //   monthly → DateTimeComponents.dayOfMonthAndTime
+    //   yearly  → DateTimeComponents.dateAndTime
+    //
+    // biweekly / interval > 1 cannot be expressed natively, so we
+    // pre-schedule the next 10 individual one-shot occurrences instead.
+    // Multi-day weekly (e.g. Fri + Sat) cannot be expressed as a single
+    // dayOfWeekAndTime notification — fall back to one-shot expansion.
+    final isMultiDayWeekly = task.isRecurring &&
+        task.recurrenceType == RecurrenceType.weekly &&
+        task.recurrenceDays.length > 1;
+
+    final useNativeRepeat = task.isRecurring &&
+        task.recurrenceInterval == 1 &&
+        task.recurrenceType != RecurrenceType.biweekly &&
+        !isMultiDayWeekly;
+
+    DateTimeComponents? matchComponents;
+    if (useNativeRepeat) {
+      matchComponents = switch (task.recurrenceType) {
+        RecurrenceType.daily    => DateTimeComponents.time,
+        RecurrenceType.weekly   => DateTimeComponents.dayOfWeekAndTime,
+        RecurrenceType.monthly  => DateTimeComponents.dayOfMonthAndTime,
+        RecurrenceType.yearly   => DateTimeComponents.dateAndTime,
+        RecurrenceType.biweekly => null, // handled below
+      };
+    }
+
+    final notifDetails = NotificationDetails(
+      android: AndroidNotificationDetails(
+        channelId,
+        channelName,
+        importance: importance,
+        priority: priority,
+        icon: '@mipmap/ic_launcher',
+        playSound: true,
+        sound: sound,
+        fullScreenIntent: fullScreenIntent,
+        category: fullScreenIntent ? AndroidNotificationCategory.alarm : null,
+        enableVibration: intensity != NotificationIntensity.light,
+        channelShowBadge: true,
+      ),
+      iOS: const DarwinNotificationDetails(
+        presentAlert: true,
+        presentBadge: true,
+        presentSound: true,
+      ),
+    );
+
     for (var i = 0; i < times.length && i < 10; i++) {
       final reminderTime = times[i];
       if (!reminderTime.isAfter(now)) continue;
 
       final notifId = 50000 + task.id * 10 + i;
 
-      try {
-        await _notifications.zonedSchedule(
-          notifId,
-          title,
-          body,
-          tz.TZDateTime.from(reminderTime, tz.local),
-          NotificationDetails(
-            android: AndroidNotificationDetails(
-              channelId,
-              channelName,
-              importance: importance,
-              priority: priority,
-              icon: '@mipmap/ic_launcher',
-              playSound: true,
-              sound: sound,
-              fullScreenIntent: fullScreenIntent,
-              // alarm category: lets Strong bypass DND + triggers true
-              // full-screen overlay on locked screen
-              category: fullScreenIntent
-                  ? AndroidNotificationCategory.alarm
-                  : null,
-              enableVibration: intensity != NotificationIntensity.light,
-              channelShowBadge: true,
-            ),
-            iOS: const DarwinNotificationDetails(
-              presentAlert: true,
-              presentBadge: true,
-              presentSound: true,
-            ),
-          ),
-          androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-          payload: 'task_${task.id}',
-        );
-        if (kDebugMode) {
-          print('✅ Scheduled notif $notifId for task "${task.title}" at $reminderTime (intensity: $intensity)');
+      if (useNativeRepeat && matchComponents != null) {
+        // ── Native repeating notification ──────────────────────────────────
+        // Honour recurrenceEndDate by cancelling on that date at app startup
+        // (handled in scheduleTaskReminders; no OS-level end is available).
+        try {
+          await _notifications.zonedSchedule(
+            notifId,
+            title,
+            body,
+            tz.TZDateTime.from(reminderTime, tz.local),
+            notifDetails,
+            androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+            matchDateTimeComponents: matchComponents,
+            payload: 'task_${task.id}',
+          );
+          if (kDebugMode) {
+            print('✅ Repeating notif $notifId for "${task.title}" at $reminderTime '
+                '(${task.recurrenceType.name}, components: $matchComponents)');
+          }
+        } catch (e) {
+          if (kDebugMode) print('❌ Failed to schedule repeating notif $notifId: $e');
         }
-      } catch (e) {
-        if (kDebugMode) print('❌ Failed to schedule notif $notifId: $e');
+      } else {
+        // ── One-shot notification (or biweekly/custom interval) ────────────
+        // For biweekly/multi-interval recurring tasks, pre-schedule up to
+        // 10 future individual occurrences so the user still gets reminders.
+        final occurrenceTimes = _expandRecurringTimes(
+          reminderTime,
+          task,
+          maxCount: 10,
+        );
+        for (var j = 0; j < occurrenceTimes.length && (i * 10 + j) < 100; j++) {
+          final oTime = occurrenceTimes[j];
+          if (!oTime.isAfter(now)) continue;
+          final oId = 50000 + task.id * 10 + i * 10 + j;
+          try {
+            await _notifications.zonedSchedule(
+              oId,
+              title,
+              body,
+              tz.TZDateTime.from(oTime, tz.local),
+              notifDetails,
+              androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+              payload: 'task_${task.id}',
+            );
+            if (kDebugMode) {
+              print('✅ One-shot notif $oId for "${task.title}" at $oTime');
+            }
+          } catch (e) {
+            if (kDebugMode) print('❌ Failed to schedule notif $oId: $e');
+          }
+        }
       }
     }
   }
 
+  /// Expands a single reminder time into [maxCount] future occurrences
+  /// following the task's recurrence rule.
+  /// For multi-day weekly tasks this interleaves all selected days in order.
+  List<DateTime> _expandRecurringTimes(
+    DateTime firstReminder,
+    TaskItem task, {
+    int maxCount = 10,
+  }) {
+    if (!task.isRecurring || task.dueDate == null) return [firstReminder];
+
+    final isMultiDay = task.recurrenceType == RecurrenceType.weekly &&
+        task.recurrenceDays.length > 1;
+
+    final results = <DateTime>[firstReminder];
+    DateTime cursor = firstReminder;
+
+    for (var n = 1; n < maxCount; n++) {
+      DateTime? next;
+      if (isMultiDay) {
+        final nextDate = _nextMultiDayDate(cursor, task.recurrenceDays);
+        if (nextDate == null) break;
+        // Preserve the original reminder's time-of-day
+        next = DateTime(nextDate.year, nextDate.month, nextDate.day,
+            cursor.hour, cursor.minute);
+      } else {
+        next = _advanceDateTime(cursor, task.recurrenceType, task.recurrenceInterval);
+      }
+      if (next == null) break;
+      if (task.recurrenceEndDate != null && next.isAfter(task.recurrenceEndDate!)) break;
+      if (task.recurrenceMaxOccurrences != null && n >= task.recurrenceMaxOccurrences!) break;
+      results.add(next);
+      cursor = next;
+    }
+    return results;
+  }
+
+  /// Returns the next date (after [from]) whose weekday is in [days].
+  /// [days] uses Dart weekday encoding: 1=Mon … 7=Sun.
+  DateTime? _nextMultiDayDate(DateTime from, List<int> days) {
+    if (days.isEmpty) return null;
+    final sorted = [...days]..sort();
+    for (final d in sorted) {
+      if (d > from.weekday) {
+        return from.add(Duration(days: d - from.weekday));
+      }
+    }
+    // Wrap to first selected day of next week
+    return from.add(Duration(days: 7 - from.weekday + sorted.first));
+  }
+
+  DateTime? _advanceDateTime(DateTime from, RecurrenceType type, int interval) {
+    final safe = interval.clamp(1, 365);
+    switch (type) {
+      case RecurrenceType.daily:
+        return from.add(Duration(days: safe));
+      case RecurrenceType.weekly:
+        return from.add(Duration(days: 7 * safe));
+      case RecurrenceType.biweekly:
+        return from.add(Duration(days: 14 * safe));
+      case RecurrenceType.monthly:
+        final rawMonth = from.month + safe;
+        final targetYear = from.year + (rawMonth - 1) ~/ 12;
+        final targetMonth = ((rawMonth - 1) % 12) + 1;
+        final maxDay = DateTime(targetYear, targetMonth + 1, 0).day;
+        return DateTime(targetYear, targetMonth, from.day.clamp(1, maxDay),
+            from.hour, from.minute);
+      case RecurrenceType.yearly:
+        final targetYear = from.year + safe;
+        final maxDay = DateTime(targetYear, from.month + 1, 0).day;
+        return DateTime(targetYear, from.month, from.day.clamp(1, maxDay),
+            from.hour, from.minute);
+    }
+  }
+
   /// Cancel all notifications for a task.
+  /// Covers both native-repeating IDs (50000 + id*10 + i) and the expanded
+  /// one-shot IDs used for biweekly/multi-interval tasks (50000 + id*10 + i*10 + j).
   Future<void> cancelTaskNotifications(int taskId) async {
+    // Native-repeating or first-occurrence IDs: up to 10 reminder slots
     for (var i = 0; i < 10; i++) {
       await _notifications.cancel(50000 + taskId * 10 + i);
+      // Expanded one-shot slots (biweekly): up to 10 occurrences per slot
+      for (var j = 0; j < 10; j++) {
+        await _notifications.cancel(50000 + taskId * 10 + i * 10 + j);
+      }
     }
     await _notifications.cancel(taskId + 20000); // legacy
   }

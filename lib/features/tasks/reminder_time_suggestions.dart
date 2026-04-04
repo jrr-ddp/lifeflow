@@ -2,7 +2,19 @@ import 'package:flutter/material.dart';
 import '../../data/models/task_item.dart';
 
 class ReminderTimeSuggestions {
-  /// Get smart reminder times based on task type, priority, and due date
+  /// Computes the reminder anchor for [dueDate].
+  ///
+  /// If the user set an explicit task time (non-midnight), we use it directly.
+  /// Otherwise we fall back to 9:00 AM so reminders never land at midnight.
+  static DateTime _anchor(DateTime dueDate) {
+    final hasTime = dueDate.hour != 0 || dueDate.minute != 0;
+    return hasTime
+        ? dueDate
+        : DateTime(dueDate.year, dueDate.month, dueDate.day, 9, 0);
+  }
+
+  /// Get smart reminder times based on task type, priority, and due date.
+  /// All times are relative to the task's anchor (actual time if set, 9 AM otherwise).
   static List<DateTime> getSuggestedReminders({
     required TaskType taskType,
     required TaskPriority priority,
@@ -11,195 +23,67 @@ class ReminderTimeSuggestions {
     final reminders = <DateTime>[];
     final now = DateTime.now();
 
-    // Don't suggest reminders in the past
-    if (dueDate.isBefore(now)) {
-      return reminders;
-    }
+    if (dueDate.isBefore(now)) return reminders;
+
+    final anchor = _anchor(dueDate);
 
     switch (taskType) {
       case TaskType.birthday:
-        // Birthday: 1 week before, 3 days before, 1 day before, morning of
-        _addIfFuture(
-          reminders,
-          now,
-          dueDate
-              .subtract(const Duration(days: 7))
-              .copyWith(hour: 9, minute: 0),
-        );
-        _addIfFuture(
-          reminders,
-          now,
-          dueDate
-              .subtract(const Duration(days: 3))
-              .copyWith(hour: 9, minute: 0),
-        );
-        _addIfFuture(
-          reminders,
-          now,
-          dueDate
-              .subtract(const Duration(days: 1))
-              .copyWith(hour: 9, minute: 0),
-        );
-        _addIfFuture(
-          reminders,
-          now,
-          dueDate.copyWith(hour: 7, minute: 0),
-        ); // Morning of
+        _addIfFuture(reminders, now, anchor.subtract(const Duration(days: 7)));
+        _addIfFuture(reminders, now, anchor.subtract(const Duration(days: 3)));
+        _addIfFuture(reminders, now, anchor.subtract(const Duration(days: 1)));
+        _addIfFuture(reminders, now, anchor); // morning of birthday
         break;
 
       case TaskType.appointment:
-        // Appointment: 1 day before, 3 hours before, 1 hour before
-        _addIfFuture(
-          reminders,
-          now,
-          dueDate
-              .subtract(const Duration(days: 1))
-              .copyWith(hour: 18, minute: 0),
-        );
-        _addIfFuture(
-          reminders,
-          now,
-          dueDate.subtract(const Duration(hours: 3)),
-        );
-        _addIfFuture(
-          reminders,
-          now,
-          dueDate.subtract(const Duration(hours: 1)),
-        );
+        _addIfFuture(reminders, now, anchor.subtract(const Duration(days: 1)));
+        _addIfFuture(reminders, now, anchor.subtract(const Duration(hours: 3)));
+        _addIfFuture(reminders, now, anchor.subtract(const Duration(hours: 1)));
         break;
 
       case TaskType.health:
-        // Health: 1 day before (evening), 3 hours before, 1 hour before
-        _addIfFuture(
-          reminders,
-          now,
-          dueDate
-              .subtract(const Duration(days: 1))
-              .copyWith(hour: 20, minute: 0),
-        );
-        _addIfFuture(
-          reminders,
-          now,
-          dueDate.subtract(const Duration(hours: 3)),
-        );
-        _addIfFuture(
-          reminders,
-          now,
-          dueDate.subtract(const Duration(hours: 1)),
-        );
+        _addIfFuture(reminders, now, anchor.subtract(const Duration(days: 1)));
+        _addIfFuture(reminders, now, anchor.subtract(const Duration(hours: 3)));
+        _addIfFuture(reminders, now, anchor.subtract(const Duration(hours: 1)));
         break;
 
       case TaskType.financial:
-        // Financial: 3 days before, 1 day before, morning of
-        _addIfFuture(
-          reminders,
-          now,
-          dueDate
-              .subtract(const Duration(days: 3))
-              .copyWith(hour: 10, minute: 0),
-        );
-        _addIfFuture(
-          reminders,
-          now,
-          dueDate
-              .subtract(const Duration(days: 1))
-              .copyWith(hour: 10, minute: 0),
-        );
-        _addIfFuture(reminders, now, dueDate.copyWith(hour: 9, minute: 0));
+        _addIfFuture(reminders, now, anchor.subtract(const Duration(days: 3)));
+        _addIfFuture(reminders, now, anchor.subtract(const Duration(days: 1)));
+        _addIfFuture(reminders, now, anchor);
         break;
 
       case TaskType.shopping:
-        // Shopping: 1 day before (evening), morning of
-        _addIfFuture(
-          reminders,
-          now,
-          dueDate
-              .subtract(const Duration(days: 1))
-              .copyWith(hour: 18, minute: 0),
-        );
-        _addIfFuture(reminders, now, dueDate.copyWith(hour: 9, minute: 0));
+        _addIfFuture(reminders, now, anchor.subtract(const Duration(days: 1)));
+        _addIfFuture(reminders, now, anchor);
         break;
 
       case TaskType.work:
-        // Work: Based on priority
         if (priority == TaskPriority.urgent) {
-          // Urgent work: 6 hours before, 3 hours before, 1 hour before
-          _addIfFuture(
-            reminders,
-            now,
-            dueDate.subtract(const Duration(hours: 6)),
-          );
-          _addIfFuture(
-            reminders,
-            now,
-            dueDate.subtract(const Duration(hours: 3)),
-          );
-          _addIfFuture(
-            reminders,
-            now,
-            dueDate.subtract(const Duration(hours: 1)),
-          );
+          _addIfFuture(reminders, now, anchor.subtract(const Duration(hours: 6)));
+          _addIfFuture(reminders, now, anchor.subtract(const Duration(hours: 3)));
+          _addIfFuture(reminders, now, anchor.subtract(const Duration(hours: 1)));
         } else if (priority == TaskPriority.high) {
-          // High priority work: 1 day before, 6 hours before
-          _addIfFuture(
-            reminders,
-            now,
-            dueDate
-                .subtract(const Duration(days: 1))
-                .copyWith(hour: 16, minute: 0),
-          );
-          _addIfFuture(
-            reminders,
-            now,
-            dueDate.subtract(const Duration(hours: 6)),
-          );
+          _addIfFuture(reminders, now, anchor.subtract(const Duration(days: 1)));
+          _addIfFuture(reminders, now, anchor.subtract(const Duration(hours: 6)));
         } else {
-          // Normal work: 1 day before, at due time
-          _addIfFuture(
-            reminders,
-            now,
-            dueDate
-                .subtract(const Duration(days: 1))
-                .copyWith(hour: 16, minute: 0),
-          );
-          _addIfFuture(reminders, now, dueDate);
+          _addIfFuture(reminders, now, anchor.subtract(const Duration(days: 1)));
+          _addIfFuture(reminders, now, anchor);
         }
         break;
 
       case TaskType.personal:
       case TaskType.custom:
-      default:
-        // Personal/Custom: Based on priority
         if (priority == TaskPriority.urgent) {
-          _addIfFuture(
-            reminders,
-            now,
-            dueDate.subtract(const Duration(hours: 3)),
-          );
-          _addIfFuture(
-            reminders,
-            now,
-            dueDate.subtract(const Duration(hours: 1)),
-          );
-          _addIfFuture(reminders, now, dueDate);
+          _addIfFuture(reminders, now, anchor.subtract(const Duration(hours: 3)));
+          _addIfFuture(reminders, now, anchor.subtract(const Duration(hours: 1)));
+          _addIfFuture(reminders, now, anchor);
         } else if (priority == TaskPriority.high) {
-          _addIfFuture(
-            reminders,
-            now,
-            dueDate
-                .subtract(const Duration(days: 1))
-                .copyWith(hour: 18, minute: 0),
-          );
-          _addIfFuture(reminders, now, dueDate);
+          _addIfFuture(reminders, now, anchor.subtract(const Duration(days: 1)));
+          _addIfFuture(reminders, now, anchor);
         } else {
-          _addIfFuture(
-            reminders,
-            now,
-            dueDate
-                .subtract(const Duration(days: 1))
-                .copyWith(hour: 18, minute: 0),
-          );
-          _addIfFuture(reminders, now, dueDate);
+          _addIfFuture(reminders, now, anchor.subtract(const Duration(days: 1)));
+          _addIfFuture(reminders, now, anchor);
         }
         break;
     }
@@ -207,18 +91,15 @@ class ReminderTimeSuggestions {
     return reminders;
   }
 
-  /// Add reminder only if it's in the future
   static void _addIfFuture(
     List<DateTime> reminders,
     DateTime now,
     DateTime reminder,
   ) {
-    if (reminder.isAfter(now)) {
-      reminders.add(reminder);
-    }
+    if (reminder.isAfter(now)) reminders.add(reminder);
   }
 
-  /// Get human-readable description for a reminder time
+  /// Human-readable label for a reminder chip ("2 hours before", "3 days before", etc.)
   static String getReminderDescription(DateTime reminder, DateTime dueDate) {
     final diff = dueDate.difference(reminder);
 
@@ -232,74 +113,60 @@ class ReminderTimeSuggestions {
     }
   }
 
-  /// Get quick-add reminder buttons
+  /// Quick-add chips shown in the reminder section.
+  /// All times are relative to the task's anchor (actual time if set, 9 AM otherwise).
   static List<ReminderQuickAdd> getQuickAddOptions(DateTime dueDate) {
     final now = DateTime.now();
     final options = <ReminderQuickAdd>[];
+    final anchor = _anchor(dueDate);
 
-    // 1 week before
-    final oneWeekBefore = dueDate
-        .subtract(const Duration(days: 7))
-        .copyWith(hour: 9, minute: 0);
+    // 1 week before — same time, 7 days earlier
+    final oneWeekBefore = anchor.subtract(const Duration(days: 7));
     if (oneWeekBefore.isAfter(now)) {
-      options.add(
-        ReminderQuickAdd(
-          label: '1 week before',
-          icon: Icons.calendar_view_week,
-          time: oneWeekBefore,
-        ),
-      );
+      options.add(ReminderQuickAdd(
+        label: '1 week before',
+        icon: Icons.calendar_view_week,
+        time: oneWeekBefore,
+      ));
     }
 
-    // 3 days before
-    final threeDaysBefore = dueDate
-        .subtract(const Duration(days: 3))
-        .copyWith(hour: 9, minute: 0);
+    // 3 days before — same time, 3 days earlier
+    final threeDaysBefore = anchor.subtract(const Duration(days: 3));
     if (threeDaysBefore.isAfter(now)) {
-      options.add(
-        ReminderQuickAdd(
-          label: '3 days before',
-          icon: Icons.calendar_today,
-          time: threeDaysBefore,
-        ),
-      );
+      options.add(ReminderQuickAdd(
+        label: '3 days before',
+        icon: Icons.calendar_today,
+        time: threeDaysBefore,
+      ));
     }
 
-    // 1 day before
-    final oneDayBefore = dueDate
-        .subtract(const Duration(days: 1))
-        .copyWith(hour: 18, minute: 0);
+    // 1 day before — same time, 1 day earlier
+    final oneDayBefore = anchor.subtract(const Duration(days: 1));
     if (oneDayBefore.isAfter(now)) {
-      options.add(
-        ReminderQuickAdd(
-          label: '1 day before',
-          icon: Icons.today,
-          time: oneDayBefore,
-        ),
-      );
+      options.add(ReminderQuickAdd(
+        label: '1 day before',
+        icon: Icons.today,
+        time: oneDayBefore,
+      ));
     }
 
-    // 1 hour before
-    final oneHourBefore = dueDate.subtract(const Duration(hours: 1));
+    // 1 hour before — same day, 1 hour earlier
+    final oneHourBefore = anchor.subtract(const Duration(hours: 1));
     if (oneHourBefore.isAfter(now)) {
-      options.add(
-        ReminderQuickAdd(
-          label: '1 hour before',
-          icon: Icons.access_time,
-          time: oneHourBefore,
-        ),
-      );
+      options.add(ReminderQuickAdd(
+        label: '1 hour before',
+        icon: Icons.access_time,
+        time: oneHourBefore,
+      ));
     }
 
-    // On due date
-    if (dueDate.isAfter(now)) {
-      options.add(
-        ReminderQuickAdd(
-          label: 'On due date',
-          icon: Icons.alarm,
-          time: dueDate,
-        ),
-      );
+    // On due date — at the anchor time
+    if (anchor.isAfter(now)) {
+      options.add(ReminderQuickAdd(
+        label: 'On due date',
+        icon: Icons.alarm,
+        time: anchor,
+      ));
     }
 
     return options;

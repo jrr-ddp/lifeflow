@@ -153,12 +153,25 @@ class TaskRepository {
   // ── Recurring helpers ───────────────────────────────────────────────────────
 
   Future<void> _createNextRecurrence(TaskItem completed) async {
+    // Check max-occurrences cap
+    if (completed.recurrenceMaxOccurrences != null &&
+        completed.recurrenceCount >= completed.recurrenceMaxOccurrences!) {
+      return;
+    }
+
     final nextDueDate = _nextDueDate(
       completed.dueDate!,
       completed.recurrenceType,
       completed.recurrenceInterval,
+      completed.recurrenceDays,
     );
     if (nextDueDate == null) return;
+
+    // Check end-date cap
+    if (completed.recurrenceEndDate != null &&
+        nextDueDate.isAfter(completed.recurrenceEndDate!)) {
+      return;
+    }
 
     final next = TaskItem()
       ..title = completed.title
@@ -166,9 +179,14 @@ class TaskRepository {
       ..priority = completed.priority
       ..taskType = completed.taskType
       ..isReminderOnly = completed.isReminderOnly
+      ..notificationIntensity = completed.notificationIntensity
       ..isRecurring = completed.isRecurring
       ..recurrenceType = completed.recurrenceType
       ..recurrenceInterval = completed.recurrenceInterval
+      ..recurrenceEndDate = completed.recurrenceEndDate
+      ..recurrenceMaxOccurrences = completed.recurrenceMaxOccurrences
+      ..recurrenceCount = completed.recurrenceCount + 1
+      ..recurrenceDays = List.from(completed.recurrenceDays)
       ..dueDate = nextDueDate
       ..reminderTimes = _shiftReminderTimes(
         completed.reminderTimes,
@@ -190,6 +208,7 @@ class TaskRepository {
     DateTime from,
     RecurrenceType type,
     int interval,
+    List<int> recurrenceDays,
   ) {
     final safeInterval = interval.clamp(1, 365);
     DateTime next;
@@ -198,6 +217,10 @@ class TaskRepository {
         next = from.add(Duration(days: safeInterval));
         break;
       case RecurrenceType.weekly:
+        if (recurrenceDays.length > 1) {
+          // Multi-day weekly: advance to next selected weekday
+          return _nextMultiDayDate(from, recurrenceDays);
+        }
         next = from.add(Duration(days: 7 * safeInterval));
         break;
       case RecurrenceType.biweekly:
@@ -226,7 +249,23 @@ class TaskRepository {
     return next;
   }
 
-  /// Shift stored reminder DateTimes from oldDue → newDue keeping the same offsets.
+  /// Returns the next date whose weekday is in [days], starting the day after [from].
+  /// [days] uses Dart weekday encoding: 1=Mon … 7=Sun.
+  DateTime _nextMultiDayDate(DateTime from, List<int> days) {
+    final sorted = [...days]..sort();
+    // Check remaining days in the same week (after from.weekday)
+    for (final d in sorted) {
+      if (d > from.weekday) {
+        return from.add(Duration(days: d - from.weekday));
+      }
+    }
+    // Wrap: jump to the first selected day of next week
+    final firstDay = sorted.first;
+    return from.add(Duration(days: 7 - from.weekday + firstDay));
+  }
+
+  /// Shift stored reminder DateTimes from oldDue → newDue keeping the same
+  /// day-offset AND exact time-of-day from the original reminder.
   List<DateTime> _shiftReminderTimes(
     List<DateTime> original,
     DateTime oldDue,
@@ -235,7 +274,8 @@ class TaskRepository {
     return original.map((r) {
       final offset = oldDue.difference(r);
       final shifted = newDue.subtract(offset);
-      return DateTime(shifted.year, shifted.month, shifted.day, 9, 0);
+      // Preserve the original reminder's hour:minute, only move the date.
+      return DateTime(shifted.year, shifted.month, shifted.day, r.hour, r.minute);
     }).toList();
   }
 }

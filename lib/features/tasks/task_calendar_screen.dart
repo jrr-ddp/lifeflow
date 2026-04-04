@@ -12,6 +12,24 @@ class TaskCalendarScreen extends StatefulWidget {
   State<TaskCalendarScreen> createState() => _TaskCalendarScreenState();
 }
 
+/// Lightweight projection of a recurring task onto a specific calendar date.
+/// The [source] is the original stored TaskItem; [projectedDate] is the
+/// computed future occurrence date (may differ from source.dueDate).
+class _CalendarEntry {
+  final TaskItem source;
+  final DateTime projectedDate;
+  final bool isProjected; // true = virtual future occurrence, not in DB
+
+  const _CalendarEntry({
+    required this.source,
+    required this.projectedDate,
+    this.isProjected = false,
+  });
+
+  TaskItem get task => source;
+  bool get isCompleted => source.isCompleted && !isProjected;
+}
+
 class _TaskCalendarScreenState extends State<TaskCalendarScreen> {
   late DateTime _focusedMonth;
   DateTime? _selectedDay;
@@ -24,30 +42,151 @@ class _TaskCalendarScreenState extends State<TaskCalendarScreen> {
     _selectedDay = DateTime(now.year, now.month, now.day);
   }
 
-  // ── Helpers ───────────────────────────────────────────────────────────────
+  // ── Recurring projection helpers ──────────────────────────────────────────
 
-  List<TaskItem> _tasksForDay(DateTime day) {
-    return widget.tasks.where((t) {
-      if (t.dueDate == null) return false;
-      final d = t.dueDate!;
-      return d.year == day.year && d.month == day.month && d.day == day.day;
-    }).toList()
-      ..sort((a, b) => a.priority.index.compareTo(b.priority.index));
+  /// Returns projected occurrence dates for a recurring task within [year]/[month].
+  List<DateTime> _projectRecurrenceInMonth(TaskItem task, int year, int month) {
+    if (!task.isRecurring || task.dueDate == null) return [];
+
+    final monthEnd = DateTime(year, month + 1, 0, 23, 59, 59);
+    final taskDue = DateTime(
+      task.dueDate!.year,
+      task.dueDate!.month,
+      task.dueDate!.day,
+    );
+
+    // ── Multi-day weekly: iterate every day of the month by weekday ──────────
+    if (task.recurrenceType == RecurrenceType.weekly &&
+        task.recurrenceDays.length > 1) {
+      final results = <DateTime>[];
+      final daysInMonth = DateTime(year, month + 1, 0).day;
+      for (var d = 1; d <= daysInMonth; d++) {
+        final date = DateTime(year, month, d);
+        // Only project dates strictly after the stored task's due date
+        if (!date.isAfter(taskDue)) continue;
+        if (!task.recurrenceDays.contains(date.weekday)) continue;
+        if (task.recurrenceEndDate != null &&
+            date.isAfter(task.recurrenceEndDate!)) {
+          break;
+        }
+        results.add(date);
+      }
+      return results;
+    }
+
+    // ── Standard recurrence ───────────────────────────────────────────────────
+    final monthStart = DateTime(year, month, 1);
+    final results = <DateTime>[];
+    DateTime cursor = taskDue;
+    int steps = 0;
+    const maxSteps = 500;
+
+    while (cursor.isBefore(monthEnd) && steps < maxSteps) {
+      steps++;
+      final next = _advance(
+        cursor,
+        task.recurrenceType,
+        task.recurrenceInterval,
+      );
+      if (next == null) break;
+      cursor = next;
+
+      if (task.recurrenceEndDate != null &&
+          cursor.isAfter(task.recurrenceEndDate!))
+        break;
+
+      if (cursor.isAfter(monthStart.subtract(const Duration(days: 1))) &&
+          cursor.isBefore(monthEnd.add(const Duration(days: 1)))) {
+        if (cursor.year == year && cursor.month == month) {
+          results.add(cursor);
+        }
+      }
+    }
+    return results;
   }
 
-  List<TaskItem> get _selectedTasks =>
-      _selectedDay == null ? [] : _tasksForDay(_selectedDay!);
+  DateTime? _advance(DateTime from, RecurrenceType type, int interval) {
+    final safe = interval.clamp(1, 365);
+    switch (type) {
+      case RecurrenceType.daily:
+        return from.add(Duration(days: safe));
+      case RecurrenceType.weekly:
+        return from.add(Duration(days: 7 * safe));
+      case RecurrenceType.biweekly:
+        return from.add(Duration(days: 14 * safe));
+      case RecurrenceType.monthly:
+        final rawMonth = from.month + safe;
+        final targetYear = from.year + (rawMonth - 1) ~/ 12;
+        final targetMonth = ((rawMonth - 1) % 12) + 1;
+        final maxDay = DateTime(targetYear, targetMonth + 1, 0).day;
+        return DateTime(targetYear, targetMonth, from.day.clamp(1, maxDay));
+      case RecurrenceType.yearly:
+        final targetYear = from.year + safe;
+        final maxDay = DateTime(targetYear, from.month + 1, 0).day;
+        return DateTime(targetYear, from.month, from.day.clamp(1, maxDay));
+    }
+  }
 
-  Map<int, List<TaskItem>> _buildMonthMap() {
-    final map = <int, List<TaskItem>>{};
-    final year = _focusedMonth.year;
-    final month = _focusedMonth.month;
-    for (final t in widget.tasks) {
-      if (t.dueDate == null) continue;
-      final d = t.dueDate!;
+  // ── Entries (real + projected) for a given month ──────────────────────────
+
+  /// All calendar entries (real stored tasks + projected recurring occurrences)
+  /// for the currently focused month. Deduplicated by task+date.
+  List<_CalendarEntry> _entriesForMonth(int year, int month) {
+    final entries = <_CalendarEntry>[];
+    final seen = <String>{}; // "taskId_yyyy-mm-dd"
+
+    for (final task in widget.tasks) {
+      if (task.dueDate == null) continue;
+      final d = task.dueDate!;
+
+      // Real stored task occurrence
       if (d.year == year && d.month == month) {
-        map.putIfAbsent(d.day, () => []).add(t);
+        final key = '${task.id}_${d.year}-${d.month}-${d.day}';
+        if (seen.add(key)) {
+          entries.add(_CalendarEntry(source: task, projectedDate: d));
+        }
       }
+
+      // Projected future occurrences (virtual — not yet in DB)
+      if (task.isRecurring) {
+        for (final proj in _projectRecurrenceInMonth(task, year, month)) {
+          final key = '${task.id}_${proj.year}-${proj.month}-${proj.day}';
+          if (seen.add(key)) {
+            entries.add(
+              _CalendarEntry(
+                source: task,
+                projectedDate: proj,
+                isProjected: true,
+              ),
+            );
+          }
+        }
+      }
+    }
+
+    return entries;
+  }
+
+  List<_CalendarEntry> _entriesForDay(DateTime day) {
+    return _entriesForMonth(day.year, day.month).where((e) {
+      final d = e.projectedDate;
+      return d.year == day.year && d.month == day.month && d.day == day.day;
+    }).toList()..sort(
+      (a, b) => a.source.priority.index.compareTo(b.source.priority.index),
+    );
+  }
+
+  List<_CalendarEntry> get _selectedEntries =>
+      _selectedDay == null ? [] : _entriesForDay(_selectedDay!);
+
+  Map<int, List<_CalendarEntry>> _buildMonthMap() {
+    final map = <int, List<_CalendarEntry>>{};
+    for (final entry in _entriesForMonth(
+      _focusedMonth.year,
+      _focusedMonth.month,
+    )) {
+      final day = entry.projectedDate.day;
+      map.putIfAbsent(day, () => []).add(entry);
     }
     return map;
   }
@@ -57,9 +196,7 @@ class _TaskCalendarScreenState extends State<TaskCalendarScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Calendar View'),
-      ),
+      appBar: AppBar(title: const Text('Calendar View')),
       body: Column(
         children: [
           _buildMonthHeader(),
@@ -76,8 +213,8 @@ class _TaskCalendarScreenState extends State<TaskCalendarScreen> {
 
   Widget _buildMonthHeader() {
     final now = DateTime.now();
-    final isCurrentMonth = _focusedMonth.year == now.year &&
-        _focusedMonth.month == now.month;
+    final isCurrentMonth =
+        _focusedMonth.year == now.year && _focusedMonth.month == now.month;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
@@ -88,8 +225,11 @@ class _TaskCalendarScreenState extends State<TaskCalendarScreen> {
             icon: const Icon(Icons.keyboard_double_arrow_left, size: 20),
             tooltip: 'Previous year',
             onPressed: () => setState(() {
-              _focusedMonth =
-                  DateTime(_focusedMonth.year - 1, _focusedMonth.month, 1);
+              _focusedMonth = DateTime(
+                _focusedMonth.year - 1,
+                _focusedMonth.month,
+                1,
+              );
               _selectedDay = null;
             }),
           ),
@@ -98,8 +238,11 @@ class _TaskCalendarScreenState extends State<TaskCalendarScreen> {
             icon: const Icon(Icons.chevron_left),
             tooltip: 'Previous month',
             onPressed: () => setState(() {
-              _focusedMonth =
-                  DateTime(_focusedMonth.year, _focusedMonth.month - 1, 1);
+              _focusedMonth = DateTime(
+                _focusedMonth.year,
+                _focusedMonth.month - 1,
+                1,
+              );
               _selectedDay = null;
             }),
           ),
@@ -114,8 +257,8 @@ class _TaskCalendarScreenState extends State<TaskCalendarScreen> {
                     DateFormat('MMMM yyyy').format(_focusedMonth),
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                   const SizedBox(width: 4),
                   Icon(
@@ -132,8 +275,11 @@ class _TaskCalendarScreenState extends State<TaskCalendarScreen> {
             icon: const Icon(Icons.chevron_right),
             tooltip: 'Next month',
             onPressed: () => setState(() {
-              _focusedMonth =
-                  DateTime(_focusedMonth.year, _focusedMonth.month + 1, 1);
+              _focusedMonth = DateTime(
+                _focusedMonth.year,
+                _focusedMonth.month + 1,
+                1,
+              );
               _selectedDay = null;
             }),
           ),
@@ -142,8 +288,11 @@ class _TaskCalendarScreenState extends State<TaskCalendarScreen> {
             icon: const Icon(Icons.keyboard_double_arrow_right, size: 20),
             tooltip: 'Next year',
             onPressed: () => setState(() {
-              _focusedMonth =
-                  DateTime(_focusedMonth.year + 1, _focusedMonth.month, 1);
+              _focusedMonth = DateTime(
+                _focusedMonth.year + 1,
+                _focusedMonth.month,
+                1,
+              );
               _selectedDay = null;
             }),
           ),
@@ -152,8 +301,7 @@ class _TaskCalendarScreenState extends State<TaskCalendarScreen> {
             TextButton(
               style: TextButton.styleFrom(
                 minimumSize: Size.zero,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
               onPressed: () => setState(() {
@@ -199,11 +347,11 @@ class _TaskCalendarScreenState extends State<TaskCalendarScreen> {
                   d,
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: d == 'Sat' || d == 'Sun'
-                            ? Theme.of(context).colorScheme.error
-                            : null,
-                      ),
+                    fontWeight: FontWeight.w600,
+                    color: d == 'Sat' || d == 'Sun'
+                        ? Theme.of(context).colorScheme.error
+                        : Theme.of(context).colorScheme.onSurface,
+                  ),
                 ),
               ),
             )
@@ -219,8 +367,11 @@ class _TaskCalendarScreenState extends State<TaskCalendarScreen> {
     final firstDay = _focusedMonth; // already day=1
     // weekday: Mon=1 … Sun=7, we want Mon first → offset = weekday - 1
     final startOffset = (firstDay.weekday - 1) % 7;
-    final daysInMonth =
-        DateTime(_focusedMonth.year, _focusedMonth.month + 1, 0).day;
+    final daysInMonth = DateTime(
+      _focusedMonth.year,
+      _focusedMonth.month + 1,
+      0,
+    ).day;
     final totalCells = startOffset + daysInMonth;
     final rows = (totalCells / 7).ceil();
 
@@ -239,22 +390,29 @@ class _TaskCalendarScreenState extends State<TaskCalendarScreen> {
                 return const Expanded(child: SizedBox(height: 48));
               }
 
-              final date = DateTime(_focusedMonth.year, _focusedMonth.month, dayNum);
-              final isToday = date.year == today.year &&
+              final date = DateTime(
+                _focusedMonth.year,
+                _focusedMonth.month,
+                dayNum,
+              );
+              final isToday =
+                  date.year == today.year &&
                   date.month == today.month &&
                   date.day == today.day;
-              final isSelected = _selectedDay != null &&
+              final isSelected =
+                  _selectedDay != null &&
                   _selectedDay!.year == date.year &&
                   _selectedDay!.month == date.month &&
                   _selectedDay!.day == date.day;
               final dayTasks = monthMap[dayNum] ?? [];
               final hasOverdue = dayTasks.any(
-                (t) => !t.isCompleted && date.isBefore(
-                  DateTime(today.year, today.month, today.day),
-                ),
+                (e) =>
+                    !e.isCompleted &&
+                    date.isBefore(DateTime(today.year, today.month, today.day)),
               );
               final hasUrgent = dayTasks.any(
-                (t) => t.priority == TaskPriority.urgent && !t.isCompleted,
+                (e) =>
+                    e.source.priority == TaskPriority.urgent && !e.isCompleted,
               );
 
               return Expanded(
@@ -267,11 +425,9 @@ class _TaskCalendarScreenState extends State<TaskCalendarScreen> {
                       color: isSelected
                           ? Theme.of(context).colorScheme.primary
                           : isToday
-                              ? Theme.of(context)
-                                  .colorScheme
-                                  .primaryContainer
-                                  .withValues(alpha: 0.5)
-                              : null,
+                          ? Theme.of(context).colorScheme.primaryContainer
+                                .withValues(alpha: 0.5)
+                          : null,
                       borderRadius: BorderRadius.circular(8),
                       border: isToday && !isSelected
                           ? Border.all(
@@ -285,15 +441,13 @@ class _TaskCalendarScreenState extends State<TaskCalendarScreen> {
                       children: [
                         Text(
                           '$dayNum',
-                          style:
-                              Theme.of(context).textTheme.bodySmall?.copyWith(
-                                    fontWeight: FontWeight.w600,
-                                    color: isSelected
-                                        ? Theme.of(context)
-                                            .colorScheme
-                                            .onPrimary
-                                        : null,
-                                  ),
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(
+                                fontWeight: FontWeight.w600,
+                                color: isSelected
+                                    ? Theme.of(context).colorScheme.onPrimary
+                                    : null,
+                              ),
                         ),
                         if (dayTasks.isNotEmpty) ...[
                           const SizedBox(height: 2),
@@ -304,21 +458,17 @@ class _TaskCalendarScreenState extends State<TaskCalendarScreen> {
                                 isSelected
                                     ? Colors.white
                                     : hasOverdue
-                                        ? Theme.of(context).colorScheme.error
-                                        : hasUrgent
-                                            ? Colors.red
-                                            : Theme.of(context)
-                                                .colorScheme
-                                                .primary,
+                                    ? Theme.of(context).colorScheme.error
+                                    : hasUrgent
+                                    ? Colors.red
+                                    : Theme.of(context).colorScheme.primary,
                               ),
                               if (dayTasks.length > 1)
                                 _dot(
                                   isSelected
                                       ? Colors.white70
-                                      : Theme.of(context)
-                                          .colorScheme
-                                          .primary
-                                          .withValues(alpha: 0.5),
+                                      : Theme.of(context).colorScheme.primary
+                                            .withValues(alpha: 0.5),
                                 ),
                             ],
                           ),
@@ -356,7 +506,7 @@ class _TaskCalendarScreenState extends State<TaskCalendarScreen> {
       );
     }
 
-    final tasks = _selectedTasks;
+    final entries = _selectedEntries;
     final heading = DateFormat('EEEE, d MMMM yyyy').format(_selectedDay!);
 
     return Column(
@@ -368,21 +518,21 @@ class _TaskCalendarScreenState extends State<TaskCalendarScreen> {
             children: [
               Text(
                 heading,
-                style: Theme.of(context)
-                    .textTheme
-                    .titleSmall
-                    ?.copyWith(fontWeight: FontWeight.w700),
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: Theme.of(context).colorScheme.onSurface,
+                ),
               ),
               const Spacer(),
-              if (tasks.isNotEmpty)
+              if (entries.isNotEmpty)
                 Text(
-                  '${tasks.length} task${tasks.length > 1 ? 's' : ''}',
+                  '${entries.length} task${entries.length > 1 ? 's' : ''}',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
             ],
           ),
         ),
-        if (tasks.isEmpty)
+        if (entries.isEmpty)
           Expanded(
             child: Center(
               child: Column(
@@ -406,26 +556,32 @@ class _TaskCalendarScreenState extends State<TaskCalendarScreen> {
           Expanded(
             child: ListView.builder(
               padding: const EdgeInsets.symmetric(horizontal: 12),
-              itemCount: tasks.length,
-              itemBuilder: (_, i) => _buildCalendarTaskTile(tasks[i]),
+              itemCount: entries.length,
+              itemBuilder: (_, i) => _buildCalendarTaskTile(entries[i]),
             ),
           ),
       ],
     );
   }
 
-  Widget _buildCalendarTaskTile(TaskItem task) {
-    final today =
-        DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day);
-    final isOverdue = task.dueDate != null &&
-        task.dueDate!.isBefore(today) &&
-        !task.isCompleted &&
+  Widget _buildCalendarTaskTile(_CalendarEntry entry) {
+    final task = entry.source;
+    final today = DateTime(
+      DateTime.now().year,
+      DateTime.now().month,
+      DateTime.now().day,
+    );
+    final isOverdue =
+        entry.projectedDate.isBefore(today) &&
+        !entry.isCompleted &&
         !task.isReminderOnly;
     final accentColor = isOverdue
         ? Theme.of(context).colorScheme.error
         : task.priority == TaskPriority.urgent
-            ? Colors.red
-            : Theme.of(context).colorScheme.primary;
+        ? Colors.red
+        : entry.isProjected
+        ? Theme.of(context).colorScheme.secondary
+        : Theme.of(context).colorScheme.primary;
 
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
@@ -433,41 +589,54 @@ class _TaskCalendarScreenState extends State<TaskCalendarScreen> {
         leading: task.isReminderOnly
             ? Icon(Icons.notifications_active, color: accentColor, size: 22)
             : Icon(
-                task.isCompleted
+                entry.isCompleted
                     ? Icons.check_circle
+                    : entry.isProjected
+                    ? Icons.repeat
                     : Icons.radio_button_unchecked,
-                color: task.isCompleted
-                    ? Colors.green
-                    : accentColor,
+                color: entry.isCompleted ? Colors.green : accentColor,
                 size: 22,
               ),
         title: Text(
           task.title,
           style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                decoration:
-                    task.isCompleted ? TextDecoration.lineThrough : null,
-                fontWeight: FontWeight.w600,
-              ),
+            decoration: entry.isCompleted ? TextDecoration.lineThrough : null,
+            fontWeight: FontWeight.w600,
+          ),
         ),
         subtitle: Wrap(
           spacing: 6,
           children: [
-            _smallChip(_typeIcon(task.taskType), _typeName(task.taskType),
-                accentColor),
-            _smallChip(_priorityIcon(task.priority), _priorityName(task.priority),
-                _priorityColor(task.priority)),
+            _smallChip(
+              _typeIcon(task.taskType),
+              _typeName(task.taskType),
+              accentColor,
+            ),
+            _smallChip(
+              _priorityIcon(task.priority),
+              _priorityName(task.priority),
+              _priorityColor(task.priority),
+            ),
             if (task.isRecurring)
-              _smallChip(Icons.repeat, 'Recurring',
-                  Theme.of(context).colorScheme.tertiary),
+              _smallChip(
+                Icons.repeat,
+                'Recurring',
+                Theme.of(context).colorScheme.tertiary,
+              ),
+            if (entry.isProjected)
+              _smallChip(
+                Icons.schedule,
+                'Upcoming',
+                Theme.of(context).colorScheme.secondary,
+              ),
           ],
         ),
         trailing: const Icon(Icons.chevron_right, size: 18),
         onTap: () async {
+          // Projected occurrences navigate to the source task for editing.
           final result = await Navigator.push(
             context,
-            MaterialPageRoute(
-              builder: (_) => AddEditTaskScreen(task: task),
-            ),
+            MaterialPageRoute(builder: (_) => AddEditTaskScreen(task: task)),
           );
           if (result == true && mounted) {
             Navigator.pop(context, true);
@@ -490,9 +659,14 @@ class _TaskCalendarScreenState extends State<TaskCalendarScreen> {
         children: [
           Icon(icon, size: 10, color: color),
           const SizedBox(width: 3),
-          Text(label,
-              style: TextStyle(
-                  color: color, fontSize: 10, fontWeight: FontWeight.w600)),
+          Text(
+            label,
+            style: TextStyle(
+              color: color,
+              fontSize: 10,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
         ],
       ),
     );
@@ -502,54 +676,82 @@ class _TaskCalendarScreenState extends State<TaskCalendarScreen> {
 
   static IconData _typeIcon(TaskType t) {
     switch (t) {
-      case TaskType.personal:    return Icons.person_outline;
-      case TaskType.work:        return Icons.work_outline;
-      case TaskType.shopping:    return Icons.shopping_cart_outlined;
-      case TaskType.health:      return Icons.favorite_outline;
-      case TaskType.birthday:    return Icons.cake_outlined;
-      case TaskType.appointment: return Icons.event_outlined;
-      case TaskType.financial:   return Icons.account_balance_wallet_outlined;
-      case TaskType.custom:      return Icons.label_outline;
+      case TaskType.personal:
+        return Icons.person_outline;
+      case TaskType.work:
+        return Icons.work_outline;
+      case TaskType.shopping:
+        return Icons.shopping_cart_outlined;
+      case TaskType.health:
+        return Icons.favorite_outline;
+      case TaskType.birthday:
+        return Icons.cake_outlined;
+      case TaskType.appointment:
+        return Icons.event_outlined;
+      case TaskType.financial:
+        return Icons.account_balance_wallet_outlined;
+      case TaskType.custom:
+        return Icons.label_outline;
     }
   }
 
   static String _typeName(TaskType t) {
     switch (t) {
-      case TaskType.personal:    return 'Personal';
-      case TaskType.work:        return 'Work';
-      case TaskType.shopping:    return 'Shopping';
-      case TaskType.health:      return 'Health';
-      case TaskType.birthday:    return 'Birthday';
-      case TaskType.appointment: return 'Appointment';
-      case TaskType.financial:   return 'Financial';
-      case TaskType.custom:      return 'Custom';
+      case TaskType.personal:
+        return 'Personal';
+      case TaskType.work:
+        return 'Work';
+      case TaskType.shopping:
+        return 'Shopping';
+      case TaskType.health:
+        return 'Health';
+      case TaskType.birthday:
+        return 'Birthday';
+      case TaskType.appointment:
+        return 'Appointment';
+      case TaskType.financial:
+        return 'Financial';
+      case TaskType.custom:
+        return 'Custom';
     }
   }
 
   static IconData _priorityIcon(TaskPriority p) {
     switch (p) {
-      case TaskPriority.low:    return Icons.keyboard_double_arrow_down;
-      case TaskPriority.medium: return Icons.drag_handle;
-      case TaskPriority.high:   return Icons.keyboard_double_arrow_up;
-      case TaskPriority.urgent: return Icons.warning_amber;
+      case TaskPriority.low:
+        return Icons.keyboard_double_arrow_down;
+      case TaskPriority.medium:
+        return Icons.drag_handle;
+      case TaskPriority.high:
+        return Icons.keyboard_double_arrow_up;
+      case TaskPriority.urgent:
+        return Icons.warning_amber;
     }
   }
 
   static String _priorityName(TaskPriority p) {
     switch (p) {
-      case TaskPriority.low:    return 'Low';
-      case TaskPriority.medium: return 'Medium';
-      case TaskPriority.high:   return 'High';
-      case TaskPriority.urgent: return 'Urgent';
+      case TaskPriority.low:
+        return 'Low';
+      case TaskPriority.medium:
+        return 'Medium';
+      case TaskPriority.high:
+        return 'High';
+      case TaskPriority.urgent:
+        return 'Urgent';
     }
   }
 
   static Color _priorityColor(TaskPriority p) {
     switch (p) {
-      case TaskPriority.low:    return Colors.blueGrey;
-      case TaskPriority.medium: return Colors.orange;
-      case TaskPriority.high:   return Colors.deepOrange;
-      case TaskPriority.urgent: return Colors.red;
+      case TaskPriority.low:
+        return Colors.blueGrey;
+      case TaskPriority.medium:
+        return Colors.orange;
+      case TaskPriority.high:
+        return Colors.deepOrange;
+      case TaskPriority.urgent:
+        return Colors.red;
     }
   }
 }

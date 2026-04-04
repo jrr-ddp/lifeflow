@@ -5,7 +5,6 @@ import '../../data/repositories/task_repository.dart';
 // Re-export controllers and extensions — must be before declarations
 export '../tasks/tasks_controller.dart'
     show tasksProvider, TasksController, TasksState, TaskFilterState;
-export '../../data/models/task_item_extensions.dart';
 
 // ── Repository provider ───────────────────────────────────────────────────────
 
@@ -37,8 +36,11 @@ final todayTasksProvider = Provider<List<TaskItem>>((ref) {
                 t.dueDate!.isBefore(tomorrow),
           )
           .toList()
-        ..sort((a, b) =>
-            (a.dueDate ?? DateTime(2100)).compareTo(b.dueDate ?? DateTime(2100)));
+        ..sort(
+          (a, b) => (a.dueDate ?? DateTime(2100)).compareTo(
+            b.dueDate ?? DateTime(2100),
+          ),
+        );
     },
     loading: () => [],
     error: (e, s) => [],
@@ -51,8 +53,11 @@ final completedTasksProvider = Provider<List<TaskItem>>((ref) {
   final tasksAsync = ref.watch(allTasksProvider);
   return tasksAsync.when(
     data: (tasks) => tasks.where((t) => t.isCompleted).toList()
-      ..sort((a, b) => (b.completedAt ?? DateTime(2000))
-          .compareTo(a.completedAt ?? DateTime(2000))),
+      ..sort(
+        (a, b) => (b.completedAt ?? DateTime(2000)).compareTo(
+          a.completedAt ?? DateTime(2000),
+        ),
+      ),
     loading: () => [],
     error: (e, s) => [],
   );
@@ -118,8 +123,18 @@ final taskStatsProvider = Provider<TaskStats>((ref) {
       );
     },
     loading: () => const TaskStats(
-        total: 0, completed: 0, overdue: 0, today: 0, upcoming: 0),
+      total: 0,
+      completed: 0,
+      overdue: 0,
+      today: 0,
+      upcoming: 0,
+    ),
     error: (e, s) => const TaskStats(
-        total: 0, completed: 0, overdue: 0, today: 0, upcoming: 0),
+      total: 0,
+      completed: 0,
+      overdue: 0,
+      today: 0,
+      upcoming: 0,
+    ),
   );
 });
