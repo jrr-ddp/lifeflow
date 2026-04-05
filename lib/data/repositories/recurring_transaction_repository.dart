@@ -79,6 +79,40 @@ class RecurringTransactionRepository {
     await update(recurring);
   }
 
+  /// Manually records a recurring transaction right now (or on a chosen date).
+  /// Used for "Record Early" — when salary arrives before the scheduled date —
+  /// or for "Record Now" from the Recurring tab.
+  ///
+  /// Creates a confirmed (non-pending) Transaction, then advances the
+  /// recurring's [lastGeneratedDate] and [nextDueDate].
+  Future<void> recordNow(
+    RecurringTransaction recurring, {
+    required DateTime date,
+    required double amount,
+    String? note,
+  }) async {
+    final transaction = Transaction()
+      ..type = recurring.type
+      ..amount = amount
+      ..currency = recurring.currency
+      ..categoryId = recurring.categoryId
+      ..scope = recurring.scope
+      ..isPersonal = recurring.scope == TransactionScope.personal
+      ..isPending = false
+      ..recurringTransactionId = recurring.id
+      ..date = date
+      ..note = note?.isNotEmpty == true
+          ? note!
+          : '${recurring.title} (Recorded)';
+
+    await _transactionRepo.create(transaction);
+
+    // Advance the schedule so the same occurrence isn't generated again
+    recurring.lastGeneratedDate = date;
+    recurring.nextDueDate = calculateNextDueDate(date, recurring.frequency);
+    await update(recurring);
+  }
+
   // Calculate next due date based on frequency
   DateTime calculateNextDueDate(
     DateTime current,
@@ -147,7 +181,7 @@ class RecurringTransactionRepository {
         continue;
       }
 
-      // Generate transaction
+      // Generate transaction — pending if requiresConfirmation is set
       final transaction = Transaction()
         ..type = recurring.type
         ..amount = recurring.amount
@@ -155,6 +189,8 @@ class RecurringTransactionRepository {
         ..categoryId = recurring.categoryId
         ..scope = recurring.scope
         ..isPersonal = recurring.scope == TransactionScope.personal
+        ..isPending = recurring.requiresConfirmation
+        ..recurringTransactionId = recurring.id
         ..date = nextDue
         ..note = recurring.note != null
             ? '${recurring.note} (Auto-generated)'

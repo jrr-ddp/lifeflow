@@ -56,4 +56,12 @@ class Transaction {
   @Index()
   @Name('ua')
   late DateTime updatedAt;
+
+  /// true = auto-generated but not yet confirmed by user
+  @Name('ip')
+  bool isPending = false;
+
+  /// ID of the RecurringTransaction that spawned this entry (nullable)
+  @Name('rid')
+  int? recurringTransactionId;
 }

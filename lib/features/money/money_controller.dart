@@ -1,7 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/repositories/transaction_repository.dart';
 import '../../data/repositories/category_repository.dart';
+import '../../data/repositories/recurring_transaction_repository.dart';
 import '../../data/models/transaction.dart';
+import '../../data/models/recurring_transaction.dart';
 import '../../data/models/category.dart';
 
 class MoneyState {
@@ -51,6 +53,7 @@ class MoneyState {
         .where(
           (t) =>
               t.type == TransactionType.expense &&
+              !t.isPending &&
               !t.date.isBefore(startOfMonth) &&
               !t.date.isAfter(endOfMonth),
         )
@@ -74,6 +77,7 @@ class MoneyState {
         .where(
           (t) =>
               t.type == TransactionType.income &&
+              !t.isPending &&
               !t.date.isBefore(startOfMonth) &&
               !t.date.isAfter(endOfMonth),
         )
@@ -130,6 +134,22 @@ class MoneyState {
 
   List<Transaction> get income =>
       transactions.where((t) => t.type == TransactionType.income).toList();
+
+  /// Pending income entries awaiting user confirmation (sorted by date asc)
+  List<Transaction> get pendingIncomes {
+    return transactions
+        .where((t) => t.isPending && t.type == TransactionType.income)
+        .toList()
+      ..sort((a, b) => a.date.compareTo(b.date));
+  }
+
+  /// Pending expense entries awaiting user confirmation (sorted by date asc)
+  List<Transaction> get pendingExpenses {
+    return transactions
+        .where((t) => t.isPending && t.type == TransactionType.expense)
+        .toList()
+      ..sort((a, b) => a.date.compareTo(b.date));
+  }
 
   // Get recent unique transactions (last 5 different categories)
   List<Transaction> get recentTransactions {
@@ -189,6 +209,46 @@ class MoneyController extends StateNotifier<MoneyState> {
   Future<void> deleteTransaction(int id) async {
     try {
       await _transactionRepo.delete(id);
+      await loadData();
+    } catch (e) {
+      state = state.copyWith(error: e.toString());
+    }
+  }
+
+  /// Confirms a pending transaction with the user-supplied actuals.
+  Future<void> confirmPendingTransaction(
+    int id, {
+    required DateTime date,
+    required double amount,
+    String? note,
+  }) async {
+    try {
+      await _transactionRepo.confirmTransaction(
+        id,
+        date: date,
+        amount: amount,
+        note: note,
+      );
+      await loadData();
+    } catch (e) {
+      state = state.copyWith(error: e.toString());
+    }
+  }
+
+  /// Records a recurring transaction immediately (Record Now / Record Early).
+  Future<void> recordNow(
+    RecurringTransaction recurring, {
+    required DateTime date,
+    required double amount,
+    String? note,
+  }) async {
+    try {
+      await RecurringTransactionRepository().recordNow(
+        recurring,
+        date: date,
+        amount: amount,
+        note: note,
+      );
       await loadData();
     } catch (e) {
       state = state.copyWith(error: e.toString());

@@ -69,35 +69,40 @@ const RecurringTransactionSchema = CollectionSchema(
       name: r'note',
       type: IsarType.string,
     ),
-    r'scope': PropertySchema(
+    r'requiresConfirmation': PropertySchema(
       id: 10,
+      name: r'requiresConfirmation',
+      type: IsarType.bool,
+    ),
+    r'scope': PropertySchema(
+      id: 11,
       name: r'scope',
       type: IsarType.byte,
       enumMap: _RecurringTransactionscopeEnumValueMap,
     ),
     r'startDate': PropertySchema(
-      id: 11,
+      id: 12,
       name: r'startDate',
       type: IsarType.dateTime,
     ),
     r'title': PropertySchema(
-      id: 12,
+      id: 13,
       name: r'title',
       type: IsarType.string,
     ),
     r'type': PropertySchema(
-      id: 13,
+      id: 14,
       name: r'type',
       type: IsarType.byte,
       enumMap: _RecurringTransactiontypeEnumValueMap,
     ),
     r'uid': PropertySchema(
-      id: 14,
+      id: 15,
       name: r'uid',
       type: IsarType.string,
     ),
     r'updatedAt': PropertySchema(
-      id: 15,
+      id: 16,
       name: r'updatedAt',
       type: IsarType.dateTime,
     )
@@ -150,12 +155,13 @@ void _recurringTransactionSerialize(
   writer.writeDateTime(offsets[7], object.lastGeneratedDate);
   writer.writeDateTime(offsets[8], object.nextDueDate);
   writer.writeString(offsets[9], object.note);
-  writer.writeByte(offsets[10], object.scope.index);
-  writer.writeDateTime(offsets[11], object.startDate);
-  writer.writeString(offsets[12], object.title);
-  writer.writeByte(offsets[13], object.type.index);
-  writer.writeString(offsets[14], object.uid);
-  writer.writeDateTime(offsets[15], object.updatedAt);
+  writer.writeBool(offsets[10], object.requiresConfirmation);
+  writer.writeByte(offsets[11], object.scope.index);
+  writer.writeDateTime(offsets[12], object.startDate);
+  writer.writeString(offsets[13], object.title);
+  writer.writeByte(offsets[14], object.type.index);
+  writer.writeString(offsets[15], object.uid);
+  writer.writeDateTime(offsets[16], object.updatedAt);
 }
 
 RecurringTransaction _recurringTransactionDeserialize(
@@ -178,16 +184,17 @@ RecurringTransaction _recurringTransactionDeserialize(
   object.lastGeneratedDate = reader.readDateTimeOrNull(offsets[7]);
   object.nextDueDate = reader.readDateTimeOrNull(offsets[8]);
   object.note = reader.readStringOrNull(offsets[9]);
+  object.requiresConfirmation = reader.readBool(offsets[10]);
   object.scope = _RecurringTransactionscopeValueEnumMap[
-          reader.readByteOrNull(offsets[10])] ??
+          reader.readByteOrNull(offsets[11])] ??
       TransactionScope.personal;
-  object.startDate = reader.readDateTime(offsets[11]);
-  object.title = reader.readString(offsets[12]);
+  object.startDate = reader.readDateTime(offsets[12]);
+  object.title = reader.readString(offsets[13]);
   object.type = _RecurringTransactiontypeValueEnumMap[
-          reader.readByteOrNull(offsets[13])] ??
+          reader.readByteOrNull(offsets[14])] ??
       TransactionType.expense;
-  object.uid = reader.readString(offsets[14]);
-  object.updatedAt = reader.readDateTime(offsets[15]);
+  object.uid = reader.readString(offsets[15]);
+  object.updatedAt = reader.readDateTime(offsets[16]);
   return object;
 }
 
@@ -221,20 +228,22 @@ P _recurringTransactionDeserializeProp<P>(
     case 9:
       return (reader.readStringOrNull(offset)) as P;
     case 10:
+      return (reader.readBool(offset)) as P;
+    case 11:
       return (_RecurringTransactionscopeValueEnumMap[
               reader.readByteOrNull(offset)] ??
           TransactionScope.personal) as P;
-    case 11:
-      return (reader.readDateTime(offset)) as P;
     case 12:
-      return (reader.readString(offset)) as P;
+      return (reader.readDateTime(offset)) as P;
     case 13:
+      return (reader.readString(offset)) as P;
+    case 14:
       return (_RecurringTransactiontypeValueEnumMap[
               reader.readByteOrNull(offset)] ??
           TransactionType.expense) as P;
-    case 14:
-      return (reader.readString(offset)) as P;
     case 15:
+      return (reader.readString(offset)) as P;
+    case 16:
       return (reader.readDateTime(offset)) as P;
     default:
       throw IsarError('Unknown property with id $propertyId');
@@ -1190,6 +1199,16 @@ extension RecurringTransactionQueryFilter on QueryBuilder<RecurringTransaction,
   }
 
   QueryBuilder<RecurringTransaction, RecurringTransaction,
+      QAfterFilterCondition> requiresConfirmationEqualTo(bool value) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'requiresConfirmation',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<RecurringTransaction, RecurringTransaction,
       QAfterFilterCondition> scopeEqualTo(TransactionScope value) {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.equalTo(
@@ -1839,6 +1858,20 @@ extension RecurringTransactionQuerySortBy
   }
 
   QueryBuilder<RecurringTransaction, RecurringTransaction, QAfterSortBy>
+      sortByRequiresConfirmation() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'requiresConfirmation', Sort.asc);
+    });
+  }
+
+  QueryBuilder<RecurringTransaction, RecurringTransaction, QAfterSortBy>
+      sortByRequiresConfirmationDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'requiresConfirmation', Sort.desc);
+    });
+  }
+
+  QueryBuilder<RecurringTransaction, RecurringTransaction, QAfterSortBy>
       sortByScope() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'scope', Sort.asc);
@@ -2080,6 +2113,20 @@ extension RecurringTransactionQuerySortThenBy
   }
 
   QueryBuilder<RecurringTransaction, RecurringTransaction, QAfterSortBy>
+      thenByRequiresConfirmation() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'requiresConfirmation', Sort.asc);
+    });
+  }
+
+  QueryBuilder<RecurringTransaction, RecurringTransaction, QAfterSortBy>
+      thenByRequiresConfirmationDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'requiresConfirmation', Sort.desc);
+    });
+  }
+
+  QueryBuilder<RecurringTransaction, RecurringTransaction, QAfterSortBy>
       thenByScope() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'scope', Sort.asc);
@@ -2237,6 +2284,13 @@ extension RecurringTransactionQueryWhereDistinct
   }
 
   QueryBuilder<RecurringTransaction, RecurringTransaction, QDistinct>
+      distinctByRequiresConfirmation() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'requiresConfirmation');
+    });
+  }
+
+  QueryBuilder<RecurringTransaction, RecurringTransaction, QDistinct>
       distinctByScope() {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'scope');
@@ -2353,6 +2407,13 @@ extension RecurringTransactionQueryProperty on QueryBuilder<
   QueryBuilder<RecurringTransaction, String?, QQueryOperations> noteProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'note');
+    });
+  }
+
+  QueryBuilder<RecurringTransaction, bool, QQueryOperations>
+      requiresConfirmationProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'requiresConfirmation');
     });
   }
 

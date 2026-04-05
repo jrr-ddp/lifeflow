@@ -40,6 +40,7 @@ class _AddRecurringScreenState extends ConsumerState<AddRecurringScreen> {
   bool _startDateError = false;
   bool _endDateError = false;
   late String _selectedCurrency;
+  bool _requiresConfirmation = false;
 
   @override
   void initState() {
@@ -57,6 +58,7 @@ class _AddRecurringScreenState extends ConsumerState<AddRecurringScreen> {
       _endDate = widget.recurring!.endDate;
       _hasEndDate = _endDate != null;
       _selectedCurrency = widget.recurring!.currency;
+      _requiresConfirmation = widget.recurring!.requiresConfirmation;
     } else {
       _selectedCurrency = CurrencyService.instance.code;
     }
@@ -123,6 +125,7 @@ class _AddRecurringScreenState extends ConsumerState<AddRecurringScreen> {
         ..frequency = _frequency
         ..startDate = _startDate
         ..endDate = _hasEndDate ? _endDate : null
+        ..requiresConfirmation = _requiresConfirmation
         ..note = _noteController.text.trim().isEmpty
             ? null
             : _noteController.text.trim();
@@ -427,6 +430,25 @@ class _AddRecurringScreenState extends ConsumerState<AddRecurringScreen> {
                     ),
                     const SizedBox(height: 24),
 
+                    // Requires Confirmation toggle
+                    SwitchListTile(
+                      title: const Text('Requires Confirmation'),
+                      subtitle: const Text(
+                        'Each occurrence will wait for your approval '
+                        'before being counted — useful when date or amount varies (e.g. salary).',
+                      ),
+                      value: _requiresConfirmation,
+                      onChanged: (v) =>
+                          setState(() => _requiresConfirmation = v),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        side: BorderSide(
+                          color: Theme.of(context).colorScheme.outline,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+
                     // Info Box
                     Container(
                       padding: const EdgeInsets.all(12),
@@ -446,7 +468,9 @@ class _AddRecurringScreenState extends ConsumerState<AddRecurringScreen> {
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(
-                              'Auto-generated on due date. Tap refresh to generate manually.',
+                              _requiresConfirmation
+                                  ? 'Each occurrence will appear as "Pending" until you confirm it with the actual date and amount.'
+                                  : 'Auto-generated on due date. Tap refresh to generate manually.',
                               style: TextStyle(
                                 fontSize: 12,
                                 color: Colors.blue[900],

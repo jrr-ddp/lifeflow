@@ -10,6 +10,8 @@ import '../../data/models/recurring_transaction.dart';
 import '../../core/widgets/icon_picker.dart';
 import '../../data/repositories/category_repository.dart';
 import '../../data/models/category.dart';
+import '../money/money_controller.dart';
+import '../money/widgets/confirm_transaction_sheet.dart';
 
 class RecurringTransactionsTab extends ConsumerStatefulWidget {
   const RecurringTransactionsTab({super.key});
@@ -135,75 +137,141 @@ class _RecurringTransactionsTabState
   Widget _buildRecurringCard(RecurringTransaction recurring) {
     final category = _categoryCache[recurring.categoryId];
     final isIncome = recurring.type == TransactionType.income;
+    final accentColor = isIncome ? Colors.green : Colors.red;
 
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      child: ListTile(
-        leading: CircleAvatar(
-          backgroundColor: isIncome
-              ? Colors.green.withOpacity(0.2)
-              : Colors.red.withOpacity(0.2),
-          child: Icon(
-            category != null
-                ? IconPicker.getIcon(category.iconKey)
-                : (isIncome ? Icons.add : Icons.remove),
-            color: isIncome ? Colors.green : Colors.red,
-            size: 20,
-          ),
-        ),
-        title: Text(
-          recurring.title,
-          style: const TextStyle(fontWeight: FontWeight.w600),
-        ),
-        subtitle: Text(
-          '${_getFrequencyName(recurring.frequency)} • '
-          'Next: ${_formatDate(recurring.nextDueDate!)}',
-          style: const TextStyle(fontSize: 12),
-        ),
-        trailing: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ListTile(
+            leading: CircleAvatar(
+              backgroundColor: accentColor.withValues(alpha: 0.2),
+              child: Icon(
+                category != null
+                    ? IconPicker.getIcon(category.iconKey)
+                    : (isIncome ? Icons.add : Icons.remove),
+                color: accentColor,
+                size: 20,
+              ),
+            ),
+            title: Row(
               children: [
-                _buildCurrencySymbol(recurring.currency, isIncome),
-                const SizedBox(width: 4),
-                Text(
-                  Currencies.fromCode(
+                Expanded(
+                  child: Text(
+                    recurring.title,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
+                if (recurring.requiresConfirmation)
+                  Tooltip(
+                    message: 'Requires confirmation',
+                    child: Icon(
+                      Icons.pending_actions,
+                      size: 14,
+                      color: Colors.amber[700],
+                    ),
+                  ),
+              ],
+            ),
+            subtitle: Text(
+              '${_getFrequencyName(recurring.frequency)} • '
+              'Next: ${_formatDate(recurring.nextDueDate!)}',
+              style: const TextStyle(fontSize: 12),
+            ),
+            trailing: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _buildCurrencySymbol(recurring.currency, isIncome),
+                    const SizedBox(width: 4),
+                    Text(
+                      Currencies.fromCode(
+                        recurring.currency,
+                      ).format(recurring.amount, showSymbol: false),
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: accentColor,
+                        fontSize: 16,
+                      ),
+                    ),
+                  ],
+                ),
+                if (recurring.currency != CurrencyService.instance.code)
+                  Text(
                     recurring.currency,
-                  ).format(recurring.amount, showSymbol: false),
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: isIncome ? Colors.green : Colors.red,
-                    fontSize: 16,
+                    style: TextStyle(
+                      fontSize: 10,
+                      color: accentColor.withValues(alpha: 0.7),
+                    ),
+                  ),
+              ],
+            ),
+            onTap: () async {
+              final result = await Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) =>
+                      AddRecurringScreen(recurring: recurring),
+                ),
+              );
+              if (result == true) {
+                ref.read(recurringProvider.notifier).loadData();
+              }
+            },
+          ),
+
+          // Record Now button
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton.icon(
+                  onPressed: () async {
+                    final result = await showModalBottomSheet<bool>(
+                      context: context,
+                      isScrollControlled: true,
+                      backgroundColor: Colors.transparent,
+                      builder: (_) => Container(
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).scaffoldBackgroundColor,
+                          borderRadius: const BorderRadius.vertical(
+                            top: Radius.circular(20),
+                          ),
+                        ),
+                        child: ConfirmTransactionSheet(recurring: recurring),
+                      ),
+                    );
+                    if (result == true) {
+                      ref.read(recurringProvider.notifier).loadData();
+                      ref.read(moneyProvider.notifier).loadData();
+                    }
+                  },
+                  icon: Icon(
+                    Icons.play_circle_outline,
+                    size: 16,
+                    color: accentColor,
+                  ),
+                  label: Text(
+                    'Record Now',
+                    style: TextStyle(fontSize: 12, color: accentColor),
+                  ),
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    minimumSize: const Size(0, 28),
                   ),
                 ),
               ],
             ),
-            if (recurring.currency != CurrencyService.instance.code)
-              Text(
-                recurring.currency,
-                style: TextStyle(
-                  fontSize: 10,
-                  color: (isIncome ? Colors.green : Colors.red).withOpacity(
-                    0.7,
-                  ),
-                ),
-              ),
-          ],
-        ),
-        onTap: () async {
-          final result = await Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) => AddRecurringScreen(recurring: recurring),
-            ),
-          );
-          if (result == true) {
-            ref.read(recurringProvider.notifier).loadData();
-          }
-        },
+          ),
+        ],
       ),
     );
   }

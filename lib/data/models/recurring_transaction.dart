@@ -31,6 +31,11 @@ class RecurringTransaction {
   late bool isActive; // Can be paused
   String? note;
 
+  /// When true, each generated occurrence is created as pending (isPending=true)
+  /// and the user must confirm it before it appears in totals.
+  /// Use this for income/expenses that vary in date or amount (e.g. salary).
+  bool requiresConfirmation = false;
+
   late DateTime createdAt;
   late DateTime updatedAt;
 }

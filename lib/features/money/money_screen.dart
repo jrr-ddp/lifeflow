@@ -7,6 +7,7 @@ import 'package:lifeflow/services/currency_service.dart';
 import 'package:lifeflow/data/models/currency_model.dart';
 import 'money_controller.dart';
 import 'add_transaction_screen.dart';
+import 'widgets/confirm_transaction_sheet.dart';
 import '../../data/models/transaction.dart';
 import 'reports_screen.dart';
 import '../../core/widgets/icon_picker.dart';
@@ -865,10 +866,17 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
     TransactionType type,
   ) {
     final state = ref.watch(moneyProvider);
+    final pending = type == TransactionType.income
+        ? state.pendingIncomes
+        : state.pendingExpenses;
+
     return Column(
       children: [
         // Quick Add Section
         _buildQuickAdd(state, type),
+
+        // Pending confirmation banner
+        if (pending.isNotEmpty) _buildPendingBanner(pending),
 
         // Transaction List
         Expanded(
@@ -929,6 +937,104 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                 ),
         ),
       ],
+    );
+  }
+
+  Widget _buildPendingBanner(List<Transaction> pending) {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+      decoration: BoxDecoration(
+        color: Colors.amber.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.amber.withValues(alpha: 0.5)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 4),
+            child: Row(
+              children: [
+                const Icon(Icons.pending_actions, size: 16, color: Colors.amber),
+                const SizedBox(width: 6),
+                Text(
+                  'Awaiting Confirmation (${pending.length})',
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    color: Colors.amber[800],
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          ...pending.map((t) => _buildPendingTile(t)),
+          const SizedBox(height: 6),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPendingTile(Transaction t) {
+    final isIncome = t.type == TransactionType.income;
+    final accentColor = isIncome ? Colors.green : Colors.red;
+
+    return ListTile(
+      dense: true,
+      leading: Icon(
+        Icons.hourglass_empty,
+        color: Colors.amber[700],
+        size: 20,
+      ),
+      title: Text(
+        t.note ?? (isIncome ? 'Pending Income' : 'Pending Expense'),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: Theme.of(context).textTheme.bodyMedium,
+      ),
+      subtitle: Text(
+        'Expected: ${t.date.day}/${t.date.month}/${t.date.year}',
+        style: Theme.of(context).textTheme.bodySmall,
+      ),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            '${isIncome ? '+' : '−'} ${t.amount.toStringAsFixed(2)}',
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              color: accentColor,
+              fontSize: 13,
+            ),
+          ),
+          const SizedBox(width: 8),
+          FilledButton(
+            onPressed: () async {
+              final result = await showModalBottomSheet<bool>(
+                context: context,
+                isScrollControlled: true,
+                backgroundColor: Colors.transparent,
+                builder: (_) => Container(
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).scaffoldBackgroundColor,
+                    borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(20),
+                    ),
+                  ),
+                  child: ConfirmTransactionSheet(pendingTransaction: t),
+                ),
+              );
+              if (result == true) _loadData();
+            },
+            style: FilledButton.styleFrom(
+              backgroundColor: accentColor,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              minimumSize: const Size(0, 32),
+              textStyle: const TextStyle(fontSize: 12),
+            ),
+            child: const Text('Confirm'),
+          ),
+        ],
+      ),
     );
   }
 

@@ -42,40 +42,50 @@ const TransactionSchema = CollectionSchema(
       name: r'd',
       type: IsarType.dateTime,
     ),
-    r'isp': PropertySchema(
+    r'ip': PropertySchema(
       id: 5,
+      name: r'ip',
+      type: IsarType.bool,
+    ),
+    r'isp': PropertySchema(
+      id: 6,
       name: r'isp',
       type: IsarType.bool,
     ),
     r'lt': PropertySchema(
-      id: 6,
+      id: 7,
       name: r'lt',
       type: IsarType.long,
     ),
     r'n': PropertySchema(
-      id: 7,
+      id: 8,
       name: r'n',
       type: IsarType.string,
     ),
+    r'rid': PropertySchema(
+      id: 9,
+      name: r'rid',
+      type: IsarType.long,
+    ),
     r's': PropertySchema(
-      id: 8,
+      id: 10,
       name: r's',
       type: IsarType.byte,
       enumMap: _TransactionscopeEnumValueMap,
     ),
     r't': PropertySchema(
-      id: 9,
+      id: 11,
       name: r't',
       type: IsarType.byte,
       enumMap: _TransactiontypeEnumValueMap,
     ),
     r'u': PropertySchema(
-      id: 10,
+      id: 12,
       name: r'u',
       type: IsarType.string,
     ),
     r'ua': PropertySchema(
-      id: 11,
+      id: 13,
       name: r'ua',
       type: IsarType.dateTime,
     )
@@ -227,13 +237,15 @@ void _transactionSerialize(
   writer.writeDateTime(offsets[2], object.createdAt);
   writer.writeLong(offsets[3], object.categoryId);
   writer.writeDateTime(offsets[4], object.date);
-  writer.writeBool(offsets[5], object.isPersonal);
-  writer.writeLong(offsets[6], object.linkedTaskId);
-  writer.writeString(offsets[7], object.note);
-  writer.writeByte(offsets[8], object.scope.index);
-  writer.writeByte(offsets[9], object.type.index);
-  writer.writeString(offsets[10], object.uid);
-  writer.writeDateTime(offsets[11], object.updatedAt);
+  writer.writeBool(offsets[5], object.isPending);
+  writer.writeBool(offsets[6], object.isPersonal);
+  writer.writeLong(offsets[7], object.linkedTaskId);
+  writer.writeString(offsets[8], object.note);
+  writer.writeLong(offsets[9], object.recurringTransactionId);
+  writer.writeByte(offsets[10], object.scope.index);
+  writer.writeByte(offsets[11], object.type.index);
+  writer.writeString(offsets[12], object.uid);
+  writer.writeDateTime(offsets[13], object.updatedAt);
 }
 
 Transaction _transactionDeserialize(
@@ -249,17 +261,19 @@ Transaction _transactionDeserialize(
   object.categoryId = reader.readLong(offsets[3]);
   object.date = reader.readDateTime(offsets[4]);
   object.id = id;
-  object.isPersonal = reader.readBool(offsets[5]);
-  object.linkedTaskId = reader.readLongOrNull(offsets[6]);
-  object.note = reader.readStringOrNull(offsets[7]);
+  object.isPending = reader.readBool(offsets[5]);
+  object.isPersonal = reader.readBool(offsets[6]);
+  object.linkedTaskId = reader.readLongOrNull(offsets[7]);
+  object.note = reader.readStringOrNull(offsets[8]);
+  object.recurringTransactionId = reader.readLongOrNull(offsets[9]);
   object.scope =
-      _TransactionscopeValueEnumMap[reader.readByteOrNull(offsets[8])] ??
+      _TransactionscopeValueEnumMap[reader.readByteOrNull(offsets[10])] ??
           TransactionScope.personal;
   object.type =
-      _TransactiontypeValueEnumMap[reader.readByteOrNull(offsets[9])] ??
+      _TransactiontypeValueEnumMap[reader.readByteOrNull(offsets[11])] ??
           TransactionType.expense;
-  object.uid = reader.readString(offsets[10]);
-  object.updatedAt = reader.readDateTime(offsets[11]);
+  object.uid = reader.readString(offsets[12]);
+  object.updatedAt = reader.readDateTime(offsets[13]);
   return object;
 }
 
@@ -283,18 +297,22 @@ P _transactionDeserializeProp<P>(
     case 5:
       return (reader.readBool(offset)) as P;
     case 6:
-      return (reader.readLongOrNull(offset)) as P;
+      return (reader.readBool(offset)) as P;
     case 7:
-      return (reader.readStringOrNull(offset)) as P;
+      return (reader.readLongOrNull(offset)) as P;
     case 8:
+      return (reader.readStringOrNull(offset)) as P;
+    case 9:
+      return (reader.readLongOrNull(offset)) as P;
+    case 10:
       return (_TransactionscopeValueEnumMap[reader.readByteOrNull(offset)] ??
           TransactionScope.personal) as P;
-    case 9:
+    case 11:
       return (_TransactiontypeValueEnumMap[reader.readByteOrNull(offset)] ??
           TransactionType.expense) as P;
-    case 10:
+    case 12:
       return (reader.readString(offset)) as P;
-    case 11:
+    case 13:
       return (reader.readDateTime(offset)) as P;
     default:
       throw IsarError('Unknown property with id $propertyId');
@@ -1571,6 +1589,16 @@ extension TransactionQueryFilter
   }
 
   QueryBuilder<Transaction, Transaction, QAfterFilterCondition>
+      isPendingEqualTo(bool value) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'ip',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<Transaction, Transaction, QAfterFilterCondition>
       isPersonalEqualTo(bool value) {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.equalTo(
@@ -1798,6 +1826,80 @@ extension TransactionQueryFilter
       return query.addFilterCondition(FilterCondition.greaterThan(
         property: r'n',
         value: '',
+      ));
+    });
+  }
+
+  QueryBuilder<Transaction, Transaction, QAfterFilterCondition>
+      recurringTransactionIdIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNull(
+        property: r'rid',
+      ));
+    });
+  }
+
+  QueryBuilder<Transaction, Transaction, QAfterFilterCondition>
+      recurringTransactionIdIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNotNull(
+        property: r'rid',
+      ));
+    });
+  }
+
+  QueryBuilder<Transaction, Transaction, QAfterFilterCondition>
+      recurringTransactionIdEqualTo(int? value) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'rid',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<Transaction, Transaction, QAfterFilterCondition>
+      recurringTransactionIdGreaterThan(
+    int? value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        include: include,
+        property: r'rid',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<Transaction, Transaction, QAfterFilterCondition>
+      recurringTransactionIdLessThan(
+    int? value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.lessThan(
+        include: include,
+        property: r'rid',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<Transaction, Transaction, QAfterFilterCondition>
+      recurringTransactionIdBetween(
+    int? lower,
+    int? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.between(
+        property: r'rid',
+        lower: lower,
+        includeLower: includeLower,
+        upper: upper,
+        includeUpper: includeUpper,
       ));
     });
   }
@@ -2165,6 +2267,18 @@ extension TransactionQuerySortBy
     });
   }
 
+  QueryBuilder<Transaction, Transaction, QAfterSortBy> sortByIsPending() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'ip', Sort.asc);
+    });
+  }
+
+  QueryBuilder<Transaction, Transaction, QAfterSortBy> sortByIsPendingDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'ip', Sort.desc);
+    });
+  }
+
   QueryBuilder<Transaction, Transaction, QAfterSortBy> sortByIsPersonal() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'isp', Sort.asc);
@@ -2199,6 +2313,20 @@ extension TransactionQuerySortBy
   QueryBuilder<Transaction, Transaction, QAfterSortBy> sortByNoteDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'n', Sort.desc);
+    });
+  }
+
+  QueryBuilder<Transaction, Transaction, QAfterSortBy>
+      sortByRecurringTransactionId() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'rid', Sort.asc);
+    });
+  }
+
+  QueryBuilder<Transaction, Transaction, QAfterSortBy>
+      sortByRecurringTransactionIdDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'rid', Sort.desc);
     });
   }
 
@@ -2325,6 +2453,18 @@ extension TransactionQuerySortThenBy
     });
   }
 
+  QueryBuilder<Transaction, Transaction, QAfterSortBy> thenByIsPending() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'ip', Sort.asc);
+    });
+  }
+
+  QueryBuilder<Transaction, Transaction, QAfterSortBy> thenByIsPendingDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'ip', Sort.desc);
+    });
+  }
+
   QueryBuilder<Transaction, Transaction, QAfterSortBy> thenByIsPersonal() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'isp', Sort.asc);
@@ -2359,6 +2499,20 @@ extension TransactionQuerySortThenBy
   QueryBuilder<Transaction, Transaction, QAfterSortBy> thenByNoteDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'n', Sort.desc);
+    });
+  }
+
+  QueryBuilder<Transaction, Transaction, QAfterSortBy>
+      thenByRecurringTransactionId() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'rid', Sort.asc);
+    });
+  }
+
+  QueryBuilder<Transaction, Transaction, QAfterSortBy>
+      thenByRecurringTransactionIdDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'rid', Sort.desc);
     });
   }
 
@@ -2444,6 +2598,12 @@ extension TransactionQueryWhereDistinct
     });
   }
 
+  QueryBuilder<Transaction, Transaction, QDistinct> distinctByIsPending() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'ip');
+    });
+  }
+
   QueryBuilder<Transaction, Transaction, QDistinct> distinctByIsPersonal() {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'isp');
@@ -2460,6 +2620,13 @@ extension TransactionQueryWhereDistinct
       {bool caseSensitive = true}) {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'n', caseSensitive: caseSensitive);
+    });
+  }
+
+  QueryBuilder<Transaction, Transaction, QDistinct>
+      distinctByRecurringTransactionId() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'rid');
     });
   }
 
@@ -2527,6 +2694,12 @@ extension TransactionQueryProperty
     });
   }
 
+  QueryBuilder<Transaction, bool, QQueryOperations> isPendingProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'ip');
+    });
+  }
+
   QueryBuilder<Transaction, bool, QQueryOperations> isPersonalProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'isp');
@@ -2542,6 +2715,13 @@ extension TransactionQueryProperty
   QueryBuilder<Transaction, String?, QQueryOperations> noteProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'n');
+    });
+  }
+
+  QueryBuilder<Transaction, int?, QQueryOperations>
+      recurringTransactionIdProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'rid');
     });
   }
 

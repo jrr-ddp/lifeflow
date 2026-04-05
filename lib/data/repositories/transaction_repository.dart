@@ -89,4 +89,30 @@ class TransactionRepository {
           transaction.date.isBefore(endDate);
     }).toList();
   }
+
+  /// Returns all pending (unconfirmed) transactions, sorted by date ascending
+  /// so the most overdue ones appear first.
+  /// Note: filters in-memory; Isar query method is available after build_runner.
+  Future<List<Transaction>> getPending() async {
+    final all = await getAll();
+    return all.where((t) => t.isPending).toList()
+      ..sort((a, b) => a.date.compareTo(b.date));
+  }
+
+  /// Confirms a pending transaction: marks it confirmed and applies the
+  /// user-supplied actuals (date, amount, optional note).
+  Future<void> confirmTransaction(
+    int id, {
+    required DateTime date,
+    required double amount,
+    String? note,
+  }) async {
+    final transaction = await getById(id);
+    if (transaction == null) return;
+    transaction.isPending = false;
+    transaction.date = date;
+    transaction.amount = amount;
+    transaction.note = note;
+    await update(transaction);
+  }
 }
