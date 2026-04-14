@@ -128,8 +128,8 @@ class PrivacyPolicyScreen extends StatelessWidget {
               title: 'Contact Us',
               content:
                   'If you have questions about this Privacy Policy, please contact us at:\n\n'
-                  'Email: jrr_ddp@yahoo.com\n'
-                  'Website: www.watermelontech.netlify.app',
+                  'Email: support@watermelon.team\n'
+                  'Website: https://watermelon.team/',
               colors: colors,
               isDark: isDark,
             ),
@@ -199,7 +199,12 @@ class _PolicyHeaderCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(title, style: Theme.of(context).textTheme.headlineSmall),
+            Text(
+              title,
+              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurface,
+                  ),
+            ),
             const SizedBox(height: 8),
             Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
           ],

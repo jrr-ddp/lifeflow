@@ -15,4 +15,4 @@ Last updated: [16-02-2026]
 
 ## Contact
 
-Email: jrr_ddp@yahoo.com
+Email: support@watermelon.team

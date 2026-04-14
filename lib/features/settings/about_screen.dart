@@ -156,10 +156,10 @@ class AboutScreen extends StatelessWidget {
               isDark: isDark,
               child: Column(
                 children: const [
-                  _ContactRow(Icons.email_outlined, 'jrr_ddp@yahoo.com'),
+                  _ContactRow(Icons.email_outlined, 'support@watermelon.team'),
                   _ContactRow(
                     Icons.language_outlined,
-                    'www.watermelontech.netlify.app',
+                    'https://watermelon.team/',
                   ),
                   _ContactRow(Icons.bug_report_outlined, 'Report a Bug'),
                   _ContactRow(Icons.star_outline, 'Rate Us'),

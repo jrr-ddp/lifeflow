@@ -417,29 +417,36 @@ The modal shows 4 sections:
               ),
               _HelpItem(
                 question: 'What are task priorities?',
-                answer: '''Three priority levels control how urgent a task is:
+                answer:
+                    '''Four priority levels control urgency and smart reminder behaviour:
 
 🟢 Low — routine, no time pressure
 🟠 Medium — should be done on time
-🔴 High — urgent, appears at the top of lists
+🔴 High — important, appears near the top of lists
+🚨 Urgent — critical; automatically adds 3-day, 1-day, and 2-hour reminders via Smart Defaults and displays a red pulsing border on the card
 
 Tasks are sorted by priority within each view so the most important items are always visible first.''',
               ),
               _HelpItem(
                 question: 'What are task types?',
-                answer: '''Task types help you categorise and visually identify tasks:
+                answer:
+                    '''Task types help you categorise and visually identify tasks:
 
 👤 Personal — daily life, errands
 💼 Work — professional / job-related
 ❤️ Health — fitness, medical, wellness
 🛒 Shopping — purchases, lists
-📋 Other — anything else
+🎂 Birthday — people's birthdays (Smart Defaults: 7 days + 1 day before)
+🏥 Appointment — doctor, meeting, booking (Smart Defaults: 1 day + 2 hours before)
+💰 Financial — bills, deadlines, taxes (Smart Defaults: 1 day before)
+📋 Custom — anything else
 
-Each type shows a unique icon and color badge on the task card.''',
+Each type shows a unique icon on the task card, and Smart Defaults pre-fills reminder offsets appropriate to that type.''',
               ),
               _HelpItem(
                 question: 'What is a Reminder-Only task?',
-                answer: '''A Reminder-Only task is a pure alert — no action item needed.
+                answer:
+                    '''A Reminder-Only task is a pure alert — no action item needed.
 
 When enabled:
 • The notification shows "🔔 Reminder: [title]" instead of "Task due: [title]"
@@ -468,9 +475,9 @@ Completing sub-tasks:
                 answer: '''You can set one or more reminder times per task:
 
 Setting reminders:
-1. In the task editor, tap "Add Reminder"
-2. Choose from Smart Defaults (e.g. "1 day before", "1 hour before")
-3. Or tap "Custom…" to pick an exact date and time
+1. In the task editor, set a due date
+2. Tap "Smart Defaults" to auto-add offsets based on task type, OR
+3. Tap "Custom…" to pick any exact date and time
 
 Smart Defaults available:
 • At due time
@@ -485,11 +492,17 @@ Smart Defaults available:
 
 💡 You can combine multiple reminders — e.g. 1 week before + 1 day before + 1 hour before.
 
-If no reminder is set and the task has a due date, LifeFlow defaults to 9 AM on the due date. If 9 AM has already passed, a reminder fires 15 minutes from now.''',
+Default behaviour when no reminder chip is added:
+• If you set an explicit due time (e.g. 2:30 PM) — notification fires at 2:30 PM
+• If you set only a due date (no time) — notification fires at 9 AM that day
+• If 9 AM has already passed today — notification fires 15 minutes from now
+
+When you change the due date on an existing task, reminder chips are automatically shifted to match the new date.''',
               ),
               _HelpItem(
                 question: 'What are the notification intensity levels?',
-                answer: '''Three levels control how loudly and visibly you are alerted:
+                answer:
+                    '''Three levels control how loudly and visibly you are alerted:
 
 🔵 Light
 • Quiet banner in notification shade
@@ -511,23 +524,30 @@ You can customise the sound for each level in Settings → Notification Sounds �
               ),
               _HelpItem(
                 question: 'How do recurring tasks work?',
-                answer: '''Recurring tasks auto-create the next occurrence when you complete one:
+                answer:
+                    '''Recurring tasks auto-create the next occurrence when you complete or skip one:
 
 Setting up recurrence:
 1. Enable "Recurring" toggle in the task editor
 2. Choose recurrence type:
    • Daily
-   • Weekly
+   • Weekly (single or multi-day, e.g. Mon + Wed + Fri)
    • Bi-weekly (every 2 weeks)
    • Monthly
    • Yearly
 3. Set interval (e.g. "every 2 weeks" with type Weekly)
+4. Optionally set an end date or max occurrences
 
 What happens on completion:
 • The completed task is marked done
 • A new task is created with the next due date
 • Sub-tasks are reset (checkbox cleared, titles kept)
 • Reminder times are shifted to match the new due date
+
+What happens on skip:
+• Current occurrence is marked as "Skipped" (not counted as done)
+• Next occurrence is still created automatically
+• Skipped tasks appear in the Completed view with an orange "Skipped" badge
 
 Limits:
 • Recurrences are capped 2 years into the future to prevent runaway creation''',
@@ -562,11 +582,10 @@ Reading the calendar:
               ),
               _HelpItem(
                 question: 'How do I mark a task complete?',
-                answer: '''Three ways to complete a task:
+                answer: '''Two ways to complete a task:
 
-1. Swipe right on any task card → marks complete instantly
-2. Tap the circle checkbox at the left of the task card
-3. Open the task → tap "Mark Complete"
+1. Tap the circle checkbox at the left of the task card
+2. Open the task → tap "Complete" (or "Dismiss Reminder" for Reminder-Only)
 
 When completed:
 • Task moves to the Completed view
@@ -574,11 +593,32 @@ When completed:
 • If recurring, the next occurrence is created automatically''',
               ),
               _HelpItem(
+                question: 'How do I skip a recurring task?',
+                answer:
+                    '''Skipping lets you say "not doing it today" without breaking the series:
+
+Two ways to skip:
+1. Swipe right on a recurring task card → amber "Skip »" background → release
+2. Open the task → tap "Skip This Occurrence" (orange outlined button)
+
+What happens when you skip:
+• Current occurrence is marked as Skipped (not counted as Complete)
+• Next occurrence is automatically created for the next due date
+• The series continues uninterrupted
+
+In the Completed view, skipped tasks show:
+• Orange skip icon instead of green checkbox
+• Orange "Skipped" badge on the title
+• Greyed-out title text
+
+💡 Skip is only available on recurring tasks. Non-recurring tasks can be deleted but not skipped.''',
+              ),
+              _HelpItem(
                 question: 'Can I delete tasks?',
                 answer: '''Yes:
 
-• Swipe left on a task card → reveals Delete
-• Or open the task → tap the delete icon in the top-right corner
+• Swipe left on a task card → confirm deletion
+• Or open the task → tap the Delete button
 
 ⚠️ Deletion is permanent. Completed tasks can be found in the Completed view before deletion.''',
               ),
@@ -621,17 +661,67 @@ When completed:
               _HelpItem(
                 question: 'What are recurring transactions?',
                 answer:
-                    'Automatic income or expenses that repeat on a schedule (daily, weekly, monthly, etc.). Perfect for salary, rent, or subscriptions.',
+                    'Automatic income or expenses that repeat on a schedule (daily, weekly, monthly, etc.). Perfect for salary, rent, or subscriptions. Go to Money → Recurring tab to create and manage them.',
               ),
               _HelpItem(
                 question: 'When are recurring transactions created?',
                 answer:
-                    'LifeFlow automatically generates transactions based on your schedule. Check the Recurring tab to manage them.',
+                    '''LifeFlow automatically generates transactions when their due date arrives — every time you open the app, it checks for any overdue recurring items and creates them.
+
+Each generated transaction links back to its recurring template so you can always trace where it came from.''',
               ),
               _HelpItem(
                 question: 'Can I pause a recurring transaction?',
                 answer:
-                    'Yes! Tap the transaction → Toggle "Active" switch. You can also set an end date.',
+                    'Yes! Edit the recurring transaction → toggle the "Active" switch off. No new transactions will be generated until you turn it back on. You can also set an end date to automatically stop after a specific date.',
+              ),
+              _HelpItem(
+                question: 'What is "Requires Confirmation"?',
+                answer:
+                    '''For income or expenses that vary each month (like a salary that arrives on different dates or with a different amount), enable "Requires Confirmation":
+
+How to enable:
+1. Create or edit a recurring transaction
+2. Toggle on "Requires Confirmation"
+3. Save
+
+What happens:
+• When the due date arrives, a Pending transaction is created instead of a confirmed one
+• The pending item appears in a yellow banner at the top of the Money screen
+• You review it and either confirm (with the real date, amount, and note) or dismiss it
+
+💡 Perfect for: variable salary, freelance income, irregular expenses that roughly follow a schedule.''',
+              ),
+              _HelpItem(
+                question: 'How do I confirm a pending transaction?',
+                answer: '''When a recurring transaction is pending confirmation:
+
+1. Open the Money tab — you'll see a yellow "Pending Confirmation" banner
+2. Tap a pending item to open the confirmation sheet
+3. Adjust the date, amount, and note to match the actual transaction
+4. Tap "Confirm" to save it as a real transaction
+
+Other options in the sheet:
+• Dismiss — removes the pending item without recording a transaction
+• Add Extra — opens the full Add Transaction screen for more detail
+
+Once confirmed, the transaction appears in your regular income/expense list and counts toward your totals.''',
+              ),
+              _HelpItem(
+                question: 'What is "Record Now"?',
+                answer:
+                    '''Record Now lets you immediately log a transaction from a recurring template — even before its scheduled due date arrives.
+
+How to use:
+1. Go to Money → Recurring tab
+2. Find the recurring transaction
+3. Tap "Record Now"
+4. Adjust date, amount, note if needed
+5. Tap Confirm
+
+💡 Useful when: Your salary arrives early, you pay a bill ahead of schedule, or you want to record an expense that happened sooner than expected.
+
+Record Now does NOT reset the recurring schedule — the next automatic transaction is still generated on the original due date.''',
               ),
             ],
           ),
@@ -964,7 +1054,7 @@ Recovery:
               onPressed: () async {
                 final emailUri = Uri(
                   scheme: 'mailto',
-                  path: 'jrr_ddp@yahoo.com',
+                  path: 'support@watermelon.team',
                   query:
                       'subject=LifeFlow App Feedback'
                       '&body=Hi Team,%0D%0A%0D%0A'
