@@ -119,21 +119,37 @@ class RecurringTransactionRepository {
     RecurringFrequency frequency,
   ) {
     switch (frequency) {
+      // Day-based frequencies: Duration arithmetic handles month/year rollover
+      // correctly (e.g. Dec 31 + 1 day → Jan 1).
       case RecurringFrequency.daily:
-        return DateTime(current.year, current.month, current.day + 1);
+        return current.add(const Duration(days: 1));
       case RecurringFrequency.weekly:
-        return DateTime(current.year, current.month, current.day + 7);
+        return current.add(const Duration(days: 7));
       case RecurringFrequency.biWeekly:
-        return DateTime(current.year, current.month, current.day + 14);
+        return current.add(const Duration(days: 14));
+
+      // Month-based frequencies: must clamp the day to the last valid day of
+      // the target month, otherwise Dart rolls over (e.g. May 31 + 1 month
+      // becomes July 1 instead of June 30).
       case RecurringFrequency.monthly:
-        return DateTime(current.year, current.month + 1, current.day);
+        return _addMonths(current, 1);
       case RecurringFrequency.quarterly:
-        return DateTime(current.year, current.month + 3, current.day);
+        return _addMonths(current, 3);
       case RecurringFrequency.semiAnnually:
-        return DateTime(current.year, current.month + 6, current.day);
+        return _addMonths(current, 6);
       case RecurringFrequency.yearly:
-        return DateTime(current.year + 1, current.month, current.day);
+        return _addMonths(current, 12);
     }
+  }
+
+  /// Adds [months] to [date], clamping the day to the last valid day of the
+  /// resulting month (e.g. Jan 31 + 1 month → Feb 28/29, not March 3).
+  DateTime _addMonths(DateTime date, int months) {
+    final rawMonth = date.month + months;
+    final targetYear = date.year + (rawMonth - 1) ~/ 12;
+    final targetMonth = ((rawMonth - 1) % 12) + 1;
+    final maxDay = DateTime(targetYear, targetMonth + 1, 0).day; // last day
+    return DateTime(targetYear, targetMonth, date.day.clamp(1, maxDay));
   }
 
   // Auto-generate due transactions
@@ -167,9 +183,6 @@ class RecurringTransactionRepository {
 
         // If last generation was today or in the future, skip
         if (!lastGen.isBefore(today)) {
-          print(
-            '⏭️ Skipping ${recurring.title} - already generated on $lastGen',
-          );
           continue;
         }
       }

@@ -120,6 +120,23 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
     });
   }
 
+  /// Shifts stored reminder times from [oldDue] → [newDue] keeping the same
+  /// relative offset and time-of-day. Drops any that become past after shifting.
+  List<DateTime> _shiftReminderTimes(
+    List<DateTime> original,
+    DateTime oldDue,
+    DateTime newDue,
+  ) {
+    final now = DateTime.now();
+    final shifted = original.map((r) {
+      final offset = oldDue.difference(r); // how far before due date
+      final raw = newDue.subtract(offset);
+      return DateTime(raw.year, raw.month, raw.day, r.hour, r.minute);
+    }).where((dt) => dt.isAfter(now)).toList();
+    shifted.sort();
+    return shifted;
+  }
+
   void _applyReminderOffsets(List<Duration> offsets) {
     if (_dueDate == null) return;
     // Anchor = actual task time if the user set one, otherwise 9 AM default.
@@ -178,6 +195,22 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
         ),
       );
       return;
+    }
+
+    // Warn (non-blocking) if all saved reminder times are already in the past —
+    // the OS will never fire them and the user won't know why.
+    if (_reminderTimes.isNotEmpty &&
+        _reminderTimes.every((r) => !r.isAfter(DateTime.now()))) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'All reminders are in the past — no notification will be sent. '
+            'Clear and re-add reminders to fix this.',
+          ),
+          duration: Duration(seconds: 5),
+        ),
+      );
+      // Don't block save — the user might intentionally want no reminder.
     }
 
     setState(() => _loading = true);
@@ -511,13 +544,21 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
             );
             if (date != null) {
               setState(() {
+                final prevDue = _dueDate;
                 // Preserve any previously set time when changing the date
                 _dueDate = DateTime(
                   date.year, date.month, date.day,
                   hasTime ? _dueDate!.hour : 0,
                   hasTime ? _dueDate!.minute : 0,
                 );
-                _applySmartDefaults();
+                if (prevDue != null && _reminderTimes.isNotEmpty) {
+                  // Shift existing reminders to match the new date,
+                  // preserving the same offset (e.g. "1 day before").
+                  _reminderTimes = _shiftReminderTimes(
+                    _reminderTimes, prevDue, _dueDate!);
+                } else {
+                  _applySmartDefaults();
+                }
               });
             }
           },

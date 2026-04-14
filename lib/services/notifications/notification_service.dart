@@ -204,13 +204,16 @@ class NotificationService {
     if (task.reminderTimes.isNotEmpty) {
       times = task.reminderTimes;
     } else {
-      // Default: 9 AM on the due date.
+      // If the user set an explicit time on the due date, notify at that time.
+      // Otherwise fall back to 9 AM on the due date.
       // The 15-minute fallback only applies when the task is due TODAY and
-      // 9 AM has already passed — NOT for tasks that are days/weeks overdue,
-      // otherwise overdue tasks would keep getting rescheduled every time
-      // the app opens, causing the notification to reappear after clearing.
-      final defaultTime =
-          DateTime(dueDate.year, dueDate.month, dueDate.day, 9, 0);
+      // the default time has already passed — NOT for tasks that are days/weeks
+      // overdue, otherwise overdue tasks would keep getting rescheduled every
+      // time the app opens, causing the notification to reappear after clearing.
+      final hasExplicitTime = dueDate.hour != 0 || dueDate.minute != 0;
+      final defaultTime = hasExplicitTime
+          ? dueDate
+          : DateTime(dueDate.year, dueDate.month, dueDate.day, 9, 0);
       final today = DateTime(now.year, now.month, now.day);
       final dueDay = DateTime(dueDate.year, dueDate.month, dueDate.day);
       final isDueToday = dueDay == today;
@@ -218,7 +221,7 @@ class NotificationService {
       if (defaultTime.isAfter(now)) {
         times = [defaultTime];
       } else if (isDueToday) {
-        // Due today but 9 AM passed — remind in 15 minutes
+        // Due today but default time passed — remind in 15 minutes
         times = [now.add(const Duration(minutes: 15))];
       } else {
         // Overdue from a previous day — do not reschedule, silently skip
@@ -331,6 +334,8 @@ class NotificationService {
         // Honour recurrenceEndDate by cancelling on that date at app startup
         // (handled in scheduleTaskReminders; no OS-level end is available).
         try {
+          // Native repeating uses exactAllowWhileIdle — alarmClock does not
+          // support matchDateTimeComponents (it is one-shot only).
           await _notifications.zonedSchedule(
             notifId,
             title,
@@ -368,7 +373,7 @@ class NotificationService {
               body,
               tz.TZDateTime.from(oTime, tz.local),
               notifDetails,
-              androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+              androidScheduleMode: AndroidScheduleMode.alarmClock,
               payload: 'task_${task.id}',
             );
             if (kDebugMode) {

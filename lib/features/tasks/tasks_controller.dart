@@ -230,6 +230,15 @@ class TasksController extends StateNotifier<TasksState> {
     }
   }
 
+  Future<void> skipTask(int id) async {
+    try {
+      await _taskRepo.skipTask(id);
+      await loadData();
+    } catch (e) {
+      state = state.copyWith(error: e.toString());
+    }
+  }
+
   Future<void> deleteTask(int id) async {
     try {
       await _taskRepo.delete(id);

@@ -142,6 +142,31 @@ class TaskRepository {
     }
   }
 
+  /// Skips this occurrence of a recurring task.
+  /// The task is marked complete (leaves active list) with isSkipped=true,
+  /// and the next recurrence is generated exactly as if it were completed.
+  Future<void> skipTask(int id) async {
+    final task = await getById(id);
+    if (task == null) return;
+
+    task.isCompleted = true;
+    task.isSkipped = true;
+    task.completedAt = DateTime.now();
+    task.updatedAt = DateTime.now();
+
+    final isar = IsarService.db;
+    await isar.writeTxn(() async {
+      await isar.taskItems.put(task);
+    });
+
+    await NotificationService.instance.cancelTaskNotifications(id);
+
+    // Still generate next occurrence even when skipped
+    if (task.isRecurring && task.dueDate != null) {
+      await _createNextRecurrence(task);
+    }
+  }
+
   Future<void> delete(int id) async {
     final isar = IsarService.db;
     await isar.writeTxn(() async {

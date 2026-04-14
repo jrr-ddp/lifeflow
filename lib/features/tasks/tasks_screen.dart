@@ -504,6 +504,8 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
         itemCount: tasks.length,
         itemBuilder: (_, i) {
           final task = tasks[i];
+          // Only active recurring tasks get the swipe-right skip gesture.
+          final canSkip = !task.isCompleted && task.isRecurring;
           return AnimatedCard(
             index: i,
             child: SwipeableListItem(
@@ -512,6 +514,19 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
                 HapticFeedback.mediumImpact();
                 _deleteTask(task.id);
               },
+              onSkip: canSkip
+                  ? () {
+                      HapticFeedback.mediumImpact();
+                      ref.read(tasksProvider.notifier).skipTask(task.id);
+                      ref.read(dashboardProvider.notifier).loadDashboard();
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('"${task.title}" skipped'),
+                          duration: const Duration(seconds: 2),
+                        ),
+                      );
+                    }
+                  : null,
               child: _buildCard(task, type),
             ),
           );
@@ -525,22 +540,26 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
   Widget _buildCard(TaskItem task, String type) {
     final isOverdue = type == 'overdue';
     final isCompleted = task.isCompleted;
+    final isSkipped = task.isSkipped;
     final isUrgent = task.priority == TaskPriority.urgent;
 
     final completedColor = Theme.of(context).brightness == Brightness.dark
         ? LifeFlowPalette.darkSuccess
         : LifeFlowPalette.lightSuccess;
 
+    const skippedColor = Colors.orange;
     final overdueColor = Theme.of(context).colorScheme.error;
     final urgentColor = Colors.red;
 
     final accentColor = isOverdue
         ? overdueColor
-        : isCompleted
-            ? completedColor
-            : isUrgent
-                ? urgentColor
-                : Theme.of(context).colorScheme.primary;
+        : isSkipped
+            ? skippedColor
+            : isCompleted
+                ? completedColor
+                : isUrgent
+                    ? urgentColor
+                    : Theme.of(context).colorScheme.primary;
 
     final daysOverdue = (isOverdue && task.dueDate != null)
         ? DateTime.now().difference(task.dueDate!).inDays
@@ -572,16 +591,22 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
       child: ListTile(
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        leading: task.isReminderOnly
-            ? _reminderIcon(accentColor)
-            : Checkbox(
-                value: isCompleted,
-                onChanged: (_) {
-                  HapticFeedback.mediumImpact();
-                  ref.read(tasksProvider.notifier).toggleComplete(task.id);
-                  ref.read(dashboardProvider.notifier).loadDashboard();
-                },
-              ),
+        leading: isSkipped
+            ? Padding(
+                padding: const EdgeInsets.all(12),
+                child: Icon(Icons.skip_next,
+                    color: skippedColor.withValues(alpha: 0.7), size: 24),
+              )
+            : task.isReminderOnly
+                ? _reminderIcon(accentColor)
+                : Checkbox(
+                    value: isCompleted,
+                    onChanged: (_) {
+                      HapticFeedback.mediumImpact();
+                      ref.read(tasksProvider.notifier).toggleComplete(task.id);
+                      ref.read(dashboardProvider.notifier).loadDashboard();
+                    },
+                  ),
         title: Row(
           children: [
             Icon(_typeIcon(task.taskType), size: 14, color: accentColor.withValues(alpha: 0.8)),
@@ -591,9 +616,35 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
                 task.title,
                 style: Theme.of(context).textTheme.labelLarge?.copyWith(
                   decoration: isCompleted ? TextDecoration.lineThrough : null,
+                  color: isSkipped
+                      ? Theme.of(context)
+                          .textTheme
+                          .bodySmall
+                          ?.color
+                      : null,
                 ),
               ),
             ),
+            if (isSkipped) ...[
+              const SizedBox(width: 6),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: skippedColor.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(4),
+                  border: Border.all(
+                      color: skippedColor.withValues(alpha: 0.4)),
+                ),
+                child: Text(
+                  'Skipped',
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: skippedColor,
+                        fontWeight: FontWeight.w600,
+                      ),
+                ),
+              ),
+            ],
           ],
         ),
         subtitle: _cardSubtitle(task, type, accentColor, overdueColor, daysOverdue),
@@ -841,6 +892,8 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
                   if (task.isRecurring)
                     _badge(Icons.repeat, 'Recurring',
                         Theme.of(context).colorScheme.tertiary),
+                  if (task.isSkipped)
+                    _badge(Icons.skip_next, 'Skipped', Colors.orange),
                 ],
               ),
 
@@ -969,6 +1022,33 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
                 ],
               ),
               const SizedBox(height: 12),
+              // Skip button — only for active recurring tasks
+              if (!task.isCompleted && task.isRecurring) ...[
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () {
+                      HapticFeedback.mediumImpact();
+                      ref.read(tasksProvider.notifier).skipTask(task.id);
+                      ref.read(dashboardProvider.notifier).loadDashboard();
+                      Navigator.pop(context);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('"${task.title}" skipped'),
+                          duration: const Duration(seconds: 2),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.skip_next),
+                    label: const Text('Skip This Occurrence'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.orange,
+                      side: const BorderSide(color: Colors.orange),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+              ],
               SizedBox(
                 width: double.infinity,
                 child: task.isCompleted

@@ -103,6 +103,11 @@ class TaskItem {
   @Name('c')
   late bool isCompleted;
 
+  /// True when the user chose to skip this occurrence (recurring tasks).
+  /// isCompleted is also set to true so the task leaves the active list.
+  @Name('sk')
+  bool isSkipped = false;
+
   @Name('ca')
   DateTime? completedAt;
 

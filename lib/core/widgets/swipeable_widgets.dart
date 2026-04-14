@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-/// Swipeable list item with delete action
+/// Swipeable list item with delete (swipe left) and optional skip (swipe right).
 class SwipeableListItem extends StatelessWidget {
   final Widget child;
   final VoidCallback onDelete;
   final String itemName;
   final Color? backgroundColor;
+
+  /// When provided, a swipe-right reveals an amber "Skip" background and
+  /// calls this callback immediately (no confirmation dialog needed).
+  final VoidCallback? onSkip;
 
   const SwipeableListItem({
     super.key,
@@ -14,15 +18,24 @@ class SwipeableListItem extends StatelessWidget {
     required this.onDelete,
     required this.itemName,
     this.backgroundColor,
+    this.onSkip,
   });
 
   @override
   Widget build(BuildContext context) {
     return Dismissible(
       key: UniqueKey(),
-      direction: DismissDirection.endToStart,
+      direction: onSkip != null
+          ? DismissDirection.horizontal
+          : DismissDirection.endToStart,
       confirmDismiss: (direction) async {
         HapticFeedback.mediumImpact();
+        if (direction == DismissDirection.startToEnd && onSkip != null) {
+          // Skip — no dialog, just confirm
+          onSkip!();
+          return false; // we handle the action ourselves
+        }
+        // Delete — show confirmation
         return await showDialog<bool>(
           context: context,
           builder: (context) => AlertDialog(
@@ -45,17 +58,55 @@ class SwipeableListItem extends StatelessWidget {
           ),
         );
       },
-      background: Container(
-        alignment: Alignment.centerRight,
-        padding: const EdgeInsets.only(right: 20),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [Color(0xFFeb3349), Color(0xFFf45c43)],
-          ),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: const Icon(Icons.delete_outline, color: Colors.white, size: 28),
-      ),
+      // Swipe right → Skip (amber)
+      background: onSkip != null
+          ? Container(
+              alignment: Alignment.centerLeft,
+              padding: const EdgeInsets.only(left: 20),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFFf7971e), Color(0xFFffd200)],
+                ),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.skip_next, color: Colors.white, size: 26),
+                  SizedBox(width: 6),
+                  Text('Skip',
+                      style: TextStyle(
+                          color: Colors.white, fontWeight: FontWeight.bold)),
+                ],
+              ),
+            )
+          : Container(
+              alignment: Alignment.centerRight,
+              padding: const EdgeInsets.only(right: 20),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFFeb3349), Color(0xFFf45c43)],
+                ),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Icon(Icons.delete_outline,
+                  color: Colors.white, size: 28),
+            ),
+      // Swipe left → Delete (red) — only shown when skip is also enabled
+      secondaryBackground: onSkip != null
+          ? Container(
+              alignment: Alignment.centerRight,
+              padding: const EdgeInsets.only(right: 20),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFFeb3349), Color(0xFFf45c43)],
+                ),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Icon(Icons.delete_outline,
+                  color: Colors.white, size: 28),
+            )
+          : null,
       child: child,
     );
   }
