@@ -2,18 +2,48 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// Help Screen with Data Management and Currency sections
-class HelpScreen extends StatelessWidget {
+class HelpScreen extends StatefulWidget {
   const HelpScreen({super.key});
+
+  @override
+  State<HelpScreen> createState() => _HelpScreenState();
+}
+
+class _HelpScreenState extends State<HelpScreen> {
+  final _searchController = TextEditingController();
+  bool _searchActive = false;
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Help & Support')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
+      appBar: AppBar(
+        title: const Text('Help & Support'),
+        actions: [
+          IconButton(
+            icon: Icon(_searchActive ? Icons.search_off : Icons.search),
+            tooltip: 'Search help',
+            onPressed: () => setState(() {
+              _searchActive = !_searchActive;
+              if (!_searchActive) _searchController.clear();
+            }),
+          ),
+        ],
+      ),
+      body: Column(
         children: [
-          _buildWelcomeSection(),
-          const SizedBox(height: 24),
+          _buildSearchBar(),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                _buildWelcomeSection(),
+                const SizedBox(height: 24),
 
           _buildSection(
             context,
@@ -888,7 +918,48 @@ Recovery:
 
           const SizedBox(height: 24),
         ],
+          ),
+        ),
+        ],
       ),
+    );
+  }
+
+  Widget _buildSearchBar() {
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeInOut,
+      height: _searchActive ? 56 : 0,
+      child: _searchActive
+          ? Padding(
+              padding: const EdgeInsets.fromLTRB(8, 6, 8, 4),
+              child: TextField(
+                controller: _searchController,
+                autofocus: true,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  hintText: 'Search help topics…',
+                  prefixIcon: const Icon(Icons.search, size: 20),
+                  suffixIcon: _searchController.text.isNotEmpty
+                      ? IconButton(
+                          icon: const Icon(Icons.close, size: 18),
+                          onPressed: () {
+                            _searchController.clear();
+                            setState(() {});
+                          },
+                        )
+                      : null,
+                  filled: true,
+                  fillColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide.none,
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(vertical: 0),
+                ),
+              ),
+            )
+          : const SizedBox.shrink(),
     );
   }
 
@@ -963,6 +1034,17 @@ Recovery:
     required List<_HelpItem> items,
     Color? iconColor,
   }) {
+    final query = _searchController.text.toLowerCase().trim();
+    final filtered = query.isEmpty
+        ? items
+        : items
+            .where(
+              (i) =>
+                  i.question.toLowerCase().contains(query) ||
+                  i.answer.toLowerCase().contains(query),
+            )
+            .toList();
+    if (filtered.isEmpty) return const SizedBox.shrink();
     return Card(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -997,7 +1079,7 @@ Recovery:
             ),
           ),
           const Divider(height: 1),
-          ...items.map((item) => _buildHelpItem(context, item)),
+          ...filtered.map((item) => _buildHelpItem(context, item)),
         ],
       ),
     );

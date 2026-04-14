@@ -30,6 +30,12 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
   final _categoryRepo = CategoryRepository();
   Map<int, Category> _categoryCache = {};
 
+  // Search state — one controller per tab
+  final _expenseSearchController = TextEditingController();
+  final _incomeSearchController = TextEditingController();
+  bool _expenseSearchActive = false;
+  bool _incomeSearchActive = false;
+
   @override
   void initState() {
     super.initState();
@@ -44,6 +50,8 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
   @override
   void dispose() {
     _tabController.dispose();
+    _expenseSearchController.dispose();
+    _incomeSearchController.dispose();
     super.dispose();
   }
 
@@ -256,11 +264,18 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
 
     final colors = LifeFlowScreenTheme.money(context);
 
+    // Determine search state for the active tab
+    final isExpenseTab = _tabController.index == 0;
+    final isIncomeTab = _tabController.index == 1;
+    final searchActive = isExpenseTab
+        ? _expenseSearchActive
+        : (isIncomeTab ? _incomeSearchActive : false);
+    final showSearch = isExpenseTab || isIncomeTab;
+
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 1),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
       color: colors.header,
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           IconButton(
             icon: const Icon(Icons.chevron_left),
@@ -272,11 +287,15 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                 state.selectedMonth.month - 1,
               );
               ref.read(moneyProvider.notifier).changeMonth(newMonth);
+              _clearSearch();
             },
           ),
-          Text(
-            '${monthNames[state.selectedMonth.month - 1]} ${state.selectedMonth.year}',
-            style: Theme.of(context).textTheme.titleLarge,
+          Expanded(
+            child: Text(
+              '${monthNames[state.selectedMonth.month - 1]} ${state.selectedMonth.year}',
+              style: Theme.of(context).textTheme.titleLarge,
+              textAlign: TextAlign.center,
+            ),
           ),
           IconButton(
             icon: const Icon(Icons.chevron_right),
@@ -288,8 +307,38 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                 state.selectedMonth.month + 1,
               );
               ref.read(moneyProvider.notifier).changeMonth(newMonth);
+              _clearSearch();
             },
           ),
+          if (showSearch)
+            IconButton(
+              icon: Icon(
+                searchActive ? Icons.search_off : Icons.search,
+                color: searchActive
+                    ? Theme.of(context).colorScheme.primary
+                    : null,
+              ),
+              padding: const EdgeInsets.all(12),
+              constraints: const BoxConstraints(),
+              tooltip: searchActive ? 'Close search' : 'Search transactions',
+              onPressed: () {
+                setState(() {
+                  if (isExpenseTab) {
+                    _expenseSearchActive = !_expenseSearchActive;
+                    if (!_expenseSearchActive) {
+                      _expenseSearchController.clear();
+                    }
+                  } else {
+                    _incomeSearchActive = !_incomeSearchActive;
+                    if (!_incomeSearchActive) {
+                      _incomeSearchController.clear();
+                    }
+                  }
+                });
+              },
+            )
+          else
+            const SizedBox(width: 48),
         ],
       ),
     );
@@ -819,6 +868,15 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
     await ref.read(dashboardProvider.notifier).loadDashboard();
   }
 
+  void _clearSearch() {
+    setState(() {
+      _expenseSearchController.clear();
+      _incomeSearchController.clear();
+      _expenseSearchActive = false;
+      _incomeSearchActive = false;
+    });
+  }
+
   Widget _buildTransactionsList(
     List<Transaction> transactions,
     TransactionType type,
@@ -828,17 +886,42 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
         ? state.pendingIncomes
         : state.pendingExpenses;
 
+    final isExpense = type == TransactionType.expense;
+    final searchController =
+        isExpense ? _expenseSearchController : _incomeSearchController;
+    final searchActive =
+        isExpense ? _expenseSearchActive : _incomeSearchActive;
+
+    // Filter transactions by query
+    final query = searchController.text.trim().toLowerCase();
+    final filtered = query.isEmpty
+        ? transactions
+        : transactions.where((t) {
+            final category = state.categories.firstWhere(
+              (c) => c.id == t.categoryId,
+              orElse: () => state.categories.isNotEmpty
+                  ? state.categories.first
+                  : Category(),
+            );
+            return category.name.toLowerCase().contains(query) ||
+                (t.note?.toLowerCase().contains(query) ?? false) ||
+                t.amount.toString().contains(query);
+          }).toList();
+
     return Column(
       children: [
         // Quick Add Section
         _buildQuickAdd(state, type),
 
+        // Search bar
+        _buildSearchBar(searchController, searchActive, isExpense),
+
         // Pending confirmation banner
-        if (pending.isNotEmpty) _buildPendingBanner(pending),
+        if (pending.isNotEmpty && !searchActive) _buildPendingBanner(pending),
 
         // Transaction List
         Expanded(
-          child: transactions.isEmpty
+          child: filtered.isEmpty
               ? Center(
                   child: Container(
                     margin: const EdgeInsets.all(24),
@@ -855,18 +938,23 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(
-                          type == TransactionType.expense
-                              ? Icons.remove_circle_outline
-                              : Icons.add_circle_outline,
+                          query.isNotEmpty
+                              ? Icons.search_off
+                              : (type == TransactionType.expense
+                                    ? Icons.remove_circle_outline
+                                    : Icons.add_circle_outline),
                           size: 52,
                           color: Theme.of(context).textTheme.bodySmall?.color,
                         ),
                         const SizedBox(height: 12),
                         Text(
-                          type == TransactionType.expense
-                              ? 'No expenses this month'
-                              : 'No income this month',
+                          query.isNotEmpty
+                              ? 'No results for "$query"'
+                              : (type == TransactionType.expense
+                                    ? 'No expenses this month'
+                                    : 'No income this month'),
                           style: Theme.of(context).textTheme.bodyMedium,
+                          textAlign: TextAlign.center,
                         ),
                       ],
                     ),
@@ -876,9 +964,9 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                   onRefresh: _loadData,
                   child: ListView.builder(
                     padding: const EdgeInsets.only(bottom: 90),
-                    itemCount: transactions.length,
+                    itemCount: filtered.length,
                     itemBuilder: (context, index) {
-                      final transaction = transactions[index];
+                      final transaction = filtered[index];
                       return AnimatedCard(
                         index: index,
                         child: SwipeableListItem(
@@ -895,6 +983,66 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                 ),
         ),
       ],
+    );
+  }
+
+  Widget _buildSearchBar(
+    TextEditingController controller,
+    bool isActive,
+    bool isExpense,
+  ) {
+    final colors = LifeFlowScreenTheme.money(context);
+
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeInOut,
+      height: isActive ? 56 : 0,
+      child: isActive
+          ? Padding(
+              padding: const EdgeInsets.fromLTRB(8, 6, 8, 4),
+              child: TextField(
+                controller: controller,
+                autofocus: true,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  hintText: isExpense
+                      ? 'Search expenses…'
+                      : 'Search income…',
+                  prefixIcon: const Icon(Icons.search, size: 20),
+                  suffixIcon: controller.text.isNotEmpty
+                      ? IconButton(
+                          icon: const Icon(Icons.close, size: 18),
+                          onPressed: () {
+                            controller.clear();
+                            setState(() {});
+                          },
+                        )
+                      : null,
+                  filled: true,
+                  fillColor: colors.card,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(
+                      color: Theme.of(context).dividerColor,
+                    ),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(
+                      color: Theme.of(context).dividerColor,
+                    ),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                  ),
+                ),
+              ),
+            )
+          : const SizedBox.shrink(),
     );
   }
 

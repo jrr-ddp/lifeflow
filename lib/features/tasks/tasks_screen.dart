@@ -13,6 +13,8 @@ import '../../data/repositories/task_repository.dart';
 import '../dashboard/dashboard_conroller.dart';
 import 'tasks_controller.dart';
 
+enum _DateRange { all, today, week, month, lastMonth, custom }
+
 class TasksScreen extends ConsumerStatefulWidget {
   const TasksScreen({super.key});
 
@@ -23,6 +25,10 @@ class TasksScreen extends ConsumerStatefulWidget {
 class _TasksScreenState extends ConsumerState<TasksScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
+  final _searchController = TextEditingController();
+  bool _searchActive = false;
+  _DateRange _dateFilter = _DateRange.all;
+  DateTimeRange? _customDateRange;
 
   @override
   void initState() {
@@ -34,6 +40,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
   @override
   void dispose() {
     _tabController.dispose();
+    _searchController.dispose();
     super.dispose();
   }
 
@@ -89,6 +96,24 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
               ),
             ),
           ),
+          IconButton(
+            icon: Icon(
+              Icons.date_range,
+              color: _dateFilter != _DateRange.all
+                  ? Theme.of(context).colorScheme.primary
+                  : null,
+            ),
+            tooltip: 'Filter by date',
+            onPressed: () => _showDateFilterSheet(context),
+          ),
+          IconButton(
+            icon: Icon(_searchActive ? Icons.search_off : Icons.search),
+            tooltip: 'Search tasks',
+            onPressed: () => setState(() {
+              _searchActive = !_searchActive;
+              if (!_searchActive) _searchController.clear();
+            }),
+          ),
         ],
         bottom: TabBar(
           controller: _tabController,
@@ -112,15 +137,17 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
           : Column(
               children: [
                 if (filterActive) _buildFilterBanner(state),
+                _buildSearchBar(),
+                if (_dateFilter != _DateRange.all) _buildDateFilterChip(),
                 Expanded(
                   child: TabBarView(
                     controller: _tabController,
                     children: [
-                      _buildList(state.todayTasks, 'today'),
-                      _buildList(state.upcomingTasks, 'upcoming'),
-                      _buildList(state.overdueTasks, 'overdue'),
-                      _buildList(state.noDateTasks, 'nodate'),
-                      _buildList(state.completedTasks, 'completed'),
+                      _buildList(_filterTasks(state.todayTasks), 'today'),
+                      _buildList(_filterTasks(state.upcomingTasks), 'upcoming'),
+                      _buildList(_filterTasks(state.overdueTasks), 'overdue'),
+                      _buildList(_filterTasks(state.noDateTasks), 'nodate'),
+                      _buildList(_filterTasks(state.completedTasks), 'completed'),
                     ],
                   ),
                 ),
@@ -157,6 +184,222 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
         child: Icon(icon),
       ),
     );
+  }
+
+  DateTimeRange? get _activeDateRange {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    switch (_dateFilter) {
+      case _DateRange.all:
+        return null;
+      case _DateRange.today:
+        return DateTimeRange(
+          start: today,
+          end: DateTime(today.year, today.month, today.day, 23, 59, 59),
+        );
+      case _DateRange.week:
+        final weekStart = today.subtract(Duration(days: today.weekday - 1));
+        return DateTimeRange(start: weekStart, end: now);
+      case _DateRange.month:
+        return DateTimeRange(start: DateTime(now.year, now.month, 1), end: now);
+      case _DateRange.lastMonth:
+        return DateTimeRange(
+          start: DateTime(now.year, now.month - 1, 1),
+          end: DateTime(now.year, now.month, 0, 23, 59, 59),
+        );
+      case _DateRange.custom:
+        return _customDateRange;
+    }
+  }
+
+  bool _inDateRange(DateTime? date) {
+    final range = _activeDateRange;
+    if (range == null) return true;
+    if (date == null) return false;
+    return !date.isBefore(range.start) && !date.isAfter(range.end);
+  }
+
+  String get _dateFilterLabel {
+    switch (_dateFilter) {
+      case _DateRange.all:
+        return 'All Time';
+      case _DateRange.today:
+        return 'Today';
+      case _DateRange.week:
+        return 'This Week';
+      case _DateRange.month:
+        return 'This Month';
+      case _DateRange.lastMonth:
+        return 'Last Month';
+      case _DateRange.custom:
+        final r = _customDateRange;
+        if (r == null) return 'Custom';
+        return '${DateFormat('dd/MM/yy').format(r.start)} – ${DateFormat('dd/MM/yy').format(r.end)}';
+    }
+  }
+
+  String _labelForDateRange(_DateRange r) {
+    switch (r) {
+      case _DateRange.all:
+        return 'All Time';
+      case _DateRange.today:
+        return 'Today';
+      case _DateRange.week:
+        return 'This Week';
+      case _DateRange.month:
+        return 'This Month';
+      case _DateRange.lastMonth:
+        return 'Last Month';
+      case _DateRange.custom:
+        return 'Custom';
+    }
+  }
+
+  void _showDateFilterSheet(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Filter by Date',
+                  style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 16),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: _DateRange.values
+                    .where((r) => r != _DateRange.custom)
+                    .map(
+                      (r) => ChoiceChip(
+                        label: Text(_labelForDateRange(r)),
+                        selected: _dateFilter == r,
+                        onSelected: (_) {
+                          setState(() => _dateFilter = r);
+                          Navigator.pop(ctx);
+                        },
+                      ),
+                    )
+                    .toList(),
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  icon: const Icon(Icons.calendar_today, size: 18),
+                  label: const Text('Custom Range…'),
+                  onPressed: () async {
+                    Navigator.pop(ctx);
+                    final range = await showDateRangePicker(
+                      context: context,
+                      firstDate: DateTime(2020),
+                      lastDate: DateTime(2030),
+                      initialDateRange: _customDateRange,
+                    );
+                    if (range != null) {
+                      setState(() {
+                        _customDateRange = range;
+                        _dateFilter = _DateRange.custom;
+                      });
+                    }
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDateFilterChip() {
+    return Container(
+      color: Theme.of(context)
+          .colorScheme
+          .primaryContainer
+          .withValues(alpha: 0.4),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      child: Row(
+        children: [
+          Icon(Icons.date_range,
+              size: 16, color: Theme.of(context).colorScheme.primary),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              _dateFilterLabel,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+            ),
+          ),
+          TextButton(
+            onPressed: () => setState(() {
+              _dateFilter = _DateRange.all;
+              _customDateRange = null;
+            }),
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: const Text('Clear', style: TextStyle(fontSize: 12)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSearchBar() {
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeInOut,
+      height: _searchActive ? 56 : 0,
+      child: _searchActive
+          ? Padding(
+              padding: const EdgeInsets.fromLTRB(8, 6, 8, 4),
+              child: TextField(
+                controller: _searchController,
+                autofocus: true,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  hintText: 'Search tasks…',
+                  prefixIcon: const Icon(Icons.search, size: 20),
+                  suffixIcon: _searchController.text.isNotEmpty
+                      ? IconButton(
+                          icon: const Icon(Icons.close, size: 18),
+                          onPressed: () {
+                            _searchController.clear();
+                            setState(() {});
+                          },
+                        )
+                      : null,
+                  filled: true,
+                  fillColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide.none,
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(vertical: 0),
+                ),
+              ),
+            )
+          : const SizedBox.shrink(),
+    );
+  }
+
+  List<TaskItem> _filterTasks(List<TaskItem> tasks) {
+    final query = _searchController.text.toLowerCase().trim();
+    return tasks.where((t) {
+      if (query.isNotEmpty) {
+        final titleMatch = t.title.toLowerCase().contains(query);
+        final descMatch = t.description?.toLowerCase().contains(query) ?? false;
+        if (!titleMatch && !descMatch) return false;
+      }
+      return _inDateRange(t.dueDate);
+    }).toList();
   }
 
   // ── Filter banner ─────────────────────────────────────────────────────────
