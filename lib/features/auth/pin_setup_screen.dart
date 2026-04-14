@@ -133,7 +133,7 @@ class _PinSetupScreenState extends State<PinSetupScreen> {
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(isDark ? 0.16 : 0.04),
+                      color: Colors.black.withValues(alpha: isDark ? 0.16 : 0.04),
                       blurRadius: 20,
                       offset: const Offset(0, 10),
                     ),
@@ -150,7 +150,7 @@ class _PinSetupScreenState extends State<PinSetupScreen> {
                           width: 96,
                           height: 96,
                           decoration: BoxDecoration(
-                            color: primary.withOpacity(0.12),
+                            color: primary.withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(28),
                           ),
                           child: Icon(
@@ -224,7 +224,7 @@ class _PinSetupScreenState extends State<PinSetupScreen> {
                                 width: 42,
                                 height: 42,
                                 decoration: BoxDecoration(
-                                  color: primary.withOpacity(0.12),
+                                  color: primary.withValues(alpha: 0.12),
                                   borderRadius: BorderRadius.circular(14),
                                 ),
                                 child: Icon(Icons.fingerprint, color: primary),

@@ -78,12 +78,6 @@ class _AddEditBillScreenState extends ConsumerState<AddEditBillScreen> {
       context.showWarning('Please select a category');
       return;
     }
-    if (_dueDate == null) {
-      setState(() => _dueDateError = true);
-      context.showWarning('Please select a due date');
-      return;
-    }
-
     setState(() => _loading = true);
 
     try {
@@ -422,7 +416,7 @@ class _AddEditBillScreenState extends ConsumerState<AddEditBillScreen> {
               Icon(
                 Icons.info_outline,
                 size: 12,
-                color: Theme.of(context).colorScheme.primary.withOpacity(0.7),
+                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.7),
               ),
               const SizedBox(width: 4),
               Expanded(
@@ -431,7 +425,7 @@ class _AddEditBillScreenState extends ConsumerState<AddEditBillScreen> {
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: Theme.of(
                       context,
-                    ).colorScheme.primary.withOpacity(0.7),
+                    ).colorScheme.primary.withValues(alpha: 0.7),
                     fontSize: 11,
                   ),
                 ),

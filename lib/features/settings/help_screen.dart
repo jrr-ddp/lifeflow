@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// Help Screen with Data Management and Currency sections
@@ -125,7 +124,7 @@ Why? Balance represents money you have/owe in currencies you earn.
 
 Expense-only currencies are shown separately in "Total Spent (No Income)" section with a warning message.
 
-💡 This prevents misleading negative balances for currencies you don\'t actually earn in.''',
+💡 This prevents misleading negative balances for currencies you don't actually earn in.''',
               ),
               _HelpItem(
                 question: 'What is "Total Spent (No Income)"?',
@@ -192,7 +191,7 @@ Dashboard shows:
 2. Options shown:
    • "All currencies" (combined totals)
    • AED, USD, INR, etc. (individual currencies)
-3. Select a currency to see only that currency\'s data
+3. Select a currency to see only that currency's data
 4. Chart bars update to show selected currency amounts
 
 Reports Screen:
@@ -249,7 +248,7 @@ European Style (EUR):
 • 1.234,56 (period thousands, comma decimal)
 
 Japan (JPY):
-• 1,235 (no decimals - yen doesn\'t use cents)
+• 1,235 (no decimals - yen doesn't use cents)
 
 High-precision (OMR, KWD):
 • 1,234.567 (3 decimal places)
@@ -915,7 +914,7 @@ Recovery:
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.2),
+                  color: Colors.white.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: const Icon(
@@ -976,7 +975,7 @@ Recovery:
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
                     color: (iconColor ?? Theme.of(context).colorScheme.primary)
-                        .withOpacity(0.1),
+                        .withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Icon(
@@ -1026,7 +1025,7 @@ Recovery:
 
   Widget _buildContactSection(BuildContext context) {
     return Card(
-      color: Theme.of(context).colorScheme.primaryContainer.withOpacity(0.3),
+      color: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.3),
       child: Padding(
         padding: const EdgeInsets.all(20),
         child: Column(

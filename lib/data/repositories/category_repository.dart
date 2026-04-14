@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:isar/isar.dart';
 import 'package:lifeflow/data/models/bill.dart';
 import 'package:lifeflow/data/models/transaction.dart';
@@ -343,12 +344,12 @@ class CategoryRepository {
             existing.iconKey = newCategory.iconKey;
             existing.updatedAt = DateTime.now();
             await isar.categorys.put(existing);
-            print('✅ Updated icon for: $categoryName');
+            debugPrint('✅ Updated icon for: $categoryName');
           }
         } else {
           // Category doesn't exist - ADD it
           await isar.categorys.put(newCategory);
-          print('✅ Added new default category: $categoryName');
+          debugPrint('✅ Added new default category: $categoryName');
         }
       }
     });
@@ -357,7 +358,7 @@ class CategoryRepository {
         .filter()
         .isCustomEqualTo(false)
         .count();
-    print('✅ Default categories: $finalCount total');
+    debugPrint('✅ Default categories: $finalCount total');
   }
 
   // Fix orphaned categories (run once as migration)
@@ -372,7 +373,7 @@ class CategoryRepository {
         .findFirst();
 
     if (otherCategory == null) {
-      print('⚠️ Warning: No "Other" category found. Cannot fix orphaned data.');
+      debugPrint('⚠️ Warning: No "Other" category found. Cannot fix orphaned data.');
       return;
     }
 
@@ -382,9 +383,6 @@ class CategoryRepository {
         .idProperty()
         .findAll();
 
-    int fixedTransactions = 0;
-    int fixedBills = 0;
-
     await isar.writeTxn(() async {
       // Fix transactions with invalid categories
       final transactions = await isar.transactions.where().findAll();
@@ -392,7 +390,6 @@ class CategoryRepository {
         if (!validCategoryIds.contains(transaction.categoryId)) {
           transaction.categoryId = otherCategory.id;
           await isar.transactions.put(transaction);
-          fixedTransactions++;
         }
       }
 
@@ -402,13 +399,12 @@ class CategoryRepository {
         if (!validCategoryIds.contains(bill.categoryId)) {
           bill.categoryId = otherCategory.id;
           await isar.bills.put(bill);
-          fixedBills++;
         }
       }
     });
 
     // if (fixedTransactions > 0 || fixedBills > 0) {
-    //   print(
+    //   debugPrint(
     //     '✅ Fixed $fixedTransactions transactions and $fixedBills bills with orphaned categories',
     //   );
     // }

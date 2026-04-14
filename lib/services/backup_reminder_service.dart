@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
@@ -17,7 +18,7 @@ class BackupReminderService {
   Future<void> recordBackup() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_keyLastBackup, DateTime.now().toIso8601String());
-    print('✅ Backup recorded: ${DateTime.now()}');
+    debugPrint('✅ Backup recorded: ${DateTime.now()}');
   }
 
   /// Check if backup reminder is due and show notification
@@ -27,7 +28,7 @@ class BackupReminderService {
     // Check if reminders are enabled (default: true)
     final enabled = prefs.getBool(_keyReminderEnabled) ?? true;
     if (!enabled) {
-      print('⏭️ Backup reminders disabled');
+      debugPrint('⏭️ Backup reminders disabled');
       return;
     }
 
@@ -35,7 +36,7 @@ class BackupReminderService {
     final lastBackupStr = prefs.getString(_keyLastBackup);
     if (lastBackupStr == null) {
       // No backup yet - don't nag immediately
-      print('ℹ️ No backup history yet');
+      debugPrint('ℹ️ No backup history yet');
       return;
     }
 
@@ -49,7 +50,7 @@ class BackupReminderService {
     if (daysSinceBackup >= frequency) {
       await _showBackupReminder(daysSinceBackup);
     } else {
-      print(
+      debugPrint(
         '✅ Backup is recent ($daysSinceBackup days ago, reminder at $frequency days)',
       );
     }
@@ -70,7 +71,7 @@ class BackupReminderService {
         prefs.setInt(_keyReminderFrequency, parsed);
         return parsed;
       } catch (e) {
-        print('⚠️ Failed to parse frequency string: $stringValue');
+        debugPrint('⚠️ Failed to parse frequency string: $stringValue');
       }
     }
 
@@ -85,7 +86,7 @@ class BackupReminderService {
         ? 'Your last backup was yesterday. Create a backup to keep your data safe!'
         : 'Your last backup was $daysSinceBackup days ago. Create a backup to keep your data safe!';
 
-    print('🔔 Showing backup reminder: $daysSinceBackup days');
+    debugPrint('🔔 Showing backup reminder: $daysSinceBackup days');
 
     try {
       await _notifications.show(
@@ -109,9 +110,9 @@ class BackupReminderService {
         ),
         payload: 'backup_reminder',
       );
-      print('✅ Backup reminder notification shown');
+      debugPrint('✅ Backup reminder notification shown');
     } catch (e) {
-      print('❌ Failed to show backup reminder: $e');
+      debugPrint('❌ Failed to show backup reminder: $e');
     }
   }
 
@@ -119,7 +120,7 @@ class BackupReminderService {
   Future<void> setReminderEnabled(bool enabled) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_keyReminderEnabled, enabled);
-    print(
+    debugPrint(
       enabled ? '✅ Backup reminders enabled' : '⏹️ Backup reminders disabled',
     );
   }
@@ -131,7 +132,7 @@ class BackupReminderService {
     }
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt(_keyReminderFrequency, days);
-    print('✅ Backup reminder frequency set to $days days');
+    debugPrint('✅ Backup reminder frequency set to $days days');
   }
 
   /// Get current settings
@@ -149,7 +150,7 @@ class BackupReminderService {
         try {
           lastBackupDate = DateTime.parse(lastBackupStr);
         } catch (e) {
-          print('⚠️ Failed to parse backup date: $lastBackupStr');
+          debugPrint('⚠️ Failed to parse backup date: $lastBackupStr');
         }
       }
 
@@ -159,8 +160,8 @@ class BackupReminderService {
         lastBackupDate: lastBackupDate,
       );
     } catch (e, stackTrace) {
-      print('❌ Error in getSettings: $e');
-      print('Stack trace: $stackTrace');
+      debugPrint('❌ Error in getSettings: $e');
+      debugPrint('Stack trace: $stackTrace');
 
       // Return safe defaults on error
       return BackupReminderSettings(
@@ -181,15 +182,15 @@ class BackupReminderService {
       final lastBackup = DateTime.parse(lastBackupStr);
       return DateTime.now().difference(lastBackup).inDays;
     } catch (e) {
-      print('⚠️ Failed to parse backup date for calculation');
+      debugPrint('⚠️ Failed to parse backup date for calculation');
       return null;
     }
   }
 
   Future<void> testNotification() async {
-    print('🧪 Triggering test notification...');
+    debugPrint('🧪 Triggering test notification...');
     await _showBackupReminder(8);
-    print('✅ Test notification triggered');
+    debugPrint('✅ Test notification triggered');
   }
 }
 

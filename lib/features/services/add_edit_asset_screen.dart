@@ -93,7 +93,7 @@ class _AddEditAssetScreenState extends ConsumerState<AddEditAssetScreen> {
             border: Border.all(color: Theme.of(context).dividerColor, width: 1),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(isDark ? 0.10 : 0.03),
+                color: Colors.black.withValues(alpha: isDark ? 0.10 : 0.03),
                 blurRadius: 14,
                 offset: const Offset(0, 6),
               ),
@@ -184,14 +184,14 @@ class _AddEditAssetScreenState extends ConsumerState<AddEditAssetScreen> {
                           (isDark
                                   ? LifeFlowPalette.darkPrimary
                                   : LifeFlowPalette.lightPrimary)
-                              .withOpacity(0.08),
+                              .withValues(alpha: 0.08),
                       borderRadius: BorderRadius.circular(20),
                       border: Border.all(
                         color:
                             (isDark
                                     ? LifeFlowPalette.darkPrimary
                                     : LifeFlowPalette.lightPrimary)
-                                .withOpacity(0.18),
+                                .withValues(alpha: 0.18),
                         width: 1,
                       ),
                     ),

@@ -55,7 +55,7 @@ class LifeFlowApp extends ConsumerWidget {
         loading: () => const ThemedSplashScreen(),
 
         //  On error, mark splash as shown and go to login
-        error: (_, __) {
+        error: (_, e) {
           Future.microtask(() {
             if (context.mounted) {
               ref.read(splashShownProvider.notifier).state = true;

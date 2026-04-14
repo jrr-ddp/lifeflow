@@ -328,7 +328,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
           border: Border.all(color: Theme.of(context).dividerColor, width: 1),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(isDark ? 0.12 : 0.03),
+              color: Colors.black.withValues(alpha: isDark ? 0.12 : 0.03),
               blurRadius: 14,
               offset: const Offset(0, 6),
             ),
@@ -395,12 +395,12 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                   decoration: BoxDecoration(
                     color: Theme.of(
                       context,
-                    ).colorScheme.primary.withOpacity(0.1),
+                    ).colorScheme.primary.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(
                       color: Theme.of(
                         context,
-                      ).colorScheme.primary.withOpacity(0.3),
+                      ).colorScheme.primary.withValues(alpha: 0.3),
                       width: 1,
                     ),
                   ),
@@ -655,14 +655,14 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                               (isDark
                                       ? LifeFlowPalette.darkWarning
                                       : LifeFlowPalette.lightWarning)
-                                  .withOpacity(0.1),
+                                  .withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(8),
                           border: Border.all(
                             color:
                                 (isDark
                                         ? LifeFlowPalette.darkWarning
                                         : LifeFlowPalette.lightWarning)
-                                    .withOpacity(0.3),
+                                    .withValues(alpha: 0.3),
                           ),
                         ),
                         child: Row(
@@ -719,7 +719,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
         Container(
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
-            color: color.withOpacity(0.15),
+            color: color.withValues(alpha: 0.15),
             borderRadius: BorderRadius.circular(8),
           ),
           child: Icon(icon, size: 20, color: color),
@@ -748,7 +748,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
       decoration: BoxDecoration(
         color: colors.elevatedCard,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withOpacity(0.2), width: 1),
+        border: Border.all(color: color.withValues(alpha: 0.2), width: 1),
       ),
       child: Row(
         children: [
@@ -757,7 +757,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-              color: color.withOpacity(0.15),
+              color: color.withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(10),
             ),
             child: Center(
@@ -805,48 +805,6 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
           Text(
             currency.format(amount, showSymbol: false),
             style: Theme.of(context).textTheme.titleLarge?.copyWith(
-              fontWeight: FontWeight.w700,
-              color: color,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ✅ NEW: Helper method to display currency row
-  Widget _buildCurrencyRow(Currency currency, double amount, Color color) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Row(
-            children: [
-              if (currency.pngAsset != null)
-                Image.asset(
-                  currency.pngAsset!,
-                  width: 16,
-                  height: 16,
-                  color: color,
-                  colorBlendMode: BlendMode.srcIn,
-                )
-              else
-                Text(
-                  currency.symbol,
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: color,
-                  ),
-                ),
-              const SizedBox(width: 8),
-              Text(currency.code, style: Theme.of(context).textTheme.bodySmall),
-            ],
-          ),
-          Text(
-            currency.format(amount, showSymbol: false),
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.w700,
               color: color,
             ),
@@ -1063,7 +1021,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
         border: Border.all(color: Theme.of(context).dividerColor, width: 1),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(
+            color: Colors.black.withValues(alpha: 
               Theme.of(context).brightness == Brightness.dark ? 0.10 : 0.03,
             ),
             blurRadius: 14,
@@ -1080,7 +1038,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
           width: 40, // ← was 44
           height: 40, // ← was 44
           decoration: BoxDecoration(
-            color: accentColor.withOpacity(0.14),
+            color: accentColor.withValues(alpha: 0.14),
             borderRadius: BorderRadius.circular(12), // ← was 14
           ),
           child: Icon(
@@ -1154,7 +1112,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                 currency.code,
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   fontSize: 10,
-                  color: accentColor.withOpacity(0.7),
+                  color: accentColor.withValues(alpha: 0.7),
                 ),
               ),
             ],
@@ -1233,7 +1191,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                                               Brightness.dark
                                           ? LifeFlowPalette.darkDanger
                                           : LifeFlowPalette.lightDanger))
-                                .withOpacity(0.14),
+                                .withValues(alpha: 0.14),
                         borderRadius: BorderRadius.circular(16),
                       ),
                       child: Icon(

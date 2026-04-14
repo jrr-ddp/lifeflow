@@ -106,7 +106,7 @@ class _ExpandableFABState extends State<ExpandableFAB>
                 borderRadius: BorderRadius.circular(22),
                 boxShadow: [
                   BoxShadow(
-                    color: fabBackground.withOpacity(isDark ? 0.20 : 0.16),
+                    color: fabBackground.withValues(alpha: isDark ? 0.20 : 0.16),
                     blurRadius: 22,
                     offset: const Offset(0, 10),
                   ),
@@ -170,7 +170,7 @@ class _ExpandableFABState extends State<ExpandableFAB>
                             ),
                             boxShadow: [
                               BoxShadow(
-                                color: Colors.black.withOpacity(
+                                color: Colors.black.withValues(alpha: 
                                   isDark ? 0.18 : 0.06,
                                 ),
                                 blurRadius: 18,
@@ -201,7 +201,7 @@ class _ExpandableFABState extends State<ExpandableFAB>
                                 shape: BoxShape.circle,
                                 boxShadow: [
                                   BoxShadow(
-                                    color: item.color.withOpacity(
+                                    color: item.color.withValues(alpha: 
                                       isDark ? 0.22 : 0.16,
                                     ),
                                     blurRadius: 18,

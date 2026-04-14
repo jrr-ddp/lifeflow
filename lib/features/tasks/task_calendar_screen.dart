@@ -92,8 +92,9 @@ class _TaskCalendarScreenState extends State<TaskCalendarScreen> {
       cursor = next;
 
       if (task.recurrenceEndDate != null &&
-          cursor.isAfter(task.recurrenceEndDate!))
+          cursor.isAfter(task.recurrenceEndDate!)) {
         break;
+      }
 
       if (cursor.isAfter(monthStart.subtract(const Duration(days: 1))) &&
           cursor.isBefore(monthEnd.add(const Duration(days: 1)))) {

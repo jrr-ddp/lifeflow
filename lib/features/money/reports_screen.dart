@@ -37,7 +37,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             Icon(
               Icons.insert_chart,
               size: 64,
-              color: Theme.of(context).colorScheme.secondary.withOpacity(0.3),
+              color: Theme.of(context).colorScheme.secondary.withValues(alpha: 0.3),
             ),
             const SizedBox(height: 16),
             Text(
@@ -131,7 +131,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                     size: 64,
                     color: Theme.of(
                       context,
-                    ).colorScheme.secondary.withOpacity(0.3),
+                    ).colorScheme.secondary.withValues(alpha: 0.3),
                   ),
                   const SizedBox(height: 16),
                   Text(
@@ -156,7 +156,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
 
   // ✅ NEW: Get transactions for current selected month ONLY
   List<dynamic> _getCurrentMonthTransactions(MoneyState state) {
-    final selectedMonth = state.selectedMonth ?? DateTime.now();
+    final selectedMonth = state.selectedMonth;
     final startOfMonth = DateTime(selectedMonth.year, selectedMonth.month, 1);
     final endOfMonth = DateTime(selectedMonth.year, selectedMonth.month + 1, 0);
 
@@ -202,7 +202,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         border: Border.all(color: Theme.of(context).dividerColor),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(isDark ? 0.12 : 0.03),
+            color: Colors.black.withValues(alpha: isDark ? 0.12 : 0.03),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -226,10 +226,10 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12),
               decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.primary.withOpacity(0.1),
+                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(
-                  color: Theme.of(context).colorScheme.primary.withOpacity(0.3),
+                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3),
                 ),
               ),
               child: DropdownButtonHideUnderline(
@@ -298,7 +298,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                               decoration: BoxDecoration(
                                 color: Theme.of(
                                   context,
-                                ).colorScheme.primary.withOpacity(0.15),
+                                ).colorScheme.primary.withValues(alpha: 0.15),
                                 borderRadius: BorderRadius.circular(4),
                               ),
                               child: Text(
@@ -443,9 +443,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.15),
+        color: color.withValues(alpha: 0.15),
         borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
-        border: Border.all(color: color.withOpacity(0.3)),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -496,7 +496,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             const SizedBox(height: 2),
             Text(
               subtitle,
-              style: TextStyle(fontSize: 11, color: color.withOpacity(0.8)),
+              style: TextStyle(fontSize: 11, color: color.withValues(alpha: 0.8)),
             ),
           ],
         ],
@@ -596,7 +596,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
               border: Border.all(color: Theme.of(context).dividerColor),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(isDark ? 0.12 : 0.03),
+                  color: Colors.black.withValues(alpha: isDark ? 0.12 : 0.03),
                   blurRadius: 8,
                   offset: const Offset(0, 2),
                 ),
@@ -607,7 +607,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                 width: 44,
                 height: 44,
                 decoration: BoxDecoration(
-                  color: _getCategoryColor(entry.key).withOpacity(0.15),
+                  color: _getCategoryColor(entry.key).withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Icon(

@@ -37,8 +37,6 @@ class _AddRecurringScreenState extends ConsumerState<AddRecurringScreen> {
   List<Category> _categories = [];
   bool _loading = false;
   bool _hasEndDate = false;
-  bool _startDateError = false;
-  bool _endDateError = false;
   late String _selectedCurrency;
   bool _requiresConfirmation = false;
 
@@ -96,16 +94,9 @@ class _AddRecurringScreenState extends ConsumerState<AddRecurringScreen> {
       return;
     }
 
-    // Validate start date
-    if (_startDate == null) {
-      setState(() => _startDateError = true);
-      context.showWarning('Please select start date');
-      return;
-    }
-
     // Validate end date if enabled
     if (_hasEndDate && _endDate != null) {
-      if (_endDate!.isBefore(_startDate!)) {
+      if (_endDate!.isBefore(_startDate)) {
         context.showWarning('End date must be after start date');
         return;
       }
@@ -279,7 +270,7 @@ class _AddRecurringScreenState extends ConsumerState<AddRecurringScreen> {
                     ),
                     const SizedBox(height: 8),
                     DropdownButtonFormField<RecurringFrequency>(
-                      value: _frequency,
+                      initialValue: _frequency,
                       decoration: const InputDecoration(
                         border: OutlineInputBorder(),
                         prefixIcon: Icon(Icons.repeat),
@@ -311,12 +302,7 @@ class _AddRecurringScreenState extends ConsumerState<AddRecurringScreen> {
                     ListTile(
                       title: const Text('Start Date'),
                       subtitle:
-                          _startDateError // Show error
-                          ? const Text(
-                              'Start date is required',
-                              style: TextStyle(color: Colors.red, fontSize: 12),
-                            )
-                          : Text(_formatDate(_startDate)),
+                          Text(_formatDate(_startDate)),
                       trailing: const Icon(Icons.calendar_today),
                       onTap: () async {
                         final date = await showDatePicker(
@@ -329,18 +315,13 @@ class _AddRecurringScreenState extends ConsumerState<AddRecurringScreen> {
                           ),
                         );
                         if (date != null) {
-                          setState(() {
-                            _startDate = date;
-                            _startDateError = false; // Reset error
-                          });
+                          setState(() => _startDate = date);
                         }
                       },
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(8),
                         side: BorderSide(
-                          color: _startDateError
-                              ? Colors.red
-                              : Theme.of(context).colorScheme.outline,
+                          color: Theme.of(context).colorScheme.outline,
                         ),
                       ),
                     ),
@@ -453,7 +434,7 @@ class _AddRecurringScreenState extends ConsumerState<AddRecurringScreen> {
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: Colors.blue.withOpacity(0.1),
+                        color: Colors.blue.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(color: Colors.blue),
                       ),
@@ -621,7 +602,7 @@ class _AddRecurringScreenState extends ConsumerState<AddRecurringScreen> {
               Icon(
                 Icons.info_outline,
                 size: 12,
-                color: Theme.of(context).colorScheme.primary.withOpacity(0.7),
+                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.7),
               ),
               const SizedBox(width: 4),
               Expanded(
@@ -630,7 +611,7 @@ class _AddRecurringScreenState extends ConsumerState<AddRecurringScreen> {
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: Theme.of(
                       context,
-                    ).colorScheme.primary.withOpacity(0.7),
+                    ).colorScheme.primary.withValues(alpha: 0.7),
                     fontSize: 11,
                   ),
                 ),

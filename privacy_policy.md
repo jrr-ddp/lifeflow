@@ -1,6 +1,6 @@
 # Privacy Policy for LifeFlow
 
-Last updated: [16-02-2026]
+Last updated: [14-04-2026]
 
 ## Data Storage
 

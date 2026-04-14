@@ -35,7 +35,7 @@ class AboutScreen extends StatelessWidget {
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(isDark ? 0.12 : 0.03),
+                    color: Colors.black.withValues(alpha: isDark ? 0.12 : 0.03),
                     blurRadius: 14,
                     offset: const Offset(0, 6),
                   ),
@@ -49,7 +49,7 @@ class AboutScreen extends StatelessWidget {
                       width: 110,
                       height: 110,
                       decoration: BoxDecoration(
-                        color: primary.withOpacity(0.12),
+                        color: primary.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(28),
                       ),
                       child: Icon(
@@ -209,7 +209,7 @@ class _InfoSectionCard extends StatelessWidget {
         border: Border.all(color: Theme.of(context).dividerColor, width: 1),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(isDark ? 0.12 : 0.03),
+            color: Colors.black.withValues(alpha: isDark ? 0.12 : 0.03),
             blurRadius: 14,
             offset: const Offset(0, 6),
           ),
@@ -311,7 +311,7 @@ class _NavTile extends StatelessWidget {
               width: 42,
               height: 42,
               decoration: BoxDecoration(
-                color: primary.withOpacity(0.12),
+                color: primary.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Icon(icon, color: primary, size: 20),

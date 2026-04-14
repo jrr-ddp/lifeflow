@@ -183,11 +183,11 @@ class DashboardController extends StateNotifier<DashboardState> {
         }
       }
 
-      // print(' Dashboard loaded with proper multi-currency logic:');
-      // print('   Income: $incomeByCurrency');
-      // print('   Expense: $expenseByCurrency');
-      // print('   Balance (income currencies only): $balanceByCurrency');
-      // print('   Expense-only: $expenseOnlyCurrencies');
+      // debugPrint(' Dashboard loaded with proper multi-currency logic:');
+      // debugPrint('   Income: $incomeByCurrency');
+      // debugPrint('   Expense: $expenseByCurrency');
+      // debugPrint('   Balance (income currencies only): $balanceByCurrency');
+      // debugPrint('   Expense-only: $expenseOnlyCurrencies');
 
       state = state.copyWith(
         totalIncomeByCurrency: incomeByCurrency,
@@ -201,7 +201,7 @@ class DashboardController extends StateNotifier<DashboardState> {
         isLoading: false,
       );
     } catch (e) {
-      //print('❌ Dashboard error: $e');
+      //debugPrint('❌ Dashboard error: $e');
       state = state.copyWith(isLoading: false, error: e.toString());
     }
   }

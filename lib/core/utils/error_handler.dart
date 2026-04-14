@@ -243,17 +243,17 @@ class ErrorHandler {
 
     // Print to console in debug mode
     if (kDebugMode) {
-      print('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-      print('❌ ERROR in $context');
-      print('Message: $error');
+      debugPrint('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+      debugPrint('❌ ERROR in $context');
+      debugPrint('Message: $error');
       if (additionalData != null) {
-        print('Additional Data: $additionalData');
+        debugPrint('Additional Data: $additionalData');
       }
       if (stackTrace != null) {
-        print('Stack Trace:');
-        print(stackTrace.toString().split('\n').take(5).join('\n'));
+        debugPrint('Stack Trace:');
+        debugPrint(stackTrace.toString().split('\n').take(5).join('\n'));
       }
-      print('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+      debugPrint('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
     }
   }
 
@@ -295,7 +295,7 @@ class ErrorHandler {
       // If Crashlytics fails, silently continue
       // Don't want logging to crash the app!
       if (kDebugMode) {
-        print('⚠️ Failed to log to Crashlytics: $e');
+        debugPrint('⚠️ Failed to log to Crashlytics: $e');
       }
     }
   }
@@ -310,11 +310,11 @@ class ErrorHandler {
     try {
       await FirebaseCrashlytics.instance.setUserIdentifier(userId);
       if (kDebugMode) {
-        print('✅ Crashlytics user ID set: $userId');
+        debugPrint('✅ Crashlytics user ID set: $userId');
       }
     } catch (e) {
       if (kDebugMode) {
-        print('⚠️ Failed to set Crashlytics user ID: $e');
+        debugPrint('⚠️ Failed to set Crashlytics user ID: $e');
       }
     }
   }
@@ -325,11 +325,11 @@ class ErrorHandler {
     try {
       await FirebaseCrashlytics.instance.setUserIdentifier('');
       if (kDebugMode) {
-        print('✅ Crashlytics user ID cleared');
+        debugPrint('✅ Crashlytics user ID cleared');
       }
     } catch (e) {
       if (kDebugMode) {
-        print('⚠️ Failed to clear Crashlytics user ID: $e');
+        debugPrint('⚠️ Failed to clear Crashlytics user ID: $e');
       }
     }
   }
@@ -341,7 +341,7 @@ class ErrorHandler {
       FirebaseCrashlytics.instance.setCustomKey(key, value.toString());
     } catch (e) {
       if (kDebugMode) {
-        print('⚠️ Failed to set custom key: $e');
+        debugPrint('⚠️ Failed to set custom key: $e');
       }
     }
   }
@@ -353,7 +353,7 @@ class ErrorHandler {
       FirebaseCrashlytics.instance.log(message);
     } catch (e) {
       if (kDebugMode) {
-        print('⚠️ Failed to log event: $e');
+        debugPrint('⚠️ Failed to log event: $e');
       }
     }
   }

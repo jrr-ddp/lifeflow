@@ -77,7 +77,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(isDark ? 0.16 : 0.04),
+                      color: Colors.black.withValues(alpha: isDark ? 0.16 : 0.04),
                       blurRadius: 20,
                       offset: const Offset(0, 10),
                     ),
@@ -97,7 +97,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           width: 104,
                           height: 104,
                           decoration: BoxDecoration(
-                            color: primary.withOpacity(0.12),
+                            color: primary.withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(28),
                           ),
                           child: Icon(

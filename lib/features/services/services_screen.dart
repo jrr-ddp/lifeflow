@@ -124,7 +124,7 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
           border: Border.all(color: Theme.of(context).dividerColor, width: 1),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(
+              color: Colors.black.withValues(alpha: 
                 Theme.of(context).brightness == Brightness.dark ? 0.10 : 0.03,
               ),
               blurRadius: 14,
@@ -187,7 +187,7 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
         border: Border.all(color: Theme.of(context).dividerColor, width: 1),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(isDark ? 0.10 : 0.03),
+            color: Colors.black.withValues(alpha: isDark ? 0.10 : 0.03),
             blurRadius: 14,
             offset: const Offset(0, 6),
           ),
@@ -251,7 +251,7 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
         border: Border.all(color: Theme.of(context).dividerColor, width: 1),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(
+            color: Colors.black.withValues(alpha: 
               Theme.of(context).brightness == Brightness.dark ? 0.10 : 0.03,
             ),
             blurRadius: 14,
@@ -273,7 +273,7 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
                     width: 46,
                     height: 46,
                     decoration: BoxDecoration(
-                      color: accentColor.withOpacity(0.14),
+                      color: accentColor.withValues(alpha: 0.14),
                       borderRadius: BorderRadius.circular(14),
                     ),
                     child: Icon(_getAssetIcon(asset.group), color: accentColor),

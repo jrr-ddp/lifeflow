@@ -252,7 +252,7 @@ class _EnhancedMonthlyComparisonChartState
                         return BarTooltipItem(
                           '${d.monthShort}  ${isInc ? 'Income' : 'Expense'}\n',
                           TextStyle(
-                            color: textColor.withOpacity(0.65),
+                            color: textColor.withValues(alpha: 0.65),
                             fontSize: 11,
                             fontWeight: FontWeight.w500,
                           ),
@@ -296,7 +296,7 @@ class _EnhancedMonthlyComparisonChartState
                                     : FontWeight.w400,
                                 color: isCurrent
                                     ? Theme.of(context).colorScheme.primary
-                                    : textColor.withOpacity(0.5),
+                                    : textColor.withValues(alpha: 0.5),
                               ),
                             ),
                           );
@@ -312,7 +312,7 @@ class _EnhancedMonthlyComparisonChartState
                           _fmtAxis(v),
                           style: TextStyle(
                             fontSize: 10,
-                            color: textColor.withOpacity(0.45),
+                            color: textColor.withValues(alpha: 0.45),
                           ),
                         ),
                       ),
@@ -353,7 +353,7 @@ class _EnhancedMonthlyComparisonChartState
                         if (dataFilter != 'Expense')
                           BarChartRodData(
                             toY: d.income,
-                            color: incomeColor.withOpacity(
+                            color: incomeColor.withValues(alpha: 
                               touched ? 1.0 : 0.85,
                             ),
                             width: w,
@@ -364,7 +364,7 @@ class _EnhancedMonthlyComparisonChartState
                         if (dataFilter != 'Income')
                           BarChartRodData(
                             toY: d.expense,
-                            color: expenseColor.withOpacity(
+                            color: expenseColor.withValues(alpha: 
                               touched ? 1.0 : 0.85,
                             ),
                             width: w,
@@ -376,8 +376,8 @@ class _EnhancedMonthlyComparisonChartState
                     );
                   }).toList(),
                 ),
-                swapAnimationDuration: const Duration(milliseconds: 280),
-                swapAnimationCurve: Curves.easeInOut,
+                duration: const Duration(milliseconds: 280),
+                curve: Curves.easeInOut,
               ),
             ),
           ),
@@ -567,7 +567,7 @@ class _EnhancedMonthlyComparisonChartState
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
             decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.primary.withOpacity(0.2),
+              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),
               borderRadius: BorderRadius.circular(3),
             ),
             child: Text(
@@ -614,7 +614,7 @@ class _EnhancedMonthlyComparisonChartState
               ),
             ),
           if (dataFilter != 'Expense' && dataFilter != 'Income')
-            Container(width: 1, height: 28, color: textColor.withOpacity(0.1)),
+            Container(width: 1, height: 28, color: textColor.withValues(alpha: 0.1)),
           if (dataFilter != 'Income')
             Expanded(
               child: _summaryCol(
@@ -625,7 +625,7 @@ class _EnhancedMonthlyComparisonChartState
               ),
             ),
           if (dataFilter == 'Both') ...[
-            Container(width: 1, height: 28, color: textColor.withOpacity(0.1)),
+            Container(width: 1, height: 28, color: textColor.withValues(alpha: 0.1)),
             Expanded(
               child: _summaryCol(
                 'Net',
@@ -650,7 +650,7 @@ class _EnhancedMonthlyComparisonChartState
     children: [
       Text(
         label,
-        style: TextStyle(fontSize: 11, color: textColor.withOpacity(0.48)),
+        style: TextStyle(fontSize: 11, color: textColor.withValues(alpha: 0.48)),
       ),
       const SizedBox(height: 3),
       FittedBox(
@@ -720,10 +720,12 @@ class _EnhancedMonthlyComparisonChartState
     if (selectedCurrency != null) {
       return 'No ${dataFilter == 'Both' ? 'transactions' : dataFilter.toLowerCase()} in ${Currencies.fromCode(selectedCurrency!).code}\nfor this period';
     }
-    if (typeFilter == 'Personal')
+    if (typeFilter == 'Personal') {
       return 'No personal transactions\nfor this period';
-    if (typeFilter == 'Business')
+    }
+    if (typeFilter == 'Business') {
       return 'No business transactions\nfor this period';
+    }
     return 'No data for selected filters';
   }
 

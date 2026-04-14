@@ -211,8 +211,8 @@ class _RecurringScreenState extends ConsumerState<RecurringScreen>
               // Icon
               CircleAvatar(
                 backgroundColor: isIncome
-                    ? Colors.green.withOpacity(0.2)
-                    : Colors.red.withOpacity(0.2),
+                    ? Colors.green.withValues(alpha: 0.2)
+                    : Colors.red.withValues(alpha: 0.2),
                 child: Icon(
                   category != null
                       ? IconPicker.getIcon(category.iconKey)
@@ -260,7 +260,7 @@ class _RecurringScreenState extends ConsumerState<RecurringScreen>
                             vertical: 2,
                           ),
                           decoration: BoxDecoration(
-                            color: Colors.blue.withOpacity(0.1),
+                            color: Colors.blue.withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Text(
@@ -314,7 +314,7 @@ class _RecurringScreenState extends ConsumerState<RecurringScreen>
                       style: TextStyle(
                         fontSize: 10,
                         color: (isIncome ? Colors.green : Colors.red)
-                            .withOpacity(0.7),
+                            .withValues(alpha: 0.7),
                       ),
                     ),
                   Switch(
@@ -471,7 +471,7 @@ class _RecurringScreenState extends ConsumerState<RecurringScreen>
                       decoration: BoxDecoration(
                         color: Theme.of(
                           context,
-                        ).colorScheme.primary.withOpacity(0.15),
+                        ).colorScheme.primary.withValues(alpha: 0.15),
                         shape: BoxShape.circle,
                       ),
                       child: Icon(
@@ -506,12 +506,12 @@ class _RecurringScreenState extends ConsumerState<RecurringScreen>
                       decoration: BoxDecoration(
                         color: Theme.of(
                           context,
-                        ).colorScheme.primary.withOpacity(0.1),
+                        ).colorScheme.primary.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(
                           color: Theme.of(
                             context,
-                          ).colorScheme.primary.withOpacity(0.3),
+                          ).colorScheme.primary.withValues(alpha: 0.3),
                         ),
                       ),
                       child: Column(

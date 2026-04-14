@@ -25,9 +25,6 @@ import '../../data/repositories/auth_repository.dart';
 import '../auth/login_screen.dart';
 import '../../app/app.dart';
 import '../settings/settings_screen.dart';
-import '../../services/notifications/notification_service.dart';
-import '../../core/widgets/enhanced_widgets.dart';
-import '../../core/animations/app_animations.dart';
 import '../../core/widgets/expandable_fab.dart';
 import '../../features/money/widgets/monthly_comparison_bar_chart.dart';
 import '../money/money_controller.dart';
@@ -398,7 +395,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         border: Border.all(color: Theme.of(context).dividerColor, width: 1),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(isDark ? 0.20 : 0.06),
+            color: Colors.black.withValues(alpha: isDark ? 0.20 : 0.06),
             blurRadius: 20,
             offset: const Offset(0, 8),
           ),
@@ -421,11 +418,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 width: 52,
                 height: 52,
                 decoration: BoxDecoration(
-                  color: primaryColor.withOpacity(isDark ? 0.18 : 0.15),
+                  color: primaryColor.withValues(alpha: isDark ? 0.18 : 0.15),
                   borderRadius: BorderRadius.circular(16),
                   boxShadow: [
                     BoxShadow(
-                      color: primaryColor.withOpacity(0.25),
+                      color: primaryColor.withValues(alpha: 0.25),
                       blurRadius: 12,
                       spreadRadius: -3,
                     ),
@@ -456,7 +453,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: primaryColor.withOpacity(0.08),
+                  color: primaryColor.withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Icon(
@@ -597,17 +594,19 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           if (t.type == TransactionType.income) {
             totalIncome += amount;
             incByCode[code] = (incByCode[code] ?? 0) + amount; // ALL currencies
-            if (isPersonal)
+            if (isPersonal) {
               personalIncome += amount;
-            else
+            } else {
               businessIncome += amount;
+            }
           } else if (t.type == TransactionType.expense) {
             totalExpense += amount;
             expByCode[code] = (expByCode[code] ?? 0) + amount; // ALL currencies
-            if (isPersonal)
+            if (isPersonal) {
               personalExpense += amount;
-            else
+            } else {
               businessExpense += amount;
+            }
           }
         }
 
@@ -628,7 +627,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
       return monthlyData;
     } catch (e) {
-      // print('❌ Error generating monthly comparison data: $e');
+      // debugPrint('❌ Error generating monthly comparison data: $e');
       rethrow;
     }
   }
@@ -703,7 +702,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             borderRadius: BorderRadius.circular(16),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.05),
+                color: Colors.black.withValues(alpha: 0.05),
                 blurRadius: 10,
                 offset: const Offset(0, 4),
               ),
@@ -719,7 +718,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 .toSet()
                 .toList(),
             onBarTap: (monthData) {
-              // print('Tapped: ${monthData.monthFull}');
+              // debugPrint('Tapped: ${monthData.monthFull}');
             },
           ),
         );
@@ -811,12 +810,12 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 color: colors.card,
                 borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
                 border: Border.all(
-                  color: Theme.of(context).colorScheme.primary.withOpacity(0.3),
+                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3),
                   width: 1.5,
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(isDark ? 0.12 : 0.03),
+                    color: Colors.black.withValues(alpha: isDark ? 0.12 : 0.03),
                     blurRadius: 14,
                     offset: const Offset(0, 6),
                   ),
@@ -853,79 +852,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     );
   }
 
-  //NEW: Multi-currency card
-  Widget _buildCurrencyCard(
-    Currency currency,
-    double amount,
-    IconData icon,
-    Color iconColor,
-    LifeFlowScreenColors colors,
-  ) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
-        border: Border.all(
-          color: iconColor.withOpacity(isDark ? 0.25 : 0.15),
-          width: 1.5,
-        ),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: iconColor.withOpacity(isDark ? 0.20 : 0.18),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Icon(icon, color: iconColor, size: 20),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Row(
-              children: [
-                if (currency.pngAsset != null)
-                  Image.asset(
-                    currency.pngAsset!,
-                    width: 18,
-                    height: 18,
-                    color: iconColor,
-                    colorBlendMode: BlendMode.srcIn,
-                  )
-                else
-                  Text(
-                    currency.symbol,
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: iconColor,
-                    ),
-                  ),
-                const SizedBox(width: 8),
-                Text(
-                  currency.code,
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ],
-            ),
-          ),
-          Text(
-            currency.format(amount, showSymbol: false),
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(
-              color: iconColor,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   //UPDATE: Single currency summary card
   Widget _buildSummaryCard({
     required String label,
@@ -946,12 +872,12 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           color: bgColor,
           borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
           border: Border.all(
-            color: iconColor.withOpacity(isDark ? 0.25 : 0.15),
+            color: iconColor.withValues(alpha: isDark ? 0.25 : 0.15),
             width: 1.5,
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(isDark ? 0.12 : 0.04),
+              color: Colors.black.withValues(alpha: isDark ? 0.12 : 0.04),
               blurRadius: 16,
               offset: const Offset(0, 6),
             ),
@@ -964,7 +890,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
               width: 40,
               height: 40,
               decoration: BoxDecoration(
-                color: iconColor.withOpacity(isDark ? 0.20 : 0.18),
+                color: iconColor.withValues(alpha: isDark ? 0.20 : 0.18),
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Icon(icon, color: iconColor, size: 20),
@@ -1231,7 +1157,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             border: Border.all(color: Theme.of(context).dividerColor, width: 1),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(isDark ? 0.16 : 0.04),
+                color: Colors.black.withValues(alpha: isDark ? 0.16 : 0.04),
                 blurRadius: 18,
                 offset: const Offset(0, 8),
               ),
@@ -1243,11 +1169,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 width: 48,
                 height: 48,
                 decoration: BoxDecoration(
-                  color: accentColor.withOpacity(isDark ? 0.18 : 0.16),
+                  color: accentColor.withValues(alpha: isDark ? 0.18 : 0.16),
                   borderRadius: BorderRadius.circular(16),
                   boxShadow: [
                     BoxShadow(
-                      color: accentColor.withOpacity(0.2),
+                      color: accentColor.withValues(alpha: 0.2),
                       blurRadius: 8,
                       spreadRadius: -2,
                     ),
@@ -1293,7 +1219,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         border: Border.all(color: Theme.of(context).dividerColor, width: 1),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(
+            color: Colors.black.withValues(alpha: 
               Theme.of(context).brightness == Brightness.dark ? 0.12 : 0.03,
             ),
             blurRadius: 14,
@@ -1307,7 +1233,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             width: 48,
             height: 48,
             decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.secondary.withOpacity(0.1),
+              color: Theme.of(context).colorScheme.secondary.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(16),
             ),
             child: Icon(icon, color: Theme.of(context).colorScheme.secondary),
@@ -1349,7 +1275,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         border: Border.all(color: Theme.of(context).dividerColor, width: 1),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(
+            color: Colors.black.withValues(alpha: 
               Theme.of(context).brightness == Brightness.dark ? 0.12 : 0.03,
             ),
             blurRadius: 14,
@@ -1371,7 +1297,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       width: 48,
                       height: 48,
                       decoration: BoxDecoration(
-                        color: categoryColor.withOpacity(0.15),
+                        color: categoryColor.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(16),
                       ),
                       child: Icon(Icons.receipt, color: categoryColor),
@@ -1445,7 +1371,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         border: Border.all(color: Theme.of(context).dividerColor, width: 1),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(
+            color: Colors.black.withValues(alpha: 
               Theme.of(context).brightness == Brightness.dark ? 0.12 : 0.03,
             ),
             blurRadius: 14,
@@ -1500,7 +1426,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           border: Border.all(color: Theme.of(context).dividerColor, width: 1),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(isDark ? 0.12 : 0.03),
+              color: Colors.black.withValues(alpha: isDark ? 0.12 : 0.03),
               blurRadius: 14,
               offset: const Offset(0, 6),
             ),
@@ -1512,7 +1438,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
               width: 48,
               height: 48,
               decoration: BoxDecoration(
-                color: purpleColor.withOpacity(0.15),
+                color: purpleColor.withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(16),
               ),
               child: Icon(Icons.build_outlined, color: purpleColor, size: 22),
@@ -1557,7 +1483,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         border: Border.all(color: Theme.of(context).dividerColor, width: 1),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(isDark ? 0.12 : 0.03),
+            color: Colors.black.withValues(alpha: isDark ? 0.12 : 0.03),
             blurRadius: 14,
             offset: const Offset(0, 6),
           ),
@@ -1569,7 +1495,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             width: 48,
             height: 48,
             decoration: BoxDecoration(
-              color: purpleColor.withOpacity(0.15),
+              color: purpleColor.withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(16),
             ),
             child: Icon(Icons.build_outlined, color: purpleColor, size: 22),
@@ -1596,78 +1522,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildServiceCardUI(
-    LifeFlowScreenColors colors,
-    Color purpleColor,
-    String title,
-    String subtitle,
-    Color? subtitleColor,
-  ) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
-        border: Border.all(color: Theme.of(context).dividerColor, width: 1),
-        boxShadow: [
-          // BoxShadow(
-          //   color: Colors.black.withOpacity(
-          //     Theme.of(context).brightness == Brightness.dark ? 0.12 : 0.03,
-          //   ),
-          //   blurRadius: 14,
-          //   offset: const Offset(0, 6),
-          // ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
-        child: Row(
-          children: [
-            Container(width: 4, height: 96, color: purpleColor),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 48,
-                      height: 48,
-                      decoration: BoxDecoration(
-                        color: purpleColor.withOpacity(0.15),
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: Icon(Icons.build, color: purpleColor),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            title,
-                            style: Theme.of(context).textTheme.labelLarge,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            subtitle,
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(color: subtitleColor),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -1850,14 +1704,14 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                               (isDark
                                       ? LifeFlowPalette.darkWarning
                                       : LifeFlowPalette.lightWarning)
-                                  .withOpacity(0.1),
+                                  .withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(8),
                           border: Border.all(
                             color:
                                 (isDark
                                         ? LifeFlowPalette.darkWarning
                                         : LifeFlowPalette.lightWarning)
-                                    .withOpacity(0.3),
+                                    .withValues(alpha: 0.3),
                           ),
                         ),
                         child: Row(
@@ -1917,7 +1771,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         Container(
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
-            color: color.withOpacity(0.15),
+            color: color.withValues(alpha: 0.15),
             borderRadius: BorderRadius.circular(8),
           ),
           child: Icon(icon, size: 20, color: color),
@@ -1945,7 +1799,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       decoration: BoxDecoration(
         color: colors.elevatedCard,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withOpacity(0.2), width: 1),
+        border: Border.all(color: color.withValues(alpha: 0.2), width: 1),
       ),
       child: Row(
         children: [
@@ -1954,7 +1808,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-              color: color.withOpacity(0.15),
+              color: color.withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(10),
             ),
             child: Center(
@@ -2093,7 +1947,7 @@ class _MonthPickerDialogState extends State<_MonthPickerDialog> {
                         color: isSelected
                             ? Theme.of(
                                 context,
-                              ).colorScheme.primary.withOpacity(0.1)
+                              ).colorScheme.primary.withValues(alpha: 0.1)
                             : null,
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(
@@ -2104,7 +1958,7 @@ class _MonthPickerDialogState extends State<_MonthPickerDialog> {
                         ),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withOpacity(
+                            color: Colors.black.withValues(alpha: 
                               Theme.of(context).brightness == Brightness.dark
                                   ? 0.12
                                   : 0.03,

@@ -42,9 +42,9 @@ class ServiceToMoneyAutomation {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: Colors.purple.withOpacity(0.1),
+                color: Colors.purple.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Colors.purple.withOpacity(0.3)),
+                border: Border.all(color: Colors.purple.withValues(alpha: 0.3)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -57,7 +57,7 @@ class ServiceToMoneyAutomation {
                     _DetailRow(
                       label: 'Cost',
                       value:
-                          '${Currencies.fromCode(service.currency ?? CurrencyService.instance.code).format(service.cost!)}',
+                          Currencies.fromCode(service.currency ?? CurrencyService.instance.code).format(service.cost!),
                     ),
                   if (service.cost != null) const SizedBox(height: 4),
                   _DetailRow(label: 'Date', value: _formatDate(DateTime.now())),

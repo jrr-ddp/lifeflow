@@ -187,10 +187,10 @@ class _BackupReminderSettingsWidgetState
           decoration: BoxDecoration(
             color: Theme.of(
               context,
-            ).colorScheme.primaryContainer.withOpacity(0.3),
+            ).colorScheme.primaryContainer.withValues(alpha: 0.3),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: Theme.of(context).colorScheme.primary.withOpacity(0.3),
+              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3),
             ),
           ),
           child: Row(
@@ -269,7 +269,7 @@ class _FrequencyOption extends StatelessWidget {
     final primaryColor = Theme.of(context).colorScheme.primary;
 
     final backgroundColor = selected
-        ? primaryColor.withOpacity(isDark ? 0.2 : 0.1)
+        ? primaryColor.withValues(alpha: isDark ? 0.2 : 0.1)
         : (isDark ? Colors.grey[850] : Colors.grey[50]);
 
     final borderColor = selected
@@ -355,7 +355,7 @@ class _SettingsSwitchTile extends StatelessWidget {
             width: 42,
             height: 42,
             decoration: BoxDecoration(
-              color: accent.withOpacity(0.12),
+              color: accent.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(14),
             ),
             child: Icon(icon, color: accent, size: 20),
@@ -411,7 +411,7 @@ class _SettingsTile extends StatelessWidget {
               width: 42,
               height: 42,
               decoration: BoxDecoration(
-                color: accent.withOpacity(0.12),
+                color: accent.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Icon(icon, color: accent, size: 20),

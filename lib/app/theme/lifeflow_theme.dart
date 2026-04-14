@@ -178,7 +178,7 @@ class LifeFlowTheme {
       cardTheme: CardThemeData(
         color: LifeFlowPalette.lightSurface,
         elevation: 0,
-        shadowColor: Colors.black.withOpacity(0.04),
+        shadowColor: Colors.black.withValues(alpha: 0.04),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(radius),
           side: const BorderSide(color: LifeFlowPalette.lightBorder),
@@ -329,7 +329,7 @@ class LifeFlowTheme {
       cardTheme: CardThemeData(
         color: LifeFlowPalette.darkSurface,
         elevation: 0,
-        shadowColor: Colors.black.withOpacity(0.22),
+        shadowColor: Colors.black.withValues(alpha: 0.22),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(radius),
           side: const BorderSide(color: LifeFlowPalette.darkBorder),

@@ -131,7 +131,7 @@ class _CurrencyTile extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         decoration: BoxDecoration(
           color: isSelected
-              ? primaryColor.withOpacity(isDark ? 0.2 : 0.1)
+              ? primaryColor.withValues(alpha: isDark ? 0.2 : 0.1)
               : null,
           border: isSelected
               ? Border(left: BorderSide(color: primaryColor, width: 4))
@@ -144,7 +144,7 @@ class _CurrencyTile extends StatelessWidget {
               width: 48,
               height: 48,
               decoration: BoxDecoration(
-                color: primaryColor.withOpacity(0.1),
+                color: primaryColor.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Center(

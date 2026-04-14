@@ -21,8 +21,8 @@ class AuthRepository {
 
       return fresh;
     } catch (e) {
-      // print('Error in getSession: $e');
-      //print(st);
+      // debugPrint('Error in getSession: $e');
+      //debugPrint(st);
       rethrow;
     }
   }
@@ -45,8 +45,8 @@ class AuthRepository {
         await isar.sessions.put(s);
       });
     } catch (e) {
-      //print('Error in login: $e');
-      //print(st);
+      //debugPrint('Error in login: $e');
+      //debugPrint(st);
       rethrow;
     }
   }
@@ -63,8 +63,8 @@ class AuthRepository {
         await isar.sessions.put(s);
       });
     } catch (e) {
-      //print('Error in logout: $e');
-      //print(st);
+      //debugPrint('Error in logout: $e');
+      //debugPrint(st);
       rethrow;
     }
   }

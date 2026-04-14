@@ -201,7 +201,7 @@ class _CategoryTrendsBarChartState extends State<CategoryTrendsBarChart> {
                             child: Text(
                               DateFormat('MMM').format(month),
                               style: TextStyle(
-                                color: textColor.withOpacity(0.7),
+                                color: textColor.withValues(alpha: 0.7),
                                 fontSize: 12,
                                 fontWeight: FontWeight.w500,
                               ),
@@ -219,7 +219,7 @@ class _CategoryTrendsBarChartState extends State<CategoryTrendsBarChart> {
                           return Text(
                             _formatShortCurrency(value),
                             style: TextStyle(
-                              color: textColor.withOpacity(0.6),
+                              color: textColor.withValues(alpha: 0.6),
                               fontSize: 11,
                             ),
                           );
@@ -274,8 +274,8 @@ class _CategoryTrendsBarChartState extends State<CategoryTrendsBarChart> {
                     );
                   }),
                 ),
-                swapAnimationDuration: const Duration(milliseconds: 250),
-                swapAnimationCurve: Curves.easeInOut,
+                duration: const Duration(milliseconds: 250),
+                curve: Curves.easeInOut,
               ),
             ),
           ),
@@ -377,7 +377,7 @@ class _CategoryTrendsBarChartState extends State<CategoryTrendsBarChart> {
                           'Avg: ${_formatCurrency(cat.avgMonthlySpending)}',
                           style: TextStyle(
                             fontSize: 12,
-                            color: textColor.withOpacity(0.6),
+                            color: textColor.withValues(alpha: 0.6),
                           ),
                         ),
                       ],

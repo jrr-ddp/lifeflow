@@ -30,7 +30,7 @@ class QuickStartDialog {
                       height: 44,
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
-                          colors: [primary, primary.withOpacity(0.7)],
+                          colors: [primary, primary.withValues(alpha: 0.7)],
                         ),
                         borderRadius: BorderRadius.circular(14),
                       ),
@@ -58,7 +58,7 @@ class QuickStartDialog {
                                       .textTheme
                                       .bodySmall
                                       ?.color
-                                      ?.withOpacity(0.7),
+                                      ?.withValues(alpha: 0.7),
                                 ),
                           ),
                         ],
@@ -129,10 +129,10 @@ class QuickStartDialog {
                           vertical: 10,
                         ),
                         decoration: BoxDecoration(
-                          color: primary.withOpacity(0.08),
+                          color: primary.withValues(alpha: 0.08),
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
-                            color: primary.withOpacity(0.2),
+                            color: primary.withValues(alpha: 0.2),
                             width: 1,
                           ),
                         ),
@@ -221,10 +221,10 @@ class QuickStartDialog {
         decoration: BoxDecoration(
           // ← Use surface + border instead of relying on card color
           color: Theme.of(context).brightness == Brightness.dark
-              ? Colors.white.withOpacity(0.05)
-              : accentColor.withOpacity(0.04),
+              ? Colors.white.withValues(alpha: 0.05)
+              : accentColor.withValues(alpha: 0.04),
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: accentColor.withOpacity(0.2), width: 1),
+          border: Border.all(color: accentColor.withValues(alpha: 0.2), width: 1),
         ),
         child: Row(
           children: [
@@ -232,7 +232,7 @@ class QuickStartDialog {
               width: 38,
               height: 38,
               decoration: BoxDecoration(
-                color: accentColor.withOpacity(0.15),
+                color: accentColor.withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Icon(icon, size: 20, color: accentColor),
@@ -256,7 +256,7 @@ class QuickStartDialog {
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: Theme.of(
                         context,
-                      ).textTheme.bodySmall?.color?.withOpacity(0.7),
+                      ).textTheme.bodySmall?.color?.withValues(alpha: 0.7),
                     ),
                   ),
                 ],
@@ -265,7 +265,7 @@ class QuickStartDialog {
             Icon(
               Icons.chevron_right,
               size: 16,
-              color: accentColor.withOpacity(0.5),
+              color: accentColor.withValues(alpha: 0.5),
             ),
           ],
         ),

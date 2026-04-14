@@ -40,7 +40,7 @@ class _MainNavigationState extends ConsumerState<MainNavigation> {
               height: 72,
               selectedIndex: _currentIndex,
               backgroundColor: theme.navigationBarTheme.backgroundColor,
-              indicatorColor: theme.colorScheme.primary.withOpacity(
+              indicatorColor: theme.colorScheme.primary.withValues(alpha: 
                 theme.brightness == Brightness.dark ? 0.18 : 0.14,
               ),
               labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,

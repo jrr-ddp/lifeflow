@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:isar/isar.dart';
 import '../models/category.dart';
 import 'isar_service.dart';
@@ -16,11 +17,11 @@ class CategoryMigration {
     final categories = await isar.categorys.where().findAll();
 
     if (defaultCount > 0) {
-      print('Default categories already exist, skipping migration');
+      debugPrint('Default categories already exist, skipping migration');
       return;
     }
 
-    print('Adding default categories...');
+    debugPrint('Adding default categories...');
 
     final now = DateTime.now();
     final defaultCategories = <Category>[
@@ -105,7 +106,7 @@ class CategoryMigration {
       }
     });
 
-    print('✅ Added ${defaultCategories.length} default categories');
-    print('✅ Added isFavorite field to ${categories.length} categories');
+    debugPrint('✅ Added ${defaultCategories.length} default categories');
+    debugPrint('✅ Added isFavorite field to ${categories.length} categories');
   }
 }

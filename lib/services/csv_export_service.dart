@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'dart:io';
 import 'package:csv/csv.dart';
 import 'package:archive/archive_io.dart';
@@ -135,7 +136,7 @@ class CsvExportService {
       // Clean up
       await exportDir.delete(recursive: true);
     } catch (e) {
-      print('❌ CSV Export Error: $e');
+      debugPrint('❌ CSV Export Error: $e');
       rethrow;
     }
   }
@@ -276,7 +277,7 @@ class CsvExportService {
     final file = File('$dirPath/transactions.csv');
     await file.writeAsString(csv);
 
-    print(' Exported ${transactions.length} transactions');
+    debugPrint(' Exported ${transactions.length} transactions');
   }
 
   /// Export bills to CSV (with date filter)
@@ -336,7 +337,7 @@ class CsvExportService {
     final file = File('$dirPath/bills.csv');
     await file.writeAsString(csv);
 
-    print(' Exported ${bills.length} bills');
+    debugPrint(' Exported ${bills.length} bills');
   }
 
   /// Export tasks to CSV (with date filter)
@@ -411,7 +412,7 @@ class CsvExportService {
     final file = File('$dirPath/tasks.csv');
     await file.writeAsString(csv);
 
-    print(' Exported ${tasks.length} tasks');
+    debugPrint(' Exported ${tasks.length} tasks');
   }
 
   /// Export services to CSV (with date filter)
@@ -469,7 +470,7 @@ class CsvExportService {
     final file = File('$dirPath/services.csv');
     await file.writeAsString(csv);
 
-    print(' Exported ${services.length} services');
+    debugPrint(' Exported ${services.length} services');
   }
 
   /// Export categories to CSV
@@ -502,7 +503,7 @@ class CsvExportService {
     final file = File('$dirPath/categories.csv');
     await file.writeAsString(csv);
 
-    print('✅ Exported ${categories.length} categories');
+    debugPrint('✅ Exported ${categories.length} categories');
   }
 
   /// Export assets to CSV
@@ -532,7 +533,7 @@ class CsvExportService {
     final file = File('$dirPath/assets.csv');
     await file.writeAsString(csv);
 
-    print('✅ Exported ${assets.length} assets');
+    debugPrint('✅ Exported ${assets.length} assets');
   }
 
   /// Export recurring transactions to CSV
@@ -588,7 +589,7 @@ class CsvExportService {
     final file = File('$dirPath/recurring.csv');
     await file.writeAsString(csv);
 
-    print('✅ Exported ${recurring.length} recurring transactions');
+    debugPrint('✅ Exported ${recurring.length} recurring transactions');
   }
 
   /// Export summary statistics
@@ -692,7 +693,7 @@ class CsvExportService {
     final file = File('$dirPath/summary.csv');
     await file.writeAsString(csv);
 
-    print(' Created summary report');
+    debugPrint(' Created summary report');
   }
 
   /// Create ZIP archive of all CSV files
@@ -720,7 +721,7 @@ class CsvExportService {
 
     encoder.close();
 
-    print(' Created ZIP archive: $zipFilePath');
+    debugPrint(' Created ZIP archive: $zipFilePath');
     return zipFilePath;
   }
 

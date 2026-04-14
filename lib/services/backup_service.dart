@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'dart:convert';
 import 'dart:io';
 import 'package:lifeflow/services/backup_reminder_service.dart';
@@ -80,11 +81,11 @@ class BackupService {
   Future<void> createBackup() async {
     try {
       _categories = await _categoryRepo.getAll();
-      print(' Loaded ${_categories.length} categories for backup');
+      debugPrint(' Loaded ${_categories.length} categories for backup');
       // 1. Collect all data
       final assetsForCache = await _assetRepo.getAll();
       _assetsCache = {for (var a in assetsForCache) a.id: a};
-      print(' Loaded ${_assetsCache.length} assets for backup');
+      debugPrint(' Loaded ${_assetsCache.length} assets for backup');
 
       final transactions = await _transactionRepo.getAll();
       final bills = await _billRepo.getAll();
@@ -147,9 +148,9 @@ class BackupService {
       // Record backup creation
       await BackupReminderService.instance.recordBackup();
 
-      print('✅ Backup created: $filename');
+      debugPrint('✅ Backup created: $filename');
     } catch (e) {
-      print('❌ Backup failed: $e');
+      debugPrint('❌ Backup failed: $e');
       rethrow;
     }
   }
@@ -172,7 +173,7 @@ class BackupService {
       //  Return BOTH data and file path
       return (BackupData.fromJson(json), filePath);
     } catch (e) {
-      print('❌ Preview failed: $e');
+      debugPrint('❌ Preview failed: $e');
       rethrow;
     }
   }
@@ -213,7 +214,7 @@ class BackupService {
 
       //Load existing categories first
       _categories = await _categoryRepo.getAll();
-      print(' Reloaded ${_categories.length} categories');
+      debugPrint(' Reloaded ${_categories.length} categories');
 
       // 4. Clear data if replace mode
       if (mode == RestoreMode.replace) {
@@ -222,7 +223,7 @@ class BackupService {
 
         // RELOAD categories after clear
         _categories = await _categoryRepo.getAll();
-        print(' Reloaded ${_categories.length} categories after clear');
+        debugPrint(' Reloaded ${_categories.length} categories after clear');
       }
 
       // 5. Import data (order matters: categories & assets first!)
@@ -233,7 +234,7 @@ class BackupService {
 
       // FIX: RELOAD categories after import!
       _categories = await _categoryRepo.getAll();
-      print(' Loaded ${_categories.length} categories (including custom)');
+      debugPrint(' Loaded ${_categories.length} categories (including custom)');
 
       onProgress?.call('Importing assets...');
       totalImported += await _importAssets(json['data']['assets']);
@@ -260,7 +261,7 @@ class BackupService {
       onProgress?.call('Done!');
       return totalImported;
     } catch (e) {
-      print('❌ Restore failed: $e');
+      debugPrint('❌ Restore failed: $e');
       rethrow;
     }
   }
@@ -314,7 +315,7 @@ class BackupService {
           count++;
         }
       } catch (e) {
-        print('Skip category: $e');
+        debugPrint('Skip category: $e');
       }
     }
     return count;
@@ -328,7 +329,7 @@ class BackupService {
         await _assetRepo.create(asset);
         count++;
       } catch (e) {
-        print('Skip asset: $e');
+        debugPrint('Skip asset: $e');
       }
     }
     return count;
@@ -342,7 +343,7 @@ class BackupService {
         await _transactionRepo.create(transaction);
         count++;
       } catch (e) {
-        print('Skip transaction: $e');
+        debugPrint('Skip transaction: $e');
       }
     }
     return count;
@@ -356,7 +357,7 @@ class BackupService {
         await _billRepo.create(bill, isRestore: true);
         count++;
       } catch (e) {
-        print('Skip bill: $e');
+        debugPrint('Skip bill: $e');
       }
     }
     return count;
@@ -370,7 +371,7 @@ class BackupService {
         await _taskRepo.create(task, isRestore: true);
         count++;
       } catch (e) {
-        print('Skip task: $e');
+        debugPrint('Skip task: $e');
       }
     }
     return count;
@@ -384,7 +385,7 @@ class BackupService {
         await _serviceRepo.create(service);
         count++;
       } catch (e) {
-        print('Skip service: $e');
+        debugPrint('Skip service: $e');
       }
     }
     return count;
@@ -397,20 +398,20 @@ class BackupService {
         final recurring = _jsonToRecurring(item);
 
         //  DEBUG: Check before setting
-        print('🔍 Recurring: ${recurring.title}');
-        print('   Start Date: ${recurring.startDate}');
-        print('   Before: lastGeneratedDate = ${recurring.lastGeneratedDate}');
+        debugPrint('🔍 Recurring: ${recurring.title}');
+        debugPrint('   Start Date: ${recurring.startDate}');
+        debugPrint('   Before: lastGeneratedDate = ${recurring.lastGeneratedDate}');
 
         // CRITICAL: Prevent re-generation!
         recurring.lastGeneratedDate = DateTime.now();
 
         //  DEBUG: Check after setting
-        print('   After: lastGeneratedDate = ${recurring.lastGeneratedDate}');
+        debugPrint('   After: lastGeneratedDate = ${recurring.lastGeneratedDate}');
 
         await _recurringRepo.create(recurring);
         count++;
       } catch (e) {
-        print('Skip recurring: $e');
+        debugPrint('Skip recurring: $e');
       }
     }
     return count;
@@ -518,14 +519,14 @@ class BackupService {
       if (asset != null) {
         assetName = asset.name;
         assetGroup = asset.group.name;
-        print(' Service: ${s.serviceType} → Asset: $assetName');
+        debugPrint(' Service: ${s.serviceType} → Asset: $assetName');
       } else {
-        print(
+        debugPrint(
           '⚠️ Asset ID ${s.assetId} not found in cache for service ${s.serviceType}',
         );
       }
     } catch (e) {
-      print('Asset not found for service: ${s.serviceType}');
+      debugPrint('Asset not found for service: ${s.serviceType}');
     }
 
     return {
@@ -609,7 +610,7 @@ class BackupService {
       );
       categoryId = category.id;
     } catch (e) {
-      print('Category not found, using default');
+      debugPrint('Category not found, using default');
     }
 
     return Transaction()
@@ -653,7 +654,7 @@ class BackupService {
       );
       categoryId = category.id;
     } catch (e) {
-      print('Category not found for bill, using default');
+      debugPrint('Category not found for bill, using default');
     }
 
     return Bill()
@@ -731,10 +732,10 @@ class BackupService {
           ),
         );
         assetId = asset.id;
-        print(' Found asset: $assetName (ID: $assetId)');
+        debugPrint(' Found asset: $assetName (ID: $assetId)');
       }
     } catch (e) {
-      print('⚠️ Asset not found for service, using default: $e');
+      debugPrint('⚠️ Asset not found for service, using default: $e');
     }
 
     return ServiceRecord()
@@ -764,7 +765,7 @@ class BackupService {
       );
       categoryId = category.id;
     } catch (e) {
-      print('Category not found for recurring, using default');
+      debugPrint('Category not found for recurring, using default');
     }
 
     return RecurringTransaction()

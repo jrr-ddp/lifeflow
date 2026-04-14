@@ -34,8 +34,6 @@ class _ExportDataDialogState extends State<ExportDataDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     return AlertDialog(
       title: const Text('Export Data'),
       content: SizedBox(
@@ -182,8 +180,6 @@ class _ExportDataDialogState extends State<ExportDataDialog> {
     String subtitle,
     DateFilterType type,
   ) {
-    final isSelected = _dateFilter == type;
-
     return InkWell(
       onTap: () {
         HapticFeedback.lightImpact();
@@ -194,13 +190,15 @@ class _ExportDataDialogState extends State<ExportDataDialog> {
         padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
         child: Row(
           children: [
-            Radio<DateFilterType>(
-              value: type,
+            RadioGroup<DateFilterType>(
               groupValue: _dateFilter,
               onChanged: (value) {
-                HapticFeedback.lightImpact();
-                setState(() => _dateFilter = value!);
+                if (value != null) {
+                  HapticFeedback.lightImpact();
+                  setState(() => _dateFilter = value);
+                }
               },
+              child: Radio<DateFilterType>(value: type),
             ),
             Expanded(
               child: Column(
@@ -212,7 +210,7 @@ class _ExportDataDialogState extends State<ExportDataDialog> {
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: Theme.of(
                         context,
-                      ).textTheme.bodySmall?.color?.withOpacity(0.7),
+                      ).textTheme.bodySmall?.color?.withValues(alpha: 0.7),
                     ),
                   ),
                 ],

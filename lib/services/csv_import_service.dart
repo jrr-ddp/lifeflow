@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'dart:io';
 import 'package:csv/csv.dart';
 import 'package:file_picker/file_picker.dart';
@@ -52,7 +53,7 @@ class CsvImportService {
         return await _importFromSingleCsv(filePath, onProgress);
       }
     } catch (e) {
-      print('❌ CSV Import Error: $e');
+      debugPrint('❌ CSV Import Error: $e');
       rethrow;
     }
   }
@@ -154,7 +155,7 @@ class CsvImportService {
 
       return imported;
     } catch (e) {
-      print('❌ ZIP Import Error: $e');
+      debugPrint('❌ ZIP Import Error: $e');
       rethrow;
     }
   }
@@ -199,7 +200,7 @@ class CsvImportService {
 
     final headerRowIndex = _findHeaderRow(rows, type);
     if (headerRowIndex == -1) {
-      print('❌ Could not find headers for $type');
+      debugPrint('❌ Could not find headers for $type');
       return 0;
     }
 
@@ -212,7 +213,7 @@ class CsvImportService {
           row.any((cell) => cell.toString().trim().isNotEmpty);
     }).toList();
 
-    print('📊 Importing $type: ${dataRows.length} rows');
+    debugPrint('📊 Importing $type: ${dataRows.length} rows');
 
     switch (type) {
       case 'categories':
@@ -286,7 +287,7 @@ class CsvImportService {
 
         // Skip if already exists
         if (existingNames.contains(name.toLowerCase())) {
-          print('⚠️ Category already exists: $name');
+          debugPrint('⚠️ Category already exists: $name');
           continue;
         }
 
@@ -304,9 +305,9 @@ class CsvImportService {
 
         await _categoryRepo.createCustomCategory(category);
         count++;
-        print('✅ Imported category: ${category.name}');
+        debugPrint('✅ Imported category: ${category.name}');
       } catch (e) {
-        print('⚠️ Skip category row: $e');
+        debugPrint('⚠️ Skip category row: $e');
       }
     }
 
@@ -337,7 +338,7 @@ class CsvImportService {
 
         // Skip if already exists
         if (existingNames.contains(name.toLowerCase())) {
-          print('⚠️ Asset already exists: $name');
+          debugPrint('⚠️ Asset already exists: $name');
           continue;
         }
 
@@ -350,9 +351,9 @@ class CsvImportService {
 
         await _assetRepo.create(asset);
         count++;
-        print('✅ Imported asset: ${asset.name}');
+        debugPrint('✅ Imported asset: ${asset.name}');
       } catch (e) {
-        print('⚠️ Skip asset row: $e');
+        debugPrint('⚠️ Skip asset row: $e');
       }
     }
 
@@ -402,7 +403,7 @@ class CsvImportService {
         await _transactionRepo.create(transaction);
         count++;
       } catch (e) {
-        print('⚠️ Skip transaction: $e');
+        debugPrint('⚠️ Skip transaction: $e');
       }
     }
 
@@ -451,7 +452,7 @@ class CsvImportService {
         await _billRepo.create(bill, isRestore: true);
         count++;
       } catch (e) {
-        print('⚠️ Skip bill: $e');
+        debugPrint('⚠️ Skip bill: $e');
       }
     }
 
@@ -550,7 +551,7 @@ class CsvImportService {
         await _taskRepo.create(task, isRestore: true);
         count++;
       } catch (e) {
-        print('⚠️ Skip task: $e');
+        debugPrint('⚠️ Skip task: $e');
       }
     }
 
@@ -588,7 +589,7 @@ class CsvImportService {
         final assetId = assetMap[assetName];
 
         if (assetId == null) {
-          print('⚠️ Asset not found: "$assetName" - skipping service');
+          debugPrint('⚠️ Asset not found: "$assetName" - skipping service');
           continue;
         }
 
@@ -615,7 +616,7 @@ class CsvImportService {
         await _serviceRepo.create(service);
         count++;
       } catch (e) {
-        print('⚠️ Skip service: $e');
+        debugPrint('⚠️ Skip service: $e');
       }
     }
 
@@ -672,9 +673,9 @@ class CsvImportService {
 
         await _recurringRepo.create(recurring);
         count++;
-        print('✅ Imported recurring: ${recurring.title}');
+        debugPrint('✅ Imported recurring: ${recurring.title}');
       } catch (e) {
-        print('⚠️ Skip recurring: $e');
+        debugPrint('⚠️ Skip recurring: $e');
       }
     }
 

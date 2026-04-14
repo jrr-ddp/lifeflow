@@ -230,7 +230,7 @@ class _AddEditServiceScreenState extends ConsumerState<AddEditServiceScreen> {
             border: Border.all(color: Theme.of(context).dividerColor, width: 1),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(isDark ? 0.10 : 0.03),
+                color: Colors.black.withValues(alpha: isDark ? 0.10 : 0.03),
                 blurRadius: 14,
                 offset: const Offset(0, 6),
               ),
@@ -245,7 +245,7 @@ class _AddEditServiceScreenState extends ConsumerState<AddEditServiceScreen> {
                 children: [
                   // Asset selector
                   DropdownButtonFormField<Asset>(
-                    value: _selectedAsset,
+                    initialValue: _selectedAsset,
                     decoration: const InputDecoration(
                       labelText: 'Asset',
                       border: OutlineInputBorder(),
@@ -409,7 +409,7 @@ class _AddEditServiceScreenState extends ConsumerState<AddEditServiceScreen> {
                     ),
                     const SizedBox(height: 8),
                     DropdownButtonFormField<int>(
-                      value: _intervalDays,
+                      initialValue: _intervalDays,
                       isExpanded: true,
                       decoration: const InputDecoration(
                         border: OutlineInputBorder(),
@@ -478,14 +478,14 @@ class _AddEditServiceScreenState extends ConsumerState<AddEditServiceScreen> {
                             (isDark
                                     ? LifeFlowPalette.darkPrimary
                                     : LifeFlowPalette.lightPrimary)
-                                .withOpacity(0.08),
+                                .withValues(alpha: 0.08),
                         borderRadius: BorderRadius.circular(20),
                         border: Border.all(
                           color:
                               (isDark
                                       ? LifeFlowPalette.darkPrimary
                                       : LifeFlowPalette.lightPrimary)
-                                  .withOpacity(0.18),
+                                  .withValues(alpha: 0.18),
                           width: 1,
                         ),
                       ),
@@ -682,7 +682,7 @@ class _AddEditServiceScreenState extends ConsumerState<AddEditServiceScreen> {
               Icon(
                 Icons.info_outline,
                 size: 12,
-                color: Theme.of(context).colorScheme.primary.withOpacity(0.7),
+                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.7),
               ),
               const SizedBox(width: 4),
               Expanded(
@@ -691,7 +691,7 @@ class _AddEditServiceScreenState extends ConsumerState<AddEditServiceScreen> {
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: Theme.of(
                       context,
-                    ).colorScheme.primary.withOpacity(0.7),
+                    ).colorScheme.primary.withValues(alpha: 0.7),
                     fontSize: 11,
                   ),
                 ),

@@ -1,5 +1,3 @@
-import 'package:firebase_crashlytics/firebase_crashlytics.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -457,7 +455,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         filePath: filePath,
         onProgress: (progress) {
           currentProgress = progress;
-          print('📊 Progress: $progress');
+          debugPrint('📊 Progress: $progress');
         },
       );
 
@@ -619,9 +617,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: Colors.blue.withOpacity(0.1),
+                  color: Colors.blue.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.blue.withOpacity(0.3)),
+                  border: Border.all(color: Colors.blue.withValues(alpha: 0.3)),
                 ),
                 child: const Row(
                   children: [
@@ -660,20 +658,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
-  Future<void> _fixBackupReminders() async {
-    final prefs = await SharedPreferences.getInstance();
-
-    // Clear all backup reminder data
-    await prefs.remove('last_backup_date');
-    await prefs.remove('backup_reminder_enabled');
-    await prefs.remove('backup_reminder_frequency');
-
-    // Set defaults
-    await prefs.setBool('backup_reminder_enabled', true);
-    await prefs.setInt('backup_reminder_frequency', 7);
-
-    print('✅ Reset backup reminder settings');
-  }
 
   // UPDATED: Export success dialog with tips
   void _showExportSuccessDialog() {
@@ -708,7 +692,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: Colors.blue.withOpacity(0.1),
+                color: Colors.blue.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: const Text(
@@ -1093,7 +1077,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             (isDark
                                     ? LifeFlowPalette.darkWarning
                                     : LifeFlowPalette.lightWarning)
-                                .withOpacity(0.18),
+                                .withValues(alpha: 0.18),
                         padding: EdgeInsets.zero,
                       ),
                       onTap: () {
@@ -1151,7 +1135,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     //   leading: Container(
                     //     padding: const EdgeInsets.all(8),
                     //     decoration: BoxDecoration(
-                    //       color: Colors.orange.withOpacity(0.1),
+                    //       color: Colors.orange.withValues(alpha: 0.1),
                     //       borderRadius: BorderRadius.circular(8),
                     //     ),
                     //     child: const Icon(
@@ -1478,7 +1462,7 @@ class _SettingsSectionCard extends StatelessWidget {
         border: Border.all(color: Theme.of(context).dividerColor, width: 1),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(isDark ? 0.12 : 0.03),
+            color: Colors.black.withValues(alpha: isDark ? 0.12 : 0.03),
             blurRadius: 14,
             offset: const Offset(0, 6),
           ),
@@ -1540,7 +1524,7 @@ class _SettingsTile extends StatelessWidget {
               width: 42,
               height: 42,
               decoration: BoxDecoration(
-                color: accent.withOpacity(0.12),
+                color: accent.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Icon(icon, color: accent, size: 20),
@@ -1608,7 +1592,7 @@ class _SettingsSwitchTile extends StatelessWidget {
             width: 42,
             height: 42,
             decoration: BoxDecoration(
-              color: accent.withOpacity(0.12),
+              color: accent.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(14),
             ),
             child: Icon(icon, color: accent, size: 20),
@@ -1653,7 +1637,7 @@ class _ThemeOptionChip extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 12),
         decoration: BoxDecoration(
           color: selected
-              ? primary.withOpacity(0.14)
+              ? primary.withValues(alpha: 0.14)
               : Theme.of(context).colorScheme.surface,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(

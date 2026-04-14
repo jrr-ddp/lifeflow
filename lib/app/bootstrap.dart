@@ -62,15 +62,15 @@ Future<void> _initializeFirebase() async {
     await FirebaseAnalytics.instance.setAnalyticsCollectionEnabled(true);
 
     if (kDebugMode) {
-      print('✅ Firebase initialized successfully');
-      print('✅ Crashlytics enabled');
-      print('✅ Analytics enabled');
+      debugPrint('✅ Firebase initialized successfully');
+      debugPrint('✅ Crashlytics enabled');
+      debugPrint('✅ Analytics enabled');
     }
   } catch (e, stackTrace) {
     // If Firebase fails to initialize, log it but don't crash the app
     if (kDebugMode) {
-      print('❌ Firebase initialization failed: $e');
-      print('Stack trace: $stackTrace');
+      debugPrint('❌ Firebase initialization failed: $e');
+      debugPrint('Stack trace: $stackTrace');
     }
 
     // App can still run without Firebase (Isar will work)
@@ -95,7 +95,7 @@ Future<void> _initializeInBackground() async {
     // // ADD THESE 3 LINES:
     // final prefs = await SharedPreferences.getInstance();
     // await prefs.remove('backup_reminder_frequency');
-    // print('Cleared old backup reminder data');
+    // debugPrint('Cleared old backup reminder data');
 
     // ADD THIS: Check if backup reminder is due
     await BackupReminderService.instance.checkAndNotify();
@@ -106,9 +106,9 @@ Future<void> _initializeInBackground() async {
     // Generate recurring transactions
     await _generateRecurringTransactions();
 
-    print('🎉 Background initialization complete!');
+    debugPrint('🎉 Background initialization complete!');
   } catch (e, stackTrace) {
-    print('⚠️ Background initialization error: $e');
+    debugPrint('⚠️ Background initialization error: $e');
     // Don't crash the app - it's already running!
     // ✅ Log initialization errors to Crashlytics
     await FirebaseCrashlytics.instance.recordError(
@@ -153,9 +153,9 @@ Future<void> _rescheduleAllNotifications() async {
       }
     }
 
-    //print('Rescheduled all notifications on app start');
+    //debugPrint('Rescheduled all notifications on app start');
   } catch (e, stackTrace) {
-    // print('⚠️ Error rescheduling notifications: $e');
+    // debugPrint('⚠️ Error rescheduling notifications: $e');
     // ✅ Log notification errors to Crashlytics
     await FirebaseCrashlytics.instance.recordError(
       e,
@@ -172,10 +172,10 @@ Future<void> _generateRecurringTransactions() async {
     final recurringRepo = RecurringTransactionRepository();
     final count = await recurringRepo.generateDueTransactions();
     if (count > 0) {
-      // print('Auto-generated $count recurring transaction(s)');
+      // debugPrint('Auto-generated $count recurring transaction(s)');
     }
   } catch (e, stackTrace) {
-    // print('⚠️ Failed to generate recurring transactions: $e');
+    // debugPrint('⚠️ Failed to generate recurring transactions: $e');
     // ✅ Log recurring transaction errors to Crashlytics
     await FirebaseCrashlytics.instance.recordError(
       e,

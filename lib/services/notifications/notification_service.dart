@@ -63,8 +63,8 @@ class NotificationService {
       _initialized = true;
     } catch (e, st) {
       if (kDebugMode) {
-        print('❌ NotificationService.initialize error: $e');
-        print(st);
+        debugPrint('❌ NotificationService.initialize error: $e');
+        debugPrint(st.toString());
       }
       rethrow;
     }
@@ -183,7 +183,7 @@ class NotificationService {
   // ── Notification tap ───────────────────────────────────────────────────────
 
   void _onNotificationTapped(NotificationResponse response) {
-    if (kDebugMode) print('Notification tapped: ${response.payload}');
+    if (kDebugMode) debugPrint('Notification tapped: ${response.payload}');
   }
 
   // ── Task Notifications ─────────────────────────────────────────────────────
@@ -347,11 +347,11 @@ class NotificationService {
             payload: 'task_${task.id}',
           );
           if (kDebugMode) {
-            print('✅ Repeating notif $notifId for "${task.title}" at $reminderTime '
+            debugPrint('✅ Repeating notif $notifId for "${task.title}" at $reminderTime '
                 '(${task.recurrenceType.name}, components: $matchComponents)');
           }
         } catch (e) {
-          if (kDebugMode) print('❌ Failed to schedule repeating notif $notifId: $e');
+          if (kDebugMode) debugPrint('❌ Failed to schedule repeating notif $notifId: $e');
         }
       } else {
         // ── One-shot notification (or biweekly/custom interval) ────────────
@@ -377,10 +377,10 @@ class NotificationService {
               payload: 'task_${task.id}',
             );
             if (kDebugMode) {
-              print('✅ One-shot notif $oId for "${task.title}" at $oTime');
+              debugPrint('✅ One-shot notif $oId for "${task.title}" at $oTime');
             }
           } catch (e) {
-            if (kDebugMode) print('❌ Failed to schedule notif $oId: $e');
+            if (kDebugMode) debugPrint('❌ Failed to schedule notif $oId: $e');
           }
         }
       }
@@ -615,7 +615,7 @@ class NotificationService {
     try {
       await _settingsChannel.invokeMethod('openNotificationSettings');
     } catch (e) {
-      if (kDebugMode) print('openNotificationSettings error: $e');
+      if (kDebugMode) debugPrint('openNotificationSettings error: $e');
     }
   }
 

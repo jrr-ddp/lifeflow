@@ -59,7 +59,7 @@ class _CurrencyOnboardingDialogState extends State<CurrencyOnboardingDialog> {
                     width: 42,
                     height: 42,
                     decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.2),
+                      color: Colors.white.withValues(alpha: 0.2),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: const Icon(
@@ -112,9 +112,9 @@ class _CurrencyOnboardingDialogState extends State<CurrencyOnboardingDialog> {
                         vertical: 10,
                       ),
                       decoration: BoxDecoration(
-                        color: primary.withOpacity(0.08),
+                        color: primary.withValues(alpha: 0.08),
                         borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: primary.withOpacity(0.2)),
+                        border: Border.all(color: primary.withValues(alpha: 0.2)),
                       ),
                       child: Row(
                         children: [
@@ -167,7 +167,7 @@ class _CurrencyOnboardingDialogState extends State<CurrencyOnboardingDialog> {
                         fontWeight: FontWeight.w600,
                         color: Theme.of(
                           context,
-                        ).textTheme.bodySmall?.color?.withOpacity(0.7),
+                        ).textTheme.bodySmall?.color?.withValues(alpha: 0.7),
                         letterSpacing: 0.3,
                       ),
                     ),
@@ -242,7 +242,7 @@ class _CurrencyOnboardingDialogState extends State<CurrencyOnboardingDialog> {
           Icon(
             icon,
             size: 16,
-            color: Theme.of(context).colorScheme.primary.withOpacity(0.7),
+            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.7),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -288,7 +288,7 @@ class _CurrencySelectorCard extends StatelessWidget {
         decoration: BoxDecoration(
           border: Border.all(color: primary, width: 1.5),
           borderRadius: BorderRadius.circular(14),
-          color: primary.withOpacity(0.04),
+          color: primary.withValues(alpha: 0.04),
         ),
         child: Row(
           children: [
@@ -297,7 +297,7 @@ class _CurrencySelectorCard extends StatelessWidget {
               width: 46,
               height: 46,
               decoration: BoxDecoration(
-                color: primary.withOpacity(0.1),
+                color: primary.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Center(
@@ -339,7 +339,7 @@ class _CurrencySelectorCard extends StatelessWidget {
                       fontSize: 12,
                       color: Theme.of(
                         context,
-                      ).textTheme.bodySmall?.color?.withOpacity(0.7),
+                      ).textTheme.bodySmall?.color?.withValues(alpha: 0.7),
                     ),
                   ),
                 ],
@@ -349,7 +349,7 @@ class _CurrencySelectorCard extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
-                color: primary.withOpacity(0.1),
+                color: primary.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Row(
@@ -478,7 +478,7 @@ class _CurrencyPickerDialogState extends State<_CurrencyPickerDialog> {
                       width: 36,
                       height: 36,
                       decoration: BoxDecoration(
-                        color: primary.withOpacity(0.1),
+                        color: primary.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Center(
@@ -515,7 +515,7 @@ class _CurrencyPickerDialogState extends State<_CurrencyPickerDialog> {
                         ? Icon(Icons.check_circle, color: primary, size: 20)
                         : null,
                     selected: isSelected,
-                    selectedTileColor: primary.withOpacity(0.06),
+                    selectedTileColor: primary.withValues(alpha: 0.06),
                     onTap: () {
                       HapticFeedback.lightImpact();
                       Navigator.pop(context, c);

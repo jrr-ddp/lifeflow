@@ -114,7 +114,7 @@ class _ThemedSplashScreenState extends ConsumerState<ThemedSplashScreen>
                         borderRadius: BorderRadius.circular(32),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withOpacity(
+                            color: Colors.black.withValues(alpha: 
                               isDark ? 0.4 : 0.12,
                             ),
                             blurRadius: 32,
@@ -156,7 +156,7 @@ class _ThemedSplashScreenState extends ConsumerState<ThemedSplashScreen>
                       style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w400,
-                        color: textColor.withOpacity(0.65),
+                        color: textColor.withValues(alpha: 0.65),
                         letterSpacing: 0.2,
                       ),
                     ),

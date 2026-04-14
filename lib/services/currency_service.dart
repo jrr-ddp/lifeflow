@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../data/models/currency_model.dart';
 
@@ -17,11 +18,11 @@ class CurrencyService {
 
     if (savedCode != null) {
       _currentCurrency = Currencies.fromCode(savedCode);
-      print('✅ Loaded currency: ${_currentCurrency.code}');
+      debugPrint('✅ Loaded currency: ${_currentCurrency.code}');
     } else {
       // First time - set default
       await setCurrency(Currencies.aed);
-      print('ℹ️ Set default currency: AED');
+      debugPrint('ℹ️ Set default currency: AED');
     }
   }
 
@@ -35,7 +36,7 @@ class CurrencyService {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_keyCurrencyCode, currency.code);
 
-    print('✅ Currency changed to: ${currency.code}');
+    debugPrint('✅ Currency changed to: ${currency.code}');
   }
 
   /// Format amount with current currency

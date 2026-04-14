@@ -77,7 +77,6 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
   Widget build(BuildContext context) {
     final state = ref.watch(billsProvider);
     final colors = LifeFlowScreenTheme.bills(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
       backgroundColor: colors.body,
@@ -288,7 +287,7 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
         border: Border.all(color: Theme.of(context).dividerColor, width: 1),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(
+            color: Colors.black.withValues(alpha: 
               Theme.of(context).brightness == Brightness.dark ? 0.10 : 0.03,
             ),
             blurRadius: 14,
@@ -308,7 +307,7 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
                 width: 46,
                 height: 46,
                 decoration: BoxDecoration(
-                  color: paidColor.withOpacity(0.14),
+                  color: paidColor.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: Icon(
@@ -378,7 +377,7 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
                       bill.currency,
                       style: TextStyle(
                         fontSize: 10,
-                        color: paidColor.withOpacity(0.7),
+                        color: paidColor.withValues(alpha: 0.7),
                       ),
                     ),
                 ],
@@ -424,7 +423,7 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
         border: Border.all(color: Theme.of(context).dividerColor, width: 1),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(
+            color: Colors.black.withValues(alpha: 
               Theme.of(context).brightness == Brightness.dark ? 0.10 : 0.03,
             ),
             blurRadius: 14,
@@ -449,7 +448,7 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
                         width: 46,
                         height: 46,
                         decoration: BoxDecoration(
-                          color: accentColor.withOpacity(0.14),
+                          color: accentColor.withValues(alpha: 0.14),
                           borderRadius: BorderRadius.circular(14),
                         ),
                         child: Icon(
@@ -532,7 +531,7 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
                                   decoration: BoxDecoration(
                                     color: Theme.of(
                                       context,
-                                    ).colorScheme.primary.withOpacity(0.10),
+                                    ).colorScheme.primary.withValues(alpha: 0.10),
                                     borderRadius: BorderRadius.circular(999),
                                   ),
                                   child: Text(
@@ -576,7 +575,7 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
                               bill.currency,
                               style: TextStyle(
                                 fontSize: 10,
-                                color: accentColor.withOpacity(0.7),
+                                color: accentColor.withValues(alpha: 0.7),
                               ),
                             ),
                           if (!isPaid)

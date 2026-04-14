@@ -213,7 +213,7 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
         border: Border.all(color: Theme.of(context).dividerColor, width: 1),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(isDark ? 0.12 : 0.03),
+            color: Colors.black.withValues(alpha: isDark ? 0.12 : 0.03),
             blurRadius: 14,
             offset: const Offset(0, 6),
           ),
@@ -263,7 +263,7 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
             width: 44,
             height: 44,
             decoration: BoxDecoration(
-              color: primary.withOpacity(0.12),
+              color: primary.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(14),
             ),
             child: Icon(IconPicker.getIcon(category.iconKey), color: primary),
@@ -438,7 +438,7 @@ class _AddEditCategoryScreenState extends State<AddEditCategoryScreen> {
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(isDark ? 0.10 : 0.03),
+                    color: Colors.black.withValues(alpha: isDark ? 0.10 : 0.03),
                     blurRadius: 14,
                     offset: const Offset(0, 6),
                   ),
