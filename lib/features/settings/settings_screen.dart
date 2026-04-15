@@ -28,6 +28,7 @@ import 'package:lifeflow/services/security/biometric_service.dart';
 import 'package:lifeflow/services/security/secure_storage_service.dart';
 import '../../services/csv_export_service.dart';
 import '../../services/backup_service.dart';
+import '../../providers/premium_status_provider.dart';
 import '../../services/csv_import_service.dart';
 import '../../widgets/restore_preview_dialog.dart';
 import 'package:lifeflow/features/settings/export_data_dialog.dart';
@@ -371,7 +372,16 @@ iOS: $_appStoreUrl
   // DATA MANAGEMENT FUNCTIONS
   // ══════════════════════════════════════════════════════════════════════════
 
+  /// Returns true and opens the upgrade screen if the user is not Premium.
+  bool _requiresPremium() {
+    final status = ref.read(premiumStatusProvider).valueOrNull;
+    if (status == null || status.hasFullAccess) return false;
+    Navigator.pushNamed(context, '/upgrade');
+    return true;
+  }
+
   Future<void> _exportIndividualCSV() async {
+    if (_requiresPremium()) return;
     final selectedModules = await showDialog<List<String>>(
       context: context,
       builder: (context) => const ExportDataDialog(),
@@ -407,6 +417,7 @@ iOS: $_appStoreUrl
   }
 
   Future<void> _exportAllAsZIP() async {
+    if (_requiresPremium()) return;
     setState(() => _exporting = true);
 
     try {
@@ -435,6 +446,7 @@ iOS: $_appStoreUrl
   }
 
   Future<void> _createBackup() async {
+    if (_requiresPremium()) return;
     try {
       showDialog(
         context: context,
@@ -488,6 +500,7 @@ iOS: $_appStoreUrl
   }
 
   Future<void> _restoreBackup() async {
+    if (_requiresPremium()) return;
     try {
       final (backupData, filePath) = await BackupService.instance
           .previewBackup();
@@ -999,7 +1012,7 @@ iOS: $_appStoreUrl
                     _SettingsTile(
                       icon: Icons.upload_file,
                       title: 'Export Data (CSV)',
-                      subtitle: 'For Excel analysis • Select modules to export',
+                      subtitle: 'For Excel analysis • Select modules to export • Premium',
                       iconColor: Colors.green,
                       trailing: _exporting
                           ? const SizedBox(
@@ -1021,7 +1034,7 @@ iOS: $_appStoreUrl
                     _SettingsTile(
                       icon: Icons.folder_zip,
                       title: 'Export All Data (ZIP)',
-                      subtitle: 'For Excel analysis • All data in one file',
+                      subtitle: 'For Excel analysis • All data in one file • Premium',
                       iconColor: Colors.teal,
                       trailing: _exporting
                           ? const SizedBox(
@@ -1047,7 +1060,7 @@ iOS: $_appStoreUrl
                       icon: Icons.backup,
                       title: 'Create Backup',
                       subtitle:
-                          'Perfect restore • Preserves all data & settings',
+                          'Perfect restore • Preserves all data & settings • Premium',
                       iconColor: Colors.blue,
                       trailing: const Icon(
                         Icons.stars,
@@ -1100,7 +1113,7 @@ iOS: $_appStoreUrl
                     _SettingsTile(
                       icon: Icons.restore,
                       title: 'Restore Backup',
-                      subtitle: '100% accurate restore from backup file',
+                      subtitle: '100% accurate restore from backup file • Premium',
                       iconColor: Colors.orange,
                       trailing: const Icon(
                         Icons.stars,

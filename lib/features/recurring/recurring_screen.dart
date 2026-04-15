@@ -10,6 +10,8 @@ import '../../data/models/recurring_transaction.dart';
 import '../../core/widgets/icon_picker.dart';
 import '../../data/repositories/category_repository.dart';
 import '../../data/models/category.dart';
+import '../../core/config/premium_config.dart';
+import '../../core/widgets/premium_gate.dart';
 
 class RecurringScreen extends ConsumerStatefulWidget {
   const RecurringScreen({super.key});
@@ -139,18 +141,23 @@ class _RecurringScreenState extends ConsumerState<RecurringScreen>
                 _buildRecurringList(state.inactiveRecurring, false),
               ],
             ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () async {
-          final result = await Navigator.push(
-            context,
-            MaterialPageRoute(builder: (context) => const AddRecurringScreen()),
-          );
+      floatingActionButton: PremiumLimitGate(
+        featureName: 'recurring transactions',
+        currentCount: state.recurring.length,
+        freeLimit: PremiumConfig.freeRecurringLimit,
+        child: FloatingActionButton(
+          onPressed: () async {
+            final result = await Navigator.push(
+              context,
+              MaterialPageRoute(builder: (context) => const AddRecurringScreen()),
+            );
 
-          if (result == true) {
-            ref.read(recurringProvider.notifier).loadData();
-          }
-        },
-        child: const Icon(Icons.add),
+            if (result == true) {
+              ref.read(recurringProvider.notifier).loadData();
+            }
+          },
+          child: const Icon(Icons.add),
+        ),
       ),
     );
   }

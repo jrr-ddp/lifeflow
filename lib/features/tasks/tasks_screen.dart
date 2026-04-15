@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:lifeflow/app/theme/lifeflow_theme.dart';
+import '../../core/config/premium_config.dart';
+import '../../core/widgets/premium_gate.dart';
 import 'package:lifeflow/features/tasks/add_edit_task_screen.dart';
 import 'package:lifeflow/features/tasks/task_calendar_screen.dart';
 import 'package:lifeflow/features/tasks/task_templates_data.dart';
@@ -165,10 +167,15 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
           ),
           const SizedBox(height: 10),
           // Add task FAB
-          FloatingActionButton(
-            heroTag: 'add_fab',
-            onPressed: () => _openAddTask(context),
-            child: const Icon(Icons.add),
+          PremiumLimitGate(
+            featureName: 'tasks',
+            currentCount: state.tasks.length,
+            freeLimit: PremiumConfig.freeTaskLimit,
+            child: FloatingActionButton(
+              heroTag: 'add_fab',
+              onPressed: () => _openAddTask(context),
+              child: const Icon(Icons.add),
+            ),
           ),
         ],
       ),

@@ -12,6 +12,8 @@ import '../../services/automation/bill_to_money_automation.dart';
 import '../../core/widgets/swipeable_widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:lifeflow/app/theme/lifeflow_theme.dart';
+import '../../core/config/premium_config.dart';
+import '../../core/widgets/premium_gate.dart';
 
 enum _DateRange { all, today, week, month, lastMonth, custom }
 
@@ -195,19 +197,24 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
                 ),
               ],
             ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () async {
-          final result = await Navigator.push(
-            context,
-            MaterialPageRoute(builder: (context) => const AddEditBillScreen()),
-          );
+      floatingActionButton: PremiumLimitGate(
+        featureName: 'bills',
+        currentCount: state.bills.length,
+        freeLimit: PremiumConfig.freeBillLimit,
+        child: FloatingActionButton(
+          onPressed: () async {
+            final result = await Navigator.push(
+              context,
+              MaterialPageRoute(builder: (context) => const AddEditBillScreen()),
+            );
 
-          if (result == true) {
-            ref.read(billsProvider.notifier).loadData();
-            ref.read(dashboardProvider.notifier).loadDashboard();
-          }
-        },
-        child: const Icon(Icons.add),
+            if (result == true) {
+              ref.read(billsProvider.notifier).loadData();
+              ref.read(dashboardProvider.notifier).loadDashboard();
+            }
+          },
+          child: const Icon(Icons.add),
+        ),
       ),
     );
   }

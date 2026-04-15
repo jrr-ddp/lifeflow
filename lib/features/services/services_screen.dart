@@ -14,6 +14,8 @@ import '../dashboard/dashboard_conroller.dart';
 import '../../services/automation/service_to_money_automation.dart';
 import '../../data/repositories/category_repository.dart';
 import 'package:lifeflow/app/theme/lifeflow_theme.dart';
+import '../../core/config/premium_config.dart';
+import '../../providers/premium_status_provider.dart';
 
 enum _DateRange { all, today, week, month, lastMonth, custom }
 
@@ -63,6 +65,14 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
             icon: const Icon(Icons.add),
             tooltip: 'Add Asset',
             onPressed: () async {
+              final premiumStatus =
+                  ref.read(premiumStatusProvider).valueOrNull;
+              if (premiumStatus != null &&
+                  !premiumStatus.hasFullAccess &&
+                  state.assets.length >= PremiumConfig.freeAssetLimit) {
+                Navigator.pushNamed(context, '/upgrade');
+                return;
+              }
               final result = await Navigator.push(
                 context,
                 MaterialPageRoute(
