@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'dart:convert';
 import 'dart:io';
+import 'package:uuid/uuid.dart';
 import 'package:lifeflow/services/backup_reminder_service.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -505,8 +506,20 @@ class BackupService {
     'description': t.description,
     'dueDate': t.dueDate?.toIso8601String(),
     'isCompleted': t.isCompleted,
+    'isSkipped': t.isSkipped,
     'completedAt': t.completedAt?.toIso8601String(),
     'priority': t.priority.name,
+    'taskType': t.taskType.name,
+    'isReminderOnly': t.isReminderOnly,
+    'isRecurring': t.isRecurring,
+    'recurrenceType': t.recurrenceType.name,
+    'recurrenceInterval': t.recurrenceInterval,
+    'recurrenceEndDate': t.recurrenceEndDate?.toIso8601String(),
+    'recurrenceMaxOccurrences': t.recurrenceMaxOccurrences,
+    'recurrenceCount': t.recurrenceCount,
+    'recurrenceDays': t.recurrenceDays,
+    'reminderTimes': t.reminderTimes.map((d) => d.toIso8601String()).toList(),
+    'subTasks': t.subTasks.map((s) => {'title': s.title, 'isCompleted': s.isCompleted}).toList(),
   };
 
   Map<String, dynamic> _serviceToJson(ServiceRecord s) {
@@ -696,19 +709,43 @@ class BackupService {
   // }
 
   TaskItem _jsonToTask(Map<String, dynamic> json) {
+    final subTasksJson = (json['subTasks'] as List<dynamic>?) ?? [];
     return TaskItem()
       ..title = json['title']
       ..description = json['description']
-      ..dueDate = json['dueDate'] != null
-          ? DateTime.parse(json['dueDate'])
-          : null
-      ..isCompleted = json['isCompleted']
-      ..completedAt = json['completedAt'] != null
-          ? DateTime.parse(json['completedAt'])
-          : null
+      ..dueDate = json['dueDate'] != null ? DateTime.parse(json['dueDate']) : null
+      ..isCompleted = json['isCompleted'] ?? false
+      ..isSkipped = json['isSkipped'] ?? false
+      ..completedAt = json['completedAt'] != null ? DateTime.parse(json['completedAt']) : null
       ..priority = TaskPriority.values.firstWhere(
         (e) => e.name == json['priority'],
+        orElse: () => TaskPriority.low,
       )
+      ..taskType = TaskType.values.firstWhere(
+        (e) => e.name == (json['taskType'] ?? 'personal'),
+        orElse: () => TaskType.personal,
+      )
+      ..isReminderOnly = json['isReminderOnly'] ?? false
+      ..isRecurring = json['isRecurring'] ?? false
+      ..recurrenceType = RecurrenceType.values.firstWhere(
+        (e) => e.name == (json['recurrenceType'] ?? 'weekly'),
+        orElse: () => RecurrenceType.weekly,
+      )
+      ..recurrenceInterval = json['recurrenceInterval'] ?? 1
+      ..recurrenceEndDate = json['recurrenceEndDate'] != null ? DateTime.parse(json['recurrenceEndDate']) : null
+      ..recurrenceMaxOccurrences = json['recurrenceMaxOccurrences']
+      ..recurrenceCount = json['recurrenceCount'] ?? 0
+      ..recurrenceDays = List<int>.from(json['recurrenceDays'] ?? [])
+      ..reminderTimes = (json['reminderTimes'] as List<dynamic>?)
+              ?.map((d) => DateTime.parse(d as String))
+              .toList() ?? []
+      ..subTasks = subTasksJson.map((s) {
+            final sub = SubTask();
+            sub.uid = const Uuid().v4();
+            sub.title = s['title'] ?? '';
+            sub.isCompleted = s['isCompleted'] ?? false;
+            return sub;
+          }).toList()
       ..createdAt = DateTime.now()
       ..updatedAt = DateTime.now();
   }

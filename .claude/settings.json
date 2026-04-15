@@ -4,7 +4,9 @@
       "Bash(python3 -c ':*)",
       "Bash(node -e ':*)",
       "Bash(grep -oP \"lib\\\\\\\\\\\\\\\\[^:]+\\\\.dart\")",
-      "Bash(flutter --version)"
+      "Bash(flutter --version)",
+      "Bash(flutter devices:*)",
+      "Bash(flutter run:*)"
     ]
   }
 }

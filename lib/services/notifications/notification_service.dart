@@ -363,8 +363,13 @@ class NotificationService {
             );
           }
         } catch (e) {
-          if (kDebugMode)
-            debugPrint('❌ Failed to schedule repeating notif $notifId: $e');
+          if (kDebugMode) {
+            debugPrint(
+              '❌ Failed to schedule repeating notif $notifId for "${task.title}" '
+              'at $reminderTime (${task.recurrenceType.name}): $e',
+            );
+          }
+          debugPrint('❌ Failed to schedule repeating notif $notifId: $e');
         }
       } else {
         // ── One-shot notification (or biweekly/custom interval) ────────────
@@ -439,11 +444,13 @@ class NotificationService {
       }
       if (next == null) break;
       if (task.recurrenceEndDate != null &&
-          next.isAfter(task.recurrenceEndDate!))
+          next.isAfter(task.recurrenceEndDate!)) {
         break;
+      }
       if (task.recurrenceMaxOccurrences != null &&
-          n >= task.recurrenceMaxOccurrences!)
+          n >= task.recurrenceMaxOccurrences!) {
         break;
+      }
       results.add(next);
       cursor = next;
     }
