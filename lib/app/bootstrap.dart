@@ -10,6 +10,7 @@ import 'package:lifeflow/services/currency_service.dart';
 import '../data/local/isar_service.dart';
 import '../data/repositories/category_repository.dart';
 import '../services/notifications/notification_service.dart';
+import '../services/purchase_service.dart';
 import '../data/repositories/bill_repository.dart';
 import '../data/repositories/task_repository.dart';
 import '../data/repositories/service_repository.dart';
@@ -88,6 +89,9 @@ Future<void> _initializeInBackground() async {
     await CategoryRepository().seedDefaultCategories();
 
     await CurrencyService.instance.initialize();
+
+    // Initialize in-app purchases
+    await PurchaseService.instance.init();
 
     // Initialize notifications
     await NotificationService.instance.initialize();

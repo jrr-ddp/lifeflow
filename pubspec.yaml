@@ -79,6 +79,9 @@ dependencies:
 
   share_plus: ^7.2.1
 
+  # In-App Purchases (RevenueCat)
+  purchases_flutter: ^8.7.0
+
   # File Operations
   file_picker: ^10.3.10
   csv: ^6.0.0

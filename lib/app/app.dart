@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lifeflow/app/theme/themed_splash_screen.dart';
 import '../features/auth/login_screen.dart';
 import '../features/main_navigation.dart';
+import '../features/paywall/upgrade_screen.dart';
 import '../data/repositories/auth_repository.dart';
 import 'theme/theme_provider.dart';
 import 'package:lifeflow/app/theme/lifeflow_theme.dart';
@@ -32,6 +33,16 @@ class LifeFlowApp extends ConsumerWidget {
       theme: LifeFlowTheme.lightTheme,
       darkTheme: LifeFlowTheme.darkTheme,
       themeMode: themeMode,
+
+      onGenerateRoute: (settings) {
+        if (settings.name == '/upgrade') {
+          return MaterialPageRoute(
+            builder: (_) => const UpgradeScreen(),
+            fullscreenDialog: true,
+          );
+        }
+        return null;
+      },
 
       home: isLoggedInAsync.when(
         data: (isLoggedIn) {

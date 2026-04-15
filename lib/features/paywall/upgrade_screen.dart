@@ -1,0 +1,545 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:purchases_flutter/purchases_flutter.dart';
+import '../../app/theme/lifeflow_theme.dart';
+import '../../core/config/premium_config.dart';
+import '../../providers/premium_status_provider.dart';
+import '../../services/purchase_service.dart';
+
+class UpgradeScreen extends ConsumerStatefulWidget {
+  const UpgradeScreen({super.key});
+
+  @override
+  ConsumerState<UpgradeScreen> createState() => _UpgradeScreenState();
+}
+
+class _UpgradeScreenState extends ConsumerState<UpgradeScreen> {
+  List<StoreProduct> _products = [];
+  String? _selectedProductId;
+  bool _loadingProducts = true;
+  bool _purchasing = false;
+  bool _restoring = false;
+  String? _errorMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProducts();
+  }
+
+  Future<void> _loadProducts() async {
+    setState(() {
+      _loadingProducts = true;
+      _errorMessage = null;
+    });
+    final products = await PurchaseService.instance.getProducts();
+    // Sort: lifetime → yearly → monthly
+    final order = [
+      PremiumConfig.lifetimeProductId,
+      PremiumConfig.yearlyProductId,
+      PremiumConfig.monthlyProductId,
+    ];
+    products.sort(
+      (a, b) => order.indexOf(a.identifier).compareTo(order.indexOf(b.identifier)),
+    );
+    if (mounted) {
+      setState(() {
+        _products = products;
+        // Pre-select yearly as the recommended plan
+        _selectedProductId = products
+            .firstWhere(
+              (p) => p.identifier == PremiumConfig.yearlyProductId,
+              orElse: () => products.isNotEmpty ? products.first : products.first,
+            )
+            .identifier;
+        _loadingProducts = false;
+      });
+    }
+  }
+
+  Future<void> _purchase() async {
+    if (_selectedProductId == null || _purchasing) return;
+    final product = _products.firstWhere((p) => p.identifier == _selectedProductId);
+    setState(() {
+      _purchasing = true;
+      _errorMessage = null;
+    });
+    final result = await PurchaseService.instance.purchase(product);
+    if (!mounted) return;
+    if (result != null &&
+        result.entitlements.active.containsKey(PremiumConfig.premiumEntitlementId)) {
+      await ref.read(premiumStatusProvider.notifier).refresh();
+      if (mounted) {
+        Navigator.pop(context);
+        _showSuccessSnackbar(context);
+      }
+    } else {
+      setState(() => _errorMessage = 'Purchase could not be completed. Please try again.');
+    }
+    if (mounted) setState(() => _purchasing = false);
+  }
+
+  Future<void> _restore() async {
+    if (_restoring) return;
+    setState(() {
+      _restoring = true;
+      _errorMessage = null;
+    });
+    final restored = await PurchaseService.instance.restorePurchases();
+    if (!mounted) return;
+    if (restored) {
+      await ref.read(premiumStatusProvider.notifier).refresh();
+      if (mounted) {
+        Navigator.pop(context);
+        _showSuccessSnackbar(context, message: 'Premium access restored!');
+      }
+    } else {
+      setState(() => _errorMessage = 'No previous purchase found.');
+    }
+    if (mounted) setState(() => _restoring = false);
+  }
+
+  void _showSuccessSnackbar(BuildContext context, {String message = 'Welcome to Premium! 🎉'}) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: Theme.of(context).colorScheme.primary,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final premiumAsync = ref.watch(premiumStatusProvider);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primaryColor = isDark ? LifeFlowPalette.darkPrimary : LifeFlowPalette.lightPrimary;
+
+    return Scaffold(
+      body: CustomScrollView(
+        slivers: [
+          // ── Hero Header ───────────────────────────────────────────────────
+          SliverAppBar(
+            expandedHeight: 220,
+            pinned: true,
+            backgroundColor: primaryColor,
+            foregroundColor: Colors.white,
+            flexibleSpace: FlexibleSpaceBar(
+              background: Container(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      primaryColor,
+                      primaryColor.withValues(alpha: 0.7),
+                    ],
+                  ),
+                ),
+                child: SafeArea(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const SizedBox(height: 40),
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.2),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(Icons.star, size: 40, color: Colors.white),
+                      ),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'LifeFlow Premium',
+                        style: TextStyle(
+                          fontSize: 26,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Unlock unlimited access',
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: Colors.white.withValues(alpha: 0.85),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // ── Trial / status banner ────────────────────────────────
+                  premiumAsync.when(
+                    loading: () => const SizedBox.shrink(),
+                    error: (_, _) => const SizedBox.shrink(),
+                    data: (status) {
+                      if (status.isPremium) {
+                        return _StatusBanner(
+                          icon: Icons.check_circle,
+                          color: Colors.green,
+                          message: 'You already have Premium access!',
+                        );
+                      }
+                      if (status.isInTrial) {
+                        return _StatusBanner(
+                          icon: Icons.timer,
+                          color: primaryColor,
+                          message:
+                              '${status.trialDaysLeft} day${status.trialDaysLeft == 1 ? '' : 's'} left in your free trial',
+                        );
+                      }
+                      return _StatusBanner(
+                        icon: Icons.lock,
+                        color: Theme.of(context).colorScheme.error,
+                        message: 'Your free trial has ended',
+                      );
+                    },
+                  ),
+
+                  const SizedBox(height: 24),
+
+                  // ── What you get ─────────────────────────────────────────
+                  Text(
+                    'What you get',
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  ...PremiumConfig.premiumFeatures.map(
+                    (f) => _FeatureRow(feature: f),
+                  ),
+
+                  const SizedBox(height: 28),
+
+                  // ── Pricing Plans ────────────────────────────────────────
+                  Text(
+                    'Choose a plan',
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  if (_loadingProducts)
+                    const Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(24),
+                        child: CircularProgressIndicator(),
+                      ),
+                    )
+                  else if (_products.isEmpty)
+                    Center(
+                      child: Column(
+                        children: [
+                          const Text('Unable to load pricing.'),
+                          const SizedBox(height: 8),
+                          TextButton(
+                            onPressed: _loadProducts,
+                            child: const Text('Retry'),
+                          ),
+                        ],
+                      ),
+                    )
+                  else
+                    ..._products.map(
+                      (product) => _PlanCard(
+                        product: product,
+                        isSelected: _selectedProductId == product.identifier,
+                        isRecommended:
+                            product.identifier == PremiumConfig.yearlyProductId,
+                        onTap: () =>
+                            setState(() => _selectedProductId = product.identifier),
+                      ),
+                    ),
+
+                  const SizedBox(height: 16),
+
+                  // ── Error message ────────────────────────────────────────
+                  if (_errorMessage != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Text(
+                        _errorMessage!,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                          fontSize: 13,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+
+                  // ── Purchase button ──────────────────────────────────────
+                  SizedBox(
+                    width: double.infinity,
+                    height: 52,
+                    child: FilledButton(
+                      onPressed:
+                          (_loadingProducts || _purchasing || _products.isEmpty)
+                              ? null
+                              : _purchase,
+                      child: _purchasing
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Text(
+                              'Continue',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                    ),
+                  ),
+
+                  const SizedBox(height: 12),
+
+                  // ── Restore button ───────────────────────────────────────
+                  SizedBox(
+                    width: double.infinity,
+                    child: TextButton(
+                      onPressed: _restoring ? null : _restore,
+                      child: _restoring
+                          ? const Text('Restoring...')
+                          : const Text('Restore previous purchase'),
+                    ),
+                  ),
+
+                  const SizedBox(height: 20),
+
+                  // ── Legal ────────────────────────────────────────────────
+                  Text(
+                    'Payment will be charged to your account at confirmation. '
+                    'Subscriptions renew automatically unless cancelled at least '
+                    '24 hours before the end of the current period. '
+                    'Manage or cancel subscriptions in your account settings.',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context)
+                          .textTheme
+                          .bodySmall
+                          ?.color
+                          ?.withValues(alpha: 0.6),
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+
+                  const SizedBox(height: 32),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Sub-widgets ─────────────────────────────────────────────────────────────
+
+class _StatusBanner extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final String message;
+  const _StatusBanner({required this.icon, required this.color, required this.message});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, color: color, size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              message,
+              style: TextStyle(
+                color: color,
+                fontWeight: FontWeight.w600,
+                fontSize: 14,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FeatureRow extends StatelessWidget {
+  final PremiumFeature feature;
+  const _FeatureRow({required this.feature});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(feature.icon, style: const TextStyle(fontSize: 22)),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  feature.title,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                Text(
+                  feature.description,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PlanCard extends StatelessWidget {
+  final StoreProduct product;
+  final bool isSelected;
+  final bool isRecommended;
+  final VoidCallback onTap;
+
+  const _PlanCard({
+    required this.product,
+    required this.isSelected,
+    required this.isRecommended,
+    required this.onTap,
+  });
+
+  String get _planLabel {
+    if (product.identifier == PremiumConfig.lifetimeProductId) return 'Lifetime';
+    if (product.identifier == PremiumConfig.yearlyProductId) return 'Yearly';
+    return 'Monthly';
+  }
+
+  String get _sublabel {
+    if (product.identifier == PremiumConfig.lifetimeProductId) return 'Pay once, own forever';
+    if (product.identifier == PremiumConfig.yearlyProductId) return 'Best value — save ~45%';
+    return 'Billed monthly';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
+    final borderColor = isSelected ? primary : Theme.of(context).dividerColor;
+
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? primary.withValues(alpha: 0.08)
+              : Theme.of(context).colorScheme.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
+          border: Border.all(color: borderColor, width: isSelected ? 2 : 1),
+        ),
+        child: Row(
+          children: [
+            // Radio indicator
+            Container(
+              width: 22,
+              height: 22,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: isSelected ? primary : Theme.of(context).dividerColor,
+                  width: 2,
+                ),
+                color: isSelected ? primary : Colors.transparent,
+              ),
+              child: isSelected
+                  ? const Icon(Icons.check, size: 14, color: Colors.white)
+                  : null,
+            ),
+            const SizedBox(width: 14),
+            // Plan info
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Text(
+                        _planLabel,
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: isSelected ? primary : null,
+                        ),
+                      ),
+                      if (isRecommended) ...[
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: primary,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: const Text(
+                            'Best value',
+                            style: TextStyle(
+                              fontSize: 10,
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  Text(
+                    _sublabel,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+              ),
+            ),
+            // Price
+            Text(
+              product.priceString,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w800,
+                color: isSelected ? primary : null,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
