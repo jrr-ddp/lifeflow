@@ -9,7 +9,7 @@ import '../../data/models/task_item.dart';
 import '../../data/models/service_record.dart';
 
 // MethodChannel for native Android helpers (notification settings + alarm URI)
-const _settingsChannel = MethodChannel('com.WaterMelon.lifeflow/settings');
+const _settingsChannel = MethodChannel('com.watermelon.lifeflow/settings');
 
 class NotificationService {
   NotificationService._();
@@ -33,8 +33,9 @@ class NotificationService {
       tz.setLocalLocation(tz.getLocation(timeZoneName));
 
       // 2. Flutter local notifications plugin
-      const androidSettings =
-          AndroidInitializationSettings('@mipmap/ic_launcher');
+      const androidSettings = AndroidInitializationSettings(
+        '@mipmap/ic_launcher',
+      );
       const iosSettings = DarwinInitializationSettings(
         requestAlertPermission: true,
         requestBadgePermission: true,
@@ -42,7 +43,9 @@ class NotificationService {
       );
       await _notifications.initialize(
         const InitializationSettings(
-            android: androidSettings, iOS: iosSettings),
+          android: androidSettings,
+          iOS: iosSettings,
+        ),
         onDidReceiveNotificationResponse: _onNotificationTapped,
       );
 
@@ -51,8 +54,9 @@ class NotificationService {
 
       // 4. Fetch alarm sound URI from native (used for 'strong' channel)
       try {
-        _alarmSoundUri = await _settingsChannel
-            .invokeMethod<String>('getAlarmSoundUri');
+        _alarmSoundUri = await _settingsChannel.invokeMethod<String>(
+          'getAlarmSoundUri',
+        );
       } catch (_) {
         // not critical — strong channel falls back to default sound
       }
@@ -75,7 +79,8 @@ class NotificationService {
   Future<void> _createNotificationChannels() async {
     final androidImpl = _notifications
         .resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin>();
+          AndroidFlutterLocalNotificationsPlugin
+        >();
     if (androidImpl == null) return;
 
     // ── Task channels ──────────────────────────────────────────────────────
@@ -85,7 +90,8 @@ class NotificationService {
       const AndroidNotificationChannel(
         'tasks_light_channel',
         'Light Alerts',
-        description: 'Quiet task reminders — appears in notification shade with brief sound',
+        description:
+            'Quiet task reminders — appears in notification shade with brief sound',
         importance: Importance.defaultImportance,
         playSound: true,
       ),
@@ -107,8 +113,7 @@ class NotificationService {
       AndroidNotificationChannel(
         'tasks_strong_channel',
         'Strong Alerts',
-        description:
-            'Urgent reminders with full-screen alert and alarm sound',
+        description: 'Urgent reminders with full-screen alert and alarm sound',
         importance: Importance.max,
         playSound: true,
         sound: _alarmSoundUri != null
@@ -155,7 +160,8 @@ class NotificationService {
   Future<void> _requestPermissions() async {
     final androidImpl = _notifications
         .resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin>();
+          AndroidFlutterLocalNotificationsPlugin
+        >();
 
     if (androidImpl != null) {
       await androidImpl.requestNotificationsPermission();
@@ -164,10 +170,10 @@ class NotificationService {
 
     final iosImpl = _notifications
         .resolvePlatformSpecificImplementation<
-            IOSFlutterLocalNotificationsPlugin>();
+          IOSFlutterLocalNotificationsPlugin
+        >();
     if (iosImpl != null) {
-      await iosImpl.requestPermissions(
-          alert: true, badge: true, sound: true);
+      await iosImpl.requestPermissions(alert: true, badge: true, sound: true);
     }
   }
 
@@ -175,7 +181,8 @@ class NotificationService {
   Future<bool> canScheduleExactAlarms() async {
     final androidImpl = _notifications
         .resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin>();
+          AndroidFlutterLocalNotificationsPlugin
+        >();
     if (androidImpl == null) return true;
     return (await androidImpl.requestExactAlarmsPermission()) ?? false;
   }
@@ -233,17 +240,17 @@ class NotificationService {
 
     // Per-intensity channel + presentation settings
     final channelId = switch (intensity) {
-      NotificationIntensity.light  => 'tasks_light_channel',
+      NotificationIntensity.light => 'tasks_light_channel',
       NotificationIntensity.medium => 'tasks_medium_channel',
       NotificationIntensity.strong => 'tasks_strong_channel',
     };
     final channelName = switch (intensity) {
-      NotificationIntensity.light  => 'Light Alerts',
+      NotificationIntensity.light => 'Light Alerts',
       NotificationIntensity.medium => 'Medium Alerts',
       NotificationIntensity.strong => 'Strong Alerts',
     };
     final importance = switch (intensity) {
-      NotificationIntensity.light  => Importance.defaultImportance,
+      NotificationIntensity.light => Importance.defaultImportance,
       NotificationIntensity.medium => Importance.high,
       NotificationIntensity.strong => Importance.max,
     };
@@ -252,8 +259,8 @@ class NotificationService {
         : Priority.high;
     final fullScreenIntent = intensity == NotificationIntensity.strong;
     // Sound: strong uses alarm URI if available, others use channel default
-    final AndroidNotificationSound? sound = (intensity == NotificationIntensity.strong &&
-            _alarmSoundUri != null)
+    final AndroidNotificationSound? sound =
+        (intensity == NotificationIntensity.strong && _alarmSoundUri != null)
         ? UriAndroidNotificationSound(_alarmSoundUri!)
         : null;
 
@@ -263,10 +270,11 @@ class NotificationService {
         : switch (intensity) {
             NotificationIntensity.strong => '🚨 Urgent Task',
             NotificationIntensity.medium => '⏰ Task Reminder',
-            NotificationIntensity.light  => '✅ Task',
+            NotificationIntensity.light => '✅ Task',
           };
-    final body =
-        isReminder ? 'Reminder: ${task.title}' : 'Task due: ${task.title}';
+    final body = isReminder
+        ? 'Reminder: ${task.title}'
+        : 'Task due: ${task.title}';
 
     // For recurring tasks with interval==1 we can use native repeating
     // notifications (matchDateTimeComponents) so the OS fires them
@@ -282,11 +290,13 @@ class NotificationService {
     // pre-schedule the next 10 individual one-shot occurrences instead.
     // Multi-day weekly (e.g. Fri + Sat) cannot be expressed as a single
     // dayOfWeekAndTime notification — fall back to one-shot expansion.
-    final isMultiDayWeekly = task.isRecurring &&
+    final isMultiDayWeekly =
+        task.isRecurring &&
         task.recurrenceType == RecurrenceType.weekly &&
         task.recurrenceDays.length > 1;
 
-    final useNativeRepeat = task.isRecurring &&
+    final useNativeRepeat =
+        task.isRecurring &&
         task.recurrenceInterval == 1 &&
         task.recurrenceType != RecurrenceType.biweekly &&
         !isMultiDayWeekly;
@@ -294,10 +304,10 @@ class NotificationService {
     DateTimeComponents? matchComponents;
     if (useNativeRepeat) {
       matchComponents = switch (task.recurrenceType) {
-        RecurrenceType.daily    => DateTimeComponents.time,
-        RecurrenceType.weekly   => DateTimeComponents.dayOfWeekAndTime,
-        RecurrenceType.monthly  => DateTimeComponents.dayOfMonthAndTime,
-        RecurrenceType.yearly   => DateTimeComponents.dateAndTime,
+        RecurrenceType.daily => DateTimeComponents.time,
+        RecurrenceType.weekly => DateTimeComponents.dayOfWeekAndTime,
+        RecurrenceType.monthly => DateTimeComponents.dayOfMonthAndTime,
+        RecurrenceType.yearly => DateTimeComponents.dateAndTime,
         RecurrenceType.biweekly => null, // handled below
       };
     }
@@ -347,11 +357,14 @@ class NotificationService {
             payload: 'task_${task.id}',
           );
           if (kDebugMode) {
-            debugPrint('✅ Repeating notif $notifId for "${task.title}" at $reminderTime '
-                '(${task.recurrenceType.name}, components: $matchComponents)');
+            debugPrint(
+              '✅ Repeating notif $notifId for "${task.title}" at $reminderTime '
+              '(${task.recurrenceType.name}, components: $matchComponents)',
+            );
           }
         } catch (e) {
-          if (kDebugMode) debugPrint('❌ Failed to schedule repeating notif $notifId: $e');
+          if (kDebugMode)
+            debugPrint('❌ Failed to schedule repeating notif $notifId: $e');
         }
       } else {
         // ── One-shot notification (or biweekly/custom interval) ────────────
@@ -397,7 +410,8 @@ class NotificationService {
   }) {
     if (!task.isRecurring || task.dueDate == null) return [firstReminder];
 
-    final isMultiDay = task.recurrenceType == RecurrenceType.weekly &&
+    final isMultiDay =
+        task.recurrenceType == RecurrenceType.weekly &&
         task.recurrenceDays.length > 1;
 
     final results = <DateTime>[firstReminder];
@@ -409,14 +423,27 @@ class NotificationService {
         final nextDate = _nextMultiDayDate(cursor, task.recurrenceDays);
         if (nextDate == null) break;
         // Preserve the original reminder's time-of-day
-        next = DateTime(nextDate.year, nextDate.month, nextDate.day,
-            cursor.hour, cursor.minute);
+        next = DateTime(
+          nextDate.year,
+          nextDate.month,
+          nextDate.day,
+          cursor.hour,
+          cursor.minute,
+        );
       } else {
-        next = _advanceDateTime(cursor, task.recurrenceType, task.recurrenceInterval);
+        next = _advanceDateTime(
+          cursor,
+          task.recurrenceType,
+          task.recurrenceInterval,
+        );
       }
       if (next == null) break;
-      if (task.recurrenceEndDate != null && next.isAfter(task.recurrenceEndDate!)) break;
-      if (task.recurrenceMaxOccurrences != null && n >= task.recurrenceMaxOccurrences!) break;
+      if (task.recurrenceEndDate != null &&
+          next.isAfter(task.recurrenceEndDate!))
+        break;
+      if (task.recurrenceMaxOccurrences != null &&
+          n >= task.recurrenceMaxOccurrences!)
+        break;
       results.add(next);
       cursor = next;
     }
@@ -451,13 +478,23 @@ class NotificationService {
         final targetYear = from.year + (rawMonth - 1) ~/ 12;
         final targetMonth = ((rawMonth - 1) % 12) + 1;
         final maxDay = DateTime(targetYear, targetMonth + 1, 0).day;
-        return DateTime(targetYear, targetMonth, from.day.clamp(1, maxDay),
-            from.hour, from.minute);
+        return DateTime(
+          targetYear,
+          targetMonth,
+          from.day.clamp(1, maxDay),
+          from.hour,
+          from.minute,
+        );
       case RecurrenceType.yearly:
         final targetYear = from.year + safe;
         final maxDay = DateTime(targetYear, from.month + 1, 0).day;
-        return DateTime(targetYear, from.month, from.day.clamp(1, maxDay),
-            from.hour, from.minute);
+        return DateTime(
+          targetYear,
+          from.month,
+          from.day.clamp(1, maxDay),
+          from.hour,
+          from.minute,
+        );
     }
   }
 
@@ -499,12 +536,20 @@ class NotificationService {
         playSound: true,
       ),
       iOS: DarwinNotificationDetails(
-          presentAlert: true, presentBadge: true, presentSound: true),
+        presentAlert: true,
+        presentBadge: true,
+        presentSound: true,
+      ),
     );
 
     // 1 day before at 9 AM
     final dayBefore = DateTime(
-        dueDate.year, dueDate.month, dueDate.day - 1, 9, 0);
+      dueDate.year,
+      dueDate.month,
+      dueDate.day - 1,
+      9,
+      0,
+    );
     if (dayBefore.isAfter(now)) {
       await _notifications.zonedSchedule(
         bill.id,
@@ -535,7 +580,10 @@ class NotificationService {
             playSound: true,
           ),
           iOS: DarwinNotificationDetails(
-              presentAlert: true, presentBadge: true, presentSound: true),
+            presentAlert: true,
+            presentBadge: true,
+            presentSound: true,
+          ),
         ),
         androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
         payload: 'bill_${bill.id}',
@@ -563,11 +611,19 @@ class NotificationService {
         playSound: true,
       ),
       iOS: DarwinNotificationDetails(
-          presentAlert: true, presentBadge: true, presentSound: true),
+        presentAlert: true,
+        presentBadge: true,
+        presentSound: true,
+      ),
     );
 
     final sevenDaysBefore = DateTime(
-        dueDate.year, dueDate.month, dueDate.day - 7, 9, 0);
+      dueDate.year,
+      dueDate.month,
+      dueDate.day - 7,
+      9,
+      0,
+    );
     if (sevenDaysBefore.isAfter(now)) {
       await _notifications.zonedSchedule(
         service.id + 30000,
@@ -580,8 +636,7 @@ class NotificationService {
       );
     }
 
-    final dueDay =
-        DateTime(dueDate.year, dueDate.month, dueDate.day, 9, 0);
+    final dueDay = DateTime(dueDate.year, dueDate.month, dueDate.day, 9, 0);
     if (dueDay.isAfter(now)) {
       await _notifications.zonedSchedule(
         service.id + 40000,
@@ -598,7 +653,10 @@ class NotificationService {
             playSound: true,
           ),
           iOS: DarwinNotificationDetails(
-              presentAlert: true, presentBadge: true, presentSound: true),
+            presentAlert: true,
+            presentBadge: true,
+            presentSound: true,
+          ),
         ),
         androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
         payload: 'service_${service.id}',
@@ -635,7 +693,8 @@ class NotificationService {
   Future<bool> areNotificationsEnabled() async {
     final androidImpl = _notifications
         .resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin>();
+          AndroidFlutterLocalNotificationsPlugin
+        >();
     if (androidImpl != null) {
       return (await androidImpl.areNotificationsEnabled()) ?? false;
     }
@@ -659,7 +718,10 @@ class NotificationService {
           playSound: true,
         ),
         iOS: DarwinNotificationDetails(
-            presentAlert: true, presentBadge: true, presentSound: true),
+          presentAlert: true,
+          presentBadge: true,
+          presentSound: true,
+        ),
       ),
     );
   }
@@ -689,7 +751,10 @@ class NotificationService {
           playSound: true,
         ),
         iOS: DarwinNotificationDetails(
-            presentAlert: true, presentBadge: true, presentSound: true),
+          presentAlert: true,
+          presentBadge: true,
+          presentSound: true,
+        ),
       ),
       androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
       payload: 'test_bill',

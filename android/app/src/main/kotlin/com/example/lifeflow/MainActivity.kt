@@ -1,4 +1,4 @@
-package com.WaterMelon.lifeflow
+package com.watermelon.lifeflow
 
 import android.content.Intent
 import android.media.RingtoneManager
@@ -11,7 +11,7 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterFragmentActivity() {
 
-    private val SETTINGS_CHANNEL = "com.WaterMelon.lifeflow/settings"
+    private val SETTINGS_CHANNEL = "com.watermelon.lifeflow/settings"
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
