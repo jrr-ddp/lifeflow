@@ -6,7 +6,9 @@ import 'package:lifeflow/services/currency_service.dart';
 import 'package:lifeflow/widgets/backup_reminder_settings_widget.dart';
 import 'package:lifeflow/widgets/currency_selector_dialog.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'package:lifeflow/app/app.dart';
 import 'package:lifeflow/app/theme/lifeflow_theme.dart';
@@ -54,6 +56,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   static const _taskReminderKey = 'settings_task_reminders';
   static const _serviceReminderKey = 'settings_service_reminders';
 
+  // App Store URLs (update these when app is published)
+  static const _playStoreUrl =
+      'https://play.google.com/store/apps/details?id=com.lifeflow.app';
+  static const _appStoreUrl =
+      'https://apps.apple.com/app/lifeflow/id0000000000';
+  static const _appWebsite = 'https://lifeflow.app';
+
   @override
   void initState() {
     super.initState();
@@ -97,6 +106,99 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Future<void> _saveBool(String key, bool value) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(key, value);
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // SHARE & RATE FUNCTIONS
+  // ══════════════════════════════════════════════════════════════════════════
+
+  Future<void> _shareApp() async {
+    HapticFeedback.lightImpact();
+
+    const shareMessage = '''
+Check out LifeFlow - Your Personal Life Manager!
+
+Track expenses, bills, tasks, and services all in one app. Stay organized and never miss a payment or deadline.
+
+Download now:
+Android: $_playStoreUrl
+iOS: $_appStoreUrl
+
+#LifeFlow #PersonalFinance #Productivity''';
+
+    try {
+      await Share.share(
+        shareMessage,
+        subject: 'LifeFlow - Your Personal Life Manager',
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Unable to share: ${e.toString()}'),
+          backgroundColor: Theme.of(context).colorScheme.error,
+        ),
+      );
+    }
+  }
+
+  Future<void> _copyAppLink() async {
+    HapticFeedback.lightImpact();
+
+    await Clipboard.setData(const ClipboardData(text: _appWebsite));
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: const Row(
+          children: [
+            Icon(Icons.check_circle, color: Colors.white, size: 20),
+            SizedBox(width: 12),
+            Text('Link copied to clipboard!'),
+          ],
+        ),
+        backgroundColor: Theme.of(context).brightness == Brightness.dark
+            ? LifeFlowPalette.darkSuccess
+            : LifeFlowPalette.lightSuccess,
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  Future<void> _rateApp() async {
+    HapticFeedback.lightImpact();
+
+    // Detect platform and open appropriate store
+    final Uri storeUrl;
+    if (Theme.of(context).platform == TargetPlatform.iOS) {
+      storeUrl = Uri.parse(_appStoreUrl);
+    } else {
+      storeUrl = Uri.parse(_playStoreUrl);
+    }
+
+    try {
+      if (await canLaunchUrl(storeUrl)) {
+        await launchUrl(storeUrl, mode: LaunchMode.externalApplication);
+      } else {
+        // Fallback to website
+        final webUrl = Uri.parse(_appWebsite);
+        if (await canLaunchUrl(webUrl)) {
+          await launchUrl(webUrl, mode: LaunchMode.externalApplication);
+        } else {
+          throw Exception('Could not open store');
+        }
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('App store not available yet. Coming soon!'),
+          backgroundColor: Theme.of(context).brightness == Brightness.dark
+              ? LifeFlowPalette.darkWarning
+              : LifeFlowPalette.lightWarning,
+        ),
+      );
+    }
   }
 
   Future<void> _changePin() async {
@@ -1289,6 +1391,53 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         setState(() => _serviceReminders = value);
                         await _saveBool(_serviceReminderKey, value);
                       },
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+
+                // ══════════════════════════════════════════════════════════════
+                // SHARE APP SECTION
+                // ══════════════════════════════════════════════════════════════
+                _SettingsSectionCard(
+                  title: 'Share LifeFlow',
+                  colors: colors,
+                  isDark: isDark,
+                  children: [
+                    _SettingsTile(
+                      icon: Icons.share,
+                      title: 'Share App',
+                      subtitle: 'Recommend LifeFlow to friends & family',
+                      iconColor: isDark
+                          ? LifeFlowPalette.darkPrimary
+                          : LifeFlowPalette.lightPrimary,
+                      onTap: _shareApp,
+                    ),
+                    const SizedBox(height: 8),
+                    _SettingsTile(
+                      icon: Icons.copy,
+                      title: 'Copy Link',
+                      subtitle: 'Copy app link to clipboard',
+                      iconColor: Colors.teal,
+                      onTap: _copyAppLink,
+                    ),
+                    const SizedBox(height: 8),
+                    _SettingsTile(
+                      icon: Icons.star_rate,
+                      title: 'Rate Us',
+                      subtitle: 'Love LifeFlow? Give us 5 stars!',
+                      iconColor: Colors.amber,
+                      trailing: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.star, color: Colors.amber, size: 16),
+                          Icon(Icons.star, color: Colors.amber, size: 16),
+                          Icon(Icons.star, color: Colors.amber, size: 16),
+                          Icon(Icons.star, color: Colors.amber, size: 16),
+                          Icon(Icons.star, color: Colors.amber, size: 16),
+                        ],
+                      ),
+                      onTap: _rateApp,
                     ),
                   ],
                 ),

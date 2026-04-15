@@ -150,8 +150,9 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
                                 return true;
                               })
                               .toList();
-                          if (groupAssets.isEmpty)
+                          if (groupAssets.isEmpty) {
                             return const SizedBox.shrink();
+                          }
 
                           return Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
