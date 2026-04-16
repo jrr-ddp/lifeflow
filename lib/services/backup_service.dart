@@ -741,12 +741,12 @@ class BackupService {
         (e) => e.name == (json['recurrenceType'] ?? 'weekly'),
         orElse: () => RecurrenceType.weekly,
       )
-      ..recurrenceInterval = json['recurrenceInterval'] ?? 1
+      ..recurrenceInterval = _safeInt(json['recurrenceInterval'], 1)
       ..recurrenceEndDate = json['recurrenceEndDate'] != null
           ? DateTime.parse(json['recurrenceEndDate'])
           : null
       ..recurrenceMaxOccurrences = json['recurrenceMaxOccurrences']
-      ..recurrenceCount = json['recurrenceCount'] ?? 0
+      ..recurrenceCount = _safeInt(json['recurrenceCount'], 0)
       ..recurrenceDays = List<int>.from(json['recurrenceDays'] ?? [])
       ..reminderTimes =
           (json['reminderTimes'] as List<dynamic>?)
@@ -762,6 +762,15 @@ class BackupService {
       }).toList()
       ..createdAt = DateTime.now()
       ..updatedAt = DateTime.now();
+  }
+
+  /// Returns [defaultValue] if [value] is null, negative, or an Isar sentinel
+  /// (Int64.MIN_VALUE = -9223372036854775808) meaning the field was never set.
+  int _safeInt(dynamic value, int defaultValue) {
+    if (value == null) return defaultValue;
+    final v = value as int;
+    if (v < 0) return defaultValue;
+    return v;
   }
 
   ServiceRecord _jsonToService(Map<String, dynamic> json) {
