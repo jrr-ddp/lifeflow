@@ -401,13 +401,17 @@ class BackupService {
         //  DEBUG: Check before setting
         debugPrint('🔍 Recurring: ${recurring.title}');
         debugPrint('   Start Date: ${recurring.startDate}');
-        debugPrint('   Before: lastGeneratedDate = ${recurring.lastGeneratedDate}');
+        debugPrint(
+          '   Before: lastGeneratedDate = ${recurring.lastGeneratedDate}',
+        );
 
         // CRITICAL: Prevent re-generation!
         recurring.lastGeneratedDate = DateTime.now();
 
         //  DEBUG: Check after setting
-        debugPrint('   After: lastGeneratedDate = ${recurring.lastGeneratedDate}');
+        debugPrint(
+          '   After: lastGeneratedDate = ${recurring.lastGeneratedDate}',
+        );
 
         await _recurringRepo.create(recurring);
         count++;
@@ -519,7 +523,9 @@ class BackupService {
     'recurrenceCount': t.recurrenceCount,
     'recurrenceDays': t.recurrenceDays,
     'reminderTimes': t.reminderTimes.map((d) => d.toIso8601String()).toList(),
-    'subTasks': t.subTasks.map((s) => {'title': s.title, 'isCompleted': s.isCompleted}).toList(),
+    'subTasks': t.subTasks
+        .map((s) => {'title': s.title, 'isCompleted': s.isCompleted})
+        .toList(),
   };
 
   Map<String, dynamic> _serviceToJson(ServiceRecord s) {
@@ -713,10 +719,14 @@ class BackupService {
     return TaskItem()
       ..title = json['title']
       ..description = json['description']
-      ..dueDate = json['dueDate'] != null ? DateTime.parse(json['dueDate']) : null
+      ..dueDate = json['dueDate'] != null
+          ? DateTime.parse(json['dueDate'])
+          : null
       ..isCompleted = json['isCompleted'] ?? false
       ..isSkipped = json['isSkipped'] ?? false
-      ..completedAt = json['completedAt'] != null ? DateTime.parse(json['completedAt']) : null
+      ..completedAt = json['completedAt'] != null
+          ? DateTime.parse(json['completedAt'])
+          : null
       ..priority = TaskPriority.values.firstWhere(
         (e) => e.name == json['priority'],
         orElse: () => TaskPriority.low,
@@ -731,23 +741,36 @@ class BackupService {
         (e) => e.name == (json['recurrenceType'] ?? 'weekly'),
         orElse: () => RecurrenceType.weekly,
       )
-      ..recurrenceInterval = json['recurrenceInterval'] ?? 1
-      ..recurrenceEndDate = json['recurrenceEndDate'] != null ? DateTime.parse(json['recurrenceEndDate']) : null
+      ..recurrenceInterval = _safeInt(json['recurrenceInterval'], 1)
+      ..recurrenceEndDate = json['recurrenceEndDate'] != null
+          ? DateTime.parse(json['recurrenceEndDate'])
+          : null
       ..recurrenceMaxOccurrences = json['recurrenceMaxOccurrences']
-      ..recurrenceCount = json['recurrenceCount'] ?? 0
+      ..recurrenceCount = _safeInt(json['recurrenceCount'], 0)
       ..recurrenceDays = List<int>.from(json['recurrenceDays'] ?? [])
-      ..reminderTimes = (json['reminderTimes'] as List<dynamic>?)
+      ..reminderTimes =
+          (json['reminderTimes'] as List<dynamic>?)
               ?.map((d) => DateTime.parse(d as String))
-              .toList() ?? []
+              .toList() ??
+          []
       ..subTasks = subTasksJson.map((s) {
-            final sub = SubTask();
-            sub.uid = const Uuid().v4();
-            sub.title = s['title'] ?? '';
-            sub.isCompleted = s['isCompleted'] ?? false;
-            return sub;
-          }).toList()
+        final sub = SubTask();
+        sub.uid = const Uuid().v4();
+        sub.title = s['title'] ?? '';
+        sub.isCompleted = s['isCompleted'] ?? false;
+        return sub;
+      }).toList()
       ..createdAt = DateTime.now()
       ..updatedAt = DateTime.now();
+  }
+
+  /// Returns [defaultValue] if [value] is null, negative, or an Isar sentinel
+  /// (Int64.MIN_VALUE = -9223372036854775808) meaning the field was never set.
+  int _safeInt(dynamic value, int defaultValue) {
+    if (value == null) return defaultValue;
+    final v = value as int;
+    if (v < 0) return defaultValue;
+    return v;
   }
 
   ServiceRecord _jsonToService(Map<String, dynamic> json) {
