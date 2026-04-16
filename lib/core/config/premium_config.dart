@@ -16,7 +16,7 @@ class PremiumConfig {
 
   // ── RevenueCat ─────────────────────────────────────────────────────────────
   // Replace these with your actual keys from app.revenuecat.com
-  static const String revenueCatAndroidKey = 'YOUR_REVENUECAT_ANDROID_KEY';
+  static const String revenueCatAndroidKey = 'goog_VaEjyIGaVrxsjGvsTXFARLTJANr';
   static const String revenueCatIosKey = 'YOUR_REVENUECAT_IOS_KEY';
 
   // The entitlement identifier you create in RevenueCat dashboard
@@ -25,8 +25,8 @@ class PremiumConfig {
   // ── Product IDs ────────────────────────────────────────────────────────────
   // Must match exactly what you create in Google Play Console / App Store Connect
   static const String lifetimeProductId = 'lifeflow_premium_lifetime';
-  static const String yearlyProductId = 'lifeflow_premium_yearly';
-  static const String monthlyProductId = 'lifeflow_premium_monthly';
+  static const String yearlyProductId = 'lifeflow_premium_yearly:03'; // base plan 03 = 12-month billing
+  static const String monthlyProductId = 'lifeflow_premium_monthly:03';
 
   // ── Premium Features (for display in upgrade screen) ──────────────────────
   static const List<PremiumFeature> premiumFeatures = [

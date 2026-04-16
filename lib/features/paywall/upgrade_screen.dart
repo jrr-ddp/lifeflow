@@ -45,13 +45,15 @@ class _UpgradeScreenState extends ConsumerState<UpgradeScreen> {
     if (mounted) {
       setState(() {
         _products = products;
-        // Pre-select yearly as the recommended plan
-        _selectedProductId = products
-            .firstWhere(
-              (p) => p.identifier == PremiumConfig.yearlyProductId,
-              orElse: () => products.isNotEmpty ? products.first : products.first,
-            )
-            .identifier;
+        // Pre-select yearly as the recommended plan (fallback to first available)
+        if (products.isNotEmpty) {
+          _selectedProductId = products
+              .firstWhere(
+                (p) => p.identifier == PremiumConfig.yearlyProductId,
+                orElse: () => products.first,
+              )
+              .identifier;
+        }
         _loadingProducts = false;
       });
     }

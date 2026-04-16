@@ -79,10 +79,19 @@ class PurchaseService {
   Future<List<StoreProduct>> getProducts() async {
     if (!_initialized) return [];
     try {
+      // Try Offerings first (RevenueCat recommended — handles base plan IDs automatically)
+      final offerings = await Purchases.getOfferings();
+      final current = offerings.current;
+      if (current != null && current.availablePackages.isNotEmpty) {
+        debugPrint('✅ Loaded ${current.availablePackages.length} packages from offering');
+        return current.availablePackages.map((p) => p.storeProduct).toList();
+      }
+      debugPrint('⚠️ No packages in current offering, falling back to getProducts()');
+      // Fallback: fetch by subscription ID (without base plan suffix)
       return await Purchases.getProducts([
-        PremiumConfig.lifetimeProductId,
-        PremiumConfig.yearlyProductId,
-        PremiumConfig.monthlyProductId,
+        PremiumConfig.lifetimeProductId,                // one-time purchase
+        'lifeflow_premium_yearly',                      // subscription ID only
+        'lifeflow_premium_monthly',                     // subscription ID only
       ]);
     } catch (e) {
       debugPrint('⚠️ getProducts failed: $e');
@@ -97,9 +106,9 @@ class PurchaseService {
     if (!_initialized) return null;
     try {
       return await Purchases.purchaseStoreProduct(product);
-    } on PurchasesErrorCode catch (e) {
-      if (e != PurchasesErrorCode.purchaseCancelledError) {
-        debugPrint('⚠️ Purchase error: $e');
+    } on PurchasesError catch (e) {
+      if (e.code != PurchasesErrorCode.purchaseCancelledError) {
+        debugPrint('⚠️ Purchase error: ${e.message}');
       }
       return null;
     } catch (e) {

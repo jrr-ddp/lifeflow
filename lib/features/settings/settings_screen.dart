@@ -873,6 +873,82 @@ iOS: $_appStoreUrl
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [
+                // ── Premium Status Card ──────────────────────────────────
+                ref.watch(premiumStatusProvider).when(
+                  loading: () => const SizedBox.shrink(),
+                  error: (_, _) => const SizedBox.shrink(),
+                  data: (status) {
+                    final primary = Theme.of(context).colorScheme.primary;
+                    final Color cardColor;
+                    final String label;
+                    final String sublabel;
+                    final IconData icon;
+                    if (status.isPremium) {
+                      cardColor = Colors.green;
+                      label = 'Premium Active';
+                      sublabel = 'Thank you for supporting LifeFlow!';
+                      icon = Icons.star;
+                    } else if (status.isInTrial) {
+                      cardColor = primary;
+                      label = 'Free Trial';
+                      sublabel = '${status.trialDaysLeft} day${status.trialDaysLeft == 1 ? '' : 's'} remaining — Upgrade anytime';
+                      icon = Icons.timer_outlined;
+                    } else {
+                      cardColor = Theme.of(context).colorScheme.error;
+                      label = 'Free Plan';
+                      sublabel = 'Upgrade to unlock unlimited access';
+                      icon = Icons.lock_outline;
+                    }
+                    return GestureDetector(
+                      onTap: () => Navigator.pushNamed(context, '/upgrade'),
+                      child: Container(
+                        margin: const EdgeInsets.only(bottom: 16),
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: cardColor.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
+                          border: Border.all(color: cardColor.withValues(alpha: 0.3)),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(8),
+                              decoration: BoxDecoration(
+                                color: cardColor.withValues(alpha: 0.15),
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(icon, color: cardColor, size: 22),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(label,
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 15,
+                                      color: cardColor,
+                                    ),
+                                  ),
+                                  Text(sublabel,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: cardColor.withValues(alpha: 0.8),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            if (!status.isPremium)
+                              Icon(Icons.chevron_right, color: cardColor),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+                const SizedBox(height: 4),
                 _SettingsSectionCard(
                   title: 'Appearance',
                   colors: colors,
