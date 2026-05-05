@@ -126,11 +126,11 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
           unselectedLabelColor: Theme.of(context).textTheme.bodySmall?.color,
           indicatorColor: Theme.of(context).colorScheme.primary,
           tabs: [
-            _tab(Icons.today, state.rawTodayCount),
-            _tab(Icons.upcoming, state.upcomingTasks.length),
-            _tab(Icons.warning, state.rawOverdueCount, isError: true),
-            _tab(Icons.event_busy, state.noDateTasks.length),
-            _tab(Icons.check_circle, state.completedTasks.length),
+            _tab(Icons.today, state.rawTodayCount, 'Today'),
+            _tab(Icons.upcoming, state.upcomingTasks.length, 'Upcoming'),
+            _tab(Icons.warning, state.rawOverdueCount, 'Overdue', isError: true),
+            _tab(Icons.event_busy, state.noDateTasks.length, 'No Date'),
+            _tab(Icons.check_circle, state.completedTasks.length, 'Completed'),
           ],
         ),
       ),
@@ -182,13 +182,18 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
     );
   }
 
-  Tab _tab(IconData icon, int count, {bool isError = false}) {
-    if (count == 0) return Tab(icon: Icon(icon));
+  Tab _tab(IconData icon, int count, String label, {bool isError = false}) {
+    if (count == 0) {
+      return Tab(icon: Tooltip(message: label, child: Icon(icon)));
+    }
     return Tab(
-      icon: Badge(
-        label: Text('$count'),
-        backgroundColor: isError ? Theme.of(context).colorScheme.error : null,
-        child: Icon(icon),
+      icon: Tooltip(
+        message: label,
+        child: Badge(
+          label: Text('$count'),
+          backgroundColor: isError ? Theme.of(context).colorScheme.error : null,
+          child: Icon(icon),
+        ),
       ),
     );
   }
@@ -754,8 +759,8 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
         itemCount: tasks.length,
         itemBuilder: (_, i) {
           final task = tasks[i];
-          // Only active recurring tasks get the swipe-right skip gesture.
-          final canSkip = !task.isCompleted && task.isRecurring;
+          // Any active (non-completed) task can be skipped.
+          final canSkip = !task.isCompleted;
           return AnimatedCard(
             index: i,
             child: SwipeableListItem(
@@ -1272,8 +1277,8 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
                 ],
               ),
               const SizedBox(height: 12),
-              // Skip button — only for active recurring tasks
-              if (!task.isCompleted && task.isRecurring) ...[
+              // Skip button — for any active task
+              if (!task.isCompleted) ...[
                 SizedBox(
                   width: double.infinity,
                   child: OutlinedButton.icon(

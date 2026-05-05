@@ -239,6 +239,23 @@ class TasksController extends StateNotifier<TasksState> {
     }
   }
 
+  Future<void> toggleSubTask(int taskId, String subtaskUid) async {
+    try {
+      final task = await _taskRepo.getById(taskId);
+      if (task == null) return;
+      for (final s in task.subTasks) {
+        if (s.uid == subtaskUid) {
+          s.isCompleted = !s.isCompleted;
+          break;
+        }
+      }
+      await _taskRepo.update(task);
+      await loadData();
+    } catch (e) {
+      state = state.copyWith(error: e.toString());
+    }
+  }
+
   Future<void> deleteTask(int id) async {
     try {
       await _taskRepo.delete(id);

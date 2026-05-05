@@ -10,7 +10,9 @@ import 'package:lifeflow/features/onboarding/currency_onboarding_dialog.dart';
 import 'package:lifeflow/features/settings/help_screen.dart';
 import 'package:lifeflow/services/currency_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:intl/intl.dart';
 import 'dashboard_conroller.dart';
+import '../tasks/tasks_controller.dart';
 import '../money/add_transaction_screen.dart';
 import '../bills/add_edit_bill_screen.dart';
 import '../tasks/add_edit_task_screen.dart';
@@ -1362,49 +1364,603 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   }
 
   Widget _buildTaskCard(TaskItem task, LifeFlowScreenColors colors) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
-        border: Border.all(color: Theme.of(context).dividerColor, width: 1),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 
-              Theme.of(context).brightness == Brightness.dark ? 0.12 : 0.03,
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isCompleted = task.isCompleted;
+    final isSkipped = task.isSkipped;
+    final isUrgent = task.priority == TaskPriority.urgent;
+
+    final completedColor = isDark ? LifeFlowPalette.darkSuccess : LifeFlowPalette.lightSuccess;
+    final accentColor = isSkipped
+        ? Colors.orange
+        : isCompleted
+            ? completedColor
+            : isUrgent
+                ? Colors.red
+                : Theme.of(context).colorScheme.primary;
+
+    final canSkip = !isCompleted;
+
+    final cardWidget = GestureDetector(
+      onTap: () => _showTaskDetails(task),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        decoration: BoxDecoration(
+          color: colors.card,
+          borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
+          border: Border.all(
+            color: isUrgent && !isCompleted
+                ? Colors.red.withValues(alpha: 0.5)
+                : Theme.of(context).dividerColor,
+            width: isUrgent && !isCompleted ? 1.5 : 1,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: isDark ? 0.12 : 0.03),
+              blurRadius: 14,
+              offset: const Offset(0, 6),
             ),
-            blurRadius: 14,
-            offset: const Offset(0, 6),
+          ],
+        ),
+        child: ListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          leading: isSkipped
+              ? Padding(
+                  padding: const EdgeInsets.all(10),
+                  child: Icon(Icons.skip_next,
+                      color: Colors.orange.withValues(alpha: 0.7), size: 24),
+                )
+              : task.isReminderOnly
+                  ? Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: accentColor.withValues(alpha: 0.12),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(Icons.notifications_active,
+                          size: 20, color: accentColor),
+                    )
+                  : Checkbox(
+                      value: isCompleted,
+                      activeColor: completedColor,
+                      onChanged: (_) {
+                        HapticFeedback.mediumImpact();
+                        ref.read(tasksProvider.notifier).toggleComplete(task.id);
+                        ref.read(dashboardProvider.notifier).loadDashboard();
+                      },
+                    ),
+          title: Row(
+            children: [
+              Icon(_taskTypeIcon(task.taskType),
+                  size: 13, color: accentColor.withValues(alpha: 0.8)),
+              const SizedBox(width: 5),
+              Expanded(
+                child: Text(
+                  task.title,
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                        decoration: isCompleted ? TextDecoration.lineThrough : null,
+                        color: isSkipped
+                            ? Theme.of(context).textTheme.bodySmall?.color
+                            : null,
+                      ),
+                ),
+              ),
+              if (isSkipped)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: Colors.orange.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(4),
+                    border: Border.all(color: Colors.orange.withValues(alpha: 0.4)),
+                  ),
+                  child: Text('Skipped',
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                            color: Colors.orange,
+                            fontWeight: FontWeight.w600,
+                          )),
+                ),
+            ],
           ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Checkbox(
-            value: task.isCompleted,
-            onChanged: (_) {
-              HapticFeedback.mediumImpact();
-            },
-          ),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(task.title, style: Theme.of(context).textTheme.labelLarge),
-                if (task.description != null) ...[
-                  const SizedBox(height: 4),
-                  Text(
+          subtitle: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (task.description != null && task.description!.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 3),
+                  child: Text(
                     task.description!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
-                ],
-              ],
-            ),
+                ),
+              if (task.subTasks.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 5),
+                  child: _taskSubtaskProgress(task),
+                ),
+              Padding(
+                padding: const EdgeInsets.only(top: 5),
+                child: Wrap(
+                  spacing: 5,
+                  runSpacing: 3,
+                  children: [
+                    _taskBadge(_taskTypeIcon(task.taskType),
+                        _taskTypeName(task.taskType), accentColor),
+                    if (task.isRecurring)
+                      _taskBadge(Icons.repeat, 'Recurring',
+                          Theme.of(context).colorScheme.tertiary),
+                    if (task.priority != TaskPriority.low)
+                      _taskBadge(
+                        _taskPriorityIcon(task.priority),
+                        _taskPriorityName(task.priority),
+                        _taskPriorityColor(task.priority),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          trailing: const Icon(Icons.chevron_right, size: 18),
+        ),
+      ),
+    );
+
+    return SwipeableListItem(
+      itemName: task.title,
+      onDelete: () => _showTaskDeleteDialog(task),
+      onSkip: canSkip
+          ? () {
+              HapticFeedback.mediumImpact();
+              ref.read(tasksProvider.notifier).skipTask(task.id);
+              ref.read(dashboardProvider.notifier).loadDashboard();
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text('"${task.title}" skipped'),
+                  duration: const Duration(seconds: 2),
+                ),
+              );
+            }
+          : null,
+      child: cardWidget,
+    );
+  }
+
+  void _showTaskDeleteDialog(TaskItem task) {
+    showDialog(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Delete Task'),
+        content: Text('Delete "${task.title}"?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () {
+              ref.read(tasksProvider.notifier).deleteTask(task.id);
+              ref.read(dashboardProvider.notifier).loadDashboard();
+              Navigator.pop(context);
+            },
+            style: TextButton.styleFrom(
+                foregroundColor: Theme.of(context).colorScheme.error),
+            child: const Text('Delete'),
           ),
         ],
       ),
     );
+  }
+
+  Widget _taskSubtaskProgress(TaskItem task) {
+    final done = task.subTasks.where((s) => s.isCompleted).length;
+    final total = task.subTasks.length;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Icon(Icons.checklist, size: 12),
+            const SizedBox(width: 4),
+            Text('$done/$total sub-tasks',
+                style: Theme.of(context).textTheme.bodySmall),
+          ],
+        ),
+        const SizedBox(height: 3),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(4),
+          child: LinearProgressIndicator(
+            value: total == 0 ? 0 : done / total,
+            minHeight: 4,
+            backgroundColor:
+                Theme.of(context).colorScheme.surfaceContainerHighest,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _taskBadge(IconData icon, String label, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 11, color: color),
+          const SizedBox(width: 3),
+          Text(label,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: color,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 11,
+                  )),
+        ],
+      ),
+    );
+  }
+
+  void _showTaskDetails(TaskItem task) {
+    // Local subtask state for live toggling inside the sheet
+    final localSubTasks = task.subTasks.map((s) {
+      final copy = SubTask()
+        ..uid = s.uid
+        ..title = s.title
+        ..isCompleted = s.isCompleted;
+      return copy;
+    }).toList();
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (_) => StatefulBuilder(
+        builder: (ctx, setSheet) {
+          final isDark = Theme.of(context).brightness == Brightness.dark;
+          final accentColor = Theme.of(context).colorScheme.primary;
+
+          return DraggableScrollableSheet(
+            initialChildSize: 0.65,
+            minChildSize: 0.4,
+            maxChildSize: 0.95,
+            expand: false,
+            builder: (_, sc) => SingleChildScrollView(
+              controller: sc,
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Header
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: accentColor.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Icon(_taskTypeIcon(task.taskType),
+                            size: 20, color: accentColor),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          task.title,
+                          style: Theme.of(context)
+                              .textTheme
+                              .headlineSmall
+                              ?.copyWith(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ],
+                  ),
+
+                  // Badges
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      _taskBadge(_taskTypeIcon(task.taskType),
+                          _taskTypeName(task.taskType), accentColor),
+                      _taskBadge(
+                        _taskPriorityIcon(task.priority),
+                        _taskPriorityName(task.priority),
+                        _taskPriorityColor(task.priority),
+                      ),
+                      if (task.isReminderOnly)
+                        _taskBadge(Icons.notifications_active, 'Reminder Only',
+                            Theme.of(context).colorScheme.secondary),
+                      if (task.isRecurring)
+                        _taskBadge(Icons.repeat, 'Recurring',
+                            Theme.of(context).colorScheme.tertiary),
+                      if (task.isSkipped)
+                        _taskBadge(Icons.skip_next, 'Skipped', Colors.orange),
+                    ],
+                  ),
+
+                  if (task.description != null &&
+                      task.description!.isNotEmpty) ...[
+                    const SizedBox(height: 16),
+                    Text(task.description!,
+                        style: Theme.of(context).textTheme.bodyLarge),
+                  ],
+
+                  if (task.dueDate != null) ...[
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Icon(Icons.calendar_today,
+                            size: 16,
+                            color:
+                                Theme.of(context).textTheme.bodySmall?.color),
+                        const SizedBox(width: 8),
+                        Text(
+                          'Due: ${DateFormat('EEE, d MMM yyyy').format(task.dueDate!)}',
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                      ],
+                    ),
+                  ],
+
+                  // Sub-tasks — interactive
+                  if (localSubTasks.isNotEmpty) ...[
+                    const SizedBox(height: 20),
+                    Row(
+                      children: [
+                        Text('Sub-tasks',
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleMedium
+                                ?.copyWith(fontWeight: FontWeight.w700)),
+                        const SizedBox(width: 8),
+                        Text(
+                          '${localSubTasks.where((s) => s.isCompleted).length}/${localSubTasks.length}',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(4),
+                      child: LinearProgressIndicator(
+                        value: localSubTasks.isEmpty
+                            ? 0
+                            : localSubTasks
+                                    .where((s) => s.isCompleted)
+                                    .length /
+                                localSubTasks.length,
+                        minHeight: 4,
+                        backgroundColor: Theme.of(context)
+                            .colorScheme
+                            .surfaceContainerHighest,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    ...localSubTasks.map((s) {
+                      final subColor = s.isCompleted
+                          ? (isDark
+                              ? LifeFlowPalette.darkSuccess
+                              : LifeFlowPalette.lightSuccess)
+                          : Theme.of(context).colorScheme.onSurface;
+                      return InkWell(
+                        borderRadius: BorderRadius.circular(8),
+                        onTap: () {
+                          HapticFeedback.lightImpact();
+                          setSheet(() => s.isCompleted = !s.isCompleted);
+                          ref
+                              .read(tasksProvider.notifier)
+                              .toggleSubTask(task.id, s.uid);
+                          ref
+                              .read(dashboardProvider.notifier)
+                              .loadDashboard();
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 6),
+                          child: Row(
+                            children: [
+                              Icon(
+                                s.isCompleted
+                                    ? Icons.check_circle_rounded
+                                    : Icons.radio_button_unchecked,
+                                size: 22,
+                                color: subColor,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  s.title,
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .bodyMedium
+                                      ?.copyWith(
+                                        decoration: s.isCompleted
+                                            ? TextDecoration.lineThrough
+                                            : null,
+                                        color: s.isCompleted
+                                            ? Theme.of(context)
+                                                .textTheme
+                                                .bodySmall
+                                                ?.color
+                                            : null,
+                                      ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    }),
+                  ],
+
+                  const SizedBox(height: 24),
+                  const Divider(height: 1),
+                  const SizedBox(height: 16),
+
+                  // Mark complete / incomplete
+                  SizedBox(
+                    width: double.infinity,
+                    child: task.isCompleted
+                        ? OutlinedButton.icon(
+                            onPressed: () {
+                              HapticFeedback.mediumImpact();
+                              ref
+                                  .read(tasksProvider.notifier)
+                                  .toggleComplete(task.id);
+                              ref
+                                  .read(dashboardProvider.notifier)
+                                  .loadDashboard();
+                              Navigator.pop(context);
+                            },
+                            icon: const Icon(Icons.replay),
+                            label: Text(task.isReminderOnly
+                                ? 'Restore'
+                                : 'Mark Incomplete'),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: isDark
+                                  ? LifeFlowPalette.darkWarning
+                                  : LifeFlowPalette.lightWarning,
+                            ),
+                          )
+                        : FilledButton.icon(
+                            onPressed: () {
+                              HapticFeedback.mediumImpact();
+                              ref
+                                  .read(tasksProvider.notifier)
+                                  .toggleComplete(task.id);
+                              ref
+                                  .read(dashboardProvider.notifier)
+                                  .loadDashboard();
+                              Navigator.pop(context);
+                            },
+                            icon: const Icon(Icons.check),
+                            label: Text(task.isReminderOnly
+                                ? 'Dismiss Reminder'
+                                : 'Mark Complete'),
+                          ),
+                  ),
+
+                  // Skip — recurring only
+                  if (!task.isCompleted && task.isRecurring) ...[
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: () {
+                          HapticFeedback.mediumImpact();
+                          ref.read(tasksProvider.notifier).skipTask(task.id);
+                          ref
+                              .read(dashboardProvider.notifier)
+                              .loadDashboard();
+                          Navigator.pop(context);
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('"${task.title}" skipped'),
+                              duration: const Duration(seconds: 2),
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.skip_next),
+                        label: const Text('Skip This Occurrence'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Colors.orange,
+                          side: const BorderSide(color: Colors.orange),
+                        ),
+                      ),
+                    ),
+                  ],
+
+                  // Edit
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: () async {
+                        Navigator.pop(context);
+                        final result = await Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => AddEditTaskScreen(task: task),
+                          ),
+                        );
+                        if (result == true && mounted) {
+                          ref.read(tasksProvider.notifier).loadData();
+                          ref
+                              .read(dashboardProvider.notifier)
+                              .loadDashboard();
+                        }
+                      },
+                      icon: const Icon(Icons.edit_outlined),
+                      label: const Text('Edit Task'),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  static IconData _taskTypeIcon(TaskType t) {
+    switch (t) {
+      case TaskType.personal:    return Icons.person_outline;
+      case TaskType.work:        return Icons.work_outline;
+      case TaskType.shopping:    return Icons.shopping_cart_outlined;
+      case TaskType.health:      return Icons.favorite_outline;
+      case TaskType.birthday:    return Icons.cake_outlined;
+      case TaskType.appointment: return Icons.event_outlined;
+      case TaskType.financial:   return Icons.account_balance_wallet_outlined;
+      case TaskType.custom:      return Icons.label_outline;
+    }
+  }
+
+  static String _taskTypeName(TaskType t) {
+    switch (t) {
+      case TaskType.personal:    return 'Personal';
+      case TaskType.work:        return 'Work';
+      case TaskType.shopping:    return 'Shopping';
+      case TaskType.health:      return 'Health';
+      case TaskType.birthday:    return 'Birthday';
+      case TaskType.appointment: return 'Appointment';
+      case TaskType.financial:   return 'Financial';
+      case TaskType.custom:      return 'Custom';
+    }
+  }
+
+  static IconData _taskPriorityIcon(TaskPriority p) {
+    switch (p) {
+      case TaskPriority.low:    return Icons.keyboard_double_arrow_down;
+      case TaskPriority.medium: return Icons.drag_handle;
+      case TaskPriority.high:   return Icons.keyboard_double_arrow_up;
+      case TaskPriority.urgent: return Icons.warning_amber;
+    }
+  }
+
+  static String _taskPriorityName(TaskPriority p) {
+    switch (p) {
+      case TaskPriority.low:    return 'Low';
+      case TaskPriority.medium: return 'Medium';
+      case TaskPriority.high:   return 'High';
+      case TaskPriority.urgent: return 'Urgent';
+    }
+  }
+
+  static Color _taskPriorityColor(TaskPriority p) {
+    switch (p) {
+      case TaskPriority.low:    return Colors.blueGrey;
+      case TaskPriority.medium: return Colors.orange;
+      case TaskPriority.high:   return Colors.deepOrange;
+      case TaskPriority.urgent: return Colors.red;
+    }
   }
 
   Widget _buildServiceCard(ServiceRecord service, LifeFlowScreenColors colors) {

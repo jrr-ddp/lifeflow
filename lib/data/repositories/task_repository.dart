@@ -123,6 +123,7 @@ class TaskRepository {
 
     task.isCompleted = !task.isCompleted;
     task.completedAt = task.isCompleted ? DateTime.now() : null;
+    if (!task.isCompleted) task.isSkipped = false;
     task.updatedAt = DateTime.now();
 
     final isar = IsarService.db;
