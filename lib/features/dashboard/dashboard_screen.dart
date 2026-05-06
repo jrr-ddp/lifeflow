@@ -1512,18 +1512,126 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       onSkip: canSkip
           ? () {
               HapticFeedback.mediumImpact();
-              ref.read(tasksProvider.notifier).skipTask(task.id);
-              ref.read(dashboardProvider.notifier).loadDashboard();
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text('"${task.title}" skipped'),
-                  duration: const Duration(seconds: 2),
-                ),
-              );
+              _showSkipOptions(task);
             }
           : null,
       child: cardWidget,
     );
+  }
+
+  void _showSkipOptions(TaskItem task) {
+    showModalBottomSheet(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '"${task.title}"',
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'What would you like to do?',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 16),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: Colors.orange.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: const Icon(Icons.skip_next, color: Colors.orange),
+                ),
+                title: const Text('Skip this occurrence'),
+                subtitle: Text(
+                  task.isRecurring
+                      ? 'Mark as skipped — next occurrence stays on schedule'
+                      : 'Mark as skipped and move to completed',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  ref.read(tasksProvider.notifier).skipTask(task.id);
+                  ref.read(dashboardProvider.notifier).loadDashboard();
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('"${task.title}" skipped'),
+                      duration: const Duration(seconds: 2),
+                    ),
+                  );
+                },
+              ),
+              const Divider(height: 8),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context)
+                        .colorScheme
+                        .primary
+                        .withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Icon(Icons.edit_calendar,
+                      color: Theme.of(context).colorScheme.primary),
+                ),
+                title: const Text('Move to another day'),
+                subtitle: Text(
+                  'Pick a new date — task stays active, series continues from there',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  final now = DateTime.now();
+                  final picked = await showDatePicker(
+                    context: context,
+                    initialDate: task.dueDate != null &&
+                            task.dueDate!.isAfter(now)
+                        ? task.dueDate!
+                        : now.add(const Duration(days: 1)),
+                    firstDate: now,
+                    lastDate: now.add(const Duration(days: 365)),
+                    helpText: 'Move task to',
+                  );
+                  if (picked == null || !mounted) return;
+                  ref.read(tasksProvider.notifier).rescheduleTask(task.id, picked);
+                  ref.read(dashboardProvider.notifier).loadDashboard();
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          '"${task.title}" moved to ${_formatDate(picked)}',
+                        ),
+                        duration: const Duration(seconds: 2),
+                      ),
+                    );
+                  }
+                },
+              ),
+              const SizedBox(height: 4),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  String _formatDate(DateTime d) {
+    final months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    final days = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+    return '${days[d.weekday - 1]}, ${d.day} ${months[d.month - 1]}';
   }
 
   void _showTaskDeleteDialog(TaskItem task) {

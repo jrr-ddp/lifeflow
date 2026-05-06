@@ -772,14 +772,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
               onSkip: canSkip
                   ? () {
                       HapticFeedback.mediumImpact();
-                      ref.read(tasksProvider.notifier).skipTask(task.id);
-                      ref.read(dashboardProvider.notifier).loadDashboard();
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text('"${task.title}" skipped'),
-                          duration: const Duration(seconds: 2),
-                        ),
-                      );
+                      _showSkipOptions(task);
                     }
                   : null,
               child: _buildCard(task, type),
@@ -1077,6 +1070,121 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
     );
   }
 
+  // ── Skip options sheet ────────────────────────────────────────────────────
+
+  void _showSkipOptions(TaskItem task) {
+    showModalBottomSheet(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '"${task.title}"',
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'What would you like to do?',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 16),
+              // Skip option
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: Colors.orange.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: const Icon(Icons.skip_next, color: Colors.orange),
+                ),
+                title: const Text('Skip this occurrence'),
+                subtitle: Text(
+                  task.isRecurring
+                      ? 'Mark as skipped — next occurrence stays on schedule'
+                      : 'Mark as skipped and move to completed',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  ref.read(tasksProvider.notifier).skipTask(task.id);
+                  ref.read(dashboardProvider.notifier).loadDashboard();
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('"${task.title}" skipped'),
+                      duration: const Duration(seconds: 2),
+                    ),
+                  );
+                },
+              ),
+              const Divider(height: 8),
+              // Reschedule option
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context)
+                        .colorScheme
+                        .primary
+                        .withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Icon(Icons.edit_calendar,
+                      color: Theme.of(context).colorScheme.primary),
+                ),
+                title: const Text('Move to another day'),
+                subtitle: Text(
+                  'Pick a new date — task stays active, series continues from there',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  final now = DateTime.now();
+                  final picked = await showDatePicker(
+                    context: context,
+                    initialDate: task.dueDate != null &&
+                            task.dueDate!.isAfter(now)
+                        ? task.dueDate!
+                        : now.add(const Duration(days: 1)),
+                    firstDate: now,
+                    lastDate: now.add(const Duration(days: 365)),
+                    helpText: 'Move task to',
+                  );
+                  if (picked == null || !mounted) return;
+                  ref
+                      .read(tasksProvider.notifier)
+                      .rescheduleTask(task.id, picked);
+                  ref.read(dashboardProvider.notifier).loadDashboard();
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          '"${task.title}" moved to ${DateFormat('EEE, d MMM').format(picked)}',
+                        ),
+                        duration: const Duration(seconds: 2),
+                      ),
+                    );
+                  }
+                },
+              ),
+              const SizedBox(height: 4),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   // ── Task details bottom sheet ─────────────────────────────────────────────
 
   void _showDetails(TaskItem task) {
@@ -1277,25 +1385,17 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
                 ],
               ),
               const SizedBox(height: 12),
-              // Skip button — for any active task
+              // Skip / reschedule options — for any active task
               if (!task.isCompleted) ...[
                 SizedBox(
                   width: double.infinity,
                   child: OutlinedButton.icon(
                     onPressed: () {
-                      HapticFeedback.mediumImpact();
-                      ref.read(tasksProvider.notifier).skipTask(task.id);
-                      ref.read(dashboardProvider.notifier).loadDashboard();
                       Navigator.pop(context);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text('"${task.title}" skipped'),
-                          duration: const Duration(seconds: 2),
-                        ),
-                      );
+                      _showSkipOptions(task);
                     },
                     icon: const Icon(Icons.skip_next),
-                    label: const Text('Skip This Occurrence'),
+                    label: const Text('Skip / Reschedule'),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: Colors.orange,
                       side: const BorderSide(color: Colors.orange),

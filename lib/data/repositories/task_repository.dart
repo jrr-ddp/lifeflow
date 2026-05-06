@@ -168,6 +168,29 @@ class TaskRepository {
     }
   }
 
+  /// Moves this occurrence to [newDate] without marking it complete.
+  /// The series continues normally once the rescheduled task is done.
+  Future<void> rescheduleTask(int id, DateTime newDate) async {
+    final task = await getById(id);
+    if (task == null) return;
+
+    final oldDue = task.dueDate;
+    task.dueDate = newDate;
+    task.updatedAt = DateTime.now();
+
+    if (oldDue != null && task.reminderTimes.isNotEmpty) {
+      task.reminderTimes = _shiftReminderTimes(task.reminderTimes, oldDue, newDate);
+    }
+
+    final isar = IsarService.db;
+    await isar.writeTxn(() async {
+      await isar.taskItems.put(task);
+    });
+
+    await NotificationService.instance.cancelTaskNotifications(id);
+    await NotificationService.instance.scheduleTaskReminders(task);
+  }
+
   Future<void> delete(int id) async {
     final isar = IsarService.db;
     await isar.writeTxn(() async {
