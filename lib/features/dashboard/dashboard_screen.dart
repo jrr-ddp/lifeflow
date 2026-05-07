@@ -29,6 +29,7 @@ import '../../app/app.dart';
 import '../settings/settings_screen.dart';
 import '../../core/widgets/expandable_fab.dart';
 import '../../features/money/widgets/monthly_comparison_bar_chart.dart';
+import '../../features/money/widgets/financial_trend_line_chart.dart';
 import '../money/money_controller.dart';
 
 class DashboardScreen extends ConsumerStatefulWidget {
@@ -181,7 +182,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                             _buildMonthlyComparisonSection(context, ref),
                             const SizedBox(height: 24),
 
-                            _buildQuickActions(colors),
+                            _buildTrendSection(context, ref),
+                            const SizedBox(height: 24),
+
+                            // _buildQuickActions(colors),
                             const SizedBox(height: 24),
 
                             _buildSectionHeader('Upcoming Bills (Next 7 Days)'),
@@ -728,6 +732,57 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     );
   }
 
+  Widget _buildTrendSection(BuildContext context, WidgetRef ref) {
+    final selectedMonth = ref.watch(moneyProvider).selectedMonth;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return FutureBuilder<List<MonthlyComparisonData>>(
+      future: _getMonthlyComparisonData(ref),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return Container(
+            height: 400,
+            margin: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF182537) : Colors.white,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: const Center(child: CircularProgressIndicator()),
+          );
+        }
+
+        if (!snapshot.hasData || snapshot.data!.isEmpty) {
+          return const SizedBox.shrink();
+        }
+
+        return Container(
+          margin: const EdgeInsets.symmetric(horizontal: 16),
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF182537) : Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.05),
+                blurRadius: 10,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: FinancialTrendLineChart(
+            allData: snapshot.data!,
+            selectedMonth: selectedMonth,
+            availableCurrencies: snapshot.data!
+                .expand(
+                  (d) => [...d.incomeByCode.keys, ...d.expenseByCode.keys],
+                )
+                .toSet()
+                .toList(),
+          ),
+        );
+      },
+    );
+  }
+
   // SUMMARY CARDS — updated to show SVG symbol for AED, text for all others
   Widget _buildSummaryCards(DashboardState state, LifeFlowScreenColors colors) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -812,7 +867,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 color: colors.card,
                 borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
                 border: Border.all(
-                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3),
+                  color: Theme.of(
+                    context,
+                  ).colorScheme.primary.withValues(alpha: 0.3),
                   width: 1.5,
                 ),
                 boxShadow: [
@@ -1221,8 +1278,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         border: Border.all(color: Theme.of(context).dividerColor, width: 1),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 
-              Theme.of(context).brightness == Brightness.dark ? 0.12 : 0.03,
+            color: Colors.black.withValues(
+              alpha: Theme.of(context).brightness == Brightness.dark
+                  ? 0.12
+                  : 0.03,
             ),
             blurRadius: 14,
             offset: const Offset(0, 6),
@@ -1235,7 +1294,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             width: 48,
             height: 48,
             decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.secondary.withValues(alpha: 0.1),
+              color: Theme.of(
+                context,
+              ).colorScheme.secondary.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(16),
             ),
             child: Icon(icon, color: Theme.of(context).colorScheme.secondary),
@@ -1277,8 +1338,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         border: Border.all(color: Theme.of(context).dividerColor, width: 1),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 
-              Theme.of(context).brightness == Brightness.dark ? 0.12 : 0.03,
+            color: Colors.black.withValues(
+              alpha: Theme.of(context).brightness == Brightness.dark
+                  ? 0.12
+                  : 0.03,
             ),
             blurRadius: 14,
             offset: const Offset(0, 6),
@@ -1369,14 +1432,16 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final isSkipped = task.isSkipped;
     final isUrgent = task.priority == TaskPriority.urgent;
 
-    final completedColor = isDark ? LifeFlowPalette.darkSuccess : LifeFlowPalette.lightSuccess;
+    final completedColor = isDark
+        ? LifeFlowPalette.darkSuccess
+        : LifeFlowPalette.lightSuccess;
     final accentColor = isSkipped
         ? Colors.orange
         : isCompleted
-            ? completedColor
-            : isUrgent
-                ? Colors.red
-                : Theme.of(context).colorScheme.primary;
+        ? completedColor
+        : isUrgent
+        ? Colors.red
+        : Theme.of(context).colorScheme.primary;
 
     final canSkip = !isCompleted;
 
@@ -1402,62 +1467,81 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           ],
         ),
         child: ListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 12,
+            vertical: 6,
+          ),
           leading: isSkipped
               ? Padding(
                   padding: const EdgeInsets.all(10),
-                  child: Icon(Icons.skip_next,
-                      color: Colors.orange.withValues(alpha: 0.7), size: 24),
+                  child: Icon(
+                    Icons.skip_next,
+                    color: Colors.orange.withValues(alpha: 0.7),
+                    size: 24,
+                  ),
                 )
               : task.isReminderOnly
-                  ? Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: accentColor.withValues(alpha: 0.12),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(Icons.notifications_active,
-                          size: 20, color: accentColor),
-                    )
-                  : Checkbox(
-                      value: isCompleted,
-                      activeColor: completedColor,
-                      onChanged: (_) {
-                        HapticFeedback.mediumImpact();
-                        ref.read(tasksProvider.notifier).toggleComplete(task.id);
-                        ref.read(dashboardProvider.notifier).loadDashboard();
-                      },
-                    ),
+              ? Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: accentColor.withValues(alpha: 0.12),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Icons.notifications_active,
+                    size: 20,
+                    color: accentColor,
+                  ),
+                )
+              : Checkbox(
+                  value: isCompleted,
+                  activeColor: completedColor,
+                  onChanged: (_) {
+                    HapticFeedback.mediumImpact();
+                    ref.read(tasksProvider.notifier).toggleComplete(task.id);
+                    ref.read(dashboardProvider.notifier).loadDashboard();
+                  },
+                ),
           title: Row(
             children: [
-              Icon(_taskTypeIcon(task.taskType),
-                  size: 13, color: accentColor.withValues(alpha: 0.8)),
+              Icon(
+                _taskTypeIcon(task.taskType),
+                size: 13,
+                color: accentColor.withValues(alpha: 0.8),
+              ),
               const SizedBox(width: 5),
               Expanded(
                 child: Text(
                   task.title,
                   style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                        decoration: isCompleted ? TextDecoration.lineThrough : null,
-                        color: isSkipped
-                            ? Theme.of(context).textTheme.bodySmall?.color
-                            : null,
-                      ),
+                    decoration: isCompleted ? TextDecoration.lineThrough : null,
+                    color: isSkipped
+                        ? Theme.of(context).textTheme.bodySmall?.color
+                        : null,
+                  ),
                 ),
               ),
               if (isSkipped)
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.orange.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(4),
-                    border: Border.all(color: Colors.orange.withValues(alpha: 0.4)),
+                    border: Border.all(
+                      color: Colors.orange.withValues(alpha: 0.4),
+                    ),
                   ),
-                  child: Text('Skipped',
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                            color: Colors.orange,
-                            fontWeight: FontWeight.w600,
-                          )),
+                  child: Text(
+                    'Skipped',
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: Colors.orange,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ),
             ],
           ),
@@ -1485,11 +1569,17 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                   spacing: 5,
                   runSpacing: 3,
                   children: [
-                    _taskBadge(_taskTypeIcon(task.taskType),
-                        _taskTypeName(task.taskType), accentColor),
+                    _taskBadge(
+                      _taskTypeIcon(task.taskType),
+                      _taskTypeName(task.taskType),
+                      accentColor,
+                    ),
                     if (task.isRecurring)
-                      _taskBadge(Icons.repeat, 'Recurring',
-                          Theme.of(context).colorScheme.tertiary),
+                      _taskBadge(
+                        Icons.repeat,
+                        'Recurring',
+                        Theme.of(context).colorScheme.tertiary,
+                      ),
                     if (task.priority != TaskPriority.low)
                       _taskBadge(
                         _taskPriorityIcon(task.priority),
@@ -1531,9 +1621,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             children: [
               Text(
                 '"${task.title}"',
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -1578,14 +1668,15 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 leading: Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: Theme.of(context)
-                        .colorScheme
-                        .primary
-                        .withValues(alpha: 0.12),
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.primary.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: Icon(Icons.edit_calendar,
-                      color: Theme.of(context).colorScheme.primary),
+                  child: Icon(
+                    Icons.edit_calendar,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
                 ),
                 title: const Text('Move to another day'),
                 subtitle: Text(
@@ -1597,8 +1688,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                   final now = DateTime.now();
                   final picked = await showDatePicker(
                     context: context,
-                    initialDate: task.dueDate != null &&
-                            task.dueDate!.isAfter(now)
+                    initialDate:
+                        task.dueDate != null && task.dueDate!.isAfter(now)
                         ? task.dueDate!
                         : now.add(const Duration(days: 1)),
                     firstDate: now,
@@ -1606,7 +1697,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                     helpText: 'Move task to',
                   );
                   if (picked == null || !mounted) return;
-                  ref.read(tasksProvider.notifier).rescheduleTask(task.id, picked);
+                  ref
+                      .read(tasksProvider.notifier)
+                      .rescheduleTask(task.id, picked);
                   ref.read(dashboardProvider.notifier).loadDashboard();
                   if (mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
@@ -1629,8 +1722,21 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   }
 
   String _formatDate(DateTime d) {
-    final months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-    final days = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+    final months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    final days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
     return '${days[d.weekday - 1]}, ${d.day} ${months[d.month - 1]}';
   }
 
@@ -1652,7 +1758,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
               Navigator.pop(context);
             },
             style: TextButton.styleFrom(
-                foregroundColor: Theme.of(context).colorScheme.error),
+              foregroundColor: Theme.of(context).colorScheme.error,
+            ),
             child: const Text('Delete'),
           ),
         ],
@@ -1670,8 +1777,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           children: [
             const Icon(Icons.checklist, size: 12),
             const SizedBox(width: 4),
-            Text('$done/$total sub-tasks',
-                style: Theme.of(context).textTheme.bodySmall),
+            Text(
+              '$done/$total sub-tasks',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
           ],
         ),
         const SizedBox(height: 3),
@@ -1680,8 +1789,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           child: LinearProgressIndicator(
             value: total == 0 ? 0 : done / total,
             minHeight: 4,
-            backgroundColor:
-                Theme.of(context).colorScheme.surfaceContainerHighest,
+            backgroundColor: Theme.of(
+              context,
+            ).colorScheme.surfaceContainerHighest,
           ),
         ),
       ],
@@ -1700,12 +1810,14 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         children: [
           Icon(icon, size: 11, color: color),
           const SizedBox(width: 3),
-          Text(label,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: color,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 11,
-                  )),
+          Text(
+            label,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: color,
+              fontWeight: FontWeight.w600,
+              fontSize: 11,
+            ),
+          ),
         ],
       ),
     );
@@ -1753,16 +1865,17 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                           color: accentColor.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(8),
                         ),
-                        child: Icon(_taskTypeIcon(task.taskType),
-                            size: 20, color: accentColor),
+                        child: Icon(
+                          _taskTypeIcon(task.taskType),
+                          size: 20,
+                          color: accentColor,
+                        ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text(
                           task.title,
-                          style: Theme.of(context)
-                              .textTheme
-                              .headlineSmall
+                          style: Theme.of(context).textTheme.headlineSmall
                               ?.copyWith(fontWeight: FontWeight.w700),
                         ),
                       ),
@@ -1775,19 +1888,28 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                     spacing: 8,
                     runSpacing: 6,
                     children: [
-                      _taskBadge(_taskTypeIcon(task.taskType),
-                          _taskTypeName(task.taskType), accentColor),
+                      _taskBadge(
+                        _taskTypeIcon(task.taskType),
+                        _taskTypeName(task.taskType),
+                        accentColor,
+                      ),
                       _taskBadge(
                         _taskPriorityIcon(task.priority),
                         _taskPriorityName(task.priority),
                         _taskPriorityColor(task.priority),
                       ),
                       if (task.isReminderOnly)
-                        _taskBadge(Icons.notifications_active, 'Reminder Only',
-                            Theme.of(context).colorScheme.secondary),
+                        _taskBadge(
+                          Icons.notifications_active,
+                          'Reminder Only',
+                          Theme.of(context).colorScheme.secondary,
+                        ),
                       if (task.isRecurring)
-                        _taskBadge(Icons.repeat, 'Recurring',
-                            Theme.of(context).colorScheme.tertiary),
+                        _taskBadge(
+                          Icons.repeat,
+                          'Recurring',
+                          Theme.of(context).colorScheme.tertiary,
+                        ),
                       if (task.isSkipped)
                         _taskBadge(Icons.skip_next, 'Skipped', Colors.orange),
                     ],
@@ -1796,18 +1918,21 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                   if (task.description != null &&
                       task.description!.isNotEmpty) ...[
                     const SizedBox(height: 16),
-                    Text(task.description!,
-                        style: Theme.of(context).textTheme.bodyLarge),
+                    Text(
+                      task.description!,
+                      style: Theme.of(context).textTheme.bodyLarge,
+                    ),
                   ],
 
                   if (task.dueDate != null) ...[
                     const SizedBox(height: 16),
                     Row(
                       children: [
-                        Icon(Icons.calendar_today,
-                            size: 16,
-                            color:
-                                Theme.of(context).textTheme.bodySmall?.color),
+                        Icon(
+                          Icons.calendar_today,
+                          size: 16,
+                          color: Theme.of(context).textTheme.bodySmall?.color,
+                        ),
                         const SizedBox(width: 8),
                         Text(
                           'Due: ${DateFormat('EEE, d MMM yyyy').format(task.dueDate!)}',
@@ -1822,11 +1947,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                     const SizedBox(height: 20),
                     Row(
                       children: [
-                        Text('Sub-tasks',
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleMedium
-                                ?.copyWith(fontWeight: FontWeight.w700)),
+                        Text(
+                          'Sub-tasks',
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(fontWeight: FontWeight.w700),
+                        ),
                         const SizedBox(width: 8),
                         Text(
                           '${localSubTasks.where((s) => s.isCompleted).length}/${localSubTasks.length}',
@@ -1840,22 +1965,20 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       child: LinearProgressIndicator(
                         value: localSubTasks.isEmpty
                             ? 0
-                            : localSubTasks
-                                    .where((s) => s.isCompleted)
-                                    .length /
-                                localSubTasks.length,
+                            : localSubTasks.where((s) => s.isCompleted).length /
+                                  localSubTasks.length,
                         minHeight: 4,
-                        backgroundColor: Theme.of(context)
-                            .colorScheme
-                            .surfaceContainerHighest,
+                        backgroundColor: Theme.of(
+                          context,
+                        ).colorScheme.surfaceContainerHighest,
                       ),
                     ),
                     const SizedBox(height: 8),
                     ...localSubTasks.map((s) {
                       final subColor = s.isCompleted
                           ? (isDark
-                              ? LifeFlowPalette.darkSuccess
-                              : LifeFlowPalette.lightSuccess)
+                                ? LifeFlowPalette.darkSuccess
+                                : LifeFlowPalette.lightSuccess)
                           : Theme.of(context).colorScheme.onSurface;
                       return InkWell(
                         borderRadius: BorderRadius.circular(8),
@@ -1865,9 +1988,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                           ref
                               .read(tasksProvider.notifier)
                               .toggleSubTask(task.id, s.uid);
-                          ref
-                              .read(dashboardProvider.notifier)
-                              .loadDashboard();
+                          ref.read(dashboardProvider.notifier).loadDashboard();
                         },
                         child: Padding(
                           padding: const EdgeInsets.symmetric(vertical: 6),
@@ -1884,18 +2005,15 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                               Expanded(
                                 child: Text(
                                   s.title,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .bodyMedium
+                                  style: Theme.of(context).textTheme.bodyMedium
                                       ?.copyWith(
                                         decoration: s.isCompleted
                                             ? TextDecoration.lineThrough
                                             : null,
                                         color: s.isCompleted
-                                            ? Theme.of(context)
-                                                .textTheme
-                                                .bodySmall
-                                                ?.color
+                                            ? Theme.of(
+                                                context,
+                                              ).textTheme.bodySmall?.color
                                             : null,
                                       ),
                                 ),
@@ -1927,9 +2045,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                               Navigator.pop(context);
                             },
                             icon: const Icon(Icons.replay),
-                            label: Text(task.isReminderOnly
-                                ? 'Restore'
-                                : 'Mark Incomplete'),
+                            label: Text(
+                              task.isReminderOnly
+                                  ? 'Restore'
+                                  : 'Mark Incomplete',
+                            ),
                             style: OutlinedButton.styleFrom(
                               foregroundColor: isDark
                                   ? LifeFlowPalette.darkWarning
@@ -1948,9 +2068,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                               Navigator.pop(context);
                             },
                             icon: const Icon(Icons.check),
-                            label: Text(task.isReminderOnly
-                                ? 'Dismiss Reminder'
-                                : 'Mark Complete'),
+                            label: Text(
+                              task.isReminderOnly
+                                  ? 'Dismiss Reminder'
+                                  : 'Mark Complete',
+                            ),
                           ),
                   ),
 
@@ -1963,9 +2085,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                         onPressed: () {
                           HapticFeedback.mediumImpact();
                           ref.read(tasksProvider.notifier).skipTask(task.id);
-                          ref
-                              .read(dashboardProvider.notifier)
-                              .loadDashboard();
+                          ref.read(dashboardProvider.notifier).loadDashboard();
                           Navigator.pop(context);
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
@@ -1999,9 +2119,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                         );
                         if (result == true && mounted) {
                           ref.read(tasksProvider.notifier).loadData();
-                          ref
-                              .read(dashboardProvider.notifier)
-                              .loadDashboard();
+                          ref.read(dashboardProvider.notifier).loadDashboard();
                         }
                       },
                       icon: const Icon(Icons.edit_outlined),
@@ -2020,54 +2138,82 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
   static IconData _taskTypeIcon(TaskType t) {
     switch (t) {
-      case TaskType.personal:    return Icons.person_outline;
-      case TaskType.work:        return Icons.work_outline;
-      case TaskType.shopping:    return Icons.shopping_cart_outlined;
-      case TaskType.health:      return Icons.favorite_outline;
-      case TaskType.birthday:    return Icons.cake_outlined;
-      case TaskType.appointment: return Icons.event_outlined;
-      case TaskType.financial:   return Icons.account_balance_wallet_outlined;
-      case TaskType.custom:      return Icons.label_outline;
+      case TaskType.personal:
+        return Icons.person_outline;
+      case TaskType.work:
+        return Icons.work_outline;
+      case TaskType.shopping:
+        return Icons.shopping_cart_outlined;
+      case TaskType.health:
+        return Icons.favorite_outline;
+      case TaskType.birthday:
+        return Icons.cake_outlined;
+      case TaskType.appointment:
+        return Icons.event_outlined;
+      case TaskType.financial:
+        return Icons.account_balance_wallet_outlined;
+      case TaskType.custom:
+        return Icons.label_outline;
     }
   }
 
   static String _taskTypeName(TaskType t) {
     switch (t) {
-      case TaskType.personal:    return 'Personal';
-      case TaskType.work:        return 'Work';
-      case TaskType.shopping:    return 'Shopping';
-      case TaskType.health:      return 'Health';
-      case TaskType.birthday:    return 'Birthday';
-      case TaskType.appointment: return 'Appointment';
-      case TaskType.financial:   return 'Financial';
-      case TaskType.custom:      return 'Custom';
+      case TaskType.personal:
+        return 'Personal';
+      case TaskType.work:
+        return 'Work';
+      case TaskType.shopping:
+        return 'Shopping';
+      case TaskType.health:
+        return 'Health';
+      case TaskType.birthday:
+        return 'Birthday';
+      case TaskType.appointment:
+        return 'Appointment';
+      case TaskType.financial:
+        return 'Financial';
+      case TaskType.custom:
+        return 'Custom';
     }
   }
 
   static IconData _taskPriorityIcon(TaskPriority p) {
     switch (p) {
-      case TaskPriority.low:    return Icons.keyboard_double_arrow_down;
-      case TaskPriority.medium: return Icons.drag_handle;
-      case TaskPriority.high:   return Icons.keyboard_double_arrow_up;
-      case TaskPriority.urgent: return Icons.warning_amber;
+      case TaskPriority.low:
+        return Icons.keyboard_double_arrow_down;
+      case TaskPriority.medium:
+        return Icons.drag_handle;
+      case TaskPriority.high:
+        return Icons.keyboard_double_arrow_up;
+      case TaskPriority.urgent:
+        return Icons.warning_amber;
     }
   }
 
   static String _taskPriorityName(TaskPriority p) {
     switch (p) {
-      case TaskPriority.low:    return 'Low';
-      case TaskPriority.medium: return 'Medium';
-      case TaskPriority.high:   return 'High';
-      case TaskPriority.urgent: return 'Urgent';
+      case TaskPriority.low:
+        return 'Low';
+      case TaskPriority.medium:
+        return 'Medium';
+      case TaskPriority.high:
+        return 'High';
+      case TaskPriority.urgent:
+        return 'Urgent';
     }
   }
 
   static Color _taskPriorityColor(TaskPriority p) {
     switch (p) {
-      case TaskPriority.low:    return Colors.blueGrey;
-      case TaskPriority.medium: return Colors.orange;
-      case TaskPriority.high:   return Colors.deepOrange;
-      case TaskPriority.urgent: return Colors.red;
+      case TaskPriority.low:
+        return Colors.blueGrey;
+      case TaskPriority.medium:
+        return Colors.orange;
+      case TaskPriority.high:
+        return Colors.deepOrange;
+      case TaskPriority.urgent:
+        return Colors.red;
     }
   }
 
@@ -2622,8 +2768,10 @@ class _MonthPickerDialogState extends State<_MonthPickerDialog> {
                         ),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withValues(alpha: 
-                              Theme.of(context).brightness == Brightness.dark
+                            color: Colors.black.withValues(
+                              alpha:
+                                  Theme.of(context).brightness ==
+                                      Brightness.dark
                                   ? 0.12
                                   : 0.03,
                             ),

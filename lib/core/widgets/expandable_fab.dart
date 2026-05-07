@@ -112,13 +112,23 @@ class _ExpandableFABState extends State<ExpandableFAB>
                   ),
                 ],
               ),
-              child: FloatingActionButton(
+              child: FloatingActionButton.extended(
                 onPressed: _toggle,
                 elevation: 0,
-                child: AnimatedRotation(
-                  turns: _isExpanded ? 0.125 : 0.0,
-                  duration: const Duration(milliseconds: 250),
-                  child: Icon(_isExpanded ? Icons.close : Icons.add),
+                icon: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 200),
+                  child: Icon(
+                    _isExpanded ? Icons.close : Icons.add,
+                    key: ValueKey(_isExpanded),
+                  ),
+                ),
+                label: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 200),
+                  child: Text(
+                    _isExpanded ? 'Close' : 'Quick Add',
+                    key: ValueKey(_isExpanded),
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
                 ),
               ),
             ),
