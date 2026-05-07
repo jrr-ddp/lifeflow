@@ -91,7 +91,7 @@ class _FinancialTrendLineChartState extends State<FinancialTrendLineChart> {
                 children: [
                   _filterChip(
                     value: _range,
-                    items: ['6M', 'YTD', '12M'],
+                    items: ['3M', '6M', 'YTD', '12M', '2Y'],
                     onChanged: (v) => setState(() => _range = v!),
                     isDark: isDark,
                   ),
@@ -595,13 +595,17 @@ class _FinancialTrendLineChartState extends State<FinancialTrendLineChart> {
       1,
     );
     final DateTime start;
-    if (_range == '6M') {
+    if (_range == '3M') {
+      start = DateTime(cur.year, cur.month - 2, 1);
+    } else if (_range == '6M') {
       start = DateTime(cur.year, cur.month - 5, 1);
     } else if (_range == 'YTD') {
       start = DateTime(cur.year, 1, 1);
-    } else {
-      // 12M (rolling)
+    } else if (_range == '12M') {
       start = DateTime(cur.year, cur.month - 11, 1);
+    } else {
+      // 2Y — same month two years back
+      start = DateTime(cur.year - 2, cur.month, 1);
     }
     return sorted
         .where((d) => !d.month.isBefore(start) && !d.month.isAfter(cur))
@@ -739,46 +743,52 @@ class _FinancialTrendLineChartState extends State<FinancialTrendLineChart> {
 
     final currentValue = selected ?? '__all__';
 
-    return Container(
-      height: 30,
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E2D3D) : Colors.white,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(
-          color: isDark ? Colors.white12 : Colors.black12,
-        ),
-      ),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<String>(
-          value: currentValue,
-          isDense: true,
-          icon: Icon(
-            Icons.arrow_drop_down,
-            size: 16,
-            color: isDark ? Colors.white38 : Colors.black38,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 160),
+      child: Container(
+        height: 30,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        decoration: BoxDecoration(
+          color: isDark ? const Color(0xFF1E2D3D) : Colors.white,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: isDark ? Colors.white12 : Colors.black12,
           ),
-          dropdownColor: isDark ? const Color(0xFF182537) : Colors.white,
-          selectedItemBuilder: (_) {
-            final allOptions = ['__all__', ...currencies];
-            return allOptions.map<Widget>((code) {
-              if (code == '__all__') {
-                return Center(
-                  child: Text(
-                    'All',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                      color: isDark ? Colors.white : Colors.black87,
+        ),
+        child: DropdownButtonHideUnderline(
+          child: DropdownButton<String>(
+            value: currentValue,
+            isDense: true,
+            isExpanded: true,
+            icon: Icon(
+              Icons.arrow_drop_down,
+              size: 16,
+              color: isDark ? Colors.white38 : Colors.black38,
+            ),
+            dropdownColor: isDark ? const Color(0xFF182537) : Colors.white,
+            selectedItemBuilder: (_) {
+              final allOptions = ['__all__', ...currencies];
+              return allOptions.map<Widget>((code) {
+                if (code == '__all__') {
+                  return Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'All',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        color: isDark ? Colors.white : Colors.black87,
+                      ),
                     ),
-                  ),
-                );
-              }
-              return _currencyRow(code, isDark, compact: true);
-            }).toList();
-          },
-          items: allItems,
-          onChanged: (v) => onChanged(v == '__all__' ? null : v),
+                  );
+                }
+                return _currencyRow(code, isDark, compact: true);
+              }).toList();
+            },
+            items: allItems,
+            onChanged: (v) => onChanged(v == '__all__' ? null : v),
+          ),
         ),
       ),
     );
@@ -787,26 +797,49 @@ class _FinancialTrendLineChartState extends State<FinancialTrendLineChart> {
   Widget _currencyRow(String code, bool isDark, {bool compact = false}) {
     final curr = Currencies.fromCode(code);
     final isDefault = code == CurrencyService.instance.code;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (curr.pngAsset != null)
-          Image.asset(
+
+    final iconWidget = curr.pngAsset != null
+        ? Image.asset(
             curr.pngAsset!,
             width: compact ? 12 : 14,
             height: compact ? 12 : 14,
             color: isDark ? Colors.white70 : Colors.black87,
             colorBlendMode: BlendMode.srcIn,
           )
-        else
-          Text(
+        : Text(
             curr.symbol,
             style: TextStyle(
               fontSize: compact ? 11 : 13,
               fontWeight: FontWeight.bold,
               color: isDark ? Colors.white : Colors.black87,
             ),
+          );
+
+    if (compact) {
+      // Inside isExpanded DropdownButton — use Flexible so text never overflows
+      return Row(
+        children: [
+          iconWidget,
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              curr.code,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: isDark ? Colors.white : Colors.black87,
+              ),
+            ),
           ),
+        ],
+      );
+    }
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        iconWidget,
         const SizedBox(width: 4),
         Text(
           curr.code,
@@ -816,7 +849,7 @@ class _FinancialTrendLineChartState extends State<FinancialTrendLineChart> {
             color: isDark ? Colors.white : Colors.black87,
           ),
         ),
-        if (!compact && isDefault) ...[
+        if (isDefault) ...[
           const SizedBox(width: 5),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
