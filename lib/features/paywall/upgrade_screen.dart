@@ -4,6 +4,7 @@ import 'package:purchases_flutter/purchases_flutter.dart';
 import '../../app/theme/lifeflow_theme.dart';
 import '../../core/config/premium_config.dart';
 import '../../providers/premium_status_provider.dart';
+import '../../services/promo_code_service.dart';
 import '../../services/purchase_service.dart';
 
 class UpgradeScreen extends ConsumerStatefulWidget {
@@ -323,6 +324,14 @@ class _UpgradeScreenState extends ConsumerState<UpgradeScreen> {
                     ),
                   ),
 
+                  // ── Promo code ───────────────────────────────────────────
+                  _PromoCodeSection(
+                    onActivated: () async {
+                      await ref.read(premiumStatusProvider.notifier).refresh();
+                      if (mounted) Navigator.pop(context);
+                    },
+                  ),
+
                   const SizedBox(height: 20),
 
                   // ── Legal ────────────────────────────────────────────────
@@ -421,6 +430,192 @@ class _FeatureRow extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+// ── Promo Code Section ───────────────────────────────────────────────────────
+
+class _PromoCodeSection extends StatefulWidget {
+  final VoidCallback onActivated;
+  const _PromoCodeSection({required this.onActivated});
+
+  @override
+  State<_PromoCodeSection> createState() => _PromoCodeSectionState();
+}
+
+class _PromoCodeSectionState extends State<_PromoCodeSection> {
+  bool _expanded = false;
+  bool _applying = false;
+  bool _loadingStatus = true;
+  String? _activeCode;
+  DateTime? _expiryDate;
+  String? _error;
+  final _controller = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _loadActivePromo();
+  }
+
+  Future<void> _loadActivePromo() async {
+    final code = await PromoCodeService.instance.activeCode;
+    final expiry = await PromoCodeService.instance.expiryDate;
+    if (!mounted) return;
+    setState(() {
+      _activeCode = code;
+      _expiryDate = expiry;
+      _loadingStatus = false;
+    });
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _apply() async {
+    final code = _controller.text.trim().toUpperCase();
+    if (code.isEmpty) return;
+    // Prevent re-entry of an already-active code
+    if (_activeCode != null && code == _activeCode) {
+      setState(() => _error = 'This code is already active on your account.');
+      return;
+    }
+    setState(() {
+      _applying = true;
+      _error = null;
+    });
+    final result = await PromoCodeService.instance.activate(code);
+    if (!mounted) return;
+    if (result == PromoActivationResult.success) {
+      widget.onActivated();
+    } else {
+      setState(() {
+        _error = 'Invalid promo code. Please check and try again.';
+        _applying = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
+
+    if (_loadingStatus) return const SizedBox.shrink();
+
+    // Already has an active promo — show its status, no input needed
+    if (_activeCode != null) {
+      final isLifetime = _expiryDate == null;
+      final daysLeft = isLifetime
+          ? null
+          : _expiryDate!.difference(DateTime.now()).inDays + 1;
+      final label = isLifetime
+          ? 'Lifetime access'
+          : '$daysLeft day${daysLeft == 1 ? '' : 's'} remaining';
+
+      return Container(
+        margin: const EdgeInsets.only(top: 4, bottom: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: Colors.green.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
+          border: Border.all(color: Colors.green.withValues(alpha: 0.3)),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.local_offer, color: Colors.green, size: 18),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Promo code active: $_activeCode',
+                    style: const TextStyle(
+                      color: Colors.green,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13,
+                    ),
+                  ),
+                  Text(
+                    label,
+                    style: TextStyle(
+                      color: Colors.green.shade700,
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    // No active promo — show expandable input
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        TextButton(
+          onPressed: () => setState(() => _expanded = !_expanded),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Have a promo code?',
+                style: TextStyle(color: primary, fontSize: 13),
+              ),
+              const SizedBox(width: 4),
+              Icon(
+                _expanded ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
+                size: 18,
+                color: primary,
+              ),
+            ],
+          ),
+        ),
+        if (_expanded) ...[
+          const SizedBox(height: 4),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _controller,
+                  textCapitalization: TextCapitalization.characters,
+                  decoration: InputDecoration(
+                    hintText: 'Enter promo code',
+                    isDense: true,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
+                    ),
+                    errorText: _error,
+                  ),
+                  onSubmitted: (_) => _apply(),
+                ),
+              ),
+              const SizedBox(width: 10),
+              FilledButton(
+                onPressed: _applying ? null : _apply,
+                child: _applying
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Text('Apply'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+        ],
+      ],
     );
   }
 }

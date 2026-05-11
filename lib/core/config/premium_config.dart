@@ -28,6 +28,15 @@ class PremiumConfig {
   static const String yearlyProductId = 'lifeflow_premium_yearly:03'; // base plan 03 = 12-month billing
   static const String monthlyProductId = 'lifeflow_premium_monthly:03';
 
+  // ── Promo Codes ────────────────────────────────────────────────────────────
+  // Key = code (compared in UPPERCASE), Value = days of access (null = lifetime).
+  // Add or remove codes here and rebuild — removed codes are auto-revoked on next launch.
+  static const Map<String, int?> promoCodes = {
+    'LIFEFLOWBETA': 30,   // 30-day access for beta testers
+    'TESTER90': 90,        // 90-day access for long-term testers
+    'FOUNDER': null,       // Lifetime access for founders/special users
+  };
+
   // ── Premium Features (for display in upgrade screen) ──────────────────────
   static const List<PremiumFeature> premiumFeatures = [
     PremiumFeature(

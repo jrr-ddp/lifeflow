@@ -888,6 +888,11 @@ iOS: $_appStoreUrl
                       label = 'Premium Active';
                       sublabel = 'Thank you for supporting LifeFlow!';
                       icon = Icons.star;
+                    } else if (status.isPromoActive) {
+                      cardColor = Colors.teal;
+                      label = 'Promo Access';
+                      sublabel = 'Promo code applied — full access enabled';
+                      icon = Icons.local_offer_outlined;
                     } else if (status.isInTrial) {
                       cardColor = primary;
                       label = 'Free Trial';
