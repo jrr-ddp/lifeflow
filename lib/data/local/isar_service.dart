@@ -10,6 +10,8 @@ import '../models/service_record.dart';
 import '../models/category.dart';
 import '../models/app_settings.dart';
 import '../models/recurring_transaction.dart';
+import '../models/account.dart';
+import '../models/transfer.dart';
 
 class IsarService {
   IsarService._();
@@ -56,6 +58,8 @@ class IsarService {
         CategorySchema,
         AppSettingsSchema,
         RecurringTransactionSchema,
+        AccountSchema,
+        TransferSchema,
       ],
       directory: dir.path,
       inspector: true,

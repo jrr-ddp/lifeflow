@@ -17,68 +17,73 @@ const ServiceRecordSchema = CollectionSchema(
   name: r'ServiceRecord',
   id: 1320320961809859071,
   properties: {
-    r'ai': PropertySchema(
+    r'acid': PropertySchema(
       id: 0,
+      name: r'acid',
+      type: IsarType.long,
+    ),
+    r'ai': PropertySchema(
+      id: 1,
       name: r'ai',
       type: IsarType.long,
     ),
     r'c': PropertySchema(
-      id: 1,
+      id: 2,
       name: r'c',
       type: IsarType.double,
     ),
     r'ca': PropertySchema(
-      id: 2,
+      id: 3,
       name: r'ca',
       type: IsarType.dateTime,
     ),
     r'cur': PropertySchema(
-      id: 3,
+      id: 4,
       name: r'cur',
       type: IsarType.string,
     ),
     r'i': PropertySchema(
-      id: 4,
+      id: 5,
       name: r'i',
       type: IsarType.long,
     ),
     r'ld': PropertySchema(
-      id: 5,
+      id: 6,
       name: r'ld',
       type: IsarType.dateTime,
     ),
     r'n': PropertySchema(
-      id: 6,
+      id: 7,
       name: r'n',
       type: IsarType.string,
     ),
     r'nd': PropertySchema(
-      id: 7,
+      id: 8,
       name: r'nd',
       type: IsarType.dateTime,
     ),
     r'ni': PropertySchema(
-      id: 8,
+      id: 9,
       name: r'ni',
       type: IsarType.long,
     ),
     r'ra': PropertySchema(
-      id: 9,
+      id: 10,
       name: r'ra',
       type: IsarType.dateTime,
     ),
     r'st': PropertySchema(
-      id: 10,
+      id: 11,
       name: r'st',
       type: IsarType.string,
     ),
     r'u': PropertySchema(
-      id: 11,
+      id: 12,
       name: r'u',
       type: IsarType.string,
     ),
     r'ua': PropertySchema(
-      id: 12,
+      id: 13,
       name: r'ua',
       type: IsarType.dateTime,
     )
@@ -149,6 +154,19 @@ const ServiceRecordSchema = CollectionSchema(
       properties: [
         IndexPropertySchema(
           name: r'ra',
+          type: IndexType.value,
+          caseSensitive: false,
+        )
+      ],
+    ),
+    r'acid': IndexSchema(
+      id: -2109258478656498867,
+      name: r'acid',
+      unique: false,
+      replace: false,
+      properties: [
+        IndexPropertySchema(
+          name: r'acid',
           type: IndexType.value,
           caseSensitive: false,
         )
@@ -231,19 +249,20 @@ void _serviceRecordSerialize(
   List<int> offsets,
   Map<Type, List<int>> allOffsets,
 ) {
-  writer.writeLong(offsets[0], object.assetId);
-  writer.writeDouble(offsets[1], object.cost);
-  writer.writeDateTime(offsets[2], object.createdAt);
-  writer.writeString(offsets[3], object.currency);
-  writer.writeLong(offsets[4], object.intervalDays);
-  writer.writeDateTime(offsets[5], object.lastServiceDate);
-  writer.writeString(offsets[6], object.notes);
-  writer.writeDateTime(offsets[7], object.nextDueDate);
-  writer.writeLong(offsets[8], object.notificationId);
-  writer.writeDateTime(offsets[9], object.remindAt);
-  writer.writeString(offsets[10], object.serviceType);
-  writer.writeString(offsets[11], object.uid);
-  writer.writeDateTime(offsets[12], object.updatedAt);
+  writer.writeLong(offsets[0], object.accountId);
+  writer.writeLong(offsets[1], object.assetId);
+  writer.writeDouble(offsets[2], object.cost);
+  writer.writeDateTime(offsets[3], object.createdAt);
+  writer.writeString(offsets[4], object.currency);
+  writer.writeLong(offsets[5], object.intervalDays);
+  writer.writeDateTime(offsets[6], object.lastServiceDate);
+  writer.writeString(offsets[7], object.notes);
+  writer.writeDateTime(offsets[8], object.nextDueDate);
+  writer.writeLong(offsets[9], object.notificationId);
+  writer.writeDateTime(offsets[10], object.remindAt);
+  writer.writeString(offsets[11], object.serviceType);
+  writer.writeString(offsets[12], object.uid);
+  writer.writeDateTime(offsets[13], object.updatedAt);
 }
 
 ServiceRecord _serviceRecordDeserialize(
@@ -253,20 +272,21 @@ ServiceRecord _serviceRecordDeserialize(
   Map<Type, List<int>> allOffsets,
 ) {
   final object = ServiceRecord();
-  object.assetId = reader.readLong(offsets[0]);
-  object.cost = reader.readDoubleOrNull(offsets[1]);
-  object.createdAt = reader.readDateTime(offsets[2]);
-  object.currency = reader.readStringOrNull(offsets[3]);
-  object.intervalDays = reader.readLong(offsets[4]);
+  object.accountId = reader.readLongOrNull(offsets[0]);
+  object.assetId = reader.readLong(offsets[1]);
+  object.cost = reader.readDoubleOrNull(offsets[2]);
+  object.createdAt = reader.readDateTime(offsets[3]);
+  object.currency = reader.readStringOrNull(offsets[4]);
+  object.intervalDays = reader.readLong(offsets[5]);
   object.id = id;
-  object.lastServiceDate = reader.readDateTime(offsets[5]);
-  object.notes = reader.readStringOrNull(offsets[6]);
-  object.nextDueDate = reader.readDateTimeOrNull(offsets[7]);
-  object.notificationId = reader.readLongOrNull(offsets[8]);
-  object.remindAt = reader.readDateTimeOrNull(offsets[9]);
-  object.serviceType = reader.readString(offsets[10]);
-  object.uid = reader.readString(offsets[11]);
-  object.updatedAt = reader.readDateTime(offsets[12]);
+  object.lastServiceDate = reader.readDateTime(offsets[6]);
+  object.notes = reader.readStringOrNull(offsets[7]);
+  object.nextDueDate = reader.readDateTimeOrNull(offsets[8]);
+  object.notificationId = reader.readLongOrNull(offsets[9]);
+  object.remindAt = reader.readDateTimeOrNull(offsets[10]);
+  object.serviceType = reader.readString(offsets[11]);
+  object.uid = reader.readString(offsets[12]);
+  object.updatedAt = reader.readDateTime(offsets[13]);
   return object;
 }
 
@@ -278,30 +298,32 @@ P _serviceRecordDeserializeProp<P>(
 ) {
   switch (propertyId) {
     case 0:
-      return (reader.readLong(offset)) as P;
-    case 1:
-      return (reader.readDoubleOrNull(offset)) as P;
-    case 2:
-      return (reader.readDateTime(offset)) as P;
-    case 3:
-      return (reader.readStringOrNull(offset)) as P;
-    case 4:
-      return (reader.readLong(offset)) as P;
-    case 5:
-      return (reader.readDateTime(offset)) as P;
-    case 6:
-      return (reader.readStringOrNull(offset)) as P;
-    case 7:
-      return (reader.readDateTimeOrNull(offset)) as P;
-    case 8:
       return (reader.readLongOrNull(offset)) as P;
-    case 9:
+    case 1:
+      return (reader.readLong(offset)) as P;
+    case 2:
+      return (reader.readDoubleOrNull(offset)) as P;
+    case 3:
+      return (reader.readDateTime(offset)) as P;
+    case 4:
+      return (reader.readStringOrNull(offset)) as P;
+    case 5:
+      return (reader.readLong(offset)) as P;
+    case 6:
+      return (reader.readDateTime(offset)) as P;
+    case 7:
+      return (reader.readStringOrNull(offset)) as P;
+    case 8:
       return (reader.readDateTimeOrNull(offset)) as P;
+    case 9:
+      return (reader.readLongOrNull(offset)) as P;
     case 10:
-      return (reader.readString(offset)) as P;
+      return (reader.readDateTimeOrNull(offset)) as P;
     case 11:
       return (reader.readString(offset)) as P;
     case 12:
+      return (reader.readString(offset)) as P;
+    case 13:
       return (reader.readDateTime(offset)) as P;
     default:
       throw IsarError('Unknown property with id $propertyId');
@@ -404,6 +426,14 @@ extension ServiceRecordQueryWhereSort
     return QueryBuilder.apply(this, (query) {
       return query.addWhereClause(
         const IndexWhereClause.any(indexName: r'ra'),
+      );
+    });
+  }
+
+  QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhere> anyAccountId() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(
+        const IndexWhereClause.any(indexName: r'acid'),
       );
     });
   }
@@ -915,6 +945,121 @@ extension ServiceRecordQueryWhere
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhereClause>
+      accountIdIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(IndexWhereClause.equalTo(
+        indexName: r'acid',
+        value: [null],
+      ));
+    });
+  }
+
+  QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhereClause>
+      accountIdIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(IndexWhereClause.between(
+        indexName: r'acid',
+        lower: [null],
+        includeLower: false,
+        upper: [],
+      ));
+    });
+  }
+
+  QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhereClause>
+      accountIdEqualTo(int? accountId) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(IndexWhereClause.equalTo(
+        indexName: r'acid',
+        value: [accountId],
+      ));
+    });
+  }
+
+  QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhereClause>
+      accountIdNotEqualTo(int? accountId) {
+    return QueryBuilder.apply(this, (query) {
+      if (query.whereSort == Sort.asc) {
+        return query
+            .addWhereClause(IndexWhereClause.between(
+              indexName: r'acid',
+              lower: [],
+              upper: [accountId],
+              includeUpper: false,
+            ))
+            .addWhereClause(IndexWhereClause.between(
+              indexName: r'acid',
+              lower: [accountId],
+              includeLower: false,
+              upper: [],
+            ));
+      } else {
+        return query
+            .addWhereClause(IndexWhereClause.between(
+              indexName: r'acid',
+              lower: [accountId],
+              includeLower: false,
+              upper: [],
+            ))
+            .addWhereClause(IndexWhereClause.between(
+              indexName: r'acid',
+              lower: [],
+              upper: [accountId],
+              includeUpper: false,
+            ));
+      }
+    });
+  }
+
+  QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhereClause>
+      accountIdGreaterThan(
+    int? accountId, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(IndexWhereClause.between(
+        indexName: r'acid',
+        lower: [accountId],
+        includeLower: include,
+        upper: [],
+      ));
+    });
+  }
+
+  QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhereClause>
+      accountIdLessThan(
+    int? accountId, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(IndexWhereClause.between(
+        indexName: r'acid',
+        lower: [],
+        upper: [accountId],
+        includeUpper: include,
+      ));
+    });
+  }
+
+  QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhereClause>
+      accountIdBetween(
+    int? lowerAccountId,
+    int? upperAccountId, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(IndexWhereClause.between(
+        indexName: r'acid',
+        lower: [lowerAccountId],
+        includeLower: includeLower,
+        upper: [upperAccountId],
+        includeUpper: includeUpper,
+      ));
+    });
+  }
+
+  QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhereClause>
       notificationIdIsNull() {
     return QueryBuilder.apply(this, (query) {
       return query.addWhereClause(IndexWhereClause.equalTo(
@@ -1218,6 +1363,80 @@ extension ServiceRecordQueryWhere
 
 extension ServiceRecordQueryFilter
     on QueryBuilder<ServiceRecord, ServiceRecord, QFilterCondition> {
+  QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
+      accountIdIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNull(
+        property: r'acid',
+      ));
+    });
+  }
+
+  QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
+      accountIdIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNotNull(
+        property: r'acid',
+      ));
+    });
+  }
+
+  QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
+      accountIdEqualTo(int? value) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'acid',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
+      accountIdGreaterThan(
+    int? value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        include: include,
+        property: r'acid',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
+      accountIdLessThan(
+    int? value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.lessThan(
+        include: include,
+        property: r'acid',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
+      accountIdBetween(
+    int? lower,
+    int? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.between(
+        property: r'acid',
+        lower: lower,
+        includeLower: includeLower,
+        upper: upper,
+        includeUpper: includeUpper,
+      ));
+    });
+  }
+
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
       assetIdEqualTo(int value) {
     return QueryBuilder.apply(this, (query) {
@@ -2443,6 +2662,19 @@ extension ServiceRecordQueryLinks
 
 extension ServiceRecordQuerySortBy
     on QueryBuilder<ServiceRecord, ServiceRecord, QSortBy> {
+  QueryBuilder<ServiceRecord, ServiceRecord, QAfterSortBy> sortByAccountId() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'acid', Sort.asc);
+    });
+  }
+
+  QueryBuilder<ServiceRecord, ServiceRecord, QAfterSortBy>
+      sortByAccountIdDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'acid', Sort.desc);
+    });
+  }
+
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterSortBy> sortByAssetId() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'ai', Sort.asc);
@@ -2614,6 +2846,19 @@ extension ServiceRecordQuerySortBy
 
 extension ServiceRecordQuerySortThenBy
     on QueryBuilder<ServiceRecord, ServiceRecord, QSortThenBy> {
+  QueryBuilder<ServiceRecord, ServiceRecord, QAfterSortBy> thenByAccountId() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'acid', Sort.asc);
+    });
+  }
+
+  QueryBuilder<ServiceRecord, ServiceRecord, QAfterSortBy>
+      thenByAccountIdDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'acid', Sort.desc);
+    });
+  }
+
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterSortBy> thenByAssetId() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'ai', Sort.asc);
@@ -2797,6 +3042,12 @@ extension ServiceRecordQuerySortThenBy
 
 extension ServiceRecordQueryWhereDistinct
     on QueryBuilder<ServiceRecord, ServiceRecord, QDistinct> {
+  QueryBuilder<ServiceRecord, ServiceRecord, QDistinct> distinctByAccountId() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'acid');
+    });
+  }
+
   QueryBuilder<ServiceRecord, ServiceRecord, QDistinct> distinctByAssetId() {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'ai');
@@ -2889,6 +3140,12 @@ extension ServiceRecordQueryProperty
   QueryBuilder<ServiceRecord, int, QQueryOperations> idProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'id');
+    });
+  }
+
+  QueryBuilder<ServiceRecord, int?, QQueryOperations> accountIdProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'acid');
     });
   }
 

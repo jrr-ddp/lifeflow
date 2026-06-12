@@ -8,6 +8,8 @@ import '../recurring/add_recurring_screen.dart';
 import '../recurring/recurring_screen.dart';
 import '../../data/models/recurring_transaction.dart';
 import '../../core/widgets/icon_picker.dart';
+import '../../data/models/account.dart';
+import '../../data/repositories/account_repository.dart';
 import '../../data/repositories/category_repository.dart';
 import '../../data/models/category.dart';
 import '../money/money_controller.dart';
@@ -24,12 +26,15 @@ class RecurringTransactionsTab extends ConsumerStatefulWidget {
 class _RecurringTransactionsTabState
     extends ConsumerState<RecurringTransactionsTab> {
   final _categoryRepo = CategoryRepository();
+  final _accountRepo = AccountRepository();
   Map<int, Category> _categoryCache = {};
+  Map<int, Account> _accountCache = {};
 
   @override
   void initState() {
     super.initState();
     _loadCategories();
+    _loadAccounts();
     Future.microtask(() {
       ref.read(recurringProvider.notifier).loadData();
     });
@@ -37,9 +42,12 @@ class _RecurringTransactionsTabState
 
   Future<void> _loadCategories() async {
     final categories = await _categoryRepo.getAll();
-    setState(() {
-      _categoryCache = {for (var cat in categories) cat.id: cat};
-    });
+    if (mounted) setState(() => _categoryCache = {for (var c in categories) c.id: c});
+  }
+
+  Future<void> _loadAccounts() async {
+    final accounts = await _accountRepo.getAll();
+    if (mounted) setState(() => _accountCache = {for (var a in accounts) a.id: a});
   }
 
   @override
@@ -174,10 +182,43 @@ class _RecurringTransactionsTabState
                   ),
               ],
             ),
-            subtitle: Text(
-              '${_getFrequencyName(recurring.frequency)} • '
-              'Next: ${_formatDate(recurring.nextDueDate!)}',
-              style: const TextStyle(fontSize: 12),
+            subtitle: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  '${_getFrequencyName(recurring.frequency)} • '
+                  'Next: ${_formatDate(recurring.nextDueDate!)}',
+                  style: const TextStyle(fontSize: 12),
+                ),
+                if (recurring.accountId != null &&
+                    _accountCache[recurring.accountId] != null) ...[
+                  const SizedBox(height: 2),
+                  Row(
+                    children: [
+                      Icon(
+                        IconPicker.getIcon(
+                          _accountCache[recurring.accountId]!.iconKey,
+                        ),
+                        size: 10,
+                        color: Color(
+                          _accountCache[recurring.accountId]!.color,
+                        ).withValues(alpha: 0.85),
+                      ),
+                      const SizedBox(width: 3),
+                      Text(
+                        _accountCache[recurring.accountId]!.name,
+                        style: TextStyle(
+                          fontSize: 10,
+                          color: Color(
+                            _accountCache[recurring.accountId]!.color,
+                          ).withValues(alpha: 0.85),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ],
             ),
             trailing: Column(
               mainAxisSize: MainAxisSize.min,

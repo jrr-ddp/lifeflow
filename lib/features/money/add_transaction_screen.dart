@@ -5,9 +5,12 @@ import 'package:lifeflow/services/currency_service.dart';
 import 'package:lifeflow/data/models/currency_model.dart';
 import 'package:lifeflow/widgets/currency_selector_dialog.dart';
 import '../../core/widgets/icon_picker.dart';
+import '../../data/models/account.dart';
 import '../../data/models/transaction.dart';
 import '../../data/models/category.dart';
+import '../../data/repositories/account_repository.dart';
 import '../../data/repositories/transaction_repository.dart';
+import 'package:lifeflow/services/default_account_service.dart';
 import '../../data/repositories/category_repository.dart';
 import '../../core/utils/error_handler.dart';
 import '../../core/utils/validators.dart';
@@ -39,6 +42,8 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
   DateTime _selectedDate = DateTime.now();
   Category? _selectedCategory;
   List<Category> _categories = [];
+  List<Account> _accounts = [];
+  Account? _selectedAccount;
   bool _loading = false;
 
   late String _selectedCurrency;
@@ -47,6 +52,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
   void initState() {
     super.initState();
     _loadCategories();
+    _loadAccounts();
 
     if (widget.transaction != null) {
       _amountController.text = widget.transaction!.amount.toString();
@@ -71,6 +77,30 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
       }
       _selectedCurrency = CurrencyService.instance.code;
     }
+  }
+
+  Future<void> _loadAccounts() async {
+    try {
+      final accounts = await AccountRepository().getAll();
+      Account? preselected;
+      if (widget.transaction?.accountId != null) {
+        try {
+          preselected = accounts.firstWhere(
+            (a) => a.id == widget.transaction!.accountId,
+          );
+        } catch (_) {}
+      } else {
+        preselected = await DefaultAccountService.getEffectiveDefault(accounts);
+      }
+      if (!mounted) return;
+      setState(() {
+        _accounts = accounts;
+        if (preselected != null) {
+          _selectedAccount = preselected;
+          _selectedCurrency = preselected.currency;
+        }
+      });
+    } catch (_) {}
   }
 
   Future<void> _loadCategories() async {
@@ -132,6 +162,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
             ? null
             : _noteController.text.trim()
         ..currency = _selectedCurrency
+        ..accountId = _selectedAccount?.id
         ..createdAt = widget.transaction?.createdAt ?? DateTime.now()
         ..updatedAt = DateTime.now();
 
@@ -256,6 +287,12 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                     ),
                     const SizedBox(height: 16),
 
+                    // Account selector (optional)
+                    if (_accounts.isNotEmpty) ...[
+                      _buildAccountDropdown(),
+                      const SizedBox(height: 16),
+                    ],
+
                     // ✅ FIXED: Date picker with visible icons
                     _buildDatePicker(),
                     const SizedBox(height: 16),
@@ -312,6 +349,65 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                 ),
               ),
             ),
+    );
+  }
+
+  Widget _buildAccountDropdown() {
+    return InputDecorator(
+      decoration: const InputDecoration(
+        labelText: 'Account (Optional)',
+        border: OutlineInputBorder(),
+        contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        prefixIcon: Icon(Icons.account_balance_wallet_outlined),
+      ),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<Account?>(
+          value: _selectedAccount,
+          isExpanded: true,
+          hint: const Text('No Account'),
+          items: [
+            const DropdownMenuItem<Account?>(
+              value: null,
+              child: Text('No Account'),
+            ),
+            ..._accounts.map((account) {
+              final accentColor = Color(account.color);
+              return DropdownMenuItem<Account?>(
+                value: account,
+                child: Row(
+                  children: [
+                    Container(
+                      width: 26,
+                      height: 26,
+                      decoration: BoxDecoration(
+                        color: accentColor.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(7),
+                      ),
+                      child: Icon(
+                        IconPicker.getIcon(account.iconKey),
+                        color: accentColor,
+                        size: 15,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        account.name,
+                        style: const TextStyle(fontSize: 15),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }),
+          ],
+          onChanged: (account) => setState(() {
+            _selectedAccount = account;
+            if (account != null) _selectedCurrency = account.currency;
+          }),
+        ),
+      ),
     );
   }
 

@@ -5,8 +5,11 @@ import 'package:lifeflow/data/models/currency_model.dart';
 import 'package:lifeflow/services/currency_service.dart';
 import 'package:lifeflow/widgets/currency_selector_dialog.dart';
 import '../../core/widgets/icon_picker.dart';
+import '../../data/models/account.dart';
 import '../../data/models/bill.dart';
 import '../../data/models/category.dart';
+import 'package:lifeflow/services/default_account_service.dart';
+import '../../data/repositories/account_repository.dart';
 import '../../data/repositories/bill_repository.dart';
 import '../../data/repositories/category_repository.dart';
 import '../../core/utils/error_handler.dart';
@@ -30,6 +33,8 @@ class _AddEditBillScreenState extends ConsumerState<AddEditBillScreen> {
   DateTime _dueDate = DateTime.now();
   Category? _selectedCategory;
   List<Category> _categories = [];
+  List<Account> _accounts = [];
+  Account? _selectedAccount;
   bool _loading = false;
   bool _dueDateError = false;
   late String _selectedCurrency;
@@ -38,6 +43,7 @@ class _AddEditBillScreenState extends ConsumerState<AddEditBillScreen> {
   void initState() {
     super.initState();
     _loadCategories();
+    _loadAccounts();
 
     if (widget.bill != null) {
       _nameController.text = widget.bill!.name;
@@ -48,6 +54,27 @@ class _AddEditBillScreenState extends ConsumerState<AddEditBillScreen> {
     } else {
       _selectedCurrency = CurrencyService.instance.code;
     }
+  }
+
+  Future<void> _loadAccounts() async {
+    try {
+      final accounts = await AccountRepository().getAll();
+      Account? preselected;
+      if (widget.bill?.accountId != null) {
+        try {
+          preselected = accounts.firstWhere(
+            (a) => a.id == widget.bill!.accountId,
+          );
+        } catch (_) {}
+      } else {
+        preselected = await DefaultAccountService.getEffectiveDefault(accounts);
+      }
+      if (!mounted) return;
+      setState(() {
+        _accounts = accounts;
+        if (preselected != null) _selectedAccount = preselected;
+      });
+    } catch (_) {}
   }
 
   Future<void> _loadCategories() async {
@@ -87,6 +114,7 @@ class _AddEditBillScreenState extends ConsumerState<AddEditBillScreen> {
         ..amount = double.parse(_amountController.text)
         ..currency = _selectedCurrency
         ..categoryId = _selectedCategory!.id
+        ..accountId = _selectedAccount?.id
         ..dueDate = _dueDate
         ..recurrence = _recurrence
         ..status = widget.bill?.status ?? BillStatus.pending
@@ -197,6 +225,12 @@ class _AddEditBillScreenState extends ConsumerState<AddEditBillScreen> {
                       ),
                     ),
                     const SizedBox(height: 16),
+
+                    // Account selector (optional)
+                    if (_accounts.isNotEmpty) ...[
+                      _buildAccountDropdown(),
+                      const SizedBox(height: 16),
+                    ],
 
                     // Due date
                     const Text(
@@ -322,6 +356,69 @@ class _AddEditBillScreenState extends ConsumerState<AddEditBillScreen> {
 
   String _formatDate(DateTime date) {
     return '${date.day}/${date.month}/${date.year}';
+  }
+
+  Widget _buildAccountDropdown() {
+    return InputDecorator(
+      decoration: const InputDecoration(
+        labelText: 'Pay From Account (Optional)',
+        border: OutlineInputBorder(),
+        contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        prefixIcon: Icon(Icons.account_balance_wallet_outlined),
+      ),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<Account?>(
+          value: _selectedAccount,
+          isExpanded: true,
+          hint: const Text('No Account'),
+          items: [
+            const DropdownMenuItem<Account?>(
+              value: null,
+              child: Text('No Account'),
+            ),
+            ..._accounts.map((account) {
+              final accentColor = Color(account.color);
+              return DropdownMenuItem<Account?>(
+                value: account,
+                child: Row(
+                  children: [
+                    Container(
+                      width: 26,
+                      height: 26,
+                      decoration: BoxDecoration(
+                        color: accentColor.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(7),
+                      ),
+                      child: Icon(
+                        IconPicker.getIcon(account.iconKey),
+                        color: accentColor,
+                        size: 15,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        account.name,
+                        style: const TextStyle(fontSize: 15),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    Text(
+                      account.currency,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }),
+          ],
+          onChanged: (account) => setState(() => _selectedAccount = account),
+        ),
+      ),
+    );
   }
 
   Widget _buildAmountFieldWithCurrency() {

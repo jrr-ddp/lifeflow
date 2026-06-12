@@ -22,70 +22,75 @@ const BillSchema = CollectionSchema(
       name: r'a',
       type: IsarType.double,
     ),
-    r'c': PropertySchema(
+    r'aid': PropertySchema(
       id: 1,
+      name: r'aid',
+      type: IsarType.long,
+    ),
+    r'c': PropertySchema(
+      id: 2,
       name: r'c',
       type: IsarType.string,
     ),
     r'ca': PropertySchema(
-      id: 2,
+      id: 3,
       name: r'ca',
       type: IsarType.dateTime,
     ),
     r'ci': PropertySchema(
-      id: 3,
+      id: 4,
       name: r'ci',
       type: IsarType.long,
     ),
     r'dd': PropertySchema(
-      id: 4,
+      id: 5,
       name: r'dd',
       type: IsarType.dateTime,
     ),
     r'lp': PropertySchema(
-      id: 5,
+      id: 6,
       name: r'lp',
       type: IsarType.dateTime,
     ),
     r'n': PropertySchema(
-      id: 6,
+      id: 7,
       name: r'n',
       type: IsarType.string,
     ),
     r'nd': PropertySchema(
-      id: 7,
+      id: 8,
       name: r'nd',
       type: IsarType.dateTime,
     ),
     r'ni': PropertySchema(
-      id: 8,
+      id: 9,
       name: r'ni',
       type: IsarType.long,
     ),
     r'r': PropertySchema(
-      id: 9,
+      id: 10,
       name: r'r',
       type: IsarType.byte,
       enumMap: _BillrecurrenceEnumValueMap,
     ),
     r'ra': PropertySchema(
-      id: 10,
+      id: 11,
       name: r'ra',
       type: IsarType.dateTime,
     ),
     r's': PropertySchema(
-      id: 11,
+      id: 12,
       name: r's',
       type: IsarType.byte,
       enumMap: _BillstatusEnumValueMap,
     ),
     r'u': PropertySchema(
-      id: 12,
+      id: 13,
       name: r'u',
       type: IsarType.string,
     ),
     r'ua': PropertySchema(
-      id: 13,
+      id: 14,
       name: r'ua',
       type: IsarType.dateTime,
     )
@@ -161,6 +166,19 @@ const BillSchema = CollectionSchema(
         )
       ],
     ),
+    r'aid': IndexSchema(
+      id: -3925539283398539733,
+      name: r'aid',
+      unique: false,
+      replace: false,
+      properties: [
+        IndexPropertySchema(
+          name: r'aid',
+          type: IndexType.value,
+          caseSensitive: false,
+        )
+      ],
+    ),
     r'ni': IndexSchema(
       id: -1445870346868235943,
       name: r'ni',
@@ -228,19 +246,20 @@ void _billSerialize(
   Map<Type, List<int>> allOffsets,
 ) {
   writer.writeDouble(offsets[0], object.amount);
-  writer.writeString(offsets[1], object.currency);
-  writer.writeDateTime(offsets[2], object.createdAt);
-  writer.writeLong(offsets[3], object.categoryId);
-  writer.writeDateTime(offsets[4], object.dueDate);
-  writer.writeDateTime(offsets[5], object.lastPaidAt);
-  writer.writeString(offsets[6], object.name);
-  writer.writeDateTime(offsets[7], object.nextDueDate);
-  writer.writeLong(offsets[8], object.notificationId);
-  writer.writeByte(offsets[9], object.recurrence.index);
-  writer.writeDateTime(offsets[10], object.remindAt);
-  writer.writeByte(offsets[11], object.status.index);
-  writer.writeString(offsets[12], object.uid);
-  writer.writeDateTime(offsets[13], object.updatedAt);
+  writer.writeLong(offsets[1], object.accountId);
+  writer.writeString(offsets[2], object.currency);
+  writer.writeDateTime(offsets[3], object.createdAt);
+  writer.writeLong(offsets[4], object.categoryId);
+  writer.writeDateTime(offsets[5], object.dueDate);
+  writer.writeDateTime(offsets[6], object.lastPaidAt);
+  writer.writeString(offsets[7], object.name);
+  writer.writeDateTime(offsets[8], object.nextDueDate);
+  writer.writeLong(offsets[9], object.notificationId);
+  writer.writeByte(offsets[10], object.recurrence.index);
+  writer.writeDateTime(offsets[11], object.remindAt);
+  writer.writeByte(offsets[12], object.status.index);
+  writer.writeString(offsets[13], object.uid);
+  writer.writeDateTime(offsets[14], object.updatedAt);
 }
 
 Bill _billDeserialize(
@@ -251,23 +270,24 @@ Bill _billDeserialize(
 ) {
   final object = Bill();
   object.amount = reader.readDouble(offsets[0]);
-  object.currency = reader.readString(offsets[1]);
-  object.createdAt = reader.readDateTime(offsets[2]);
-  object.categoryId = reader.readLong(offsets[3]);
-  object.dueDate = reader.readDateTime(offsets[4]);
+  object.accountId = reader.readLongOrNull(offsets[1]);
+  object.currency = reader.readString(offsets[2]);
+  object.createdAt = reader.readDateTime(offsets[3]);
+  object.categoryId = reader.readLong(offsets[4]);
+  object.dueDate = reader.readDateTime(offsets[5]);
   object.id = id;
-  object.lastPaidAt = reader.readDateTimeOrNull(offsets[5]);
-  object.name = reader.readString(offsets[6]);
-  object.nextDueDate = reader.readDateTime(offsets[7]);
-  object.notificationId = reader.readLongOrNull(offsets[8]);
+  object.lastPaidAt = reader.readDateTimeOrNull(offsets[6]);
+  object.name = reader.readString(offsets[7]);
+  object.nextDueDate = reader.readDateTime(offsets[8]);
+  object.notificationId = reader.readLongOrNull(offsets[9]);
   object.recurrence =
-      _BillrecurrenceValueEnumMap[reader.readByteOrNull(offsets[9])] ??
+      _BillrecurrenceValueEnumMap[reader.readByteOrNull(offsets[10])] ??
           BillRecurrence.oneTime;
-  object.remindAt = reader.readDateTimeOrNull(offsets[10]);
-  object.status = _BillstatusValueEnumMap[reader.readByteOrNull(offsets[11])] ??
+  object.remindAt = reader.readDateTimeOrNull(offsets[11]);
+  object.status = _BillstatusValueEnumMap[reader.readByteOrNull(offsets[12])] ??
       BillStatus.pending;
-  object.uid = reader.readString(offsets[12]);
-  object.updatedAt = reader.readDateTime(offsets[13]);
+  object.uid = reader.readString(offsets[13]);
+  object.updatedAt = reader.readDateTime(offsets[14]);
   return object;
 }
 
@@ -281,32 +301,34 @@ P _billDeserializeProp<P>(
     case 0:
       return (reader.readDouble(offset)) as P;
     case 1:
-      return (reader.readString(offset)) as P;
-    case 2:
-      return (reader.readDateTime(offset)) as P;
-    case 3:
-      return (reader.readLong(offset)) as P;
-    case 4:
-      return (reader.readDateTime(offset)) as P;
-    case 5:
-      return (reader.readDateTimeOrNull(offset)) as P;
-    case 6:
-      return (reader.readString(offset)) as P;
-    case 7:
-      return (reader.readDateTime(offset)) as P;
-    case 8:
       return (reader.readLongOrNull(offset)) as P;
+    case 2:
+      return (reader.readString(offset)) as P;
+    case 3:
+      return (reader.readDateTime(offset)) as P;
+    case 4:
+      return (reader.readLong(offset)) as P;
+    case 5:
+      return (reader.readDateTime(offset)) as P;
+    case 6:
+      return (reader.readDateTimeOrNull(offset)) as P;
+    case 7:
+      return (reader.readString(offset)) as P;
+    case 8:
+      return (reader.readDateTime(offset)) as P;
     case 9:
+      return (reader.readLongOrNull(offset)) as P;
+    case 10:
       return (_BillrecurrenceValueEnumMap[reader.readByteOrNull(offset)] ??
           BillRecurrence.oneTime) as P;
-    case 10:
-      return (reader.readDateTimeOrNull(offset)) as P;
     case 11:
+      return (reader.readDateTimeOrNull(offset)) as P;
+    case 12:
       return (_BillstatusValueEnumMap[reader.readByteOrNull(offset)] ??
           BillStatus.pending) as P;
-    case 12:
-      return (reader.readString(offset)) as P;
     case 13:
+      return (reader.readString(offset)) as P;
+    case 14:
       return (reader.readDateTime(offset)) as P;
     default:
       throw IsarError('Unknown property with id $propertyId');
@@ -443,6 +465,14 @@ extension BillQueryWhereSort on QueryBuilder<Bill, Bill, QWhere> {
     return QueryBuilder.apply(this, (query) {
       return query.addWhereClause(
         const IndexWhereClause.any(indexName: r'ra'),
+      );
+    });
+  }
+
+  QueryBuilder<Bill, Bill, QAfterWhere> anyAccountId() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(
+        const IndexWhereClause.any(indexName: r'aid'),
       );
     });
   }
@@ -960,6 +990,115 @@ extension BillQueryWhere on QueryBuilder<Bill, Bill, QWhereClause> {
     });
   }
 
+  QueryBuilder<Bill, Bill, QAfterWhereClause> accountIdIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(IndexWhereClause.equalTo(
+        indexName: r'aid',
+        value: [null],
+      ));
+    });
+  }
+
+  QueryBuilder<Bill, Bill, QAfterWhereClause> accountIdIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(IndexWhereClause.between(
+        indexName: r'aid',
+        lower: [null],
+        includeLower: false,
+        upper: [],
+      ));
+    });
+  }
+
+  QueryBuilder<Bill, Bill, QAfterWhereClause> accountIdEqualTo(int? accountId) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(IndexWhereClause.equalTo(
+        indexName: r'aid',
+        value: [accountId],
+      ));
+    });
+  }
+
+  QueryBuilder<Bill, Bill, QAfterWhereClause> accountIdNotEqualTo(
+      int? accountId) {
+    return QueryBuilder.apply(this, (query) {
+      if (query.whereSort == Sort.asc) {
+        return query
+            .addWhereClause(IndexWhereClause.between(
+              indexName: r'aid',
+              lower: [],
+              upper: [accountId],
+              includeUpper: false,
+            ))
+            .addWhereClause(IndexWhereClause.between(
+              indexName: r'aid',
+              lower: [accountId],
+              includeLower: false,
+              upper: [],
+            ));
+      } else {
+        return query
+            .addWhereClause(IndexWhereClause.between(
+              indexName: r'aid',
+              lower: [accountId],
+              includeLower: false,
+              upper: [],
+            ))
+            .addWhereClause(IndexWhereClause.between(
+              indexName: r'aid',
+              lower: [],
+              upper: [accountId],
+              includeUpper: false,
+            ));
+      }
+    });
+  }
+
+  QueryBuilder<Bill, Bill, QAfterWhereClause> accountIdGreaterThan(
+    int? accountId, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(IndexWhereClause.between(
+        indexName: r'aid',
+        lower: [accountId],
+        includeLower: include,
+        upper: [],
+      ));
+    });
+  }
+
+  QueryBuilder<Bill, Bill, QAfterWhereClause> accountIdLessThan(
+    int? accountId, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(IndexWhereClause.between(
+        indexName: r'aid',
+        lower: [],
+        upper: [accountId],
+        includeUpper: include,
+      ));
+    });
+  }
+
+  QueryBuilder<Bill, Bill, QAfterWhereClause> accountIdBetween(
+    int? lowerAccountId,
+    int? upperAccountId, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(IndexWhereClause.between(
+        indexName: r'aid',
+        lower: [lowerAccountId],
+        includeLower: includeLower,
+        upper: [upperAccountId],
+        includeUpper: includeUpper,
+      ));
+    });
+  }
+
   QueryBuilder<Bill, Bill, QAfterWhereClause> notificationIdIsNull() {
     return QueryBuilder.apply(this, (query) {
       return query.addWhereClause(IndexWhereClause.equalTo(
@@ -1310,6 +1449,74 @@ extension BillQueryFilter on QueryBuilder<Bill, Bill, QFilterCondition> {
         upper: upper,
         includeUpper: includeUpper,
         epsilon: epsilon,
+      ));
+    });
+  }
+
+  QueryBuilder<Bill, Bill, QAfterFilterCondition> accountIdIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNull(
+        property: r'aid',
+      ));
+    });
+  }
+
+  QueryBuilder<Bill, Bill, QAfterFilterCondition> accountIdIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNotNull(
+        property: r'aid',
+      ));
+    });
+  }
+
+  QueryBuilder<Bill, Bill, QAfterFilterCondition> accountIdEqualTo(int? value) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'aid',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<Bill, Bill, QAfterFilterCondition> accountIdGreaterThan(
+    int? value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        include: include,
+        property: r'aid',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<Bill, Bill, QAfterFilterCondition> accountIdLessThan(
+    int? value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.lessThan(
+        include: include,
+        property: r'aid',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<Bill, Bill, QAfterFilterCondition> accountIdBetween(
+    int? lower,
+    int? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.between(
+        property: r'aid',
+        lower: lower,
+        includeLower: includeLower,
+        upper: upper,
+        includeUpper: includeUpper,
       ));
     });
   }
@@ -2346,6 +2553,18 @@ extension BillQuerySortBy on QueryBuilder<Bill, Bill, QSortBy> {
     });
   }
 
+  QueryBuilder<Bill, Bill, QAfterSortBy> sortByAccountId() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'aid', Sort.asc);
+    });
+  }
+
+  QueryBuilder<Bill, Bill, QAfterSortBy> sortByAccountIdDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'aid', Sort.desc);
+    });
+  }
+
   QueryBuilder<Bill, Bill, QAfterSortBy> sortByCurrency() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'c', Sort.asc);
@@ -2513,6 +2732,18 @@ extension BillQuerySortThenBy on QueryBuilder<Bill, Bill, QSortThenBy> {
   QueryBuilder<Bill, Bill, QAfterSortBy> thenByAmountDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'a', Sort.desc);
+    });
+  }
+
+  QueryBuilder<Bill, Bill, QAfterSortBy> thenByAccountId() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'aid', Sort.asc);
+    });
+  }
+
+  QueryBuilder<Bill, Bill, QAfterSortBy> thenByAccountIdDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'aid', Sort.desc);
     });
   }
 
@@ -2692,6 +2923,12 @@ extension BillQueryWhereDistinct on QueryBuilder<Bill, Bill, QDistinct> {
     });
   }
 
+  QueryBuilder<Bill, Bill, QDistinct> distinctByAccountId() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'aid');
+    });
+  }
+
   QueryBuilder<Bill, Bill, QDistinct> distinctByCurrency(
       {bool caseSensitive = true}) {
     return QueryBuilder.apply(this, (query) {
@@ -2784,6 +3021,12 @@ extension BillQueryProperty on QueryBuilder<Bill, Bill, QQueryProperty> {
   QueryBuilder<Bill, double, QQueryOperations> amountProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'a');
+    });
+  }
+
+  QueryBuilder<Bill, int?, QQueryOperations> accountIdProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'aid');
     });
   }
 

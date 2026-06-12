@@ -22,70 +22,75 @@ const TransactionSchema = CollectionSchema(
       name: r'a',
       type: IsarType.double,
     ),
-    r'c': PropertySchema(
+    r'aid': PropertySchema(
       id: 1,
+      name: r'aid',
+      type: IsarType.long,
+    ),
+    r'c': PropertySchema(
+      id: 2,
       name: r'c',
       type: IsarType.string,
     ),
     r'ca': PropertySchema(
-      id: 2,
+      id: 3,
       name: r'ca',
       type: IsarType.dateTime,
     ),
     r'ci': PropertySchema(
-      id: 3,
+      id: 4,
       name: r'ci',
       type: IsarType.long,
     ),
     r'd': PropertySchema(
-      id: 4,
+      id: 5,
       name: r'd',
       type: IsarType.dateTime,
     ),
     r'ip': PropertySchema(
-      id: 5,
+      id: 6,
       name: r'ip',
       type: IsarType.bool,
     ),
     r'isp': PropertySchema(
-      id: 6,
+      id: 7,
       name: r'isp',
       type: IsarType.bool,
     ),
     r'lt': PropertySchema(
-      id: 7,
+      id: 8,
       name: r'lt',
       type: IsarType.long,
     ),
     r'n': PropertySchema(
-      id: 8,
+      id: 9,
       name: r'n',
       type: IsarType.string,
     ),
     r'rid': PropertySchema(
-      id: 9,
+      id: 10,
       name: r'rid',
       type: IsarType.long,
     ),
     r's': PropertySchema(
-      id: 10,
+      id: 11,
       name: r's',
       type: IsarType.byte,
       enumMap: _TransactionscopeEnumValueMap,
     ),
     r't': PropertySchema(
-      id: 11,
+      id: 12,
       name: r't',
       type: IsarType.byte,
       enumMap: _TransactiontypeEnumValueMap,
     ),
     r'u': PropertySchema(
-      id: 12,
+      id: 13,
       name: r'u',
       type: IsarType.string,
     ),
     r'ua': PropertySchema(
-      id: 13,
+      id: 14,
       name: r'ua',
       type: IsarType.dateTime,
     )
@@ -199,6 +204,19 @@ const TransactionSchema = CollectionSchema(
           caseSensitive: false,
         )
       ],
+    ),
+    r'aid': IndexSchema(
+      id: -3925539283398539733,
+      name: r'aid',
+      unique: false,
+      replace: false,
+      properties: [
+        IndexPropertySchema(
+          name: r'aid',
+          type: IndexType.value,
+          caseSensitive: false,
+        )
+      ],
     )
   },
   links: {},
@@ -233,19 +251,20 @@ void _transactionSerialize(
   Map<Type, List<int>> allOffsets,
 ) {
   writer.writeDouble(offsets[0], object.amount);
-  writer.writeString(offsets[1], object.currency);
-  writer.writeDateTime(offsets[2], object.createdAt);
-  writer.writeLong(offsets[3], object.categoryId);
-  writer.writeDateTime(offsets[4], object.date);
-  writer.writeBool(offsets[5], object.isPending);
-  writer.writeBool(offsets[6], object.isPersonal);
-  writer.writeLong(offsets[7], object.linkedTaskId);
-  writer.writeString(offsets[8], object.note);
-  writer.writeLong(offsets[9], object.recurringTransactionId);
-  writer.writeByte(offsets[10], object.scope.index);
-  writer.writeByte(offsets[11], object.type.index);
-  writer.writeString(offsets[12], object.uid);
-  writer.writeDateTime(offsets[13], object.updatedAt);
+  writer.writeLong(offsets[1], object.accountId);
+  writer.writeString(offsets[2], object.currency);
+  writer.writeDateTime(offsets[3], object.createdAt);
+  writer.writeLong(offsets[4], object.categoryId);
+  writer.writeDateTime(offsets[5], object.date);
+  writer.writeBool(offsets[6], object.isPending);
+  writer.writeBool(offsets[7], object.isPersonal);
+  writer.writeLong(offsets[8], object.linkedTaskId);
+  writer.writeString(offsets[9], object.note);
+  writer.writeLong(offsets[10], object.recurringTransactionId);
+  writer.writeByte(offsets[11], object.scope.index);
+  writer.writeByte(offsets[12], object.type.index);
+  writer.writeString(offsets[13], object.uid);
+  writer.writeDateTime(offsets[14], object.updatedAt);
 }
 
 Transaction _transactionDeserialize(
@@ -256,24 +275,25 @@ Transaction _transactionDeserialize(
 ) {
   final object = Transaction();
   object.amount = reader.readDouble(offsets[0]);
-  object.currency = reader.readString(offsets[1]);
-  object.createdAt = reader.readDateTime(offsets[2]);
-  object.categoryId = reader.readLong(offsets[3]);
-  object.date = reader.readDateTime(offsets[4]);
+  object.accountId = reader.readLongOrNull(offsets[1]);
+  object.currency = reader.readString(offsets[2]);
+  object.createdAt = reader.readDateTime(offsets[3]);
+  object.categoryId = reader.readLong(offsets[4]);
+  object.date = reader.readDateTime(offsets[5]);
   object.id = id;
-  object.isPending = reader.readBool(offsets[5]);
-  object.isPersonal = reader.readBool(offsets[6]);
-  object.linkedTaskId = reader.readLongOrNull(offsets[7]);
-  object.note = reader.readStringOrNull(offsets[8]);
-  object.recurringTransactionId = reader.readLongOrNull(offsets[9]);
+  object.isPending = reader.readBool(offsets[6]);
+  object.isPersonal = reader.readBool(offsets[7]);
+  object.linkedTaskId = reader.readLongOrNull(offsets[8]);
+  object.note = reader.readStringOrNull(offsets[9]);
+  object.recurringTransactionId = reader.readLongOrNull(offsets[10]);
   object.scope =
-      _TransactionscopeValueEnumMap[reader.readByteOrNull(offsets[10])] ??
+      _TransactionscopeValueEnumMap[reader.readByteOrNull(offsets[11])] ??
           TransactionScope.personal;
   object.type =
-      _TransactiontypeValueEnumMap[reader.readByteOrNull(offsets[11])] ??
+      _TransactiontypeValueEnumMap[reader.readByteOrNull(offsets[12])] ??
           TransactionType.expense;
-  object.uid = reader.readString(offsets[12]);
-  object.updatedAt = reader.readDateTime(offsets[13]);
+  object.uid = reader.readString(offsets[13]);
+  object.updatedAt = reader.readDateTime(offsets[14]);
   return object;
 }
 
@@ -287,32 +307,34 @@ P _transactionDeserializeProp<P>(
     case 0:
       return (reader.readDouble(offset)) as P;
     case 1:
-      return (reader.readString(offset)) as P;
+      return (reader.readLongOrNull(offset)) as P;
     case 2:
-      return (reader.readDateTime(offset)) as P;
+      return (reader.readString(offset)) as P;
     case 3:
-      return (reader.readLong(offset)) as P;
-    case 4:
       return (reader.readDateTime(offset)) as P;
+    case 4:
+      return (reader.readLong(offset)) as P;
     case 5:
-      return (reader.readBool(offset)) as P;
+      return (reader.readDateTime(offset)) as P;
     case 6:
       return (reader.readBool(offset)) as P;
     case 7:
-      return (reader.readLongOrNull(offset)) as P;
+      return (reader.readBool(offset)) as P;
     case 8:
-      return (reader.readStringOrNull(offset)) as P;
-    case 9:
       return (reader.readLongOrNull(offset)) as P;
+    case 9:
+      return (reader.readStringOrNull(offset)) as P;
     case 10:
+      return (reader.readLongOrNull(offset)) as P;
+    case 11:
       return (_TransactionscopeValueEnumMap[reader.readByteOrNull(offset)] ??
           TransactionScope.personal) as P;
-    case 11:
+    case 12:
       return (_TransactiontypeValueEnumMap[reader.readByteOrNull(offset)] ??
           TransactionType.expense) as P;
-    case 12:
-      return (reader.readString(offset)) as P;
     case 13:
+      return (reader.readString(offset)) as P;
+    case 14:
       return (reader.readDateTime(offset)) as P;
     default:
       throw IsarError('Unknown property with id $propertyId');
@@ -463,6 +485,14 @@ extension TransactionQueryWhereSort
     return QueryBuilder.apply(this, (query) {
       return query.addWhereClause(
         const IndexWhereClause.any(indexName: r'ua'),
+      );
+    });
+  }
+
+  QueryBuilder<Transaction, Transaction, QAfterWhere> anyAccountId() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(
+        const IndexWhereClause.any(indexName: r'aid'),
       );
     });
   }
@@ -1168,6 +1198,118 @@ extension TransactionQueryWhere
       ));
     });
   }
+
+  QueryBuilder<Transaction, Transaction, QAfterWhereClause> accountIdIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(IndexWhereClause.equalTo(
+        indexName: r'aid',
+        value: [null],
+      ));
+    });
+  }
+
+  QueryBuilder<Transaction, Transaction, QAfterWhereClause>
+      accountIdIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(IndexWhereClause.between(
+        indexName: r'aid',
+        lower: [null],
+        includeLower: false,
+        upper: [],
+      ));
+    });
+  }
+
+  QueryBuilder<Transaction, Transaction, QAfterWhereClause> accountIdEqualTo(
+      int? accountId) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(IndexWhereClause.equalTo(
+        indexName: r'aid',
+        value: [accountId],
+      ));
+    });
+  }
+
+  QueryBuilder<Transaction, Transaction, QAfterWhereClause> accountIdNotEqualTo(
+      int? accountId) {
+    return QueryBuilder.apply(this, (query) {
+      if (query.whereSort == Sort.asc) {
+        return query
+            .addWhereClause(IndexWhereClause.between(
+              indexName: r'aid',
+              lower: [],
+              upper: [accountId],
+              includeUpper: false,
+            ))
+            .addWhereClause(IndexWhereClause.between(
+              indexName: r'aid',
+              lower: [accountId],
+              includeLower: false,
+              upper: [],
+            ));
+      } else {
+        return query
+            .addWhereClause(IndexWhereClause.between(
+              indexName: r'aid',
+              lower: [accountId],
+              includeLower: false,
+              upper: [],
+            ))
+            .addWhereClause(IndexWhereClause.between(
+              indexName: r'aid',
+              lower: [],
+              upper: [accountId],
+              includeUpper: false,
+            ));
+      }
+    });
+  }
+
+  QueryBuilder<Transaction, Transaction, QAfterWhereClause>
+      accountIdGreaterThan(
+    int? accountId, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(IndexWhereClause.between(
+        indexName: r'aid',
+        lower: [accountId],
+        includeLower: include,
+        upper: [],
+      ));
+    });
+  }
+
+  QueryBuilder<Transaction, Transaction, QAfterWhereClause> accountIdLessThan(
+    int? accountId, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(IndexWhereClause.between(
+        indexName: r'aid',
+        lower: [],
+        upper: [accountId],
+        includeUpper: include,
+      ));
+    });
+  }
+
+  QueryBuilder<Transaction, Transaction, QAfterWhereClause> accountIdBetween(
+    int? lowerAccountId,
+    int? upperAccountId, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(IndexWhereClause.between(
+        indexName: r'aid',
+        lower: [lowerAccountId],
+        includeLower: includeLower,
+        upper: [upperAccountId],
+        includeUpper: includeUpper,
+      ));
+    });
+  }
 }
 
 extension TransactionQueryFilter
@@ -1231,6 +1373,80 @@ extension TransactionQueryFilter
         upper: upper,
         includeUpper: includeUpper,
         epsilon: epsilon,
+      ));
+    });
+  }
+
+  QueryBuilder<Transaction, Transaction, QAfterFilterCondition>
+      accountIdIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNull(
+        property: r'aid',
+      ));
+    });
+  }
+
+  QueryBuilder<Transaction, Transaction, QAfterFilterCondition>
+      accountIdIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNotNull(
+        property: r'aid',
+      ));
+    });
+  }
+
+  QueryBuilder<Transaction, Transaction, QAfterFilterCondition>
+      accountIdEqualTo(int? value) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'aid',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<Transaction, Transaction, QAfterFilterCondition>
+      accountIdGreaterThan(
+    int? value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        include: include,
+        property: r'aid',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<Transaction, Transaction, QAfterFilterCondition>
+      accountIdLessThan(
+    int? value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.lessThan(
+        include: include,
+        property: r'aid',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<Transaction, Transaction, QAfterFilterCondition>
+      accountIdBetween(
+    int? lower,
+    int? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.between(
+        property: r'aid',
+        lower: lower,
+        includeLower: includeLower,
+        upper: upper,
+        includeUpper: includeUpper,
       ));
     });
   }
@@ -2219,6 +2435,18 @@ extension TransactionQuerySortBy
     });
   }
 
+  QueryBuilder<Transaction, Transaction, QAfterSortBy> sortByAccountId() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'aid', Sort.asc);
+    });
+  }
+
+  QueryBuilder<Transaction, Transaction, QAfterSortBy> sortByAccountIdDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'aid', Sort.desc);
+    });
+  }
+
   QueryBuilder<Transaction, Transaction, QAfterSortBy> sortByCurrency() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'c', Sort.asc);
@@ -2390,6 +2618,18 @@ extension TransactionQuerySortThenBy
   QueryBuilder<Transaction, Transaction, QAfterSortBy> thenByAmountDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'a', Sort.desc);
+    });
+  }
+
+  QueryBuilder<Transaction, Transaction, QAfterSortBy> thenByAccountId() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'aid', Sort.asc);
+    });
+  }
+
+  QueryBuilder<Transaction, Transaction, QAfterSortBy> thenByAccountIdDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'aid', Sort.desc);
     });
   }
 
@@ -2573,6 +2813,12 @@ extension TransactionQueryWhereDistinct
     });
   }
 
+  QueryBuilder<Transaction, Transaction, QDistinct> distinctByAccountId() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'aid');
+    });
+  }
+
   QueryBuilder<Transaction, Transaction, QDistinct> distinctByCurrency(
       {bool caseSensitive = true}) {
     return QueryBuilder.apply(this, (query) {
@@ -2667,6 +2913,12 @@ extension TransactionQueryProperty
   QueryBuilder<Transaction, double, QQueryOperations> amountProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'a');
+    });
+  }
+
+  QueryBuilder<Transaction, int?, QQueryOperations> accountIdProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'aid');
     });
   }
 

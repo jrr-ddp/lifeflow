@@ -759,6 +759,186 @@ Record Now does NOT reset the recurring schedule — the next automatic transact
 
           _buildSection(
             context,
+            icon: Icons.account_balance_wallet_outlined,
+            iconColor: Colors.teal,
+            title: 'Accounts & Transfers',
+            items: [
+              _HelpItem(
+                question: 'What are accounts in LifeFlow?',
+                answer:
+                    '''Accounts represent real financial containers — your cash wallet, bank accounts, credit cards, savings, or any place where money lives.
+
+Every transaction, bill, recurring income, and service expense can be linked to a specific account so you always know where money came from or went to.
+
+Each account has:
+• A name and icon you choose
+• Its own currency
+• A running balance based on linked transactions
+• An optional committed amount (from pending bills)''',
+              ),
+              _HelpItem(
+                question: 'What account types are available?',
+                answer:
+                    '''LifeFlow supports 5 account types:
+
+🏦 Bank Account — Checking or salary accounts
+💰 Savings — Dedicated savings pots
+💳 Credit Card — Credit and charge cards
+💵 Cash — Physical wallet / petty cash
+📱 Wallet — Digital wallets (Apple Pay, Samsung Pay, etc.)
+
+The type affects the icon and label on your transaction history but does not change how balances or transfers work.''',
+              ),
+              _HelpItem(
+                question: 'How do I create an account?',
+                answer:
+                    '''1. Go to Settings → Accounts (or tap Accounts on the dashboard)
+2. Tap the + button
+3. Fill in:
+   • Name (e.g., "Main Bank", "Wallet")
+   • Account type
+   • Currency
+   • Starting balance (your current balance in that account)
+   • Optional icon and colour
+4. Tap Save
+
+💡 Tip: Set the starting balance accurately — the running balance is calculated from that starting point plus all linked transactions.''',
+              ),
+              _HelpItem(
+                question: 'How is my account balance calculated?',
+                answer:
+                    '''Balance = Starting Balance + all linked income − all linked expenses
+
+LifeFlow adds up every income transaction linked to the account and subtracts every expense. The result is shown as the current balance.
+
+The Accounts screen also shows:
+• Committed — the total of pending bills linked to that account (money you owe but haven't paid yet)
+• Available — balance minus committed amount (what you can actually spend)''',
+              ),
+              _HelpItem(
+                question: 'What is the default account?',
+                answer:
+                    '''The default account is automatically pre-selected whenever you create a new transaction, bill, recurring transaction, or service record.
+
+Rules:
+• If you have only ONE account — it is always the implicit default, no setup needed
+• If you have MULTIPLE accounts — go to Settings → Default Account and tap the one you use most
+
+💡 The default account saves you from picking the same account every time you add an entry. You can still change it per-entry if needed.''',
+              ),
+              _HelpItem(
+                question: 'How do I set or change the default account?',
+                answer:
+                    '''Via Settings:
+1. Open Settings
+2. Scroll to App Settings → Default Account
+3. Tap it to open the account picker
+4. Select the account you want as default
+5. Tap "No default" to clear the preference
+
+💡 If you only have one account, the setting is not needed — that account is used automatically.''',
+              ),
+              _HelpItem(
+                question: 'How do I link a transaction to an account?',
+                answer:
+                    '''When adding or editing any transaction, bill, recurring transaction, or service:
+
+1. Look for the "Account" dropdown
+2. Select the account the money comes from or goes to
+3. Save
+
+The transaction is now linked. The account balance updates immediately.
+
+If you previously added transactions without linking them, edit each one and assign the correct account.
+
+💡 The default account is pre-selected automatically so most of the time you won't need to choose manually.''',
+              ),
+              _HelpItem(
+                question: 'What are transfers?',
+                answer:
+                    '''A transfer moves money between two of your own accounts — for example, from a bank account to a cash wallet, or from a savings pot to a current account.
+
+Transfers are NOT income or expenses. They don't appear in your income/expense totals. They simply move a balance from one account to another.
+
+Example:
+• Withdraw AED 500 from bank → cash wallet
+• Create Transfer: From "Main Bank" → To "Wallet", Amount AED 500
+• Main Bank balance decreases by 500; Wallet increases by 500''',
+              ),
+              _HelpItem(
+                question: 'How do I create a transfer?',
+                answer:
+                    '''1. Open the Accounts screen
+2. Tap the transfer icon (↔) or the + menu → Transfer
+3. Choose the From account
+4. Choose the To account
+5. Enter the amount and currency
+6. Add an optional note
+7. Tap Save
+
+⚠️ Currency mismatch: If the two accounts use different currencies, you'll see a warning. The transfer amount is recorded as-is in each account's currency without automatic conversion — enter the exact amount as it appears in each account.''',
+              ),
+              _HelpItem(
+                question: 'What is net worth?',
+                answer:
+                    '''Net worth is the sum of all your account balances, displayed at the top of the Accounts screen.
+
+If you use multiple currencies, each currency is shown separately:
+• AED: 15,000
+• USD: 2,500
+• INR: 50,000
+
+LifeFlow does not convert currencies, so net worth is shown per currency to keep the numbers accurate and meaningful.
+
+💡 Net worth grows when your income exceeds your expenses, or when asset values rise.''',
+              ),
+              _HelpItem(
+                question: 'What does "archive" do to an account?',
+                answer:
+                    '''Archiving hides an account from active views without deleting any data.
+
+Use archive when:
+• A bank account is closed but you want to keep the transaction history
+• You no longer use a card but old records still matter
+
+Archived accounts:
+✅ All past transactions are preserved
+✅ Balance history is retained
+❌ No longer appears in account dropdowns when adding new entries
+❌ Does not count toward active net worth
+
+You can unarchive an account at any time from Settings → Accounts → Archived.''',
+              ),
+              _HelpItem(
+                question: 'Can I delete an account?',
+                answer:
+                    '''Accounts can only be deleted if they have no linked transactions, bills, recurring transactions, or transfers.
+
+If the account has linked records:
+• Archive it instead (history is preserved)
+• Or reassign all linked records to another account first, then delete
+
+⚠️ Deletion is permanent. Archiving is the safer option in most cases.''',
+              ),
+              _HelpItem(
+                question: 'Are accounts included in backups?',
+                answer:
+                    '''Yes! When you create a backup (Settings → Data Management → Create Backup), all accounts and transfers are included in the .json file.
+
+When you restore:
+• Accounts are restored by name
+• Transfers are re-linked to the restored accounts
+• All linked transactions, bills, and recurring entries are reconnected to the correct account
+
+💡 No manual re-linking is needed after a restore — everything is reconnected automatically.''',
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 16),
+
+          _buildSection(
+            context,
             icon: Icons.bar_chart,
             title: 'Reports & Analytics',
             items: [

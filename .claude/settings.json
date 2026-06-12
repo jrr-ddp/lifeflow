@@ -14,7 +14,14 @@
       "Read(//c/Users/rjite/**)",
       "Bash('C:/Program Files/Android/Android Studio/jbr/bin/keytool.exe' -genkey -v -keystore b:/Projects/Self-Projects/Flutter/LifeFlow/lifeflow/android/lifeflow-release.jks -alias lifeflow -keyalg RSA -keysize 2048 -validity 10000 -storepass LifeFlow@2026! -keypass LifeFlow@2026! -dname 'CN=WaterMelon Team, OU=Dev, O=WaterMelon Team, L=Dubai, ST=Dubai, C=AE')",
       "Bash(flutter build *)",
-      "Bash(dart analyze *)"
+      "Bash(dart analyze *)",
+      "Bash(flutter pub *)",
+      "Bash(flutter analyze *)",
+      "Bash(grep -E \"\\\\.\\(dart\\)$\")",
+      "Bash(flutter doctor *)",
+      "Read(//c/Users/JRR/AppData/Local/Pub/Cache/hosted/pub.dev/isar_flutter_libs-3.1.0+1/android/**)",
+      "Bash(dart run *)",
+      "Read(//v/JRR_WorkSpace/Documentation/LifeFlow App/Accounts Modules/**)"
     ]
   }
 }

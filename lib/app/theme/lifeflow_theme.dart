@@ -49,6 +49,7 @@ class LifeFlowPalette {
   static const Color moneyHeaderLight = Color(0xFFDEE8DD);
   static const Color tasksHeaderLight = Color(0xFFE6E0EC);
   static const Color servicesHeaderLight = Color(0xFFE8E1D9);
+  static const Color accountsHeaderLight = Color(0xFFDCE8F5);
 
   // Light feature cards
   static const Color incomeCardLight = Color(0xFFDCEFE3);
@@ -126,6 +127,13 @@ class LifeFlowPalette {
 
   static const LifeFlowScreenColors servicesLight = LifeFlowScreenColors(
     header: servicesHeaderLight,
+    body: lightScaffold,
+    card: lightSurface,
+    elevatedCard: lightElevated,
+  );
+
+  static const LifeFlowScreenColors accountsLight = LifeFlowScreenColors(
+    header: accountsHeaderLight,
     body: lightScaffold,
     card: lightSurface,
     elevatedCard: lightElevated,
@@ -581,6 +589,12 @@ class LifeFlowScreenTheme {
     return Theme.of(context).brightness == Brightness.dark
         ? LifeFlowPalette.commonDark
         : LifeFlowPalette.servicesLight;
+  }
+
+  static LifeFlowScreenColors accounts(BuildContext context) {
+    return Theme.of(context).brightness == Brightness.dark
+        ? LifeFlowPalette.commonDark
+        : LifeFlowPalette.accountsLight;
   }
 }
 

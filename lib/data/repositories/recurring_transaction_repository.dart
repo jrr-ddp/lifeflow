@@ -100,6 +100,7 @@ class RecurringTransactionRepository {
       ..isPersonal = recurring.scope == TransactionScope.personal
       ..isPending = false
       ..recurringTransactionId = recurring.id
+      ..accountId = recurring.accountId
       ..date = date
       ..note = note?.isNotEmpty == true
           ? note!
@@ -204,6 +205,7 @@ class RecurringTransactionRepository {
         ..isPersonal = recurring.scope == TransactionScope.personal
         ..isPending = recurring.requiresConfirmation
         ..recurringTransactionId = recurring.id
+        ..accountId = recurring.accountId
         ..date = nextDue
         ..note = recurring.note != null
             ? '${recurring.note} (Auto-generated)'

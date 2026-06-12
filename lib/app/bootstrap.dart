@@ -3,7 +3,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:lifeflow/core/utils/encryption_service.dart';
 import 'package:lifeflow/data/models/bill.dart';
+import 'package:isar/isar.dart';
+import 'package:lifeflow/data/models/account.dart';
+import 'package:lifeflow/data/models/transaction.dart';
 import 'package:lifeflow/data/repositories/recurring_transaction_repository.dart';
+import 'package:uuid/uuid.dart';
 import 'package:lifeflow/firebase_options.dart';
 import 'package:lifeflow/services/backup_reminder_service.dart';
 import 'package:lifeflow/services/currency_service.dart';
@@ -88,6 +92,9 @@ Future<void> _initializeInBackground() async {
     // Seed categories (only runs once on first launch)
     await CategoryRepository().seedDefaultCategories();
 
+    // Migrate pre-account transactions to a Default Account (runs once)
+    await _migrateTransactionsToDefaultAccount();
+
     await CurrencyService.instance.initialize();
 
     // Initialize in-app purchases
@@ -165,6 +172,60 @@ Future<void> _rescheduleAllNotifications() async {
       e,
       stackTrace,
       reason: 'Failed to reschedule notifications',
+      fatal: false,
+    );
+  }
+}
+
+/// One-time migration: assigns all pre-account transactions to a Default Account.
+/// Runs only when there are existing transactions but no accounts yet.
+Future<void> _migrateTransactionsToDefaultAccount() async {
+  try {
+    final isar = IsarService.db;
+
+    // Skip if accounts already exist — migration already done or user created accounts
+    final accountCount = await isar.accounts.count();
+    if (accountCount > 0) return;
+
+    // Skip if there are no transactions to migrate
+    final unassigned =
+        await isar.transactions.filter().accountIdIsNull().findAll();
+    if (unassigned.isEmpty) return;
+
+    final currency = CurrencyService.instance.code;
+
+    final defaultAccount = Account()
+      ..uid = const Uuid().v4()
+      ..name = 'Default Account'
+      ..type = AccountType.bankAccount
+      ..currency = currency
+      ..initialBalance = 0
+      ..color = 0xFF2196F3
+      ..iconKey = 'bank'
+      ..createdAt = DateTime.now()
+      ..updatedAt = DateTime.now();
+
+    final accountId = await isar.writeTxn(() async {
+      return isar.accounts.put(defaultAccount);
+    });
+
+    await isar.writeTxn(() async {
+      for (final txn in unassigned) {
+        txn.accountId = accountId;
+        txn.updatedAt = DateTime.now();
+      }
+      await isar.transactions.putAll(unassigned);
+    });
+
+    debugPrint(
+      '✅ Migrated ${unassigned.length} transactions to Default Account',
+    );
+  } catch (e, stackTrace) {
+    debugPrint('⚠️ Account migration error: $e');
+    await FirebaseCrashlytics.instance.recordError(
+      e,
+      stackTrace,
+      reason: 'Failed to migrate transactions to default account',
       fatal: false,
     );
   }

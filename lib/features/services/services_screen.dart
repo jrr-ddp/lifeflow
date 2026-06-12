@@ -9,7 +9,10 @@ import 'services_controller.dart';
 // import 'add_edit_asset_screen.dart';
 import 'add_edit_service_screen.dart';
 import '../../data/models/asset.dart';
+import '../../data/models/account.dart';
 import '../../data/models/service_record.dart';
+import '../../data/repositories/account_repository.dart';
+import '../../core/widgets/icon_picker.dart';
 import '../dashboard/dashboard_conroller.dart';
 import '../../services/automation/service_to_money_automation.dart';
 import '../../data/repositories/category_repository.dart';
@@ -31,14 +34,22 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
   bool _searchActive = false;
   _DateRange _dateFilter = _DateRange.all;
   DateTimeRange? _customDateRange;
+  final _accountRepo = AccountRepository();
+  Map<int, Account> _accountCache = {};
 
   @override
   void initState() {
     super.initState();
+    _loadAccounts();
     // Load data on init
     Future.microtask(() {
       ref.read(servicesProvider.notifier).loadData();
     });
+  }
+
+  Future<void> _loadAccounts() async {
+    final accounts = await _accountRepo.getAll();
+    if (mounted) setState(() => _accountCache = {for (var a in accounts) a.id: a});
   }
 
   @override
@@ -636,25 +647,53 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
     );
   }
 
+  Widget _buildAccountChip(ServiceRecord service) {
+    final account = service.accountId != null ? _accountCache[service.accountId] : null;
+    if (account == null) return const SizedBox.shrink();
+    final color = Color(account.color).withValues(alpha: 0.85);
+    return Padding(
+      padding: const EdgeInsets.only(top: 3),
+      child: Row(
+        children: [
+          Icon(IconPicker.getIcon(account.iconKey), size: 10, color: color),
+          const SizedBox(width: 3),
+          Text(
+            account.name,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              fontSize: 10,
+              color: color,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildServiceListItem(ServiceRecord service) {
     final isOneTime = service.nextDueDate == null;
 
     if (isOneTime) {
-      return Row(
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            Icons.check_circle_outline,
-            size: 16,
-            color: Theme.of(context).textTheme.bodySmall?.color,
+          Row(
+            children: [
+              Icon(
+                Icons.check_circle_outline,
+                size: 16,
+                color: Theme.of(context).textTheme.bodySmall?.color,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  service.serviceType,
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+              ),
+              Text('One-time', style: Theme.of(context).textTheme.bodySmall),
+            ],
           ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              service.serviceType,
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
-          ),
-          Text('One-time', style: Theme.of(context).textTheme.bodySmall),
+          _buildAccountChip(service),
         ],
       );
     }
@@ -667,39 +706,45 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
         ? LifeFlowPalette.darkWarning
         : LifeFlowPalette.lightWarning;
 
-    return Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(
-          Icons.build,
-          size: 16,
-          color: isOverdue
-              ? overdueColor
-              : Theme.of(context).textTheme.bodySmall?.color,
+        Row(
+          children: [
+            Icon(
+              Icons.build,
+              size: 16,
+              color: isOverdue
+                  ? overdueColor
+                  : Theme.of(context).textTheme.bodySmall?.color,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                service.serviceType,
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+            ),
+            Text(
+              isOverdue
+                  ? 'Overdue'
+                  : daysUntilDue == 0
+                  ? 'Today'
+                  : '$daysUntilDue days',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: isOverdue
+                    ? overdueColor
+                    : daysUntilDue <= 7
+                    ? warningColor
+                    : Theme.of(context).textTheme.bodySmall?.color,
+                fontWeight: daysUntilDue <= 7 || isOverdue
+                    ? FontWeight.w700
+                    : FontWeight.w400,
+              ),
+            ),
+          ],
         ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            service.serviceType,
-            style: Theme.of(context).textTheme.bodyMedium,
-          ),
-        ),
-        Text(
-          isOverdue
-              ? 'Overdue'
-              : daysUntilDue == 0
-              ? 'Today'
-              : '$daysUntilDue days',
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-            color: isOverdue
-                ? overdueColor
-                : daysUntilDue <= 7
-                ? warningColor
-                : Theme.of(context).textTheme.bodySmall?.color,
-            fontWeight: daysUntilDue <= 7 || isOverdue
-                ? FontWeight.w700
-                : FontWeight.w400,
-          ),
-        ),
+        _buildAccountChip(service),
       ],
     );
   }

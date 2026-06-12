@@ -33,6 +33,10 @@ import '../../services/csv_import_service.dart';
 import '../../widgets/restore_preview_dialog.dart';
 import 'package:lifeflow/features/settings/export_data_dialog.dart';
 import 'package:lifeflow/core/utils/error_handler.dart';
+import 'package:lifeflow/core/widgets/icon_picker.dart';
+import 'package:lifeflow/data/models/account.dart';
+import 'package:lifeflow/data/repositories/account_repository.dart';
+import 'package:lifeflow/services/default_account_service.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -49,6 +53,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _serviceReminders = true;
   bool _loadingPrefs = true;
   bool _exporting = false;
+  List<Account> _settingsAccounts = [];
+  Account? _defaultAccount;
 
   final _storage = SecureStorageService.instance;
   final _biometric = BiometricService.instance;
@@ -70,6 +76,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     _loadAppVersion();
     _loadBiometricStatus();
     _loadReminderSettings();
+    _loadDefaultAccount();
   }
 
   Future<void> _loadAppVersion() async {
@@ -102,6 +109,112 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       _serviceReminders = prefs.getBool(_serviceReminderKey) ?? true;
       _loadingPrefs = false;
     });
+  }
+
+  Future<void> _loadDefaultAccount() async {
+    try {
+      final accounts = await AccountRepository().getAll();
+      final defaultId = await DefaultAccountService.getDefaultAccountId();
+      Account? defaultAccount;
+      if (defaultId != null) {
+        try {
+          defaultAccount = accounts.firstWhere((a) => a.id == defaultId);
+        } catch (_) {}
+      }
+      if (!mounted) return;
+      setState(() {
+        _settingsAccounts = accounts;
+        _defaultAccount = defaultAccount;
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _showDefaultAccountPicker() async {
+    if (_settingsAccounts.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No accounts found. Add accounts from Money → Accounts.'),
+        ),
+      );
+      return;
+    }
+    await showModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) {
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Default Account',
+                      style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      'Pre-selected when adding new transactions, bills & services',
+                      style: Theme.of(ctx).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+              const Divider(),
+              ListTile(
+                leading: const Icon(Icons.block_outlined),
+                title: const Text('No default'),
+                trailing: _defaultAccount == null
+                    ? Icon(
+                        Icons.check_circle,
+                        color: Theme.of(ctx).colorScheme.primary,
+                        size: 20,
+                      )
+                    : null,
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  await DefaultAccountService.setDefaultAccountId(null);
+                  if (mounted) setState(() => _defaultAccount = null);
+                },
+              ),
+              ..._settingsAccounts.map((account) {
+                final accentColor = Color(account.color);
+                final isSelected = _defaultAccount?.id == account.id;
+                return ListTile(
+                  leading: CircleAvatar(
+                    backgroundColor: accentColor.withValues(alpha: 0.15),
+                    child: Icon(
+                      IconPicker.getIcon(account.iconKey),
+                      color: accentColor,
+                      size: 18,
+                    ),
+                  ),
+                  title: Text(account.name),
+                  subtitle: Text(account.currency),
+                  trailing: isSelected
+                      ? Icon(
+                          Icons.check_circle,
+                          color: Theme.of(ctx).colorScheme.primary,
+                          size: 20,
+                        )
+                      : null,
+                  onTap: () async {
+                    Navigator.pop(ctx);
+                    await DefaultAccountService.setDefaultAccountId(account.id);
+                    if (mounted) setState(() => _defaultAccount = account);
+                  },
+                );
+              }),
+              const SizedBox(height: 8),
+            ],
+          ),
+        );
+      },
+    );
   }
 
   Future<void> _saveBool(String key, bool value) async {
@@ -1047,6 +1160,22 @@ iOS: $_appStoreUrl
                             builder: (context) => const RecurringScreen(),
                           ),
                         );
+                      },
+                    ),
+                    const SizedBox(height: 8),
+                    _SettingsTile(
+                      icon: Icons.account_balance_wallet_outlined,
+                      title: 'Default Account',
+                      subtitle: _settingsAccounts.isEmpty
+                          ? 'No accounts yet'
+                          : _settingsAccounts.length == 1
+                              ? '${_settingsAccounts.first.name} (only account)'
+                              : _defaultAccount != null
+                                  ? _defaultAccount!.name
+                                  : 'Not set — tap to choose',
+                      onTap: () {
+                        HapticFeedback.lightImpact();
+                        _showDefaultAccountPicker();
                       },
                     ),
                   ],

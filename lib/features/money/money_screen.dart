@@ -14,8 +14,12 @@ import '../../core/widgets/icon_picker.dart';
 import '../../data/repositories/category_repository.dart';
 import '../../data/models/category.dart';
 import '../../core/widgets/swipeable_widgets.dart';
+import '../../core/widgets/icon_picker.dart' show IconPicker;
+import '../../data/models/account.dart';
+import '../../data/repositories/account_repository.dart';
 import 'package:flutter/services.dart';
 import 'package:lifeflow/app/theme/lifeflow_theme.dart';
+import '../accounts/accounts_screen.dart';
 
 class MoneyScreen extends ConsumerStatefulWidget {
   const MoneyScreen({super.key});
@@ -28,7 +32,10 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
   final _categoryRepo = CategoryRepository();
+  final _accountRepo = AccountRepository();
   Map<int, Category> _categoryCache = {};
+  Map<int, Account> _accountCache = {};
+  Account? _filterAccount;
 
   // Search state — one controller per tab
   final _expenseSearchController = TextEditingController();
@@ -41,10 +48,20 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
     super.initState();
     _tabController = TabController(length: 4, vsync: this);
     _loadCategories();
+    _loadAccounts();
 
     Future.microtask(() {
       ref.read(moneyProvider.notifier).loadData();
     });
+  }
+
+  Future<void> _loadAccounts() async {
+    final accounts = await _accountRepo.getAll();
+    if (mounted) {
+      setState(() {
+        _accountCache = {for (var a in accounts) a.id: a};
+      });
+    }
   }
 
   @override
@@ -102,6 +119,21 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
         elevation: 0,
         scrolledUnderElevation: 0,
         title: const Text('Money'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.account_balance_wallet_outlined),
+            tooltip: 'My Accounts',
+            onPressed: () async {
+              await Navigator.push<bool>(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const AccountsScreen(),
+                ),
+              );
+              ref.read(moneyProvider.notifier).loadData();
+            },
+          ),
+        ],
         bottom: TabBar(
           controller: _tabController,
           isScrollable: false,
@@ -288,6 +320,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
               );
               ref.read(moneyProvider.notifier).changeMonth(newMonth);
               _clearSearch();
+              setState(() => _filterAccount = null);
             },
           ),
           Expanded(
@@ -308,6 +341,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
               );
               ref.read(moneyProvider.notifier).changeMonth(newMonth);
               _clearSearch();
+              setState(() => _filterAccount = null);
             },
           ),
           if (showSearch)
@@ -877,6 +911,56 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
     });
   }
 
+  Widget _buildAccountFilterRow(List<Account> accounts) {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
+      child: Row(
+        children: [
+          if (_filterAccount != null)
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: ActionChip(
+                label: const Text('Clear'),
+                visualDensity: VisualDensity.compact,
+                onPressed: () => setState(() => _filterAccount = null),
+              ),
+            ),
+          ...accounts.map((account) {
+            final selected = _filterAccount?.id == account.id;
+            final color = Color(account.color);
+            return Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: FilterChip(
+                avatar: Icon(
+                  IconPicker.getIcon(account.iconKey),
+                  size: 14,
+                  color: selected ? Colors.white : color,
+                ),
+                label: Text(
+                  account.name,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: selected
+                        ? Colors.white
+                        : Theme.of(context).textTheme.bodyMedium?.color,
+                  ),
+                ),
+                selected: selected,
+                selectedColor: color,
+                checkmarkColor: Colors.white,
+                visualDensity: VisualDensity.compact,
+                onSelected: (_) => setState(() {
+                  _filterAccount = selected ? null : account;
+                }),
+              ),
+            );
+          }),
+        ],
+      ),
+    );
+  }
+
   Widget _buildTransactionsList(
     List<Transaction> transactions,
     TransactionType type,
@@ -892,21 +976,30 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
     final searchActive =
         isExpense ? _expenseSearchActive : _incomeSearchActive;
 
-    // Filter transactions by query
+    // Filter transactions by query + account filter
     final query = searchController.text.trim().toLowerCase();
-    final filtered = query.isEmpty
-        ? transactions
-        : transactions.where((t) {
-            final category = state.categories.firstWhere(
-              (c) => c.id == t.categoryId,
-              orElse: () => state.categories.isNotEmpty
-                  ? state.categories.first
-                  : Category(),
-            );
-            return category.name.toLowerCase().contains(query) ||
-                (t.note?.toLowerCase().contains(query) ?? false) ||
-                t.amount.toString().contains(query);
-          }).toList();
+    final filtered = transactions.where((t) {
+      if (_filterAccount != null && t.accountId != _filterAccount!.id) {
+        return false;
+      }
+      if (query.isNotEmpty) {
+        final category = state.categories.firstWhere(
+          (c) => c.id == t.categoryId,
+          orElse: () => state.categories.isNotEmpty
+              ? state.categories.first
+              : Category(),
+        );
+        return category.name.toLowerCase().contains(query) ||
+            (t.note?.toLowerCase().contains(query) ?? false) ||
+            t.amount.toString().contains(query);
+      }
+      return true;
+    }).toList();
+
+    // Accounts that have transactions in this list (for filter chips)
+    final accountsInList = _accountCache.values
+        .where((a) => transactions.any((t) => t.accountId == a.id))
+        .toList();
 
     return Column(
       children: [
@@ -915,6 +1008,10 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
 
         // Search bar
         _buildSearchBar(searchController, searchActive, isExpense),
+
+        // Account filter chips (only shown when accounts are linked to transactions)
+        if (accountsInList.isNotEmpty)
+          _buildAccountFilterRow(accountsInList),
 
         // Pending confirmation banner
         if (pending.isNotEmpty && !searchActive) _buildPendingBanner(pending),
@@ -1202,18 +1299,45 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const SizedBox(height: 2), // ← was 4
+            const SizedBox(height: 2),
             Text(
               '${transaction.date.day}/${transaction.date.month}/${transaction.date.year}',
               style: Theme.of(context).textTheme.bodySmall,
             ),
             if (transaction.note != null) ...[
-              const SizedBox(height: 1), // ← was 2
+              const SizedBox(height: 1),
               Text(
                 transaction.note!,
                 style: Theme.of(context).textTheme.bodySmall,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
+              ),
+            ],
+            if (transaction.accountId != null &&
+                _accountCache[transaction.accountId] != null) ...[
+              const SizedBox(height: 2),
+              Row(
+                children: [
+                  Icon(
+                    IconPicker.getIcon(
+                      _accountCache[transaction.accountId]!.iconKey,
+                    ),
+                    size: 10,
+                    color: Color(
+                      _accountCache[transaction.accountId]!.color,
+                    ).withValues(alpha: 0.85),
+                  ),
+                  const SizedBox(width: 3),
+                  Text(
+                    _accountCache[transaction.accountId]!.name,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      fontSize: 10,
+                      color: Color(
+                        _accountCache[transaction.accountId]!.color,
+                      ).withValues(alpha: 0.85),
+                    ),
+                  ),
+                ],
               ),
             ],
           ],

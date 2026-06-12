@@ -43,6 +43,10 @@ class ServiceRecord {
   String? notes;
 
   @Index()
+  @Name('acid')
+  int? accountId;
+
+  @Index()
   @Name('ni')
   int? notificationId;
 

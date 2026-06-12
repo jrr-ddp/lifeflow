@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import '../data/repositories/account_repository.dart';
 import '../data/repositories/transaction_repository.dart';
 import '../data/repositories/bill_repository.dart';
 import '../data/repositories/task_repository.dart';
@@ -14,6 +15,8 @@ import '../data/repositories/service_repository.dart';
 // import '../../data/repositories/asset_repository.dart';
 import '../data/repositories/category_repository.dart';
 import '../data/repositories/recurring_transaction_repository.dart';
+import '../data/repositories/transfer_repository.dart';
+import '../data/models/account.dart';
 import '../data/models/transaction.dart';
 import '../data/models/bill.dart';
 import '../data/models/task_item.dart';
@@ -21,6 +24,7 @@ import '../data/models/service_record.dart';
 import '../data/models/asset.dart';
 import '../data/models/category.dart';
 import '../data/models/recurring_transaction.dart';
+import '../data/models/transfer.dart';
 
 enum RestoreMode { merge, replace }
 
@@ -32,6 +36,8 @@ class BackupData {
   final int assets;
   final int categories;
   final int recurring;
+  final int accounts;
+  final int transfers;
   final String exportDate;
   final String appVersion;
 
@@ -43,6 +49,8 @@ class BackupData {
     required this.assets,
     required this.categories,
     required this.recurring,
+    required this.accounts,
+    required this.transfers,
     required this.exportDate,
     required this.appVersion,
   });
@@ -57,6 +65,8 @@ class BackupData {
       assets: stats['assets'] ?? 0,
       categories: stats['categories'] ?? 0,
       recurring: stats['recurring'] ?? 0,
+      accounts: stats['accounts'] ?? 0,
+      transfers: stats['transfers'] ?? 0,
       exportDate: json['exported_at'] ?? '',
       appVersion: json['version'] ?? 'Unknown',
     );
@@ -74,9 +84,13 @@ class BackupService {
   final _assetRepo = AssetRepository();
   final _categoryRepo = CategoryRepository();
   final _recurringRepo = RecurringTransactionRepository();
+  final _accountRepo = AccountRepository();
+  final _transferRepo = TransferRepository();
 
   List<Category> _categories = [];
   Map<int, Asset> _assetsCache = {};
+  Map<int, Account> _accountsCache = {};
+  Map<String, int> _accountNameToId = {};
 
   /// Create full backup and share it
   Future<void> createBackup() async {
@@ -95,6 +109,11 @@ class BackupService {
       final assets = await _assetRepo.getAll();
       final categories = await _categoryRepo.getAll();
       final recurring = await _recurringRepo.getAll();
+      final accounts = await _accountRepo.getAll();
+      final transfers = await _transferRepo.getAll();
+
+      // Build accounts cache for serializing accountId → accountName
+      _accountsCache = {for (var a in accounts) a.id: a};
 
       // 2. Get app info
       final packageInfo = await PackageInfo.fromPlatform();
@@ -112,10 +131,13 @@ class BackupService {
           'assets': assets.length,
           'categories': categories.length,
           'recurring': recurring.length,
+          'accounts': accounts.length,
+          'transfers': transfers.length,
         },
         'data': {
           'categories': categories.map((c) => _categoryToJson(c)).toList(),
           'assets': assets.map((a) => _assetToJson(a)).toList(),
+          'accounts': accounts.map((a) => _accountToJson(a)).toList(),
           'transactions': transactions
               .map((t) => _transactionToJson(t))
               .toList(),
@@ -123,6 +145,7 @@ class BackupService {
           'tasks': tasks.map((t) => _taskToJson(t)).toList(),
           'services': services.map((s) => _serviceToJson(s)).toList(),
           'recurring': recurring.map((r) => _recurringToJson(r)).toList(),
+          'transfers': transfers.map((t) => _transferToJson(t)).toList(),
         },
       };
 
@@ -227,22 +250,26 @@ class BackupService {
         debugPrint(' Reloaded ${_categories.length} categories after clear');
       }
 
-      // 5. Import data (order matters: categories & assets first!)
+      // 5. Import data (order matters: categories & assets & accounts first!)
       int totalImported = 0;
 
       onProgress?.call('Importing categories...');
       totalImported += await _importCategories(json['data']['categories']);
 
-      // FIX: RELOAD categories after import!
+      // RELOAD categories after import
       _categories = await _categoryRepo.getAll();
       debugPrint(' Loaded ${_categories.length} categories (including custom)');
 
       onProgress?.call('Importing assets...');
       totalImported += await _importAssets(json['data']['assets']);
 
-      //FIX: RELOAD assets after import (for services)
+      // RELOAD assets after import (for services)
       final assets = await _assetRepo.getAll();
       _assetsCache = {for (var a in assets) a.id: a};
+
+      onProgress?.call('Importing accounts...');
+      totalImported += await _importAccounts(json['data']['accounts'] ?? []);
+      // _accountNameToId is rebuilt inside _importAccounts
 
       onProgress?.call('Importing transactions...');
       totalImported += await _importTransactions(json['data']['transactions']);
@@ -259,6 +286,9 @@ class BackupService {
       onProgress?.call('Importing recurring transactions...');
       totalImported += await _importRecurring(json['data']['recurring']);
 
+      onProgress?.call('Importing transfers...');
+      totalImported += await _importTransfers(json['data']['transfers'] ?? []);
+
       onProgress?.call('Done!');
       return totalImported;
     } catch (e) {
@@ -270,7 +300,12 @@ class BackupService {
   // ========== HELPER METHODS ==========
 
   Future<void> _clearAllData() async {
-    // Delete in reverse dependency order
+    // Delete in reverse dependency order (transfers before accounts, etc.)
+    final transfers = await _transferRepo.getAll();
+    for (final t in transfers) {
+      await _transferRepo.delete(t.id);
+    }
+
     final transactions = await _transactionRepo.getAll();
     for (final t in transactions) {
       await _transactionRepo.delete(t.id);
@@ -299,6 +334,11 @@ class BackupService {
     final assets = await _assetRepo.getAll();
     for (final a in assets) {
       await _assetRepo.delete(a.id);
+    }
+
+    final accounts = await _accountRepo.getAllIncludingArchived();
+    for (final a in accounts) {
+      await _accountRepo.deleteIfEmpty(a.id);
     }
 
     // Don't delete categories - keep defaults
@@ -447,6 +487,10 @@ class BackupService {
       categoryName = 'Other'; // Fallback
     }
 
+    final accountName = t.accountId != null
+        ? _accountsCache[t.accountId]?.name
+        : null;
+
     return {
       'type': t.type.name,
       'date': t.date.toIso8601String(),
@@ -456,6 +500,7 @@ class BackupService {
       'isPersonal': t.isPersonal,
       'scope': t.scope.name,
       'note': t.note,
+      'accountName': accountName,
     };
   }
 
@@ -480,6 +525,10 @@ class BackupService {
       categoryName = 'Bills & Utilities';
     }
 
+    final accountName = b.accountId != null
+        ? _accountsCache[b.accountId]?.name
+        : null;
+
     return {
       'name': b.name,
       'amount': b.amount,
@@ -490,6 +539,7 @@ class BackupService {
       'recurrence': b.recurrence.name,
       'status': b.status.name,
       'lastPaidAt': b.lastPaidAt?.toIso8601String(),
+      'accountName': accountName,
     };
   }
 
@@ -548,6 +598,10 @@ class BackupService {
       debugPrint('Asset not found for service: ${s.serviceType}');
     }
 
+    final accountName = s.accountId != null
+        ? _accountsCache[s.accountId]?.name
+        : null;
+
     return {
       'assetName': assetName ?? 'Unknown',
       'assetGroup': assetGroup ?? 'vehicle',
@@ -556,7 +610,9 @@ class BackupService {
       'nextDueDate': s.nextDueDate?.toIso8601String(),
       'intervalDays': s.intervalDays,
       'cost': s.cost,
+      'currency': s.currency,
       'notes': s.notes,
+      'accountName': accountName,
     };
   }
 
@@ -568,6 +624,10 @@ class BackupService {
     } catch (e) {
       categoryName = 'Other';
     }
+
+    final accountName = r.accountId != null
+        ? _accountsCache[r.accountId]?.name
+        : null;
 
     return {
       'title': r.title,
@@ -581,21 +641,36 @@ class BackupService {
       'endDate': r.endDate?.toIso8601String(),
       'lastGenerated': r.lastGeneratedDate?.toIso8601String(),
       'note': r.note,
+      'accountName': accountName,
     };
   }
 
-  // Map<String, dynamic> _recurringToJson(RecurringTransaction r) => {
-  //   'title': r.title,
-  //   'amount': r.amount,
-  //   'currency': r.currency,
-  //   'categoryId': r.categoryId,
-  //   'type': r.type.name,
-  //   'scope': r.scope.name,
-  //   'frequency': r.frequency.name,
-  //   'startDate': r.startDate.toIso8601String(),
-  //   'endDate': r.endDate?.toIso8601String(),
-  //   'note': r.note,
-  // };
+  Map<String, dynamic> _accountToJson(Account a) => {
+    'name': a.name,
+    'type': a.type.name,
+    'currency': a.currency,
+    'initialBalance': a.initialBalance,
+    'creditLimit': a.creditLimit,
+    'statementClosingDay': a.statementClosingDay,
+    'paymentDueDay': a.paymentDueDay,
+    'color': a.color,
+    'iconKey': a.iconKey,
+    'notes': a.notes,
+    'isArchived': a.isArchived,
+  };
+
+  Map<String, dynamic> _transferToJson(Transfer t) {
+    final fromAccount = _accountsCache[t.fromAccountId];
+    final toAccount = _accountsCache[t.toAccountId];
+    return {
+      'fromAccountName': fromAccount?.name ?? 'Unknown',
+      'toAccountName': toAccount?.name ?? 'Unknown',
+      'amount': t.amount,
+      'currency': t.currency,
+      'date': t.date.toIso8601String(),
+      'note': t.note,
+    };
+  }
 
   // JSON DESERIALIZATION
 
@@ -632,6 +707,8 @@ class BackupService {
       debugPrint('Category not found, using default');
     }
 
+    final accountName = json['accountName'] as String?;
+
     return Transaction()
       ..type = TransactionType.values.firstWhere((e) => e.name == json['type'])
       ..date = DateTime.parse(json['date'])
@@ -642,6 +719,7 @@ class BackupService {
       ..scope = TransactionScope.values.firstWhere(
         (e) => e.name == json['scope'],
       )
+      ..accountId = accountName != null ? _accountNameToId[accountName] : null
       ..note = json['note']
       ..createdAt = DateTime.now()
       ..updatedAt = DateTime.now();
@@ -676,12 +754,13 @@ class BackupService {
       debugPrint('Category not found for bill, using default');
     }
 
+    final accountName = json['accountName'] as String?;
+
     return Bill()
       ..name = json['name']
       ..amount = json['amount']
       ..currency = json['currency']
-      ..categoryId =
-          categoryId //  Lookup!
+      ..categoryId = categoryId
       ..dueDate = DateTime.parse(json['dueDate'])
       ..nextDueDate = DateTime.parse(json['nextDueDate'])
       ..recurrence = BillRecurrence.values.firstWhere(
@@ -691,6 +770,7 @@ class BackupService {
       ..lastPaidAt = json['lastPaidAt'] != null
           ? DateTime.parse(json['lastPaidAt'])
           : null
+      ..accountId = accountName != null ? _accountNameToId[accountName] : null
       ..createdAt = DateTime.now()
       ..updatedAt = DateTime.now();
   }
@@ -798,17 +878,19 @@ class BackupService {
       debugPrint('⚠️ Asset not found for service, using default: $e');
     }
 
+    final accountName = json['accountName'] as String?;
+
     return ServiceRecord()
-      ..assetId =
-          assetId // Looked up by name!
+      ..assetId = assetId
       ..serviceType = json['serviceType']
       ..lastServiceDate = DateTime.parse(json['lastServiceDate'])
       ..nextDueDate = json['nextDueDate'] != null
           ? DateTime.parse(json['nextDueDate'])
           : null
       ..intervalDays = json['intervalDays'] ?? 0
-      // ..cost = json['cost']?.toDouble() ?? 0.0
       ..cost = json['cost']
+      ..currency = json['currency'] as String?
+      ..accountId = accountName != null ? _accountNameToId[accountName] : null
       ..notes = json['notes']
       ..createdAt = DateTime.now()
       ..updatedAt = DateTime.now();
@@ -828,12 +910,13 @@ class BackupService {
       debugPrint('Category not found for recurring, using default');
     }
 
+    final accountName = json['accountName'] as String?;
+
     return RecurringTransaction()
       ..title = json['title']
       ..amount = json['amount']
       ..currency = json['currency']
-      ..categoryId =
-          categoryId //  Lookup!
+      ..categoryId = categoryId
       ..type = TransactionType.values.firstWhere((e) => e.name == json['type'])
       ..scope = TransactionScope.values.firstWhere(
         (e) => e.name == json['scope'],
@@ -848,30 +931,78 @@ class BackupService {
       ..lastGeneratedDate = json['lastGenerated'] != null
           ? DateTime.parse(json['lastGenerated'])
           : DateTime.now()
+      ..accountId = accountName != null ? _accountNameToId[accountName] : null
       ..note = json['note']
       ..createdAt = DateTime.now()
       ..updatedAt = DateTime.now();
   }
 
-  // RecurringTransaction _jsonToRecurring(Map<String, dynamic> json) {
-  //   return RecurringTransaction()
-  //     ..title = json['title']
-  //     ..amount = json['amount']
-  //     ..currency = json['currency']
-  //     ..categoryId = json['categoryId']
-  //     ..type = TransactionType.values.firstWhere((e) => e.name == json['type'])
-  //     ..scope = TransactionScope.values.firstWhere(
-  //       (e) => e.name == json['scope'],
-  //     )
-  //     ..frequency = RecurringFrequency.values.firstWhere(
-  //       (e) => e.name == json['frequency'],
-  //     )
-  //     ..startDate = DateTime.parse(json['startDate'])
-  //     ..endDate = json['endDate'] != null
-  //         ? DateTime.parse(json['endDate'])
-  //         : null
-  //     ..note = json['note']
-  //     ..createdAt = DateTime.now()
-  //     ..updatedAt = DateTime.now();
-  // }
+  Account _jsonToAccount(Map<String, dynamic> json) {
+    return Account()
+      ..name = json['name'] ?? 'Restored Account'
+      ..type = AccountType.values.firstWhere(
+        (e) => e.name == json['type'],
+        orElse: () => AccountType.bankAccount,
+      )
+      ..currency = json['currency'] ?? 'AED'
+      ..initialBalance = (json['initialBalance'] as num?)?.toDouble() ?? 0.0
+      ..creditLimit = (json['creditLimit'] as num?)?.toDouble()
+      ..statementClosingDay = json['statementClosingDay'] as int?
+      ..paymentDueDay = json['paymentDueDay'] as int?
+      ..color = json['color'] as int? ?? 0xFF2196F3
+      ..iconKey = json['iconKey'] ?? 'bank'
+      ..notes = json['notes'] as String?
+      ..isArchived = json['isArchived'] as bool? ?? false
+      ..createdAt = DateTime.now()
+      ..updatedAt = DateTime.now();
+  }
+
+  Transfer _jsonToTransfer(Map<String, dynamic> json) {
+    final fromId = _accountNameToId[json['fromAccountName'] as String?] ?? 0;
+    final toId = _accountNameToId[json['toAccountName'] as String?] ?? 0;
+    return Transfer()
+      ..fromAccountId = fromId
+      ..toAccountId = toId
+      ..amount = (json['amount'] as num).toDouble()
+      ..currency = json['currency'] ?? 'AED'
+      ..date = DateTime.parse(json['date'])
+      ..note = json['note'] as String?
+      ..createdAt = DateTime.now();
+  }
+
+  Future<int> _importAccounts(List<dynamic> data) async {
+    int count = 0;
+    final existing = await _accountRepo.getAllIncludingArchived();
+    for (final item in data) {
+      try {
+        final account = _jsonToAccount(item as Map<String, dynamic>);
+        if (!existing.any((a) => a.name == account.name)) {
+          await _accountRepo.create(account);
+          count++;
+        }
+      } catch (e) {
+        debugPrint('Skip account: $e');
+      }
+    }
+    // Rebuild name→id map used by all subsequent imports
+    final all = await _accountRepo.getAllIncludingArchived();
+    _accountNameToId = {for (var a in all) a.name: a.id};
+    return count;
+  }
+
+  Future<int> _importTransfers(List<dynamic> data) async {
+    int count = 0;
+    for (final item in data) {
+      try {
+        final transfer = _jsonToTransfer(item as Map<String, dynamic>);
+        if (transfer.fromAccountId == 0 || transfer.toAccountId == 0) continue;
+        if (transfer.fromAccountId == transfer.toAccountId) continue;
+        await _transferRepo.create(transfer);
+        count++;
+      } catch (e) {
+        debugPrint('Skip transfer: $e');
+      }
+    }
+    return count;
+  }
 }

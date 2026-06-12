@@ -4,8 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lifeflow/data/models/currency_model.dart';
 import 'package:lifeflow/services/currency_service.dart';
 import 'package:lifeflow/widgets/currency_selector_dialog.dart';
+import '../../core/widgets/icon_picker.dart';
+import '../../data/models/account.dart';
 import '../../data/models/service_record.dart';
 import '../../data/models/asset.dart';
+import 'package:lifeflow/services/default_account_service.dart';
+import '../../data/repositories/account_repository.dart';
 import '../../data/repositories/service_repository.dart';
 import '../../core/utils/error_handler.dart';
 import '../../core/utils/validators.dart';
@@ -33,6 +37,8 @@ class _AddEditServiceScreenState extends ConsumerState<AddEditServiceScreen> {
   bool _isRecurring = true; //NEW: Default to recurring
   Asset? _selectedAsset;
   List<Asset> _assets = [];
+  List<Account> _linkedAccounts = [];
+  Account? _linkedAccount;
   bool _loading = false;
   bool _lastServiceDateError = false;
   late String _selectedCurrency;
@@ -41,6 +47,7 @@ class _AddEditServiceScreenState extends ConsumerState<AddEditServiceScreen> {
   void initState() {
     super.initState();
     _loadAssets();
+    _loadLinkedAccounts();
 
     if (widget.service != null) {
       _serviceTypeController.text = widget.service!.serviceType;
@@ -78,6 +85,27 @@ class _AddEditServiceScreenState extends ConsumerState<AddEditServiceScreen> {
         }
       }
     });
+  }
+
+  Future<void> _loadLinkedAccounts() async {
+    try {
+      final accounts = await AccountRepository().getAll();
+      Account? preselected;
+      if (widget.service?.accountId != null) {
+        try {
+          preselected = accounts.firstWhere(
+            (a) => a.id == widget.service!.accountId,
+          );
+        } catch (_) {}
+      } else {
+        preselected = await DefaultAccountService.getEffectiveDefault(accounts);
+      }
+      if (!mounted) return;
+      setState(() {
+        _linkedAccounts = accounts;
+        if (preselected != null) _linkedAccount = preselected;
+      });
+    } catch (_) {}
   }
 
   @override
@@ -123,6 +151,7 @@ class _AddEditServiceScreenState extends ConsumerState<AddEditServiceScreen> {
             ? null
             : double.parse(_costController.text)
         ..currency = _costController.text.isEmpty ? null : _selectedCurrency
+        ..accountId = _linkedAccount?.id
         ..notes = _notesController.text.trim().isEmpty
             ? null
             : _notesController.text.trim();
@@ -454,6 +483,12 @@ class _AddEditServiceScreenState extends ConsumerState<AddEditServiceScreen> {
                   _buildCostFieldWithCurrency(),
                   const SizedBox(height: 16),
 
+                  // Linked account (optional)
+                  if (_linkedAccounts.isNotEmpty) ...[
+                    _buildLinkedAccountDropdown(),
+                    const SizedBox(height: 16),
+                  ],
+
                   // Notes
                   TextFormField(
                     controller: _notesController,
@@ -585,6 +620,66 @@ class _AddEditServiceScreenState extends ConsumerState<AddEditServiceScreen> {
 
   String _formatDate(DateTime date) {
     return '${date.day}/${date.month}/${date.year}';
+  }
+
+  Widget _buildLinkedAccountDropdown() {
+    return InputDecorator(
+      decoration: const InputDecoration(
+        labelText: 'Pay From Account (Optional)',
+        border: OutlineInputBorder(),
+        contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        prefixIcon: Icon(Icons.account_balance_wallet_outlined),
+      ),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<Account?>(
+          value: _linkedAccount,
+          isExpanded: true,
+          hint: const Text('No Account'),
+          items: [
+            const DropdownMenuItem<Account?>(value: null, child: Text('No Account')),
+            ..._linkedAccounts.map((account) {
+              final accentColor = Color(account.color);
+              return DropdownMenuItem<Account?>(
+                value: account,
+                child: Row(
+                  children: [
+                    Container(
+                      width: 26,
+                      height: 26,
+                      decoration: BoxDecoration(
+                        color: accentColor.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(7),
+                      ),
+                      child: Icon(
+                        IconPicker.getIcon(account.iconKey),
+                        color: accentColor,
+                        size: 15,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        account.name,
+                        style: const TextStyle(fontSize: 15),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    Text(
+                      account.currency,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }),
+          ],
+          onChanged: (account) => setState(() => _linkedAccount = account),
+        ),
+      ),
+    );
   }
 
   Widget _buildCostFieldWithCurrency() {

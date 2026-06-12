@@ -18,91 +18,96 @@ const RecurringTransactionSchema = CollectionSchema(
   name: r'RecurringTransaction',
   id: 969840479390105118,
   properties: {
-    r'amount': PropertySchema(
+    r'accountId': PropertySchema(
       id: 0,
+      name: r'accountId',
+      type: IsarType.long,
+    ),
+    r'amount': PropertySchema(
+      id: 1,
       name: r'amount',
       type: IsarType.double,
     ),
     r'categoryId': PropertySchema(
-      id: 1,
+      id: 2,
       name: r'categoryId',
       type: IsarType.long,
     ),
     r'createdAt': PropertySchema(
-      id: 2,
+      id: 3,
       name: r'createdAt',
       type: IsarType.dateTime,
     ),
     r'currency': PropertySchema(
-      id: 3,
+      id: 4,
       name: r'currency',
       type: IsarType.string,
     ),
     r'endDate': PropertySchema(
-      id: 4,
+      id: 5,
       name: r'endDate',
       type: IsarType.dateTime,
     ),
     r'frequency': PropertySchema(
-      id: 5,
+      id: 6,
       name: r'frequency',
       type: IsarType.byte,
       enumMap: _RecurringTransactionfrequencyEnumValueMap,
     ),
     r'isActive': PropertySchema(
-      id: 6,
+      id: 7,
       name: r'isActive',
       type: IsarType.bool,
     ),
     r'lastGeneratedDate': PropertySchema(
-      id: 7,
+      id: 8,
       name: r'lastGeneratedDate',
       type: IsarType.dateTime,
     ),
     r'nextDueDate': PropertySchema(
-      id: 8,
+      id: 9,
       name: r'nextDueDate',
       type: IsarType.dateTime,
     ),
     r'note': PropertySchema(
-      id: 9,
+      id: 10,
       name: r'note',
       type: IsarType.string,
     ),
     r'requiresConfirmation': PropertySchema(
-      id: 10,
+      id: 11,
       name: r'requiresConfirmation',
       type: IsarType.bool,
     ),
     r'scope': PropertySchema(
-      id: 11,
+      id: 12,
       name: r'scope',
       type: IsarType.byte,
       enumMap: _RecurringTransactionscopeEnumValueMap,
     ),
     r'startDate': PropertySchema(
-      id: 12,
+      id: 13,
       name: r'startDate',
       type: IsarType.dateTime,
     ),
     r'title': PropertySchema(
-      id: 13,
+      id: 14,
       name: r'title',
       type: IsarType.string,
     ),
     r'type': PropertySchema(
-      id: 14,
+      id: 15,
       name: r'type',
       type: IsarType.byte,
       enumMap: _RecurringTransactiontypeEnumValueMap,
     ),
     r'uid': PropertySchema(
-      id: 15,
+      id: 16,
       name: r'uid',
       type: IsarType.string,
     ),
     r'updatedAt': PropertySchema(
-      id: 16,
+      id: 17,
       name: r'updatedAt',
       type: IsarType.dateTime,
     )
@@ -145,23 +150,24 @@ void _recurringTransactionSerialize(
   List<int> offsets,
   Map<Type, List<int>> allOffsets,
 ) {
-  writer.writeDouble(offsets[0], object.amount);
-  writer.writeLong(offsets[1], object.categoryId);
-  writer.writeDateTime(offsets[2], object.createdAt);
-  writer.writeString(offsets[3], object.currency);
-  writer.writeDateTime(offsets[4], object.endDate);
-  writer.writeByte(offsets[5], object.frequency.index);
-  writer.writeBool(offsets[6], object.isActive);
-  writer.writeDateTime(offsets[7], object.lastGeneratedDate);
-  writer.writeDateTime(offsets[8], object.nextDueDate);
-  writer.writeString(offsets[9], object.note);
-  writer.writeBool(offsets[10], object.requiresConfirmation);
-  writer.writeByte(offsets[11], object.scope.index);
-  writer.writeDateTime(offsets[12], object.startDate);
-  writer.writeString(offsets[13], object.title);
-  writer.writeByte(offsets[14], object.type.index);
-  writer.writeString(offsets[15], object.uid);
-  writer.writeDateTime(offsets[16], object.updatedAt);
+  writer.writeLong(offsets[0], object.accountId);
+  writer.writeDouble(offsets[1], object.amount);
+  writer.writeLong(offsets[2], object.categoryId);
+  writer.writeDateTime(offsets[3], object.createdAt);
+  writer.writeString(offsets[4], object.currency);
+  writer.writeDateTime(offsets[5], object.endDate);
+  writer.writeByte(offsets[6], object.frequency.index);
+  writer.writeBool(offsets[7], object.isActive);
+  writer.writeDateTime(offsets[8], object.lastGeneratedDate);
+  writer.writeDateTime(offsets[9], object.nextDueDate);
+  writer.writeString(offsets[10], object.note);
+  writer.writeBool(offsets[11], object.requiresConfirmation);
+  writer.writeByte(offsets[12], object.scope.index);
+  writer.writeDateTime(offsets[13], object.startDate);
+  writer.writeString(offsets[14], object.title);
+  writer.writeByte(offsets[15], object.type.index);
+  writer.writeString(offsets[16], object.uid);
+  writer.writeDateTime(offsets[17], object.updatedAt);
 }
 
 RecurringTransaction _recurringTransactionDeserialize(
@@ -171,30 +177,31 @@ RecurringTransaction _recurringTransactionDeserialize(
   Map<Type, List<int>> allOffsets,
 ) {
   final object = RecurringTransaction();
-  object.amount = reader.readDouble(offsets[0]);
-  object.categoryId = reader.readLong(offsets[1]);
-  object.createdAt = reader.readDateTime(offsets[2]);
-  object.currency = reader.readString(offsets[3]);
-  object.endDate = reader.readDateTimeOrNull(offsets[4]);
+  object.accountId = reader.readLongOrNull(offsets[0]);
+  object.amount = reader.readDouble(offsets[1]);
+  object.categoryId = reader.readLong(offsets[2]);
+  object.createdAt = reader.readDateTime(offsets[3]);
+  object.currency = reader.readString(offsets[4]);
+  object.endDate = reader.readDateTimeOrNull(offsets[5]);
   object.frequency = _RecurringTransactionfrequencyValueEnumMap[
-          reader.readByteOrNull(offsets[5])] ??
+          reader.readByteOrNull(offsets[6])] ??
       RecurringFrequency.daily;
   object.id = id;
-  object.isActive = reader.readBool(offsets[6]);
-  object.lastGeneratedDate = reader.readDateTimeOrNull(offsets[7]);
-  object.nextDueDate = reader.readDateTimeOrNull(offsets[8]);
-  object.note = reader.readStringOrNull(offsets[9]);
-  object.requiresConfirmation = reader.readBool(offsets[10]);
+  object.isActive = reader.readBool(offsets[7]);
+  object.lastGeneratedDate = reader.readDateTimeOrNull(offsets[8]);
+  object.nextDueDate = reader.readDateTimeOrNull(offsets[9]);
+  object.note = reader.readStringOrNull(offsets[10]);
+  object.requiresConfirmation = reader.readBool(offsets[11]);
   object.scope = _RecurringTransactionscopeValueEnumMap[
-          reader.readByteOrNull(offsets[11])] ??
+          reader.readByteOrNull(offsets[12])] ??
       TransactionScope.personal;
-  object.startDate = reader.readDateTime(offsets[12]);
-  object.title = reader.readString(offsets[13]);
+  object.startDate = reader.readDateTime(offsets[13]);
+  object.title = reader.readString(offsets[14]);
   object.type = _RecurringTransactiontypeValueEnumMap[
-          reader.readByteOrNull(offsets[14])] ??
+          reader.readByteOrNull(offsets[15])] ??
       TransactionType.expense;
-  object.uid = reader.readString(offsets[15]);
-  object.updatedAt = reader.readDateTime(offsets[16]);
+  object.uid = reader.readString(offsets[16]);
+  object.updatedAt = reader.readDateTime(offsets[17]);
   return object;
 }
 
@@ -206,44 +213,46 @@ P _recurringTransactionDeserializeProp<P>(
 ) {
   switch (propertyId) {
     case 0:
-      return (reader.readDouble(offset)) as P;
+      return (reader.readLongOrNull(offset)) as P;
     case 1:
-      return (reader.readLong(offset)) as P;
+      return (reader.readDouble(offset)) as P;
     case 2:
-      return (reader.readDateTime(offset)) as P;
+      return (reader.readLong(offset)) as P;
     case 3:
-      return (reader.readString(offset)) as P;
+      return (reader.readDateTime(offset)) as P;
     case 4:
-      return (reader.readDateTimeOrNull(offset)) as P;
+      return (reader.readString(offset)) as P;
     case 5:
+      return (reader.readDateTimeOrNull(offset)) as P;
+    case 6:
       return (_RecurringTransactionfrequencyValueEnumMap[
               reader.readByteOrNull(offset)] ??
           RecurringFrequency.daily) as P;
-    case 6:
-      return (reader.readBool(offset)) as P;
     case 7:
-      return (reader.readDateTimeOrNull(offset)) as P;
+      return (reader.readBool(offset)) as P;
     case 8:
       return (reader.readDateTimeOrNull(offset)) as P;
     case 9:
-      return (reader.readStringOrNull(offset)) as P;
+      return (reader.readDateTimeOrNull(offset)) as P;
     case 10:
-      return (reader.readBool(offset)) as P;
+      return (reader.readStringOrNull(offset)) as P;
     case 11:
+      return (reader.readBool(offset)) as P;
+    case 12:
       return (_RecurringTransactionscopeValueEnumMap[
               reader.readByteOrNull(offset)] ??
           TransactionScope.personal) as P;
-    case 12:
-      return (reader.readDateTime(offset)) as P;
     case 13:
-      return (reader.readString(offset)) as P;
+      return (reader.readDateTime(offset)) as P;
     case 14:
+      return (reader.readString(offset)) as P;
+    case 15:
       return (_RecurringTransactiontypeValueEnumMap[
               reader.readByteOrNull(offset)] ??
           TransactionType.expense) as P;
-    case 15:
-      return (reader.readString(offset)) as P;
     case 16:
+      return (reader.readString(offset)) as P;
+    case 17:
       return (reader.readDateTime(offset)) as P;
     default:
       throw IsarError('Unknown property with id $propertyId');
@@ -382,6 +391,80 @@ extension RecurringTransactionQueryWhere
 
 extension RecurringTransactionQueryFilter on QueryBuilder<RecurringTransaction,
     RecurringTransaction, QFilterCondition> {
+  QueryBuilder<RecurringTransaction, RecurringTransaction,
+      QAfterFilterCondition> accountIdIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNull(
+        property: r'accountId',
+      ));
+    });
+  }
+
+  QueryBuilder<RecurringTransaction, RecurringTransaction,
+      QAfterFilterCondition> accountIdIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNotNull(
+        property: r'accountId',
+      ));
+    });
+  }
+
+  QueryBuilder<RecurringTransaction, RecurringTransaction,
+      QAfterFilterCondition> accountIdEqualTo(int? value) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'accountId',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<RecurringTransaction, RecurringTransaction,
+      QAfterFilterCondition> accountIdGreaterThan(
+    int? value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        include: include,
+        property: r'accountId',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<RecurringTransaction, RecurringTransaction,
+      QAfterFilterCondition> accountIdLessThan(
+    int? value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.lessThan(
+        include: include,
+        property: r'accountId',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<RecurringTransaction, RecurringTransaction,
+      QAfterFilterCondition> accountIdBetween(
+    int? lower,
+    int? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.between(
+        property: r'accountId',
+        lower: lower,
+        includeLower: includeLower,
+        upper: upper,
+        includeUpper: includeUpper,
+      ));
+    });
+  }
+
   QueryBuilder<RecurringTransaction, RecurringTransaction,
       QAfterFilterCondition> amountEqualTo(
     double value, {
@@ -1718,6 +1801,20 @@ extension RecurringTransactionQueryLinks on QueryBuilder<RecurringTransaction,
 extension RecurringTransactionQuerySortBy
     on QueryBuilder<RecurringTransaction, RecurringTransaction, QSortBy> {
   QueryBuilder<RecurringTransaction, RecurringTransaction, QAfterSortBy>
+      sortByAccountId() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'accountId', Sort.asc);
+    });
+  }
+
+  QueryBuilder<RecurringTransaction, RecurringTransaction, QAfterSortBy>
+      sortByAccountIdDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'accountId', Sort.desc);
+    });
+  }
+
+  QueryBuilder<RecurringTransaction, RecurringTransaction, QAfterSortBy>
       sortByAmount() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'amount', Sort.asc);
@@ -1958,6 +2055,20 @@ extension RecurringTransactionQuerySortBy
 
 extension RecurringTransactionQuerySortThenBy
     on QueryBuilder<RecurringTransaction, RecurringTransaction, QSortThenBy> {
+  QueryBuilder<RecurringTransaction, RecurringTransaction, QAfterSortBy>
+      thenByAccountId() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'accountId', Sort.asc);
+    });
+  }
+
+  QueryBuilder<RecurringTransaction, RecurringTransaction, QAfterSortBy>
+      thenByAccountIdDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'accountId', Sort.desc);
+    });
+  }
+
   QueryBuilder<RecurringTransaction, RecurringTransaction, QAfterSortBy>
       thenByAmount() {
     return QueryBuilder.apply(this, (query) {
@@ -2214,6 +2325,13 @@ extension RecurringTransactionQuerySortThenBy
 extension RecurringTransactionQueryWhereDistinct
     on QueryBuilder<RecurringTransaction, RecurringTransaction, QDistinct> {
   QueryBuilder<RecurringTransaction, RecurringTransaction, QDistinct>
+      distinctByAccountId() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'accountId');
+    });
+  }
+
+  QueryBuilder<RecurringTransaction, RecurringTransaction, QDistinct>
       distinctByAmount() {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'amount');
@@ -2338,6 +2456,13 @@ extension RecurringTransactionQueryProperty on QueryBuilder<
   QueryBuilder<RecurringTransaction, int, QQueryOperations> idProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'id');
+    });
+  }
+
+  QueryBuilder<RecurringTransaction, int?, QQueryOperations>
+      accountIdProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'accountId');
     });
   }
 

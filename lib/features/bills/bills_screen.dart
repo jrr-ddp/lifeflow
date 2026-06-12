@@ -8,6 +8,8 @@ import 'add_edit_bill_screen.dart';
 import '../../data/models/bill.dart';
 import '../dashboard/dashboard_conroller.dart';
 import '../../core/widgets/icon_picker.dart';
+import '../../data/models/account.dart';
+import '../../data/repositories/account_repository.dart';
 import '../../services/automation/bill_to_money_automation.dart';
 import '../../core/widgets/swipeable_widgets.dart';
 import 'package:flutter/services.dart';
@@ -31,16 +33,29 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
   bool _searchActive = false;
   _DateRange _dateFilter = _DateRange.all;
   DateTimeRange? _customDateRange;
+  final _accountRepo = AccountRepository();
+  Map<int, Account> _accountCache = {};
+  Account? _filterAccount;
 
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
+    _loadAccounts();
 
     // Load data on init
     Future.microtask(() {
       ref.read(billsProvider.notifier).loadData();
     });
+  }
+
+  Future<void> _loadAccounts() async {
+    final accounts = await _accountRepo.getAll();
+    if (mounted) {
+      setState(() {
+        _accountCache = {for (var a in accounts) a.id: a};
+      });
+    }
   }
 
   @override
@@ -90,6 +105,9 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
     final query = _searchController.text.toLowerCase().trim();
     List<Bill> filterBills(List<Bill> bills, {bool usePaidDate = false}) {
       return bills.where((b) {
+        if (_filterAccount != null && b.accountId != _filterAccount!.id) {
+          return false;
+        }
         if (query.isNotEmpty) {
           final nameMatch = b.name.toLowerCase().contains(query);
           final amountMatch = b.amount.toString().contains(query);
@@ -185,6 +203,7 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
               children: [
                 _buildSearchBar(),
                 if (_dateFilter != _DateRange.all) _buildDateFilterChip(),
+                _buildBillAccountFilterRow(state.bills),
                 Expanded(
                   child: TabBarView(
                     controller: _tabController,
@@ -380,6 +399,61 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
             ),
             child: const Text('Clear', style: TextStyle(fontSize: 12)),
           ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBillAccountFilterRow(List<Bill> allBills) {
+    final accountsInBills = _accountCache.values
+        .where((a) => allBills.any((b) => b.accountId == a.id))
+        .toList();
+    if (accountsInBills.isEmpty) return const SizedBox.shrink();
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
+      child: Row(
+        children: [
+          if (_filterAccount != null)
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: ActionChip(
+                label: const Text('Clear'),
+                visualDensity: VisualDensity.compact,
+                onPressed: () => setState(() => _filterAccount = null),
+              ),
+            ),
+          ...accountsInBills.map((account) {
+            final selected = _filterAccount?.id == account.id;
+            final color = Color(account.color);
+            return Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: FilterChip(
+                avatar: Icon(
+                  IconPicker.getIcon(account.iconKey),
+                  size: 14,
+                  color: selected ? Colors.white : color,
+                ),
+                label: Text(
+                  account.name,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: selected
+                        ? Colors.white
+                        : Theme.of(context).textTheme.bodyMedium?.color,
+                  ),
+                ),
+                selected: selected,
+                selectedColor: color,
+                checkmarkColor: Colors.white,
+                visualDensity: VisualDensity.compact,
+                onSelected: (_) => setState(() {
+                  _filterAccount = selected ? null : account;
+                }),
+              ),
+            );
+          }),
         ],
       ),
     );
@@ -736,6 +810,37 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
                               category.name,
                               style: Theme.of(context).textTheme.bodySmall,
                             ),
+                            if (bill.accountId != null &&
+                                _accountCache[bill.accountId] != null) ...[
+                              const SizedBox(height: 3),
+                              Row(
+                                children: [
+                                  Icon(
+                                    IconPicker.getIcon(
+                                      _accountCache[bill.accountId]!.iconKey,
+                                    ),
+                                    size: 10,
+                                    color: Color(
+                                      _accountCache[bill.accountId]!.color,
+                                    ).withValues(alpha: 0.85),
+                                  ),
+                                  const SizedBox(width: 3),
+                                  Text(
+                                    _accountCache[bill.accountId]!.name,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodySmall
+                                        ?.copyWith(
+                                          fontSize: 10,
+                                          color: Color(
+                                            _accountCache[bill.accountId]!
+                                                .color,
+                                          ).withValues(alpha: 0.85),
+                                        ),
+                                  ),
+                                ],
+                              ),
+                            ],
                             const SizedBox(height: 6),
                             Row(
                               children: [

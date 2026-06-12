@@ -7,6 +7,7 @@ import 'package:lifeflow/core/widgets/swipeable_widgets.dart';
 import 'package:lifeflow/data/models/currency_model.dart';
 import 'package:lifeflow/features/onboarding/quick_start_dialog.dart';
 import 'package:lifeflow/features/onboarding/currency_onboarding_dialog.dart';
+import 'package:lifeflow/features/onboarding/account_onboarding_dialog.dart';
 import 'package:lifeflow/features/settings/help_screen.dart';
 import 'package:lifeflow/services/currency_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -31,6 +32,8 @@ import '../../core/widgets/expandable_fab.dart';
 import '../../features/money/widgets/monthly_comparison_bar_chart.dart';
 import '../../features/money/widgets/financial_trend_line_chart.dart';
 import '../money/money_controller.dart';
+import '../accounts/accounts_controller.dart';
+import '../accounts/accounts_screen.dart';
 
 class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
@@ -45,6 +48,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     super.initState();
     Future.microtask(() {
       ref.read(dashboardProvider.notifier).loadDashboard();
+      ref.read(accountsProvider.notifier).loadData();
       _checkFirstLaunch();
     });
   }
@@ -62,7 +66,12 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
         if (!mounted) return;
 
-        //  STEP 2: Then show quick start guide
+        //  STEP 2: Prompt to set up first account
+        await AccountOnboardingDialog.showIfNeeded(context);
+
+        if (!mounted) return;
+
+        //  STEP 3: Then show quick start guide
         QuickStartDialog.show(context);
 
         // Mark first launch as complete
@@ -177,6 +186,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                             const SizedBox(height: 16),
 
                             _buildSummaryCards(state, colors),
+                            const SizedBox(height: 16),
+
+                            _buildNetWorthWidget(context),
                             const SizedBox(height: 24),
 
                             _buildMonthlyComparisonSection(context, ref),
@@ -2672,6 +2684,188 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildNetWorthWidget(BuildContext context) {
+    final accountsState = ref.watch(accountsProvider);
+    if (accountsState.accounts.isEmpty) return const SizedBox.shrink();
+
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return GestureDetector(
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const AccountsScreen()),
+      ),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        decoration: BoxDecoration(
+          color: colorScheme.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: colorScheme.shadow.withValues(alpha: 0.04),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: accountsState.isMultiCurrency
+            ? _buildMultiCurrencyNetWorthRow(context, accountsState)
+            : _buildSingleCurrencyNetWorthRow(context, accountsState),
+      ),
+    );
+  }
+
+  Widget _buildSingleCurrencyNetWorthRow(
+    BuildContext context,
+    AccountsState accountsState,
+  ) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final currencySymbol = CurrencyService.instance.symbol;
+    final netWorth = accountsState.netWorth;
+    final totalAssets = accountsState.totalAssets;
+    final totalDebt = accountsState.totalDebt;
+    final isPositive = netWorth >= 0;
+
+    return Row(
+      children: [
+        Container(
+          width: 42,
+          height: 42,
+          decoration: BoxDecoration(
+            color: (isPositive ? Colors.green : Colors.red)
+                .withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Icon(
+            Icons.account_balance_wallet_outlined,
+            color: isPositive ? Colors.green : Colors.red,
+            size: 22,
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Net Worth',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                '$currencySymbol${netWorth.abs().toStringAsFixed(2)}',
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: isPositive ? Colors.green : Colors.red,
+                    ),
+              ),
+            ],
+          ),
+        ),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.arrow_upward,
+                    size: 12, color: Colors.green.shade600),
+                const SizedBox(width: 2),
+                Text(
+                  '$currencySymbol${totalAssets.toStringAsFixed(2)}',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Colors.green.shade600,
+                        fontWeight: FontWeight.w600,
+                      ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                Icon(Icons.arrow_downward,
+                    size: 12, color: Colors.red.shade400),
+                const SizedBox(width: 2),
+                Text(
+                  '$currencySymbol${totalDebt.toStringAsFixed(2)}',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Colors.red.shade400,
+                        fontWeight: FontWeight.w600,
+                      ),
+                ),
+              ],
+            ),
+          ],
+        ),
+        const SizedBox(width: 8),
+        Icon(Icons.chevron_right,
+            color: colorScheme.onSurfaceVariant, size: 18),
+      ],
+    );
+  }
+
+  Widget _buildMultiCurrencyNetWorthRow(
+    BuildContext context,
+    AccountsState accountsState,
+  ) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final netWorthByCur = accountsState.netWorthByCurrency;
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Container(
+          width: 42,
+          height: 42,
+          decoration: BoxDecoration(
+            color: colorScheme.primary.withValues(alpha: 0.10),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Icon(
+            Icons.account_balance_wallet_outlined,
+            color: colorScheme.primary,
+            size: 22,
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Net Worth',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+              ),
+              const SizedBox(height: 4),
+              Wrap(
+                spacing: 12,
+                runSpacing: 2,
+                children: netWorthByCur.entries.map((e) {
+                  final isPos = e.value >= 0;
+                  return Text(
+                    '${e.key} ${e.value.abs().toStringAsFixed(2)}',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: isPos ? Colors.green : Colors.red,
+                        ),
+                  );
+                }).toList(),
+              ),
+            ],
+          ),
+        ),
+        Icon(Icons.chevron_right,
+            color: colorScheme.onSurfaceVariant, size: 18),
+      ],
     );
   }
 }

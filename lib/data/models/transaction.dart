@@ -64,4 +64,11 @@ class Transaction {
   /// ID of the RecurringTransaction that spawned this entry (nullable)
   @Name('rid')
   int? recurringTransactionId;
+
+  /// ID of the Account this transaction belongs to.
+  /// Nullable for backward compatibility with transactions created before
+  /// the account system was introduced.
+  @Index()
+  @Name('aid')
+  int? accountId;
 }

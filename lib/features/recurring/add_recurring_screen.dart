@@ -5,8 +5,11 @@ import 'package:lifeflow/data/models/currency_model.dart';
 import 'package:lifeflow/data/models/transaction.dart';
 import 'package:lifeflow/services/currency_service.dart';
 import 'package:lifeflow/widgets/currency_selector_dialog.dart';
+import '../../data/models/account.dart';
 import '../../data/models/recurring_transaction.dart';
 import '../../data/models/category.dart';
+import 'package:lifeflow/services/default_account_service.dart';
+import '../../data/repositories/account_repository.dart';
 import '../../data/repositories/recurring_transaction_repository.dart';
 import '../../data/repositories/category_repository.dart';
 import '../../core/widgets/icon_picker.dart';
@@ -35,6 +38,8 @@ class _AddRecurringScreenState extends ConsumerState<AddRecurringScreen> {
   DateTime? _endDate;
   Category? _selectedCategory;
   List<Category> _categories = [];
+  List<Account> _accounts = [];
+  Account? _selectedAccount;
   bool _loading = false;
   bool _hasEndDate = false;
   late String _selectedCurrency;
@@ -44,6 +49,7 @@ class _AddRecurringScreenState extends ConsumerState<AddRecurringScreen> {
   void initState() {
     super.initState();
     _loadCategories();
+    _loadAccounts();
 
     if (widget.recurring != null) {
       _titleController.text = widget.recurring!.title;
@@ -60,6 +66,30 @@ class _AddRecurringScreenState extends ConsumerState<AddRecurringScreen> {
     } else {
       _selectedCurrency = CurrencyService.instance.code;
     }
+  }
+
+  Future<void> _loadAccounts() async {
+    try {
+      final accounts = await AccountRepository().getAll();
+      Account? preselected;
+      if (widget.recurring?.accountId != null) {
+        try {
+          preselected = accounts.firstWhere(
+            (a) => a.id == widget.recurring!.accountId,
+          );
+        } catch (_) {}
+      } else {
+        preselected = await DefaultAccountService.getEffectiveDefault(accounts);
+      }
+      if (!mounted) return;
+      setState(() {
+        _accounts = accounts;
+        if (preselected != null) {
+          _selectedAccount = preselected;
+          _selectedCurrency = preselected.currency;
+        }
+      });
+    } catch (_) {}
   }
 
   Future<void> _loadCategories() async {
@@ -117,6 +147,7 @@ class _AddRecurringScreenState extends ConsumerState<AddRecurringScreen> {
         ..startDate = _startDate
         ..endDate = _hasEndDate ? _endDate : null
         ..requiresConfirmation = _requiresConfirmation
+        ..accountId = _selectedAccount?.id
         ..note = _noteController.text.trim().isEmpty
             ? null
             : _noteController.text.trim();
@@ -409,7 +440,13 @@ class _AddRecurringScreenState extends ConsumerState<AddRecurringScreen> {
                       maxLength: 500,
                       validator: Validators.note,
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 16),
+
+                    // Linked account (optional)
+                    if (_accounts.isNotEmpty) ...[
+                      _buildAccountDropdown(),
+                      const SizedBox(height: 16),
+                    ],
 
                     // Requires Confirmation toggle
                     SwitchListTile(
@@ -508,6 +545,69 @@ class _AddRecurringScreenState extends ConsumerState<AddRecurringScreen> {
 
   String _formatDate(DateTime date) {
     return '${date.day}/${date.month}/${date.year}';
+  }
+
+  Widget _buildAccountDropdown() {
+    return InputDecorator(
+      decoration: const InputDecoration(
+        labelText: 'Account (Optional)',
+        border: OutlineInputBorder(),
+        contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        prefixIcon: Icon(Icons.account_balance_wallet_outlined),
+      ),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<Account?>(
+          value: _selectedAccount,
+          isExpanded: true,
+          hint: const Text('No Account'),
+          items: [
+            const DropdownMenuItem<Account?>(value: null, child: Text('No Account')),
+            ..._accounts.map((account) {
+              final accentColor = Color(account.color);
+              return DropdownMenuItem<Account?>(
+                value: account,
+                child: Row(
+                  children: [
+                    Container(
+                      width: 26,
+                      height: 26,
+                      decoration: BoxDecoration(
+                        color: accentColor.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(7),
+                      ),
+                      child: Icon(
+                        IconPicker.getIcon(account.iconKey),
+                        color: accentColor,
+                        size: 15,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        account.name,
+                        style: const TextStyle(fontSize: 15),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    Text(
+                      account.currency,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }),
+          ],
+          onChanged: (account) => setState(() {
+            _selectedAccount = account;
+            if (account != null) _selectedCurrency = account.currency;
+          }),
+        ),
+      ),
+    );
   }
 
   Widget _buildAmountFieldWithCurrency() {

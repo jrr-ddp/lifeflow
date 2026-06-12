@@ -61,6 +61,11 @@ class Bill {
   @Name('lp')
   DateTime? lastPaidAt;
 
+  /// Account this bill is paid from (optional)
+  @Index()
+  @Name('aid')
+  int? accountId;
+
   /// Notification id used by flutter_local_notifications
   @Index()
   @Name('ni')

@@ -1,7 +1,7 @@
 // android/build.gradle
 
 buildscript {
-    ext.kotlin_version = '2.1.0'
+    ext.kotlin_version = '2.2.20'
     repositories {
         google()
         mavenCentral()
@@ -30,6 +30,15 @@ subprojects {
 }
 subprojects {
     project.evaluationDependsOn(':app')
+}
+
+// isar_flutter_libs 3.x doesn't declare a namespace, which AGP 8+ requires.
+subprojects {
+    pluginManager.withPlugin('com.android.library') {
+        if (!android.namespace) {
+            android.namespace = project.group
+        }
+    }
 }
 
 

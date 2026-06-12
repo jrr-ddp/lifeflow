@@ -107,6 +107,7 @@ class BillToMoneyAutomation {
         ..categoryId = categoryId
         ..date = DateTime.now()
         ..currency = bill.currency
+        ..accountId = bill.accountId
         ..scope = TransactionScope.personal
         ..isPersonal = true
         ..note = 'Auto-created from bill: ${bill.name}';
