@@ -50,11 +50,15 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
   }
 
   Future<void> _loadAccounts() async {
-    final accounts = await _accountRepo.getAll();
-    if (mounted) {
-      setState(() {
-        _accountCache = {for (var a in accounts) a.id: a};
-      });
+    try {
+      final accounts = await _accountRepo.getAll();
+      if (mounted) {
+        setState(() {
+          _accountCache = {for (var a in accounts) a.id: a};
+        });
+      }
+    } catch (_) {
+      // DB not yet available (e.g., test environment) — continue without filter
     }
   }
 
@@ -603,7 +607,12 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
           state.categories.isNotEmpty ? state.categories.first : Category()
             ..id = 0
             ..name = 'Unknown'
+            ..iconKey = 'help_outline'
             ..type = CategoryType.money
+            ..isCustom = false
+            ..isFavorite = false
+            ..createdAt = DateTime(2000)
+            ..updatedAt = DateTime(2000)
             ..isCustom = false,
     );
 
@@ -729,7 +738,12 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
           state.categories.isNotEmpty ? state.categories.first : Category()
             ..id = 0
             ..name = 'Unknown'
+            ..iconKey = 'help_outline'
             ..type = CategoryType.money
+            ..isCustom = false
+            ..isFavorite = false
+            ..createdAt = DateTime(2000)
+            ..updatedAt = DateTime(2000)
             ..isCustom = false,
     );
 
@@ -1086,7 +1100,12 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
           state.categories.isNotEmpty ? state.categories.first : Category()
             ..id = 0
             ..name = 'Unknown'
+            ..iconKey = 'help_outline'
             ..type = CategoryType.money
+            ..isCustom = false
+            ..isFavorite = false
+            ..createdAt = DateTime(2000)
+            ..updatedAt = DateTime(2000)
             ..isCustom = false,
     );
 

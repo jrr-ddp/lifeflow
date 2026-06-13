@@ -64,10 +64,15 @@ class BillsState {
 }
 
 class BillsController extends StateNotifier<BillsState> {
-  BillsController() : super(BillsState());
+  BillsController({
+    BillRepository? billRepo,
+    CategoryRepository? categoryRepo,
+  })  : _billRepo = billRepo ?? BillRepository(),
+        _categoryRepo = categoryRepo ?? CategoryRepository(),
+        super(BillsState());
 
-  final _billRepo = BillRepository();
-  final _categoryRepo = CategoryRepository();
+  final BillRepository _billRepo;
+  final CategoryRepository _categoryRepo;
 
   Future<void> loadData() async {
     state = state.copyWith(isLoading: true, error: null);

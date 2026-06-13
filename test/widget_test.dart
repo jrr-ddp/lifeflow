@@ -1,29 +1,40 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
+// Smoke test: verifies that key screen widgets build without throwing.
+// For full coverage see test/unit/, test/controllers/, test/widget/, test/integration/.
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lifeflow/app/app.dart';
+import 'package:lifeflow/features/tasks/tasks_controller.dart';
+import 'package:lifeflow/features/bills/bills_controller.dart';
+import 'package:lifeflow/features/accounts/accounts_controller.dart';
+import 'package:lifeflow/features/tasks/tasks_screen.dart';
+import 'package:lifeflow/features/bills/bills_screen.dart';
+import 'package:lifeflow/features/accounts/accounts_screen.dart';
+import 'widget/helpers/test_helpers.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const LifeFlowApp());
-
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
-
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
+  testWidgets('TasksScreen builds without error', (tester) async {
+    await tester.pumpWidget(
+      testApp(const TasksScreen(), overrides: [tasksOverride(TasksState())]),
+    );
     await tester.pump();
+    expect(find.byType(TasksScreen), findsOneWidget);
+  });
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+  testWidgets('BillsScreen builds without error', (tester) async {
+    await tester.pumpWidget(
+      testApp(const BillsScreen(), overrides: [billsOverride(BillsState())]),
+    );
+    await tester.pump();
+    expect(find.byType(BillsScreen), findsOneWidget);
+  });
+
+  testWidgets('AccountsScreen builds without error', (tester) async {
+    await tester.pumpWidget(
+      testApp(
+        const AccountsScreen(),
+        overrides: [accountsOverride(const AccountsState())],
+      ),
+    );
+    await tester.pump();
+    expect(find.byType(AccountsScreen), findsOneWidget);
   });
 }

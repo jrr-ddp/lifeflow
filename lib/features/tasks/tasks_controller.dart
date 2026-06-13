@@ -207,9 +207,11 @@ class TasksState {
 // ── Controller ────────────────────────────────────────────────────────────────
 
 class TasksController extends StateNotifier<TasksState> {
-  TasksController() : super(TasksState());
+  TasksController({TaskRepository? taskRepo})
+      : _taskRepo = taskRepo ?? TaskRepository(),
+        super(TasksState());
 
-  final _taskRepo = TaskRepository();
+  final TaskRepository _taskRepo;
 
   Future<void> loadData() async {
     state = state.copyWith(isLoading: true, error: null);

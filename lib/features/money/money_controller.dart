@@ -173,10 +173,15 @@ class MoneyState {
 }
 
 class MoneyController extends StateNotifier<MoneyState> {
-  MoneyController() : super(MoneyState());
+  MoneyController({
+    TransactionRepository? transactionRepo,
+    CategoryRepository? categoryRepo,
+  })  : _transactionRepo = transactionRepo ?? TransactionRepository(),
+        _categoryRepo = categoryRepo ?? CategoryRepository(),
+        super(MoneyState());
 
-  final _transactionRepo = TransactionRepository();
-  final _categoryRepo = CategoryRepository();
+  final TransactionRepository _transactionRepo;
+  final CategoryRepository _categoryRepo;
 
   Future<void> loadData() async {
     state = state.copyWith(isLoading: true, error: null);

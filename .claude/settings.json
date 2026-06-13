@@ -21,7 +21,8 @@
       "Bash(flutter doctor *)",
       "Read(//c/Users/JRR/AppData/Local/Pub/Cache/hosted/pub.dev/isar_flutter_libs-3.1.0+1/android/**)",
       "Bash(dart run *)",
-      "Read(//v/JRR_WorkSpace/Documentation/LifeFlow App/Accounts Modules/**)"
+      "Read(//v/JRR_WorkSpace/Documentation/LifeFlow App/Accounts Modules/**)",
+      "Bash(chmod +x \"v:/JRR_WorkSpace/lifeflow/.git/hooks/pre-commit\")"
     ]
   }
 }

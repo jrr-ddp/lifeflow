@@ -99,9 +99,11 @@ class AccountsState {
 }
 
 class AccountsController extends StateNotifier<AccountsState> {
-  AccountsController() : super(const AccountsState());
+  AccountsController({AccountRepository? accountRepo})
+      : _repo = accountRepo ?? AccountRepository(),
+        super(const AccountsState());
 
-  final _repo = AccountRepository();
+  final AccountRepository _repo;
 
   Future<void> loadData() async {
     state = state.copyWith(isLoading: true, error: null);
