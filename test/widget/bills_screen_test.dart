@@ -1,8 +1,8 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lifeflow/features/bills/bills_screen.dart';
 import 'package:lifeflow/features/bills/bills_controller.dart';
 import 'package:lifeflow/data/models/bill.dart';
+import 'package:lifeflow/core/widgets/skeleton_widgets.dart';
 import 'helpers/test_helpers.dart';
 
 void main() {
@@ -53,7 +53,7 @@ void main() {
         ),
       );
       await tester.pump();
-      expect(find.byType(CircularProgressIndicator), findsWidgets);
+      expect(find.byType(SkeletonBillsContent), findsOneWidget);
     });
 
     testWidgets('shows paid bill after switching to Paid tab', (tester) async {
