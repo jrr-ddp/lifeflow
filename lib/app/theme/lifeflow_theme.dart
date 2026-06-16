@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 
-/// LifeFlow design system
+/// LifeFlow design system — v2
 /// Soft premium light theme + modern dark theme
+/// Uses Inter typeface for a sharp, modern fintech feel.
 ///
-/// Suggested usage:
+/// Usage:
 /// MaterialApp(
 ///   theme: LifeFlowTheme.lightTheme,
 ///   darkTheme: LifeFlowTheme.darkTheme,
@@ -82,15 +84,14 @@ class LifeFlowPalette {
   static const Color darkTextSecondary = Color(0xFFA6B4C6);
   static const Color darkTextMuted = Color(0xFF7E8EA3);
 
-  // ✨ IMPROVED: More muted colors for dark mode (15% darker than before)
-  static const Color darkPrimary = Color(0xFF4A8FEB); // Was: 0xFF5B9CFF
-  static const Color darkSuccess = Color(0xFF2DB88D); // Was: 0xFF34D3A2
-  static const Color darkDanger = Color(0xFFE85555); // Was: 0xFFFF6B6B
-  static const Color darkWarning = Color(0xFFE6B84D); // Was: 0xFFFFC85C
-  static const Color darkPurple = Color(0xFFA088E8); // Was: 0xFFB29CFF
-  static const Color darkError = Color(0xFFE85555); // Was: 0xFFFF6B6B
+  static const Color darkPrimary = Color(0xFF4A8FEB);
+  static const Color darkSuccess = Color(0xFF2DB88D);
+  static const Color darkDanger = Color(0xFFE85555);
+  static const Color darkWarning = Color(0xFFE6B84D);
+  static const Color darkPurple = Color(0xFFA088E8);
+  static const Color darkError = Color(0xFFE85555);
 
-  // Dark icon backgrounds (with better opacity)
+  // Dark icon backgrounds
   static const Color iconBlueDark = Color(0x1F4A8FEB);
   static const Color iconGreenDark = Color(0x1F2DB88D);
   static const Color iconRedDark = Color(0x1FE85555);
@@ -154,6 +155,8 @@ class LifeFlowTheme {
   static const double buttonRadius = 16;
   static const double chipRadius = 999;
 
+  static String get _fontFamily => GoogleFonts.inter().fontFamily!;
+
   static ThemeData get lightTheme {
     final base = ThemeData.light(useMaterial3: true);
 
@@ -170,19 +173,20 @@ class LifeFlowTheme {
         onSurface: LifeFlowPalette.lightTextPrimary,
         onError: Colors.white,
       ),
-      appBarTheme: const AppBarTheme(
+      appBarTheme: AppBarTheme(
         backgroundColor: LifeFlowPalette.dashboardHeaderLight,
         foregroundColor: LifeFlowPalette.lightTextPrimary,
         elevation: 0,
         centerTitle: false,
         titleTextStyle: TextStyle(
+          fontFamily: _fontFamily,
           fontSize: 28,
           fontWeight: FontWeight.w700,
           color: LifeFlowPalette.lightTextPrimary,
           letterSpacing: -0.4,
         ),
       ),
-      textTheme: _lightTextTheme,
+      textTheme: _lightTextTheme.apply(fontFamily: _fontFamily),
       cardTheme: CardThemeData(
         color: LifeFlowPalette.lightSurface,
         elevation: 0,
@@ -198,10 +202,7 @@ class LifeFlowTheme {
         fillColor: LifeFlowPalette.lightSurface,
         hintStyle: const TextStyle(color: LifeFlowPalette.lightTextMuted),
         labelStyle: const TextStyle(color: LifeFlowPalette.lightTextSecondary),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 18,
-          vertical: 18,
-        ),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(20),
           borderSide: const BorderSide(color: LifeFlowPalette.lightBorder),
@@ -212,14 +213,15 @@ class LifeFlowTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(20),
-          borderSide: const BorderSide(
-            color: LifeFlowPalette.lightPrimary,
-            width: 1.4,
-          ),
+          borderSide: const BorderSide(color: LifeFlowPalette.lightPrimary, width: 1.4),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(20),
           borderSide: const BorderSide(color: LifeFlowPalette.lightDanger),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(20),
+          borderSide: const BorderSide(color: LifeFlowPalette.lightDanger, width: 1.4),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
@@ -228,10 +230,12 @@ class LifeFlowTheme {
           backgroundColor: LifeFlowPalette.lightPrimary,
           foregroundColor: Colors.white,
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(buttonRadius),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(buttonRadius)),
+          textStyle: TextStyle(
+            fontFamily: _fontFamily,
+            fontWeight: FontWeight.w600,
+            fontSize: 16,
           ),
-          textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
@@ -239,10 +243,24 @@ class LifeFlowTheme {
           foregroundColor: LifeFlowPalette.lightTextPrimary,
           side: const BorderSide(color: LifeFlowPalette.lightBorder),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(buttonRadius),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(buttonRadius)),
+          textStyle: TextStyle(
+            fontFamily: _fontFamily,
+            fontWeight: FontWeight.w600,
+            fontSize: 16,
           ),
-          textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: LifeFlowPalette.lightPrimary,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          textStyle: TextStyle(
+            fontFamily: _fontFamily,
+            fontWeight: FontWeight.w600,
+            fontSize: 14,
+          ),
         ),
       ),
       floatingActionButtonTheme: const FloatingActionButtonThemeData(
@@ -256,19 +274,77 @@ class LifeFlowTheme {
       chipTheme: base.chipTheme.copyWith(
         backgroundColor: LifeFlowPalette.lightElevated,
         side: const BorderSide(color: LifeFlowPalette.lightBorder),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(chipRadius),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(chipRadius)),
         labelStyle: const TextStyle(color: LifeFlowPalette.lightTextPrimary),
       ),
       dividerColor: LifeFlowPalette.lightBorder,
-      bottomNavigationBarTheme: const BottomNavigationBarThemeData(
+      iconTheme: const IconThemeData(
+        color: LifeFlowPalette.lightTextPrimary,
+        size: 22,
+      ),
+      listTileTheme: const ListTileThemeData(
+        contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(16)),
+        ),
+        titleTextStyle: TextStyle(
+          fontSize: 15,
+          fontWeight: FontWeight.w500,
+          color: LifeFlowPalette.lightTextPrimary,
+        ),
+        subtitleTextStyle: TextStyle(
+          fontSize: 13,
+          color: LifeFlowPalette.lightTextSecondary,
+        ),
+      ),
+      progressIndicatorTheme: const ProgressIndicatorThemeData(
+        color: LifeFlowPalette.lightPrimary,
+        circularTrackColor: LifeFlowPalette.lightBorder,
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) return Colors.white;
+          return LifeFlowPalette.lightTextMuted;
+        }),
+        trackColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) return LifeFlowPalette.lightPrimary;
+          return LifeFlowPalette.lightBorder;
+        }),
+        trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
+      ),
+      checkboxTheme: CheckboxThemeData(
+        fillColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) return LifeFlowPalette.lightPrimary;
+          return Colors.transparent;
+        }),
+        checkColor: WidgetStateProperty.all(Colors.white),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
+        side: const BorderSide(color: LifeFlowPalette.lightBorder, width: 1.5),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
         backgroundColor: LifeFlowPalette.lightSurface,
-        selectedItemColor: LifeFlowPalette.lightPrimary,
-        unselectedItemColor: LifeFlowPalette.lightTextSecondary,
-        type: BottomNavigationBarType.fixed,
+        indicatorColor: LifeFlowPalette.lightPrimary.withValues(alpha: 0.14),
         elevation: 0,
-        showUnselectedLabels: true,
+        labelTextStyle: WidgetStateProperty.resolveWith((states) {
+          final selected = states.contains(WidgetState.selected);
+          return TextStyle(
+            fontFamily: _fontFamily,
+            fontSize: 11,
+            fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+            color: selected
+                ? LifeFlowPalette.lightPrimary
+                : LifeFlowPalette.lightTextSecondary,
+          );
+        }),
+        iconTheme: WidgetStateProperty.resolveWith((states) {
+          final selected = states.contains(WidgetState.selected);
+          return IconThemeData(
+            color: selected
+                ? LifeFlowPalette.lightPrimary
+                : LifeFlowPalette.lightTextSecondary,
+            size: 22,
+          );
+        }),
       ),
       bottomSheetTheme: const BottomSheetThemeData(
         backgroundColor: LifeFlowPalette.lightElevated,
@@ -280,27 +356,41 @@ class LifeFlowTheme {
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         backgroundColor: LifeFlowPalette.lightSurface,
-        contentTextStyle: const TextStyle(
+        contentTextStyle: TextStyle(
+          fontFamily: _fontFamily,
           color: LifeFlowPalette.lightTextPrimary,
+          fontSize: 14,
+          fontWeight: FontWeight.w500,
         ),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        elevation: 4,
       ),
-      // Dialog Theme for Light Mode
-      dialogTheme: const DialogThemeData(
+      dialogTheme: DialogThemeData(
         backgroundColor: LifeFlowPalette.lightElevated,
         surfaceTintColor: Colors.transparent,
         titleTextStyle: TextStyle(
+          fontFamily: _fontFamily,
           fontSize: 20,
           fontWeight: FontWeight.w600,
-          color: LifeFlowPalette.lightTextPrimary, // Dark text on white
+          color: LifeFlowPalette.lightTextPrimary,
         ),
         contentTextStyle: TextStyle(
+          fontFamily: _fontFamily,
           fontSize: 14,
           color: LifeFlowPalette.lightTextSecondary,
         ),
-        shape: RoundedRectangleBorder(
+        shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.all(Radius.circular(20)),
         ),
+      ),
+      // Legacy bottom nav (kept for any screens still using it)
+      bottomNavigationBarTheme: const BottomNavigationBarThemeData(
+        backgroundColor: LifeFlowPalette.lightSurface,
+        selectedItemColor: LifeFlowPalette.lightPrimary,
+        unselectedItemColor: LifeFlowPalette.lightTextSecondary,
+        type: BottomNavigationBarType.fixed,
+        elevation: 0,
+        showUnselectedLabels: true,
       ),
     );
   }
@@ -321,19 +411,20 @@ class LifeFlowTheme {
         onSurface: LifeFlowPalette.darkTextPrimary,
         onError: Colors.white,
       ),
-      appBarTheme: const AppBarTheme(
+      appBarTheme: AppBarTheme(
         backgroundColor: LifeFlowPalette.darkHeader,
         foregroundColor: LifeFlowPalette.darkTextPrimary,
         elevation: 0,
         centerTitle: false,
         titleTextStyle: TextStyle(
+          fontFamily: _fontFamily,
           fontSize: 28,
           fontWeight: FontWeight.w700,
           color: LifeFlowPalette.darkTextPrimary,
           letterSpacing: -0.4,
         ),
       ),
-      textTheme: _darkTextTheme,
+      textTheme: _darkTextTheme.apply(fontFamily: _fontFamily),
       cardTheme: CardThemeData(
         color: LifeFlowPalette.darkSurface,
         elevation: 0,
@@ -349,10 +440,7 @@ class LifeFlowTheme {
         fillColor: LifeFlowPalette.darkSurface,
         hintStyle: const TextStyle(color: LifeFlowPalette.darkTextMuted),
         labelStyle: const TextStyle(color: LifeFlowPalette.darkTextSecondary),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 18,
-          vertical: 18,
-        ),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(20),
           borderSide: const BorderSide(color: LifeFlowPalette.darkBorder),
@@ -363,14 +451,15 @@ class LifeFlowTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(20),
-          borderSide: const BorderSide(
-            color: LifeFlowPalette.darkPrimary,
-            width: 1.4,
-          ),
+          borderSide: const BorderSide(color: LifeFlowPalette.darkPrimary, width: 1.4),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(20),
           borderSide: const BorderSide(color: LifeFlowPalette.darkDanger),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(20),
+          borderSide: const BorderSide(color: LifeFlowPalette.darkDanger, width: 1.4),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
@@ -379,10 +468,12 @@ class LifeFlowTheme {
           backgroundColor: LifeFlowPalette.darkPrimary,
           foregroundColor: Colors.white,
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(buttonRadius),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(buttonRadius)),
+          textStyle: TextStyle(
+            fontFamily: _fontFamily,
+            fontWeight: FontWeight.w600,
+            fontSize: 16,
           ),
-          textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
@@ -390,10 +481,24 @@ class LifeFlowTheme {
           foregroundColor: LifeFlowPalette.darkTextPrimary,
           side: const BorderSide(color: LifeFlowPalette.darkBorder),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(buttonRadius),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(buttonRadius)),
+          textStyle: TextStyle(
+            fontFamily: _fontFamily,
+            fontWeight: FontWeight.w600,
+            fontSize: 16,
           ),
-          textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: LifeFlowPalette.darkPrimary,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          textStyle: TextStyle(
+            fontFamily: _fontFamily,
+            fontWeight: FontWeight.w600,
+            fontSize: 14,
+          ),
         ),
       ),
       floatingActionButtonTheme: const FloatingActionButtonThemeData(
@@ -407,19 +512,77 @@ class LifeFlowTheme {
       chipTheme: base.chipTheme.copyWith(
         backgroundColor: LifeFlowPalette.darkElevated,
         side: const BorderSide(color: LifeFlowPalette.darkBorder),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(chipRadius),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(chipRadius)),
         labelStyle: const TextStyle(color: LifeFlowPalette.darkTextPrimary),
       ),
       dividerColor: LifeFlowPalette.darkBorder,
-      bottomNavigationBarTheme: const BottomNavigationBarThemeData(
+      iconTheme: const IconThemeData(
+        color: LifeFlowPalette.darkTextPrimary,
+        size: 22,
+      ),
+      listTileTheme: const ListTileThemeData(
+        contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(16)),
+        ),
+        titleTextStyle: TextStyle(
+          fontSize: 15,
+          fontWeight: FontWeight.w500,
+          color: LifeFlowPalette.darkTextPrimary,
+        ),
+        subtitleTextStyle: TextStyle(
+          fontSize: 13,
+          color: LifeFlowPalette.darkTextSecondary,
+        ),
+      ),
+      progressIndicatorTheme: const ProgressIndicatorThemeData(
+        color: LifeFlowPalette.darkPrimary,
+        circularTrackColor: LifeFlowPalette.darkBorder,
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) return Colors.white;
+          return LifeFlowPalette.darkTextMuted;
+        }),
+        trackColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) return LifeFlowPalette.darkPrimary;
+          return LifeFlowPalette.darkBorder;
+        }),
+        trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
+      ),
+      checkboxTheme: CheckboxThemeData(
+        fillColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) return LifeFlowPalette.darkPrimary;
+          return Colors.transparent;
+        }),
+        checkColor: WidgetStateProperty.all(Colors.white),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
+        side: const BorderSide(color: LifeFlowPalette.darkBorder, width: 1.5),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
         backgroundColor: LifeFlowPalette.darkSurface,
-        selectedItemColor: LifeFlowPalette.darkPrimary,
-        unselectedItemColor: LifeFlowPalette.darkTextSecondary,
-        type: BottomNavigationBarType.fixed,
+        indicatorColor: LifeFlowPalette.darkPrimary.withValues(alpha: 0.18),
         elevation: 0,
-        showUnselectedLabels: true,
+        labelTextStyle: WidgetStateProperty.resolveWith((states) {
+          final selected = states.contains(WidgetState.selected);
+          return TextStyle(
+            fontFamily: _fontFamily,
+            fontSize: 11,
+            fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+            color: selected
+                ? LifeFlowPalette.darkPrimary
+                : LifeFlowPalette.darkTextSecondary,
+          );
+        }),
+        iconTheme: WidgetStateProperty.resolveWith((states) {
+          final selected = states.contains(WidgetState.selected);
+          return IconThemeData(
+            color: selected
+                ? LifeFlowPalette.darkPrimary
+                : LifeFlowPalette.darkTextSecondary,
+            size: 22,
+          );
+        }),
       ),
       bottomSheetTheme: const BottomSheetThemeData(
         backgroundColor: LifeFlowPalette.darkElevated,
@@ -431,32 +594,52 @@ class LifeFlowTheme {
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         backgroundColor: LifeFlowPalette.darkElevated,
-        contentTextStyle: const TextStyle(
+        contentTextStyle: TextStyle(
+          fontFamily: _fontFamily,
           color: LifeFlowPalette.darkTextPrimary,
+          fontSize: 14,
+          fontWeight: FontWeight.w500,
         ),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        elevation: 4,
       ),
-      // Dialog Theme for Dark Mode
-      dialogTheme: const DialogThemeData(
+      dialogTheme: DialogThemeData(
         backgroundColor: LifeFlowPalette.darkElevated,
         surfaceTintColor: Colors.transparent,
         titleTextStyle: TextStyle(
+          fontFamily: _fontFamily,
           fontSize: 20,
           fontWeight: FontWeight.w600,
-          color: LifeFlowPalette.darkTextPrimary, // White text on dark
+          color: LifeFlowPalette.darkTextPrimary,
         ),
         contentTextStyle: TextStyle(
+          fontFamily: _fontFamily,
           fontSize: 14,
           color: LifeFlowPalette.darkTextSecondary,
         ),
-        shape: RoundedRectangleBorder(
+        shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.all(Radius.circular(20)),
         ),
+      ),
+      // Legacy bottom nav
+      bottomNavigationBarTheme: const BottomNavigationBarThemeData(
+        backgroundColor: LifeFlowPalette.darkSurface,
+        selectedItemColor: LifeFlowPalette.darkPrimary,
+        unselectedItemColor: LifeFlowPalette.darkTextSecondary,
+        type: BottomNavigationBarType.fixed,
+        elevation: 0,
+        showUnselectedLabels: true,
       ),
     );
   }
 
   static const TextTheme _lightTextTheme = TextTheme(
+    displayLarge: TextStyle(
+      fontSize: 57,
+      fontWeight: FontWeight.w700,
+      color: LifeFlowPalette.lightTextPrimary,
+      letterSpacing: -1.5,
+    ),
     headlineLarge: TextStyle(
       fontSize: 32,
       fontWeight: FontWeight.w700,
@@ -469,19 +652,31 @@ class LifeFlowTheme {
       color: LifeFlowPalette.lightTextPrimary,
       letterSpacing: -0.4,
     ),
+    headlineSmall: TextStyle(
+      fontSize: 24,
+      fontWeight: FontWeight.w600,
+      color: LifeFlowPalette.lightTextPrimary,
+      letterSpacing: -0.3,
+    ),
     titleLarge: TextStyle(
       fontSize: 20,
       fontWeight: FontWeight.w700,
       color: LifeFlowPalette.lightTextPrimary,
+      letterSpacing: -0.1,
     ),
     titleMedium: TextStyle(
-      fontSize: 18,
+      fontSize: 17,
+      fontWeight: FontWeight.w600,
+      color: LifeFlowPalette.lightTextPrimary,
+    ),
+    titleSmall: TextStyle(
+      fontSize: 15,
       fontWeight: FontWeight.w600,
       color: LifeFlowPalette.lightTextPrimary,
     ),
     bodyLarge: TextStyle(
       fontSize: 16,
-      fontWeight: FontWeight.w500,
+      fontWeight: FontWeight.w400,
       color: LifeFlowPalette.lightTextPrimary,
     ),
     bodyMedium: TextStyle(
@@ -504,9 +699,21 @@ class LifeFlowTheme {
       fontWeight: FontWeight.w500,
       color: LifeFlowPalette.lightTextSecondary,
     ),
+    labelSmall: TextStyle(
+      fontSize: 11,
+      fontWeight: FontWeight.w500,
+      color: LifeFlowPalette.lightTextMuted,
+      letterSpacing: 0.2,
+    ),
   );
 
   static const TextTheme _darkTextTheme = TextTheme(
+    displayLarge: TextStyle(
+      fontSize: 57,
+      fontWeight: FontWeight.w700,
+      color: LifeFlowPalette.darkTextPrimary,
+      letterSpacing: -1.5,
+    ),
     headlineLarge: TextStyle(
       fontSize: 32,
       fontWeight: FontWeight.w700,
@@ -519,19 +726,31 @@ class LifeFlowTheme {
       color: LifeFlowPalette.darkTextPrimary,
       letterSpacing: -0.4,
     ),
+    headlineSmall: TextStyle(
+      fontSize: 24,
+      fontWeight: FontWeight.w600,
+      color: LifeFlowPalette.darkTextPrimary,
+      letterSpacing: -0.3,
+    ),
     titleLarge: TextStyle(
       fontSize: 20,
       fontWeight: FontWeight.w700,
       color: LifeFlowPalette.darkTextPrimary,
+      letterSpacing: -0.1,
     ),
     titleMedium: TextStyle(
-      fontSize: 18,
+      fontSize: 17,
+      fontWeight: FontWeight.w600,
+      color: LifeFlowPalette.darkTextPrimary,
+    ),
+    titleSmall: TextStyle(
+      fontSize: 15,
       fontWeight: FontWeight.w600,
       color: LifeFlowPalette.darkTextPrimary,
     ),
     bodyLarge: TextStyle(
       fontSize: 16,
-      fontWeight: FontWeight.w500,
+      fontWeight: FontWeight.w400,
       color: LifeFlowPalette.darkTextPrimary,
     ),
     bodyMedium: TextStyle(
@@ -554,10 +773,16 @@ class LifeFlowTheme {
       fontWeight: FontWeight.w500,
       color: LifeFlowPalette.darkTextSecondary,
     ),
+    labelSmall: TextStyle(
+      fontSize: 11,
+      fontWeight: FontWeight.w500,
+      color: LifeFlowPalette.darkTextMuted,
+      letterSpacing: 0.2,
+    ),
   );
 }
 
-/// Helper methods for screen-specific colors
+/// Per-screen color helpers
 class LifeFlowScreenTheme {
   LifeFlowScreenTheme._();
 
@@ -598,7 +823,7 @@ class LifeFlowScreenTheme {
   }
 }
 
-/// Example reusable card colors by module
+/// Feature-specific card colors by module
 class LifeFlowFeatureColors {
   LifeFlowFeatureColors._();
 

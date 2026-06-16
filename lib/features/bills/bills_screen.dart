@@ -12,6 +12,7 @@ import '../../data/models/account.dart';
 import '../../data/repositories/account_repository.dart';
 import '../../services/automation/bill_to_money_automation.dart';
 import '../../core/widgets/swipeable_widgets.dart';
+import '../../core/widgets/skeleton_widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:lifeflow/app/theme/lifeflow_theme.dart';
 import '../../core/config/premium_config.dart';
@@ -202,7 +203,7 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
         ),
       ),
       body: state.isLoading
-          ? const Center(child: CircularProgressIndicator())
+          ? const SkeletonBillsContent()
           : Column(
               children: [
                 _buildSearchBar(),

@@ -176,7 +176,7 @@ class _AnimatedListItemState extends State<AnimatedListItem>
   }
 }
 
-/// Shimmer loading effect
+/// Shimmer loading effect — theme-aware, works correctly in both light and dark mode.
 class ShimmerLoading extends StatefulWidget {
   final Widget child;
 
@@ -189,14 +189,16 @@ class ShimmerLoading extends StatefulWidget {
 class _ShimmerLoadingState extends State<ShimmerLoading>
     with SingleTickerProviderStateMixin {
   late AnimationController _controller;
+  late Animation<double> _animation;
 
   @override
   void initState() {
     super.initState();
     _controller = AnimationController(
-      duration: const Duration(milliseconds: 1500),
+      duration: const Duration(milliseconds: 1400),
       vsync: this,
     )..repeat();
+    _animation = CurvedAnimation(parent: _controller, curve: Curves.easeInOut);
   }
 
   @override
@@ -207,24 +209,27 @@ class _ShimmerLoadingState extends State<ShimmerLoading>
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final base = isDark ? const Color(0xFF1D2A3D) : const Color(0xFFE4E9EF);
+    final highlight = isDark ? const Color(0xFF2C3D54) : const Color(0xFFF4F6F9);
+
     return AnimatedBuilder(
-      animation: _controller,
+      animation: _animation,
       builder: (context, child) {
+        // Clamp stops to [0,1] to prevent gradient assertion errors.
+        final v = _animation.value;
+        final s0 = (v - 0.35).clamp(0.0, 1.0);
+        final s1 = v.clamp(0.0, 1.0);
+        final s2 = (v + 0.35).clamp(0.0, 1.0);
+
         return ShaderMask(
+          blendMode: BlendMode.srcATop,
           shaderCallback: (bounds) {
             return LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                Colors.grey.shade300,
-                Colors.grey.shade100,
-                Colors.grey.shade300,
-              ],
-              stops: [
-                _controller.value - 0.3,
-                _controller.value,
-                _controller.value + 0.3,
-              ],
+              begin: const Alignment(-1.5, -0.5),
+              end: const Alignment(1.5, 0.5),
+              colors: [base, highlight, base],
+              stops: [s0, s1, s2],
             ).createShader(bounds);
           },
           child: widget.child,

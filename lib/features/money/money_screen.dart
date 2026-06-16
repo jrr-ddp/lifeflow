@@ -14,6 +14,7 @@ import '../../core/widgets/icon_picker.dart';
 import '../../data/repositories/category_repository.dart';
 import '../../data/models/category.dart';
 import '../../core/widgets/swipeable_widgets.dart';
+import '../../core/widgets/skeleton_widgets.dart';
 import '../../core/widgets/icon_picker.dart' show IconPicker;
 import '../../data/models/account.dart';
 import '../../data/repositories/account_repository.dart';
@@ -194,7 +195,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
       ),
 
       body: state.isLoading
-          ? const Center(child: CircularProgressIndicator())
+          ? const SkeletonMoneyContent()
           : Column(
               children: [
                 // Month Header

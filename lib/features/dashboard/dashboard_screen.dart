@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lifeflow/app/theme/theme_provider.dart';
 import 'package:lifeflow/app/theme/lifeflow_theme.dart';
 import 'package:lifeflow/core/widgets/swipeable_widgets.dart';
+import 'package:lifeflow/core/widgets/skeleton_widgets.dart';
 import 'package:lifeflow/data/models/currency_model.dart';
 import 'package:lifeflow/features/onboarding/quick_start_dialog.dart';
 import 'package:lifeflow/features/onboarding/currency_onboarding_dialog.dart';
@@ -161,7 +162,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       body: RefreshIndicator(
         onRefresh: () => ref.read(dashboardProvider.notifier).loadDashboard(),
         child: state.isLoading
-            ? const Center(child: CircularProgressIndicator())
+            ? const SkeletonDashboardContent()
             : CustomScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 slivers: [
