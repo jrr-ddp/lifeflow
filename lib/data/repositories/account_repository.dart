@@ -161,8 +161,9 @@ class AccountRepository {
 
     double owed = 0;
     for (final txn in expenses) {
-      if (!txn.isPending && txn.currency == account.currency)
+      if (!txn.isPending && txn.currency == account.currency) {
         owed += txn.amount;
+      }
     }
     for (final t in payments) {
       owed -= t.amount;

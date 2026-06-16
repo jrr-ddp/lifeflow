@@ -1015,262 +1015,262 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     );
   }
 
-  Widget _buildQuickActions(LifeFlowScreenColors colors) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+  // Widget _buildQuickActions(LifeFlowScreenColors colors) {
+  //   final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('Quick Actions', style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: _buildQuickActionButton(
-                colors,
-                'Add Income',
-                'Record earnings',
-                Icons.add_circle_outline,
-                isDark
-                    ? LifeFlowPalette.darkSuccess
-                    : LifeFlowPalette.lightSuccess,
-                () async {
-                  final result = await Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => const AddTransactionScreen(
-                        initialType: TransactionType.income,
-                      ),
-                    ),
-                  );
-                  if (result == true) {
-                    ref.read(dashboardProvider.notifier).loadDashboard();
-                  }
-                },
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _buildQuickActionButton(
-                colors,
-                'Add Expense',
-                'Track spending',
-                Icons.remove_circle_outline,
-                isDark
-                    ? LifeFlowPalette.darkDanger
-                    : LifeFlowPalette.lightDanger,
-                () async {
-                  final result = await Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => const AddTransactionScreen(
-                        initialType: TransactionType.expense,
-                      ),
-                    ),
-                  );
-                  if (result == true) {
-                    ref.read(dashboardProvider.notifier).loadDashboard();
-                  }
-                },
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: _buildQuickActionButton(
-                colors,
-                'Add Bill',
-                'Schedule payment',
-                Icons.receipt_long,
-                isDark
-                    ? LifeFlowPalette.darkWarning
-                    : LifeFlowPalette.lightWarning,
-                () async {
-                  final result = await Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => const AddEditBillScreen(),
-                    ),
-                  );
-                  if (result == true) {
-                    ref.read(dashboardProvider.notifier).loadDashboard();
-                  }
-                },
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _buildQuickActionButton(
-                colors,
-                'Add Task',
-                'Create reminder',
-                Icons.check_circle_outline,
-                isDark
-                    ? LifeFlowPalette.darkPrimary
-                    : LifeFlowPalette.lightPrimary,
-                () async {
-                  final result = await Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => const AddEditTaskScreen(),
-                    ),
-                  );
-                  if (result == true) {
-                    ref.read(dashboardProvider.notifier).loadDashboard();
-                  }
-                },
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: _buildQuickActionButton(
-                colors,
-                'Add Asset',
-                'Create an asset',
-                Icons.inventory_2_outlined,
-                isDark
-                    ? LifeFlowPalette.darkPrimary
-                    : LifeFlowPalette.lightPrimary,
-                () async {
-                  final result = await Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => const AddEditAssetScreen(),
-                    ),
-                  );
-                  if (result == true && mounted) {
-                    ref.read(dashboardProvider.notifier).loadDashboard();
-                  }
-                },
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _buildQuickActionButton(
-                colors,
-                'Add Service',
-                'Schedule maintenance',
-                Icons.build_circle_outlined,
-                isDark
-                    ? LifeFlowPalette.darkPurple
-                    : LifeFlowPalette.lightPurple,
-                () async {
-                  final assets = await AssetRepository().getAll();
+  //   return Column(
+  //     crossAxisAlignment: CrossAxisAlignment.start,
+  //     children: [
+  //       Text('Quick Actions', style: Theme.of(context).textTheme.titleLarge),
+  //       const SizedBox(height: 12),
+  //       Row(
+  //         children: [
+  //           Expanded(
+  //             child: _buildQuickActionButton(
+  //               colors,
+  //               'Add Income',
+  //               'Record earnings',
+  //               Icons.add_circle_outline,
+  //               isDark
+  //                   ? LifeFlowPalette.darkSuccess
+  //                   : LifeFlowPalette.lightSuccess,
+  //               () async {
+  //                 final result = await Navigator.push(
+  //                   context,
+  //                   MaterialPageRoute(
+  //                     builder: (context) => const AddTransactionScreen(
+  //                       initialType: TransactionType.income,
+  //                     ),
+  //                   ),
+  //                 );
+  //                 if (result == true) {
+  //                   ref.read(dashboardProvider.notifier).loadDashboard();
+  //                 }
+  //               },
+  //             ),
+  //           ),
+  //           const SizedBox(width: 12),
+  //           Expanded(
+  //             child: _buildQuickActionButton(
+  //               colors,
+  //               'Add Expense',
+  //               'Track spending',
+  //               Icons.remove_circle_outline,
+  //               isDark
+  //                   ? LifeFlowPalette.darkDanger
+  //                   : LifeFlowPalette.lightDanger,
+  //               () async {
+  //                 final result = await Navigator.push(
+  //                   context,
+  //                   MaterialPageRoute(
+  //                     builder: (context) => const AddTransactionScreen(
+  //                       initialType: TransactionType.expense,
+  //                     ),
+  //                   ),
+  //                 );
+  //                 if (result == true) {
+  //                   ref.read(dashboardProvider.notifier).loadDashboard();
+  //                 }
+  //               },
+  //             ),
+  //           ),
+  //         ],
+  //       ),
+  //       const SizedBox(height: 12),
+  //       Row(
+  //         children: [
+  //           Expanded(
+  //             child: _buildQuickActionButton(
+  //               colors,
+  //               'Add Bill',
+  //               'Schedule payment',
+  //               Icons.receipt_long,
+  //               isDark
+  //                   ? LifeFlowPalette.darkWarning
+  //                   : LifeFlowPalette.lightWarning,
+  //               () async {
+  //                 final result = await Navigator.push(
+  //                   context,
+  //                   MaterialPageRoute(
+  //                     builder: (context) => const AddEditBillScreen(),
+  //                   ),
+  //                 );
+  //                 if (result == true) {
+  //                   ref.read(dashboardProvider.notifier).loadDashboard();
+  //                 }
+  //               },
+  //             ),
+  //           ),
+  //           const SizedBox(width: 12),
+  //           Expanded(
+  //             child: _buildQuickActionButton(
+  //               colors,
+  //               'Add Task',
+  //               'Create reminder',
+  //               Icons.check_circle_outline,
+  //               isDark
+  //                   ? LifeFlowPalette.darkPrimary
+  //                   : LifeFlowPalette.lightPrimary,
+  //               () async {
+  //                 final result = await Navigator.push(
+  //                   context,
+  //                   MaterialPageRoute(
+  //                     builder: (context) => const AddEditTaskScreen(),
+  //                   ),
+  //                 );
+  //                 if (result == true) {
+  //                   ref.read(dashboardProvider.notifier).loadDashboard();
+  //                 }
+  //               },
+  //             ),
+  //           ),
+  //         ],
+  //       ),
+  //       const SizedBox(height: 12),
+  //       Row(
+  //         children: [
+  //           Expanded(
+  //             child: _buildQuickActionButton(
+  //               colors,
+  //               'Add Asset',
+  //               'Create an asset',
+  //               Icons.inventory_2_outlined,
+  //               isDark
+  //                   ? LifeFlowPalette.darkPrimary
+  //                   : LifeFlowPalette.lightPrimary,
+  //               () async {
+  //                 final result = await Navigator.push(
+  //                   context,
+  //                   MaterialPageRoute(
+  //                     builder: (context) => const AddEditAssetScreen(),
+  //                   ),
+  //                 );
+  //                 if (result == true && mounted) {
+  //                   ref.read(dashboardProvider.notifier).loadDashboard();
+  //                 }
+  //               },
+  //             ),
+  //           ),
+  //           const SizedBox(width: 12),
+  //           Expanded(
+  //             child: _buildQuickActionButton(
+  //               colors,
+  //               'Add Service',
+  //               'Schedule maintenance',
+  //               Icons.build_circle_outlined,
+  //               isDark
+  //                   ? LifeFlowPalette.darkPurple
+  //                   : LifeFlowPalette.lightPurple,
+  //               () async {
+  //                 final assets = await AssetRepository().getAll();
 
-                  if (!mounted) return;
+  //                 if (!mounted) return;
 
-                  if (assets.isEmpty) {
-                    await showDialog<void>(
-                      context: context,
-                      builder: (context) => AlertDialog(
-                        title: const Text('No Assets Found'),
-                        content: const Text(
-                          'Please create an asset first before adding a service.',
-                        ),
-                        actions: [
-                          TextButton(
-                            onPressed: () => Navigator.pop(context),
-                            child: const Text('OK'),
-                          ),
-                        ],
-                      ),
-                    );
-                    return;
-                  }
+  //                 if (assets.isEmpty) {
+  //                   await showDialog<void>(
+  //                     context: context,
+  //                     builder: (context) => AlertDialog(
+  //                       title: const Text('No Assets Found'),
+  //                       content: const Text(
+  //                         'Please create an asset first before adding a service.',
+  //                       ),
+  //                       actions: [
+  //                         TextButton(
+  //                           onPressed: () => Navigator.pop(context),
+  //                           child: const Text('OK'),
+  //                         ),
+  //                       ],
+  //                     ),
+  //                   );
+  //                   return;
+  //                 }
 
-                  final result = await Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => const AddEditServiceScreen(),
-                    ),
-                  );
+  //                 final result = await Navigator.push(
+  //                   context,
+  //                   MaterialPageRoute(
+  //                     builder: (context) => const AddEditServiceScreen(),
+  //                   ),
+  //                 );
 
-                  if (result == true && mounted) {
-                    ref.read(dashboardProvider.notifier).loadDashboard();
-                  }
-                },
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
+  //                 if (result == true && mounted) {
+  //                   ref.read(dashboardProvider.notifier).loadDashboard();
+  //                 }
+  //               },
+  //             ),
+  //           ),
+  //         ],
+  //       ),
+  //     ],
+  //   );
+  // }
 
-  Widget _buildQuickActionButton(
-    LifeFlowScreenColors colors,
-    String label,
-    String subtitle,
-    IconData icon,
-    Color accentColor,
-    VoidCallback onTap,
-  ) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+  // Widget _buildQuickActionButton(
+  //   LifeFlowScreenColors colors,
+  //   String label,
+  //   String subtitle,
+  //   IconData icon,
+  //   Color accentColor,
+  //   VoidCallback onTap,
+  // ) {
+  //   final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return InkWell(
-      onTap: () {
-        HapticFeedback.lightImpact();
-        onTap();
-      },
-      borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
-      child: AnimatedCard(
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
-          decoration: BoxDecoration(
-            color: colors.card,
-            borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
-            border: Border.all(color: Theme.of(context).dividerColor, width: 1),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.16 : 0.04),
-                blurRadius: 18,
-                offset: const Offset(0, 8),
-              ),
-            ],
-          ),
-          child: Column(
-            children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: accentColor.withValues(alpha: isDark ? 0.18 : 0.16),
-                  borderRadius: BorderRadius.circular(16),
-                  boxShadow: [
-                    BoxShadow(
-                      color: accentColor.withValues(alpha: 0.2),
-                      blurRadius: 8,
-                      spreadRadius: -2,
-                    ),
-                  ],
-                ),
-                child: Icon(icon, color: accentColor, size: 22),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                label,
-                style: Theme.of(context).textTheme.labelLarge,
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 4),
-              Text(
-                subtitle,
-                style: Theme.of(context).textTheme.bodySmall,
-                textAlign: TextAlign.center,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  //   return InkWell(
+  //     onTap: () {
+  //       HapticFeedback.lightImpact();
+  //       onTap();
+  //     },
+  //     borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
+  //     child: AnimatedCard(
+  //       child: Container(
+  //         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+  //         decoration: BoxDecoration(
+  //           color: colors.card,
+  //           borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
+  //           border: Border.all(color: Theme.of(context).dividerColor, width: 1),
+  //           boxShadow: [
+  //             BoxShadow(
+  //               color: Colors.black.withValues(alpha: isDark ? 0.16 : 0.04),
+  //               blurRadius: 18,
+  //               offset: const Offset(0, 8),
+  //             ),
+  //           ],
+  //         ),
+  //         child: Column(
+  //           children: [
+  //             Container(
+  //               width: 48,
+  //               height: 48,
+  //               decoration: BoxDecoration(
+  //                 color: accentColor.withValues(alpha: isDark ? 0.18 : 0.16),
+  //                 borderRadius: BorderRadius.circular(16),
+  //                 boxShadow: [
+  //                   BoxShadow(
+  //                     color: accentColor.withValues(alpha: 0.2),
+  //                     blurRadius: 8,
+  //                     spreadRadius: -2,
+  //                   ),
+  //                 ],
+  //               ),
+  //               child: Icon(icon, color: accentColor, size: 22),
+  //             ),
+  //             const SizedBox(height: 12),
+  //             Text(
+  //               label,
+  //               style: Theme.of(context).textTheme.labelLarge,
+  //               textAlign: TextAlign.center,
+  //             ),
+  //             const SizedBox(height: 4),
+  //             Text(
+  //               subtitle,
+  //               style: Theme.of(context).textTheme.bodySmall,
+  //               textAlign: TextAlign.center,
+  //             ),
+  //           ],
+  //         ),
+  //       ),
+  //     ),
+  //   );
+  // }
 
   Widget _buildSectionHeader(String title) {
     return Text(title, style: Theme.of(context).textTheme.titleLarge);
@@ -2739,8 +2739,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           width: 42,
           height: 42,
           decoration: BoxDecoration(
-            color: (isPositive ? Colors.green : Colors.red)
-                .withValues(alpha: 0.12),
+            color: (isPositive ? Colors.green : Colors.red).withValues(
+              alpha: 0.12,
+            ),
             borderRadius: BorderRadius.circular(12),
           ),
           child: Icon(
@@ -2757,16 +2758,16 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
               Text(
                 'Net Worth',
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                    ),
+                  color: colorScheme.onSurfaceVariant,
+                ),
               ),
               const SizedBox(height: 2),
               Text(
                 '$currencySymbol${netWorth.abs().toStringAsFixed(2)}',
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: isPositive ? Colors.green : Colors.red,
-                    ),
+                  fontWeight: FontWeight.bold,
+                  color: isPositive ? Colors.green : Colors.red,
+                ),
               ),
             ],
           ),
@@ -2776,38 +2777,47 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           children: [
             Row(
               children: [
-                Icon(Icons.arrow_upward,
-                    size: 12, color: Colors.green.shade600),
+                Icon(
+                  Icons.arrow_upward,
+                  size: 12,
+                  color: Colors.green.shade600,
+                ),
                 const SizedBox(width: 2),
                 Text(
                   '$currencySymbol${totalAssets.toStringAsFixed(2)}',
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Colors.green.shade600,
-                        fontWeight: FontWeight.w600,
-                      ),
+                    color: Colors.green.shade600,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ],
             ),
             const SizedBox(height: 4),
             Row(
               children: [
-                Icon(Icons.arrow_downward,
-                    size: 12, color: Colors.red.shade400),
+                Icon(
+                  Icons.arrow_downward,
+                  size: 12,
+                  color: Colors.red.shade400,
+                ),
                 const SizedBox(width: 2),
                 Text(
                   '$currencySymbol${totalDebt.toStringAsFixed(2)}',
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Colors.red.shade400,
-                        fontWeight: FontWeight.w600,
-                      ),
+                    color: Colors.red.shade400,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ],
             ),
           ],
         ),
         const SizedBox(width: 8),
-        Icon(Icons.chevron_right,
-            color: colorScheme.onSurfaceVariant, size: 18),
+        Icon(
+          Icons.chevron_right,
+          color: colorScheme.onSurfaceVariant,
+          size: 18,
+        ),
       ],
     );
   }
@@ -2843,8 +2853,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
               Text(
                 'Net Worth',
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                    ),
+                  color: colorScheme.onSurfaceVariant,
+                ),
               ),
               const SizedBox(height: 4),
               Wrap(
@@ -2855,17 +2865,20 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                   return Text(
                     '${e.key} ${e.value.abs().toStringAsFixed(2)}',
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: isPos ? Colors.green : Colors.red,
-                        ),
+                      fontWeight: FontWeight.bold,
+                      color: isPos ? Colors.green : Colors.red,
+                    ),
                   );
                 }).toList(),
               ),
             ],
           ),
         ),
-        Icon(Icons.chevron_right,
-            color: colorScheme.onSurfaceVariant, size: 18),
+        Icon(
+          Icons.chevron_right,
+          color: colorScheme.onSurfaceVariant,
+          size: 18,
+        ),
       ],
     );
   }

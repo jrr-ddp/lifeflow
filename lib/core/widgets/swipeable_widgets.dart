@@ -139,12 +139,12 @@ class _AnimatedCardState extends State<AnimatedCard>
   void initState() {
     super.initState();
     _controller = AnimationController(
-      duration: const Duration(milliseconds: 300),
+      duration: const Duration(milliseconds: 180),
       vsync: this,
     );
 
     _slideAnimation = Tween<Offset>(
-      begin: const Offset(0.3, 0),
+      begin: const Offset(0.08, 0),
       end: Offset.zero,
     ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOut));
 
@@ -153,8 +153,9 @@ class _AnimatedCardState extends State<AnimatedCard>
       end: 1.0,
     ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeIn));
 
-    // Stagger based on index
-    Future.delayed(Duration(milliseconds: widget.index * 50), () {
+    // Stagger only the first 6 items; beyond that appear immediately
+    final staggerMs = widget.index.clamp(0, 5) * 30;
+    Future.delayed(Duration(milliseconds: staggerMs), () {
       if (mounted) _controller.forward();
     });
   }

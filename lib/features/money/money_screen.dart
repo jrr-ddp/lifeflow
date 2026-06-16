@@ -80,33 +80,6 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
     });
   }
 
-  Future<void> _deleteTransaction(int id) async {
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete Transaction'),
-        content: const Text('Are you sure?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: TextButton.styleFrom(
-              foregroundColor: Theme.of(context).colorScheme.error,
-            ),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirm == true) {
-      ref.read(moneyProvider.notifier).deleteTransaction(id);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(moneyProvider);
@@ -194,10 +167,14 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
         ),
       ),
 
-      body: state.isLoading
+      body: state.isLoading && state.transactions.isEmpty
           ? const SkeletonMoneyContent()
           : Column(
               children: [
+                // Thin refresh indicator for background reloads
+                if (state.isLoading)
+                  const LinearProgressIndicator(minHeight: 2),
+
                 // Month Header
                 AnimatedBuilder(
                   animation: _tabController,
@@ -1071,7 +1048,9 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                           itemName: '${transaction.amount}',
                           onDelete: () {
                             HapticFeedback.mediumImpact();
-                            _deleteTransaction(transaction.id);
+                            ref
+                                .read(moneyProvider.notifier)
+                                .deleteTransaction(transaction.id);
                           },
                           child: _buildTransactionTile(transaction),
                         ),
