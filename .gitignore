@@ -16,6 +16,9 @@ build/
 # Android
 android/.gradle/
 android/app/build/
+android/key.properties
+*.jks
+*.keystore
 
 # iOS
 ios/Pods/

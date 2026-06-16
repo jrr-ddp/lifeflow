@@ -466,11 +466,10 @@ class _RecurringScreenState extends ConsumerState<RecurringScreen>
         return SingleChildScrollView(
           child: ConstrainedBox(
             constraints: BoxConstraints(minHeight: constraints.maxHeight),
-            child: IntrinsicHeight(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     // Icon
                     Container(
@@ -593,8 +592,7 @@ class _RecurringScreenState extends ConsumerState<RecurringScreen>
                 ),
               ),
             ),
-          ),
-        );
+          );
       },
     );
   }

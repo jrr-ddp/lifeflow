@@ -179,7 +179,11 @@ class TaskRepository {
     task.updatedAt = DateTime.now();
 
     if (oldDue != null && task.reminderTimes.isNotEmpty) {
-      task.reminderTimes = _shiftReminderTimes(task.reminderTimes, oldDue, newDate);
+      task.reminderTimes = _shiftReminderTimes(
+        task.reminderTimes,
+        oldDue,
+        newDate,
+      );
     }
 
     final isar = IsarService.db;
@@ -324,7 +328,13 @@ class TaskRepository {
       final offset = oldDue.difference(r);
       final shifted = newDue.subtract(offset);
       // Preserve the original reminder's hour:minute, only move the date.
-      return DateTime(shifted.year, shifted.month, shifted.day, r.hour, r.minute);
+      return DateTime(
+        shifted.year,
+        shifted.month,
+        shifted.day,
+        r.hour,
+        r.minute,
+      );
     }).toList();
   }
 }

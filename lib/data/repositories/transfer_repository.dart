@@ -34,10 +34,14 @@ class TransferRepository {
   Future<List<Transfer>> getByAccount(int accountId) async {
     final isar = IsarService.db;
 
-    final sent =
-        await isar.transfers.filter().fromAccountIdEqualTo(accountId).findAll();
-    final received =
-        await isar.transfers.filter().toAccountIdEqualTo(accountId).findAll();
+    final sent = await isar.transfers
+        .filter()
+        .fromAccountIdEqualTo(accountId)
+        .findAll();
+    final received = await isar.transfers
+        .filter()
+        .toAccountIdEqualTo(accountId)
+        .findAll();
 
     final all = [...sent, ...received];
     all.sort((a, b) => b.date.compareTo(a.date));

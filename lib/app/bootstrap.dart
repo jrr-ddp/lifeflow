@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
+import 'package:isar/isar.dart';
 import 'package:lifeflow/core/utils/encryption_service.dart';
 import 'package:lifeflow/data/models/bill.dart';
-import 'package:isar/isar.dart';
 import 'package:lifeflow/data/models/account.dart';
 import 'package:lifeflow/data/models/transaction.dart';
 import 'package:lifeflow/data/repositories/recurring_transaction_repository.dart';
@@ -188,8 +188,10 @@ Future<void> _migrateTransactionsToDefaultAccount() async {
     if (accountCount > 0) return;
 
     // Skip if there are no transactions to migrate
-    final unassigned =
-        await isar.transactions.filter().accountIdIsNull().findAll();
+    final unassigned = await isar.transactions
+        .filter()
+        .accountIdIsNull()
+        .findAll();
     if (unassigned.isEmpty) return;
 
     final currency = CurrencyService.instance.code;

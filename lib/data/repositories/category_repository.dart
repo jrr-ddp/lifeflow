@@ -373,7 +373,9 @@ class CategoryRepository {
         .findFirst();
 
     if (otherCategory == null) {
-      debugPrint('⚠️ Warning: No "Other" category found. Cannot fix orphaned data.');
+      debugPrint(
+        '⚠️ Warning: No "Other" category found. Cannot fix orphaned data.',
+      );
       return;
     }
 

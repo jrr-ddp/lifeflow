@@ -1,10 +1,10 @@
 import 'package:isar/isar.dart';
+import 'package:lifeflow/data/models/transfer.dart';
 import 'package:uuid/uuid.dart';
 import '../local/isar_service.dart';
 import '../models/account.dart';
 import '../models/bill.dart';
 import '../models/transaction.dart';
-import '../models/transfer.dart';
 
 class AccountRepository {
   final _uuid = const Uuid();
@@ -110,14 +110,20 @@ class AccountRepository {
   Future<double> _calcRegularBalance(Account account) async {
     final isar = IsarService.db;
 
-    final transactions =
-        await isar.transactions.filter().accountIdEqualTo(account.id).findAll();
+    final transactions = await isar.transactions
+        .filter()
+        .accountIdEqualTo(account.id)
+        .findAll();
 
-    final transfersOut =
-        await isar.transfers.filter().fromAccountIdEqualTo(account.id).findAll();
+    final transfersOut = await isar.transfers
+        .filter()
+        .fromAccountIdEqualTo(account.id)
+        .findAll();
 
-    final transfersIn =
-        await isar.transfers.filter().toAccountIdEqualTo(account.id).findAll();
+    final transfersIn = await isar.transfers
+        .filter()
+        .toAccountIdEqualTo(account.id)
+        .findAll();
 
     double balance = account.initialBalance;
 
@@ -148,12 +154,15 @@ class AccountRepository {
         .typeEqualTo(TransactionType.expense)
         .findAll();
 
-    final payments =
-        await isar.transfers.filter().toAccountIdEqualTo(account.id).findAll();
+    final payments = await isar.transfers
+        .filter()
+        .toAccountIdEqualTo(account.id)
+        .findAll();
 
     double owed = 0;
     for (final txn in expenses) {
-      if (!txn.isPending && txn.currency == account.currency) owed += txn.amount;
+      if (!txn.isPending && txn.currency == account.currency)
+        owed += txn.amount;
     }
     for (final t in payments) {
       owed -= t.amount;
