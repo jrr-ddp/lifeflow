@@ -16,7 +16,7 @@ publish_to: "none" # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.0.1+7
+version: 1.0.0+8
 
 environment:
   # sdk: ^3.10.1
@@ -36,12 +36,12 @@ dependencies:
 
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
-  cupertino_icons: ^1.0.8
+  cupertino_icons: ^1.0.9
 
   # Database (Current - will migrate to Firestore later)
   isar: ^3.1.0+1
   isar_flutter_libs: ^3.1.0+1
-  path_provider: ^2.1.5
+  path_provider: ^2.1.6
   encrypt: ^5.0.3
 
   # FIREBASE CORE (Required for all Firebase services)
@@ -61,8 +61,8 @@ dependencies:
   # State Management
   flutter_riverpod: ^2.5.1
   # go_router: ^17.0.1
-  go_router: ^17.0.1
-  uuid: ^4.5.2
+  go_router: ^17.3.0
+  uuid: ^4.5.3
 
   # UI & Utilities
   google_fonts: ^6.2.1
@@ -87,7 +87,7 @@ dependencies:
   file_picker: ^10.3.10
   csv: ^6.0.0
   archive: ^3.6.1
-  flutter_svg: ^2.0.10
+  flutter_svg: ^2.3.0
 
   # Notifications
   timezone: ^0.10.1

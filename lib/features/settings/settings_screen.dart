@@ -13,6 +13,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:lifeflow/app/app.dart';
 import 'package:lifeflow/app/theme/lifeflow_theme.dart';
 import 'package:lifeflow/app/theme/theme_provider.dart';
+import 'package:lifeflow/core/config/app_links_config.dart';
 import 'package:lifeflow/data/repositories/auth_repository.dart';
 import 'package:lifeflow/features/auth/login_screen.dart';
 import 'package:lifeflow/features/auth/pin_setup_screen.dart';
@@ -62,13 +63,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   static const _billReminderKey = 'settings_bill_reminders';
   static const _taskReminderKey = 'settings_task_reminders';
   static const _serviceReminderKey = 'settings_service_reminders';
-
-  // App Store URLs (update these when app is published)
-  static const _playStoreUrl =
-      'https://play.google.com/store/apps/details?id=com.lifeflow.app';
-  static const _appStoreUrl =
-      'https://apps.apple.com/app/lifeflow/id0000000000';
-  static const _appWebsite = 'https://lifeflow.app';
 
   @override
   void initState() {
@@ -133,7 +127,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     if (_settingsAccounts.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('No accounts found. Add accounts from Money → Accounts.'),
+          content: Text(
+            'No accounts found. Add accounts from Money → Accounts.',
+          ),
         ),
       );
       return;
@@ -229,20 +225,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Future<void> _shareApp() async {
     HapticFeedback.lightImpact();
 
-    const shareMessage = '''
-Check out LifeFlow - Your Personal Life Manager!
-
-Track expenses, bills, tasks, and services all in one app. Stay organized and never miss a payment or deadline.
-
-Download now:
-Android: $_playStoreUrl
-iOS: $_appStoreUrl
-
-#LifeFlow #PersonalFinance #Productivity''';
-
     try {
       await Share.share(
-        shareMessage,
+        AppLinksConfig.getShareMessage(),
         subject: 'LifeFlow - Your Personal Life Manager',
       );
     } catch (e) {
@@ -259,7 +244,9 @@ iOS: $_appStoreUrl
   Future<void> _copyAppLink() async {
     HapticFeedback.lightImpact();
 
-    await Clipboard.setData(const ClipboardData(text: _appWebsite));
+    await Clipboard.setData(
+      const ClipboardData(text: AppLinksConfig.websiteUrl),
+    );
 
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -285,9 +272,9 @@ iOS: $_appStoreUrl
     // Detect platform and open appropriate store
     final Uri storeUrl;
     if (Theme.of(context).platform == TargetPlatform.iOS) {
-      storeUrl = Uri.parse(_appStoreUrl);
+      storeUrl = Uri.parse(AppLinksConfig.appStoreUrl);
     } else {
-      storeUrl = Uri.parse(_playStoreUrl);
+      storeUrl = Uri.parse(AppLinksConfig.playStoreUrl);
     }
 
     try {
@@ -295,7 +282,7 @@ iOS: $_appStoreUrl
         await launchUrl(storeUrl, mode: LaunchMode.externalApplication);
       } else {
         // Fallback to website
-        final webUrl = Uri.parse(_appWebsite);
+        final webUrl = Uri.parse(AppLinksConfig.websiteUrl);
         if (await canLaunchUrl(webUrl)) {
           await launchUrl(webUrl, mode: LaunchMode.externalApplication);
         } else {
@@ -423,7 +410,14 @@ iOS: $_appStoreUrl
       builder: (context) => AlertDialog(
         title: const Text('Clear All Data'),
         content: const Text(
-          'Are you sure you want to delete all app data?\n\nThis action cannot be undone!',
+          'This will permanently delete:\n'
+          '• All transactions & transfers\n'
+          '• All bills & recurring entries\n'
+          '• All tasks & services\n'
+          '• All accounts & assets\n'
+          '• Custom categories\n\n'
+          'App settings (PIN, theme, currency) are kept.\n\n'
+          'This action cannot be undone!',
         ),
         actions: [
           TextButton(
@@ -431,22 +425,72 @@ iOS: $_appStoreUrl
             child: const Text('Cancel'),
           ),
           TextButton(
-            onPressed: () {
+            onPressed: () async {
               Navigator.pop(context);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Clear data feature coming soon!'),
-                ),
-              );
+              await _performClearData();
             },
             child: Text(
-              'Delete',
+              'Delete All',
               style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
           ),
         ],
       ),
     );
+  }
+
+  Future<void> _performClearData() async {
+    try {
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) => const Center(
+          child: Card(
+            child: Padding(
+              padding: EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  CircularProgressIndicator(),
+                  SizedBox(height: 16),
+                  Text('Clearing all data...'),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await BackupService.instance.clearAllData();
+
+      if (!mounted) return;
+      Navigator.pop(context);
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Row(
+            children: [
+              Icon(Icons.check_circle, color: Colors.white),
+              SizedBox(width: 12),
+              Expanded(child: Text('All data cleared successfully.')),
+            ],
+          ),
+          backgroundColor: Theme.of(context).brightness == Brightness.dark
+              ? LifeFlowPalette.darkSuccess
+              : LifeFlowPalette.lightSuccess,
+          duration: const Duration(seconds: 3),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      if (Navigator.canPop(context)) Navigator.pop(context);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('❌ Failed to clear data: ${e.toString()}'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
   }
 
   Future<void> _logout() async {
@@ -886,7 +930,6 @@ iOS: $_appStoreUrl
     }
   }
 
-
   // UPDATED: Export success dialog with tips
   void _showExportSuccessDialog() {
     showDialog(
@@ -987,85 +1030,97 @@ iOS: $_appStoreUrl
               padding: const EdgeInsets.all(16),
               children: [
                 // ── Premium Status Card ──────────────────────────────────
-                ref.watch(premiumStatusProvider).when(
-                  loading: () => const SizedBox.shrink(),
-                  error: (_, _) => const SizedBox.shrink(),
-                  data: (status) {
-                    final primary = Theme.of(context).colorScheme.primary;
-                    final Color cardColor;
-                    final String label;
-                    final String sublabel;
-                    final IconData icon;
-                    if (status.isPremium) {
-                      cardColor = Colors.green;
-                      label = 'Premium Active';
-                      sublabel = 'Thank you for supporting LifeFlow!';
-                      icon = Icons.star;
-                    } else if (status.isPromoActive) {
-                      cardColor = Colors.teal;
-                      label = 'Promo Access';
-                      sublabel = 'Promo code applied — full access enabled';
-                      icon = Icons.local_offer_outlined;
-                    } else if (status.isInTrial) {
-                      cardColor = primary;
-                      label = 'Free Trial';
-                      sublabel = '${status.trialDaysLeft} day${status.trialDaysLeft == 1 ? '' : 's'} remaining — Upgrade anytime';
-                      icon = Icons.timer_outlined;
-                    } else {
-                      cardColor = Theme.of(context).colorScheme.error;
-                      label = 'Free Plan';
-                      sublabel = 'Upgrade to unlock unlimited access';
-                      icon = Icons.lock_outline;
-                    }
-                    return GestureDetector(
-                      onTap: () => Navigator.pushNamed(context, '/upgrade'),
-                      child: Container(
-                        margin: const EdgeInsets.only(bottom: 16),
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: cardColor.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
-                          border: Border.all(color: cardColor.withValues(alpha: 0.3)),
-                        ),
-                        child: Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(8),
-                              decoration: BoxDecoration(
-                                color: cardColor.withValues(alpha: 0.15),
-                                shape: BoxShape.circle,
+                ref
+                    .watch(premiumStatusProvider)
+                    .when(
+                      loading: () => const SizedBox.shrink(),
+                      error: (_, _) => const SizedBox.shrink(),
+                      data: (status) {
+                        final primary = Theme.of(context).colorScheme.primary;
+                        final Color cardColor;
+                        final String label;
+                        final String sublabel;
+                        final IconData icon;
+                        if (status.isPremium) {
+                          cardColor = Colors.green;
+                          label = 'Premium Active';
+                          sublabel = 'Thank you for supporting LifeFlow!';
+                          icon = Icons.star;
+                        } else if (status.isPromoActive) {
+                          cardColor = Colors.teal;
+                          label = 'Promo Access';
+                          sublabel = 'Promo code applied — full access enabled';
+                          icon = Icons.local_offer_outlined;
+                        } else if (status.isInTrial) {
+                          cardColor = primary;
+                          label = 'Free Trial';
+                          sublabel =
+                              '${status.trialDaysLeft} day${status.trialDaysLeft == 1 ? '' : 's'} remaining — Upgrade anytime';
+                          icon = Icons.timer_outlined;
+                        } else {
+                          cardColor = Theme.of(context).colorScheme.error;
+                          label = 'Free Plan';
+                          sublabel = 'Upgrade to unlock unlimited access';
+                          icon = Icons.lock_outline;
+                        }
+                        return GestureDetector(
+                          onTap: () => Navigator.pushNamed(context, '/upgrade'),
+                          child: Container(
+                            margin: const EdgeInsets.only(bottom: 16),
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: cardColor.withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(
+                                LifeFlowTheme.radius,
                               ),
-                              child: Icon(icon, color: cardColor, size: 22),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(label,
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 15,
-                                      color: cardColor,
-                                    ),
-                                  ),
-                                  Text(sublabel,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: cardColor.withValues(alpha: 0.8),
-                                    ),
-                                  ),
-                                ],
+                              border: Border.all(
+                                color: cardColor.withValues(alpha: 0.3),
                               ),
                             ),
-                            if (!status.isPremium)
-                              Icon(Icons.chevron_right, color: cardColor),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
-                ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.all(8),
+                                  decoration: BoxDecoration(
+                                    color: cardColor.withValues(alpha: 0.15),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Icon(icon, color: cardColor, size: 22),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        label,
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 15,
+                                          color: cardColor,
+                                        ),
+                                      ),
+                                      Text(
+                                        sublabel,
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: cardColor.withValues(
+                                            alpha: 0.8,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                if (!status.isPremium)
+                                  Icon(Icons.chevron_right, color: cardColor),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
                 const SizedBox(height: 4),
                 _SettingsSectionCard(
                   title: 'Appearance',
@@ -1083,15 +1138,7 @@ iOS: $_appStoreUrl
                     _SettingsTile(
                       icon: Icons.language,
                       title: 'Language',
-                      subtitle: 'English',
-                      onTap: () {
-                        HapticFeedback.lightImpact();
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Language settings coming soon!'),
-                          ),
-                        );
-                      },
+                      subtitle: 'English — More languages coming soon',
                     ),
                     const SizedBox(height: 8),
                     _SettingsTile(
@@ -1169,10 +1216,10 @@ iOS: $_appStoreUrl
                       subtitle: _settingsAccounts.isEmpty
                           ? 'No accounts yet'
                           : _settingsAccounts.length == 1
-                              ? '${_settingsAccounts.first.name} (only account)'
-                              : _defaultAccount != null
-                                  ? _defaultAccount!.name
-                                  : 'Not set — tap to choose',
+                          ? '${_settingsAccounts.first.name} (only account)'
+                          : _defaultAccount != null
+                          ? _defaultAccount!.name
+                          : 'Not set — tap to choose',
                       onTap: () {
                         HapticFeedback.lightImpact();
                         _showDefaultAccountPicker();
@@ -1222,7 +1269,8 @@ iOS: $_appStoreUrl
                     _SettingsTile(
                       icon: Icons.upload_file,
                       title: 'Export Data (CSV)',
-                      subtitle: 'For Excel analysis • Select modules to export • Premium',
+                      subtitle:
+                          'For Excel analysis • Select modules to export • Premium',
                       iconColor: Colors.green,
                       trailing: _exporting
                           ? const SizedBox(
@@ -1244,7 +1292,8 @@ iOS: $_appStoreUrl
                     _SettingsTile(
                       icon: Icons.folder_zip,
                       title: 'Export All Data (ZIP)',
-                      subtitle: 'For Excel analysis • All data in one file • Premium',
+                      subtitle:
+                          'For Excel analysis • All data in one file • Premium',
                       iconColor: Colors.teal,
                       trailing: _exporting
                           ? const SizedBox(
@@ -1323,7 +1372,8 @@ iOS: $_appStoreUrl
                     _SettingsTile(
                       icon: Icons.restore,
                       title: 'Restore Backup',
-                      subtitle: '100% accurate restore from backup file • Premium',
+                      subtitle:
+                          '100% accurate restore from backup file • Premium',
                       iconColor: Colors.orange,
                       trailing: const Icon(
                         Icons.stars,
@@ -1448,7 +1498,8 @@ iOS: $_appStoreUrl
                     _SettingsTile(
                       icon: Icons.music_note_outlined,
                       title: 'Notification Sounds',
-                      subtitle: 'Customise sounds per channel in system settings',
+                      subtitle:
+                          'Customise sounds per channel in system settings',
                       trailing: ElevatedButton(
                         onPressed: () => NotificationService.instance
                             .openNotificationSettings(),

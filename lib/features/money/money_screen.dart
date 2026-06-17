@@ -5,11 +5,14 @@ import 'package:lifeflow/features/money/recurring_transactions_tab.dart';
 import 'package:lifeflow/features/recurring/add_recurring_screen.dart';
 import 'package:lifeflow/services/currency_service.dart';
 import 'package:lifeflow/data/models/currency_model.dart';
+import '../../core/config/premium_config.dart';
+import '../../providers/premium_status_provider.dart';
 import 'money_controller.dart';
 import 'add_transaction_screen.dart';
 import 'widgets/confirm_transaction_sheet.dart';
 import '../../data/models/transaction.dart';
 import 'reports_screen.dart';
+import '../../core/widgets/premium_gate.dart';
 import '../../core/widgets/icon_picker.dart';
 import '../../data/repositories/category_repository.dart';
 import '../../data/models/category.dart';
@@ -210,7 +213,10 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                         state.incomes,
                         TransactionType.income,
                       ),
-                      const ReportsScreen(),
+                      const PremiumGate(
+                        featureName: 'Advanced Reports & Analytics',
+                        child: ReportsScreen(),
+                      ),
                       const RecurringTransactionsTab(),
                     ],
                   ),
@@ -229,6 +235,16 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
             if (result == true) {
               // Refresh recurring if needed
             }
+            return;
+          }
+
+          // Enforce transaction limit for free users
+          final premiumStatus = ref.read(premiumStatusProvider).valueOrNull;
+          if (premiumStatus != null &&
+              !premiumStatus.hasFullAccess &&
+              state.transactions.length >= PremiumConfig.freeTransactionLimit) {
+            if (!mounted) return;
+            Navigator.pushNamed(context, '/upgrade');
             return;
           }
 

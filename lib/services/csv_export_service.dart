@@ -11,6 +11,8 @@ import '../data/repositories/bill_repository.dart';
 import '../data/repositories/task_repository.dart';
 import '../data/repositories/service_repository.dart';
 import '../data/repositories/category_repository.dart';
+import '../data/repositories/account_repository.dart';
+import '../data/repositories/transfer_repository.dart';
 import '../data/models/transaction.dart';
 import '../data/models/bill.dart';
 
@@ -121,6 +123,8 @@ class CsvExportService {
       await _exportCategories(exportDir.path, config);
       await _exportAssets(exportDir.path, config);
       await _exportRecurring(exportDir.path, config);
+      await _exportAccounts(exportDir.path);
+      await _exportTransfers(exportDir.path);
       // Create summary
       await _exportSummary(exportDir.path, config);
 
@@ -590,6 +594,82 @@ class CsvExportService {
     await file.writeAsString(csv);
 
     debugPrint('✅ Exported ${recurring.length} recurring transactions');
+  }
+
+  /// Export accounts to CSV
+  Future<void> _exportAccounts(String dirPath) async {
+    final accounts = await AccountRepository().getAll();
+
+    final List<List<dynamic>> rows = [
+      ['LifeFlow Accounts Export'],
+      ['Exported At', _dateTimeFormat.format(DateTime.now())],
+      [],
+      [
+        'Name',
+        'Type',
+        'Currency',
+        'Initial Balance',
+        'Credit Limit',
+        'Statement Closing Day',
+        'Payment Due Day',
+        'Notes',
+        'Is Archived',
+        'Created At',
+      ],
+    ];
+
+    for (var a in accounts) {
+      rows.add([
+        a.name,
+        a.type.name.toUpperCase(),
+        a.currency,
+        a.initialBalance.toStringAsFixed(2),
+        a.creditLimit?.toStringAsFixed(2) ?? '',
+        a.statementClosingDay?.toString() ?? '',
+        a.paymentDueDay?.toString() ?? '',
+        a.notes ?? '',
+        a.isArchived ? 'YES' : 'NO',
+        _dateTimeFormat.format(a.createdAt),
+      ]);
+    }
+
+    final csv = const ListToCsvConverter().convert(rows);
+    final file = File('$dirPath/accounts.csv');
+    await file.writeAsString(csv);
+
+    debugPrint('✅ Exported ${accounts.length} accounts');
+  }
+
+  /// Export transfers to CSV
+  Future<void> _exportTransfers(String dirPath) async {
+    final transfers = await TransferRepository().getAll();
+    final accounts = await AccountRepository().getAll();
+    final accountMap = {for (var a in accounts) a.id: a.name};
+
+    final List<List<dynamic>> rows = [
+      ['LifeFlow Transfers Export'],
+      ['Exported At', _dateTimeFormat.format(DateTime.now())],
+      [],
+      ['From Account', 'To Account', 'Amount', 'Currency', 'Date', 'Note', 'Created At'],
+    ];
+
+    for (var t in transfers) {
+      rows.add([
+        accountMap[t.fromAccountId] ?? 'Unknown',
+        accountMap[t.toAccountId] ?? 'Unknown',
+        t.amount.toStringAsFixed(2),
+        t.currency,
+        _dateFormat.format(t.date),
+        t.note ?? '',
+        _dateTimeFormat.format(t.createdAt),
+      ]);
+    }
+
+    final csv = const ListToCsvConverter().convert(rows);
+    final file = File('$dirPath/transfers.csv');
+    await file.writeAsString(csv);
+
+    debugPrint('✅ Exported ${transfers.length} transfers');
   }
 
   /// Export summary statistics

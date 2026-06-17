@@ -202,6 +202,9 @@ class BackupService {
     }
   }
 
+  /// Clear all user data — used by Settings → Clear All Data.
+  Future<void> clearAllData() => _clearAllData();
+
   /// Restore from backup file
   Future<int> restoreBackup({
     required RestoreMode mode,

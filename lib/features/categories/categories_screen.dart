@@ -5,6 +5,7 @@ import '../../data/repositories/category_repository.dart';
 import '../../core/widgets/icon_picker.dart';
 import '../../core/utils/error_handler.dart';
 import '../../core/utils/validators.dart';
+import '../../providers/premium_status_provider.dart';
 import 'package:lifeflow/app/theme/lifeflow_theme.dart';
 
 class CategoriesScreen extends ConsumerStatefulWidget {
@@ -48,6 +49,13 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
   }
 
   Future<void> _addCategory() async {
+    final status = await ref.read(premiumStatusProvider.future);
+    if (!status.hasFullAccess) {
+      if (!mounted) return;
+      Navigator.pushNamed(context, '/upgrade');
+      return;
+    }
+
     final result = await Navigator.push(
       context,
       MaterialPageRoute(builder: (context) => const AddEditCategoryScreen()),
@@ -232,6 +240,7 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ),
+                // ignore: use_null_aware_elements
                 if (action != null) action,
               ],
             ),
