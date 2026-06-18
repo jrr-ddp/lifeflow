@@ -45,7 +45,11 @@ class AppLinksConfig {
   // WEB
   // ═════════════════════════════════════════════════════════════════════════
 
-  static const String websiteUrl = 'https://lifeflow.app';
+  static const String websiteUrl = 'https://watermelon.team/';
+  static const String privacyPolicyUrl =
+      'https://watermelon.team/lifeflow/privacy';
+  static const String termsOfServiceUrl =
+      'https://watermelon.team/lifeflow/terms';
 
   // ═════════════════════════════════════════════════════════════════════════
   // HELPER METHODS
@@ -80,7 +84,7 @@ iOS: $appStoreUrl
   // ✅ playStoreUrl points to production (or internal testing app)
   // ⚠️  Before launch, ensure:
   //    - App listing is complete on Play Console
-  //    - Privacy policy is live at https://lifeflow.app/privacy
+  //    - Privacy policy is live at https://watermelon.team/lifeflow/privacy
   //    - Screenshots and description are uploaded
   //    - RevenueCat Android key is active and tested
   //

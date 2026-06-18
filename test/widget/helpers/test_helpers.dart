@@ -5,6 +5,7 @@ import 'package:lifeflow/features/tasks/tasks_controller.dart';
 import 'package:lifeflow/features/money/money_controller.dart';
 import 'package:lifeflow/features/bills/bills_controller.dart';
 import 'package:lifeflow/features/accounts/accounts_controller.dart';
+import 'package:lifeflow/providers/premium_status_provider.dart';
 import 'package:lifeflow/data/models/task_item.dart';
 import 'package:lifeflow/data/models/transaction.dart';
 import 'package:lifeflow/data/models/bill.dart';
@@ -74,6 +75,17 @@ class FakeAccountsController extends AccountsController {
   Future<bool> deleteIfEmpty(int id) async => true;
 }
 
+class FakePremiumStatusNotifier extends PremiumStatusNotifier {
+  final PremiumStatus _status;
+  FakePremiumStatusNotifier(this._status);
+
+  @override
+  Future<PremiumStatus> build() async => _status;
+
+  @override
+  Future<void> refresh() async {}
+}
+
 // ── Provider overrides ────────────────────────────────────────────────────────
 
 Override tasksOverride(TasksState state) =>
@@ -87,6 +99,9 @@ Override billsOverride(BillsState state) =>
 
 Override accountsOverride(AccountsState state) =>
     accountsProvider.overrideWith((_) => FakeAccountsController(state));
+
+Override premiumOverride(PremiumStatus status) =>
+    premiumStatusProvider.overrideWith(() => FakePremiumStatusNotifier(status));
 
 // ── Wrapped widget builder ────────────────────────────────────────────────────
 

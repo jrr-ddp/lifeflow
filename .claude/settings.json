@@ -26,7 +26,14 @@
       "Bash(grep -v \"//.*test\")",
       "Bash(grep -v \"//.*http\")",
       "Bash(grep -v \"import\\\\|//\\\\|export_data\\\\|import_data\")",
-      "Bash(grep -v \"//\\\\|premium_config\")"
+      "Bash(grep -v \"//\\\\|premium_config\")",
+      "Bash(grep -v \"//.*removed\")",
+      "Bash(grep -v \"debugPrint\\\\|kDebugMode\\\\|//\\\\|_debug\")",
+      "Bash(grep -v \"debugPrint\\\\|//\\\\|_print\\\\|sprintf\\\\|sprint\\\\|blueprint\\\\|footprint\\\\|fingerprint\\\\|imprint\\\\|misprint\")",
+      "Bash(python -c \"import sys,json; d=json.load\\(sys.stdin\\); [print\\(c.get\\('client_id',''\\),c.get\\('package_name',''\\)\\) for c in d.get\\('client',[]\\) for c in [c.get\\('client_info',{}\\)]]\")",
+      "Bash(grep -v \"//\")",
+      "Bash(grep -v \"//\\\\|widget_test\\\\|flutter_test\\\\|test_\\\\|_test\\\\|TestFlight\\\\|testing\\\\|tested\\\\|coverage\\\\|context\\\\|texture\\\\|text\")",
+      "Bash(flutter test *)"
     ]
   }
 }

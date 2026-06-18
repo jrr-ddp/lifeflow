@@ -170,7 +170,10 @@ class TermsOfServiceScreen extends StatelessWidget {
               decoration: BoxDecoration(
                 color: warning.withValues(alpha: 0.10),
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: warning.withValues(alpha: 0.24), width: 1),
+                border: Border.all(
+                  color: warning.withValues(alpha: 0.24),
+                  width: 1,
+                ),
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -232,8 +235,8 @@ class _TermsHeaderCard extends StatelessWidget {
             Text(
               title,
               style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurface,
-                  ),
+                color: Theme.of(context).colorScheme.onSurface,
+              ),
             ),
             const SizedBox(height: 8),
             Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
