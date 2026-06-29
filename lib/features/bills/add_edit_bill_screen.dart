@@ -31,6 +31,7 @@ class _AddEditBillScreenState extends ConsumerState<AddEditBillScreen> {
 
   BillRecurrence _recurrence = BillRecurrence.monthly;
   DateTime _dueDate = DateTime.now();
+  DateTime? _lastPaidAt;
   Category? _selectedCategory;
   List<Category> _categories = [];
   List<Account> _accounts = [];
@@ -49,7 +50,8 @@ class _AddEditBillScreenState extends ConsumerState<AddEditBillScreen> {
       _nameController.text = widget.bill!.name;
       _amountController.text = widget.bill!.amount.toString();
       _recurrence = widget.bill!.recurrence;
-      _dueDate = widget.bill!.dueDate;
+      _dueDate = widget.bill!.nextDueDate;
+      _lastPaidAt = widget.bill!.lastPaidAt;
       _selectedCurrency = widget.bill!.currency;
     } else {
       _selectedCurrency = CurrencyService.instance.code;
@@ -119,6 +121,7 @@ class _AddEditBillScreenState extends ConsumerState<AddEditBillScreen> {
         ..recurrence = _recurrence
         ..status = widget.bill?.status ?? BillStatus.pending
         ..nextDueDate = _dueDate
+        ..lastPaidAt = _lastPaidAt
         ..createdAt = widget.bill?.createdAt ?? DateTime.now()
         ..updatedAt = DateTime.now();
 
@@ -255,7 +258,9 @@ class _AddEditBillScreenState extends ConsumerState<AddEditBillScreen> {
                         final date = await showDatePicker(
                           context: context,
                           initialDate: _dueDate,
-                          firstDate: DateTime.now(),
+                          firstDate: widget.bill != null
+                              ? DateTime(2020)
+                              : DateTime.now(),
                           lastDate: DateTime.now().add(
                             const Duration(days: 3650),
                           ),
@@ -280,6 +285,56 @@ class _AddEditBillScreenState extends ConsumerState<AddEditBillScreen> {
                     ),
 
                     const SizedBox(height: 16),
+
+                    // Last paid date (edit mode only)
+                    if (isEdit) ...[
+                      const Text(
+                        'Last Paid Date',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      ListTile(
+                        title: Text(
+                          _lastPaidAt != null
+                              ? _formatDate(_lastPaidAt!)
+                              : 'Not set',
+                        ),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (_lastPaidAt != null)
+                              IconButton(
+                                icon: const Icon(Icons.clear, size: 18),
+                                tooltip: 'Clear last paid date',
+                                onPressed: () =>
+                                    setState(() => _lastPaidAt = null),
+                              ),
+                            const Icon(Icons.calendar_today),
+                          ],
+                        ),
+                        onTap: () async {
+                          final date = await showDatePicker(
+                            context: context,
+                            initialDate: _lastPaidAt ?? DateTime.now(),
+                            firstDate: DateTime(2020),
+                            lastDate: DateTime.now(),
+                          );
+                          if (date != null) {
+                            setState(() => _lastPaidAt = date);
+                          }
+                        },
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          side: BorderSide(
+                            color: Theme.of(context).colorScheme.outline,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                    ],
 
                     // Recurrence dropdown
                     InputDecorator(
