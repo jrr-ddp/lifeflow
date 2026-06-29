@@ -84,6 +84,12 @@ class TaskRepository {
     task.createdAt = DateTime.now();
     task.updatedAt = DateTime.now();
 
+    // Assign a seriesId to recurring tasks that don't yet have one.
+    // Child occurrences already carry the parent's seriesId when passed here.
+    if (task.isRecurring && task.seriesId == null) {
+      task.seriesId = _uuid.v4();
+    }
+
     if (!isRestore) {
       task.isCompleted = false;
     }
@@ -121,6 +127,7 @@ class TaskRepository {
     final task = await getById(id);
     if (task == null) return;
 
+    final wasCompleted = task.isCompleted;
     task.isCompleted = !task.isCompleted;
     task.completedAt = task.isCompleted ? DateTime.now() : null;
     if (!task.isCompleted) task.isSkipped = false;
@@ -137,9 +144,13 @@ class TaskRepository {
       await NotificationService.instance.scheduleTaskReminders(task);
     }
 
-    // Auto-create next occurrence for recurring tasks
     if (task.isCompleted && task.isRecurring && task.dueDate != null) {
+      // Completing: generate the next occurrence
       await _createNextRecurrence(task);
+    } else if (wasCompleted && !task.isCompleted && task.isRecurring && task.seriesId != null) {
+      // Un-completing (undo): remove the next pending occurrence that was
+      // auto-generated when this task was completed, so the series doesn't fork.
+      await _deleteNextPendingOccurrence(task.seriesId!, task.dueDate);
     }
   }
 
@@ -203,6 +214,136 @@ class TaskRepository {
     await NotificationService.instance.cancelTaskNotifications(id);
   }
 
+  /// One-time idempotent cleanup that removes duplicate non-completed recurring
+  /// task occurrences created by the pre-seriesId bug.
+  ///
+  /// Two passes:
+  ///  1. Tasks WITH seriesId: group by (seriesId, dueDate) — keep oldest id.
+  ///  2. Tasks WITHOUT seriesId: group by (title, dueDate) — keep oldest id.
+  Future<void> cleanupDuplicateTasks() async {
+    final isar = IsarService.db;
+    final all = await isar.taskItems.filter().isCompletedEqualTo(false).findAll();
+    final recurring = all.where((t) => t.isRecurring).toList();
+
+    final toDelete = <int>{};
+
+    // Pass 1 — tasks that already have a seriesId
+    final bySeriesDate = <String, List<TaskItem>>{};
+    for (final t in recurring) {
+      if (t.seriesId != null && t.dueDate != null) {
+        final key = '${t.seriesId}_${t.dueDate!.millisecondsSinceEpoch}';
+        bySeriesDate.putIfAbsent(key, () => []).add(t);
+      }
+    }
+    for (final group in bySeriesDate.values) {
+      if (group.length <= 1) continue;
+      group.sort((a, b) => a.id.compareTo(b.id)); // oldest first
+      for (final dup in group.skip(1)) { toDelete.add(dup.id); }
+    }
+
+    // Pass 2 — old tasks without seriesId, group by title + recurrence config + dueDate
+    // Including recurrenceType and interval prevents deleting unrelated recurring
+    // tasks that share a title and due date but have different schedules.
+    final byTitleDate = <String, List<TaskItem>>{};
+    for (final t in recurring) {
+      if (t.seriesId == null && t.dueDate != null) {
+        final key =
+            '${t.title}_${t.recurrenceType.index}_${t.recurrenceInterval}_${t.dueDate!.millisecondsSinceEpoch}';
+        byTitleDate.putIfAbsent(key, () => []).add(t);
+      }
+    }
+    for (final group in byTitleDate.values) {
+      if (group.length <= 1) continue;
+      group.sort((a, b) => a.id.compareTo(b.id));
+      for (final dup in group.skip(1)) { toDelete.add(dup.id); }
+    }
+
+    for (final id in toDelete) {
+      await delete(id);
+    }
+  }
+
+  /// Deletes only this occurrence of a recurring task and generates the next
+  /// occurrence so the series continues uninterrupted.
+  Future<void> deleteThisOnlyRecurring(int id) async {
+    final task = await getById(id);
+    if (task == null) return;
+
+    // Generate the next occurrence first so the series keeps going
+    if (task.isRecurring && task.dueDate != null) {
+      await _createNextRecurrence(task);
+    }
+
+    await delete(id);
+  }
+
+  /// Deletes this occurrence and all non-completed future occurrences in the
+  /// same series (identified by seriesId).  Falls back to a simple delete
+  /// when seriesId is null (tasks created before series tracking was added).
+  Future<void> deleteThisAndFuture(int id) async {
+    final task = await getById(id);
+    if (task == null) return;
+
+    if (task.isRecurring && task.seriesId != null && task.dueDate != null) {
+      final isar = IsarService.db;
+      // >= task.dueDate: include this occurrence and everything after it
+      final futures = await isar.taskItems
+          .filter()
+          .seriesIdEqualTo(task.seriesId!)
+          .isCompletedEqualTo(false)
+          .dueDateGreaterThan(
+            task.dueDate!.subtract(const Duration(microseconds: 1)),
+          )
+          .findAll();
+
+      for (final t in futures) {
+        await delete(t.id);
+      }
+    } else {
+      await delete(id);
+    }
+  }
+
+  /// Updates this task and propagates the same content changes (title,
+  /// description, type, priority, recurrence config, etc.) to all non-completed
+  /// future occurrences in the same series.  Each future task keeps its own
+  /// dueDate and reminderTimes.
+  Future<void> updateThisAndFuture(TaskItem task) async {
+    await update(task);
+
+    if (!task.isRecurring || task.seriesId == null || task.dueDate == null) return;
+
+    final isar = IsarService.db;
+    final futures = await isar.taskItems
+        .filter()
+        .seriesIdEqualTo(task.seriesId!)
+        .isCompletedEqualTo(false)
+        .dueDateGreaterThan(task.dueDate!)
+        .findAll();
+
+    for (final future in futures) {
+      future
+        ..title = task.title
+        ..description = task.description
+        ..priority = task.priority
+        ..taskType = task.taskType
+        ..isReminderOnly = task.isReminderOnly
+        ..notificationIntensity = task.notificationIntensity
+        ..isRecurring = task.isRecurring
+        ..recurrenceType = task.recurrenceType
+        ..recurrenceInterval = task.recurrenceInterval
+        ..recurrenceEndDate = task.recurrenceEndDate
+        ..recurrenceMaxOccurrences = task.recurrenceMaxOccurrences
+        ..recurrenceDays = List.from(task.recurrenceDays)
+        ..subTasks = task.subTasks
+            .map((s) => SubTask()
+              ..uid = _uuid.v4()
+              ..title = s.title)
+            .toList();
+      await update(future);
+    }
+  }
+
   // ── Recurring helpers ───────────────────────────────────────────────────────
 
   Future<void> _createNextRecurrence(TaskItem completed) async {
@@ -226,7 +367,22 @@ class TaskRepository {
       return;
     }
 
+    // Duplicate guard: skip creation if a non-completed occurrence with the
+    // same seriesId and dueDate already exists (prevents doubles when the user
+    // marks complete → incomplete → complete again).
+    if (completed.seriesId != null) {
+      final isar = IsarService.db;
+      final existing = await isar.taskItems
+          .filter()
+          .seriesIdEqualTo(completed.seriesId!)
+          .isCompletedEqualTo(false)
+          .dueDateEqualTo(nextDueDate)
+          .findFirst();
+      if (existing != null) return;
+    }
+
     final next = TaskItem()
+      ..seriesId = completed.seriesId
       ..title = completed.title
       ..description = completed.description
       ..priority = completed.priority
@@ -255,6 +411,27 @@ class TaskRepository {
           .toList();
 
     await create(next);
+  }
+
+  /// Finds and deletes the next non-completed occurrence in [seriesId] that
+  /// has a dueDate strictly after [afterDate].  Called when a recurring task
+  /// is un-completed (marked incomplete) to undo the auto-generated child.
+  Future<void> _deleteNextPendingOccurrence(
+    String seriesId,
+    DateTime? afterDate,
+  ) async {
+    if (afterDate == null) return;
+    final isar = IsarService.db;
+    final next = await isar.taskItems
+        .filter()
+        .seriesIdEqualTo(seriesId)
+        .isCompletedEqualTo(false)
+        .dueDateGreaterThan(afterDate)
+        .sortByDueDate()
+        .findFirst();
+    if (next != null) {
+      await delete(next.id);
+    }
   }
 
   DateTime? _nextDueDate(

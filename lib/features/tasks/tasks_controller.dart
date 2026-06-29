@@ -216,6 +216,7 @@ class TasksController extends StateNotifier<TasksState> {
   Future<void> loadData() async {
     state = state.copyWith(isLoading: true, error: null);
     try {
+      await _taskRepo.cleanupDuplicateTasks();
       final tasks = await _taskRepo.getAll();
       state = state.copyWith(tasks: tasks, isLoading: false);
     } catch (e) {
@@ -270,6 +271,33 @@ class TasksController extends StateNotifier<TasksState> {
   Future<void> deleteTask(int id) async {
     try {
       await _taskRepo.delete(id);
+      await loadData();
+    } catch (e) {
+      state = state.copyWith(error: e.toString());
+    }
+  }
+
+  Future<void> deleteThisOnlyRecurring(int id) async {
+    try {
+      await _taskRepo.deleteThisOnlyRecurring(id);
+      await loadData();
+    } catch (e) {
+      state = state.copyWith(error: e.toString());
+    }
+  }
+
+  Future<void> deleteThisAndFuture(int id) async {
+    try {
+      await _taskRepo.deleteThisAndFuture(id);
+      await loadData();
+    } catch (e) {
+      state = state.copyWith(error: e.toString());
+    }
+  }
+
+  Future<void> updateThisAndFuture(TaskItem task) async {
+    try {
+      await _taskRepo.updateThisAndFuture(task);
       await loadData();
     } catch (e) {
       state = state.copyWith(error: e.toString());

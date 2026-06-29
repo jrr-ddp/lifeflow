@@ -30,6 +30,12 @@ class FakeTasksController extends TasksController {
   Future<void> skipTask(int id) async {}
   @override
   Future<void> rescheduleTask(int id, DateTime newDate) async {}
+  @override
+  Future<void> deleteThisOnlyRecurring(int id) async {}
+  @override
+  Future<void> deleteThisAndFuture(int id) async {}
+  @override
+  Future<void> updateThisAndFuture(TaskItem task) async {}
 }
 
 class FakeMoneyController extends MoneyController {
@@ -131,16 +137,23 @@ TaskItem makeTask({
   TaskType taskType = TaskType.personal,
   String title = 'Test Task',
   DateTime? dueDate,
+  DateTime? completedAt,
+  bool isRecurring = false,
+  String? seriesId,
 }) {
+  final now = DateTime.now();
   return TaskItem()
-    ..uid = 'uid-${DateTime.now().microsecondsSinceEpoch}'
+    ..uid = 'uid-${now.microsecondsSinceEpoch}'
     ..title = title
     ..isCompleted = isCompleted
+    ..completedAt = completedAt ?? (isCompleted ? now : null)
     ..priority = priority
     ..taskType = taskType
     ..dueDate = dueDate
-    ..createdAt = DateTime.now()
-    ..updatedAt = DateTime.now();
+    ..isRecurring = isRecurring
+    ..seriesId = seriesId
+    ..createdAt = now
+    ..updatedAt = now;
 }
 
 Transaction makeTx({

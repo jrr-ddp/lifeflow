@@ -31,6 +31,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
   bool _searchActive = false;
   _DateRange _dateFilter = _DateRange.all;
   DateTimeRange? _customDateRange;
+  bool _showAllCompleted = false;
 
   @override
   void initState() {
@@ -149,7 +150,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
                       _buildList(_filterTasks(state.upcomingTasks), 'upcoming'),
                       _buildList(_filterTasks(state.overdueTasks), 'overdue'),
                       _buildList(_filterTasks(state.noDateTasks), 'nodate'),
-                      _buildList(_filterTasks(state.completedTasks), 'completed'),
+                      _buildCompletedList(state),
                     ],
                   ),
                 ),
@@ -290,7 +291,10 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
                         label: Text(_labelForDateRange(r)),
                         selected: _dateFilter == r,
                         onSelected: (_) {
-                          setState(() => _dateFilter = r);
+                          setState(() {
+                            _dateFilter = r;
+                            _showAllCompleted = false;
+                          });
                           Navigator.pop(ctx);
                         },
                       ),
@@ -315,6 +319,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
                       setState(() {
                         _customDateRange = range;
                         _dateFilter = _DateRange.custom;
+                        _showAllCompleted = false;
                       });
                     }
                   },
@@ -351,6 +356,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
             onPressed: () => setState(() {
               _dateFilter = _DateRange.all;
               _customDateRange = null;
+              _showAllCompleted = false;
             }),
             style: TextButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -687,6 +693,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
         ..description = item.description
         ..priority = item.priority
         ..taskType = item.type
+        ..isCompleted = false
         ..dueDate = item.dueDaysFromNow != null
             ? DateTime(now.year, now.month, now.day + item.dueDaysFromNow!)
             : null;
@@ -767,7 +774,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
               itemName: task.title,
               onDelete: () {
                 HapticFeedback.mediumImpact();
-                _deleteTask(task.id);
+                _showDeleteOptions(task);
               },
               onSkip: canSkip
                   ? () {
@@ -900,7 +907,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
           icon: Icon(Icons.delete, color: Theme.of(context).colorScheme.error),
           onPressed: () {
             HapticFeedback.mediumImpact();
-            _showDeleteDialog(task);
+            _showDeleteOptions(task);
           },
         ),
         onTap: () => _showDetails(task),
@@ -1354,7 +1361,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
                     child: OutlinedButton.icon(
                       onPressed: () {
                         Navigator.pop(context);
-                        _showDeleteDialog(task);
+                        _showDeleteOptions(task);
                       },
                       icon: const Icon(Icons.delete),
                       label: const Text('Delete'),
@@ -1363,20 +1370,9 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
                   const SizedBox(width: 12),
                   Expanded(
                     child: FilledButton.icon(
-                      onPressed: () async {
+                      onPressed: () {
                         Navigator.pop(context);
-                        final result = await Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => AddEditTaskScreen(task: task),
-                          ),
-                        );
-                        if (result == true) {
-                          ref.read(tasksProvider.notifier).loadData();
-                          ref
-                              .read(dashboardProvider.notifier)
-                              .loadDashboard();
-                        }
+                        _showEditOptions(task);
                       },
                       icon: const Icon(Icons.edit),
                       label: const Text('Edit'),
@@ -1454,56 +1450,310 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
 
   // ── Delete helpers ────────────────────────────────────────────────────────
 
-  void _showDeleteDialog(TaskItem task) {
-    showDialog(
+  /// Single entry-point for all deletes. Shows a two-choice bottom sheet for
+  /// active recurring tasks; falls back to a simple confirm dialog otherwise.
+  void _showDeleteOptions(TaskItem task) {
+    // Simple confirm dialog for non-recurring tasks and already-completed tasks
+    if (!task.isRecurring || task.isCompleted) {
+      showDialog(
+        context: context,
+        builder: (_) => AlertDialog(
+          title: const Text('Delete Task'),
+          content: Text('Delete "${task.title}"?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () {
+                Navigator.pop(context);
+                ref.read(tasksProvider.notifier).deleteTask(task.id);
+                ref.read(dashboardProvider.notifier).loadDashboard();
+              },
+              child: Text('Delete',
+                  style: TextStyle(color: Theme.of(context).colorScheme.error)),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+
+    // Two-choice bottom sheet for active recurring tasks
+    showModalBottomSheet(
       context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('Delete Task'),
-        content: Text('Delete "${task.title}"?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '"${task.title}"',
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'This is a recurring task. What would you like to delete?',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 16),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context)
+                        .colorScheme
+                        .errorContainer
+                        .withValues(alpha: 0.5),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Icon(Icons.event,
+                      color: Theme.of(context).colorScheme.error),
+                ),
+                title: const Text('This occurrence only'),
+                subtitle: const Text(
+                    'Remove this task — the series continues from the next scheduled date'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  ref
+                      .read(tasksProvider.notifier)
+                      .deleteThisOnlyRecurring(task.id);
+                  ref.read(dashboardProvider.notifier).loadDashboard();
+                },
+              ),
+              const Divider(height: 8),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context)
+                        .colorScheme
+                        .errorContainer
+                        .withValues(alpha: 0.5),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Icon(Icons.delete_forever,
+                      color: Theme.of(context).colorScheme.error),
+                ),
+                title: const Text('This and all future occurrences'),
+                subtitle: const Text(
+                    'Remove this task and all upcoming tasks in the series'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  ref
+                      .read(tasksProvider.notifier)
+                      .deleteThisAndFuture(task.id);
+                  ref.read(dashboardProvider.notifier).loadDashboard();
+                },
+              ),
+              const SizedBox(height: 4),
+            ],
           ),
-          TextButton(
-            onPressed: () {
-              ref.read(tasksProvider.notifier).deleteTask(task.id);
-              ref.read(dashboardProvider.notifier).loadDashboard();
-              Navigator.pop(context);
-            },
-            child: Text('Delete',
-                style:
-                    TextStyle(color: Theme.of(context).colorScheme.error)),
-          ),
-        ],
+        ),
       ),
     );
   }
 
-  Future<void> _deleteTask(int id) async {
-    final confirm = await showDialog<bool>(
+  // ── Edit helpers ──────────────────────────────────────────────────────────
+
+  /// Single entry-point for all edits. Shows a two-choice bottom sheet for
+  /// recurring tasks; navigates directly to AddEditTaskScreen otherwise.
+  void _showEditOptions(TaskItem task) {
+    if (!task.isRecurring) {
+      _openEditTask(task, updateFuture: false);
+      return;
+    }
+
+    showModalBottomSheet(
       context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('Delete Task'),
-        content: const Text('Are you sure?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '"${task.title}"',
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'This is a recurring task. How would you like to apply changes?',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 16),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context)
+                        .colorScheme
+                        .primaryContainer
+                        .withValues(alpha: 0.5),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Icon(Icons.event,
+                      color: Theme.of(context).colorScheme.primary),
+                ),
+                title: const Text('This occurrence only'),
+                subtitle: const Text('Changes apply to this task only'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _openEditTask(task, updateFuture: false);
+                },
+              ),
+              const Divider(height: 8),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context)
+                        .colorScheme
+                        .primaryContainer
+                        .withValues(alpha: 0.5),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Icon(Icons.repeat,
+                      color: Theme.of(context).colorScheme.primary),
+                ),
+                title: const Text('This and all future occurrences'),
+                subtitle: const Text(
+                    'Changes apply to this task and all upcoming tasks in the series'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _openEditTask(task, updateFuture: true);
+                },
+              ),
+              const SizedBox(height: 4),
+            ],
           ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: TextButton.styleFrom(
-                foregroundColor: Theme.of(context).colorScheme.error),
-            child: const Text('Delete'),
-          ),
-        ],
+        ),
       ),
     );
-    if (confirm == true) {
-      await ref.read(tasksProvider.notifier).deleteTask(id);
+  }
+
+  Future<void> _openEditTask(TaskItem task, {required bool updateFuture}) async {
+    final result = await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => AddEditTaskScreen(task: task, updateFuture: updateFuture),
+      ),
+    );
+    if (result == true && mounted) {
+      ref.read(tasksProvider.notifier).loadData();
       ref.read(dashboardProvider.notifier).loadDashboard();
     }
+  }
+
+  // ── Completed list (Bug-2: completedAt filter + 30-day default) ───────────
+
+  Widget _buildCompletedList(TasksState state) {
+    final allCompleted = state.completedTasks;
+    final query = _searchController.text.toLowerCase().trim();
+    final hasActiveDateFilter = _dateFilter != _DateRange.all;
+
+    // Filter by search query and by completedAt (not dueDate)
+    final filtered = allCompleted.where((t) {
+      if (query.isNotEmpty) {
+        final titleMatch = t.title.toLowerCase().contains(query);
+        final descMatch = t.description?.toLowerCase().contains(query) ?? false;
+        if (!titleMatch && !descMatch) return false;
+      }
+      if (hasActiveDateFilter) {
+        return _inDateRange(t.completedAt);
+      }
+      if (!_showAllCompleted) {
+        final cutoff = DateTime.now().subtract(const Duration(days: 30));
+        return (t.completedAt ?? DateTime(2000)).isAfter(cutoff);
+      }
+      return true;
+    }).toList();
+
+    final hiddenCount = allCompleted.length - filtered.length;
+    final showBanner = !hasActiveDateFilter && !_showAllCompleted && hiddenCount > 0;
+
+    if (filtered.isEmpty && !showBanner) {
+      return Center(
+        child: Container(
+          margin: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            color: LifeFlowScreenTheme.tasks(context).card,
+            borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
+            border: Border.all(color: Theme.of(context).dividerColor),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.check_circle,
+                  size: 52,
+                  color: Theme.of(context).textTheme.bodySmall?.color),
+              const SizedBox(height: 12),
+              Text(
+                'No completed tasks',
+                style: Theme.of(context).textTheme.bodyMedium,
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      children: [
+        if (showBanner)
+          Container(
+            color: Theme.of(context)
+                .colorScheme
+                .surfaceContainerHighest
+                .withValues(alpha: 0.6),
+            padding:
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: Row(
+              children: [
+                Icon(Icons.history,
+                    size: 16,
+                    color: Theme.of(context).textTheme.bodySmall?.color),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Showing last 30 days · $hiddenCount older task${hiddenCount == 1 ? '' : 's'} hidden',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
+                TextButton(
+                  onPressed: () => setState(() => _showAllCompleted = true),
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  child:
+                      const Text('Show all', style: TextStyle(fontSize: 12)),
+                ),
+              ],
+            ),
+          ),
+        Expanded(child: _buildList(filtered, 'completed')),
+      ],
+    );
   }
 
   // ── Static helpers ────────────────────────────────────────────────────────

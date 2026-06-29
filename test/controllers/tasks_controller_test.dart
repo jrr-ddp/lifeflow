@@ -30,6 +30,9 @@ void main() {
   setUp(() {
     mockRepo = MockTaskRepository();
     controller = TasksController(taskRepo: mockRepo);
+    // cleanupDuplicateTasks is called at the start of every loadData(); stub it
+    // as a no-op so all tests that trigger loadData don't need individual stubs.
+    when(() => mockRepo.cleanupDuplicateTasks()).thenAnswer((_) async {});
   });
 
   // ── loadData ─────────────────────────────────────────────────────────────────
@@ -151,6 +154,77 @@ void main() {
       await controller.skipTask(1);
 
       verify(() => mockRepo.skipTask(1)).called(1);
+    });
+  });
+
+  // ── deleteThisOnlyRecurring ───────────────────────────────────────────────────
+  group('TasksController.deleteThisOnlyRecurring', () {
+    test('calls repository then reloads', () async {
+      when(() => mockRepo.deleteThisOnlyRecurring(5)).thenAnswer((_) async {});
+      when(() => mockRepo.getAll()).thenAnswer((_) async => []);
+
+      await controller.deleteThisOnlyRecurring(5);
+
+      verify(() => mockRepo.deleteThisOnlyRecurring(5)).called(1);
+      verify(() => mockRepo.getAll()).called(1);
+    });
+
+    test('sets error when repository throws', () async {
+      when(() => mockRepo.deleteThisOnlyRecurring(5))
+          .thenThrow(Exception('Delete only failed'));
+
+      await controller.deleteThisOnlyRecurring(5);
+
+      expect(controller.state.error, isNotNull);
+      expect(controller.state.error, contains('Delete only failed'));
+    });
+  });
+
+  // ── deleteThisAndFuture ───────────────────────────────────────────────────────
+  group('TasksController.deleteThisAndFuture', () {
+    test('calls repository then reloads', () async {
+      when(() => mockRepo.deleteThisAndFuture(7)).thenAnswer((_) async {});
+      when(() => mockRepo.getAll()).thenAnswer((_) async => []);
+
+      await controller.deleteThisAndFuture(7);
+
+      verify(() => mockRepo.deleteThisAndFuture(7)).called(1);
+      verify(() => mockRepo.getAll()).called(1);
+    });
+
+    test('sets error when repository throws', () async {
+      when(() => mockRepo.deleteThisAndFuture(7))
+          .thenThrow(Exception('Delete future failed'));
+
+      await controller.deleteThisAndFuture(7);
+
+      expect(controller.state.error, isNotNull);
+      expect(controller.state.error, contains('Delete future failed'));
+    });
+  });
+
+  // ── updateThisAndFuture ───────────────────────────────────────────────────────
+  group('TasksController.updateThisAndFuture', () {
+    test('calls repository then reloads', () async {
+      final task = _makeTask(id: 3);
+      when(() => mockRepo.updateThisAndFuture(task)).thenAnswer((_) async {});
+      when(() => mockRepo.getAll()).thenAnswer((_) async => [task]);
+
+      await controller.updateThisAndFuture(task);
+
+      verify(() => mockRepo.updateThisAndFuture(task)).called(1);
+      verify(() => mockRepo.getAll()).called(1);
+    });
+
+    test('sets error when repository throws', () async {
+      final task = _makeTask(id: 3);
+      when(() => mockRepo.updateThisAndFuture(task))
+          .thenThrow(Exception('Update future failed'));
+
+      await controller.updateThisAndFuture(task);
+
+      expect(controller.state.error, isNotNull);
+      expect(controller.state.error, contains('Update future failed'));
     });
   });
 

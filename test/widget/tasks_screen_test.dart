@@ -64,7 +64,11 @@ void main() {
     });
 
     testWidgets('completed task appears in Completed tab', (tester) async {
-      final completedTask = makeTask(title: 'Done task', isCompleted: true);
+      final completedTask = makeTask(
+        title: 'Done task',
+        isCompleted: true,
+        completedAt: DateTime.now(),
+      );
 
       final originalOnError = FlutterError.onError;
       FlutterError.onError = (details) {
@@ -113,6 +117,47 @@ void main() {
 
       FlutterError.onError = originalOnError;
       expect(find.text('Someday task'), findsOneWidget);
+    });
+
+    testWidgets('completed task within 30 days is visible, older task is hidden by default',
+        (tester) async {
+      // Recent task (within 30 days) — should be visible
+      final recentTask = makeTask(
+        title: 'Recent done',
+        isCompleted: true,
+        completedAt: DateTime.now().subtract(const Duration(days: 5)),
+      );
+      // Old task (31 days ago) — should be hidden until user taps "Show all"
+      final oldTask = makeTask(
+        title: 'Old done',
+        isCompleted: true,
+        completedAt: DateTime.now().subtract(const Duration(days: 31)),
+      );
+
+      final originalOnError = FlutterError.onError;
+      FlutterError.onError = (details) {
+        if (!details.exception.toString().contains('ListTile')) {
+          originalOnError?.call(details);
+        }
+      };
+
+      await tester.pumpWidget(
+        testApp(
+          const TasksScreen(),
+          overrides: [
+            tasksOverride(TasksState(tasks: [recentTask, oldTask])),
+          ],
+        ),
+      );
+      await tester.pump();
+
+      await tester.tap(find.byIcon(Icons.check_circle).first);
+      await tester.pumpAndSettle();
+
+      FlutterError.onError = originalOnError;
+
+      expect(find.text('Recent done'), findsOneWidget);
+      expect(find.text('Old done'), findsNothing);
     });
   });
 }

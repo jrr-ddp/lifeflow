@@ -20,7 +20,11 @@ class _SubTaskEntry {
 class AddEditTaskScreen extends ConsumerStatefulWidget {
   final TaskItem? task;
 
-  const AddEditTaskScreen({super.key, this.task});
+  /// When true and [task] is an edit, saves changes to this occurrence AND
+  /// all non-completed future occurrences in the same series.
+  final bool updateFuture;
+
+  const AddEditTaskScreen({super.key, this.task, this.updateFuture = false});
 
   @override
   ConsumerState<AddEditTaskScreen> createState() => _AddEditTaskScreenState();
@@ -248,6 +252,10 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
         await repo.create(task);
         if (!mounted) return;
         context.showSuccess('Task created successfully');
+      } else if (widget.updateFuture) {
+        await repo.updateThisAndFuture(task);
+        if (!mounted) return;
+        context.showSuccess('This and all future occurrences updated');
       } else {
         await repo.update(task);
         if (!mounted) return;
@@ -1258,7 +1266,12 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
               .toList()
           ..isCompleted = true
           ..completedAt = DateTime.now();
-        await TaskRepository().update(task);
+        final repo = TaskRepository();
+        if (widget.updateFuture) {
+          await repo.updateThisAndFuture(task);
+        } else {
+          await repo.update(task);
+        }
         if (!mounted) return;
         Navigator.pop(context, true);
       }
