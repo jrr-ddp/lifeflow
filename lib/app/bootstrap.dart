@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:isar/isar.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:lifeflow/core/utils/encryption_service.dart';
 import 'package:lifeflow/data/models/bill.dart';
 import 'package:lifeflow/data/models/account.dart';
@@ -26,6 +28,8 @@ import 'package:firebase_analytics/firebase_analytics.dart';
 
 Future<void> bootstrap(FutureOr<Widget> Function() builder) async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
 
   await _initializeFirebase();
 
@@ -103,6 +107,12 @@ Future<void> _initializeInBackground() async {
     // Initialize notifications
     await NotificationService.instance.initialize();
 
+    // Re-post the Quick Add persistent notification / restart the Back Tap
+    // foreground service if the user left them enabled — neither survives
+    // an app process kill / device reboot on its own.
+    await _restoreQuickAddNotification();
+    await _restoreBackTapService();
+
     // // ADD THESE 3 LINES:
     // final prefs = await SharedPreferences.getInstance();
     // await prefs.remove('backup_reminder_frequency');
@@ -128,6 +138,41 @@ Future<void> _initializeInBackground() async {
       reason: 'Background initialization failed',
       fatal: false,
     );
+  }
+}
+
+// Re-show the "Quick Add" persistent notification if the user turned it on
+// in Settings — the OS clears it when the app process is killed, and it
+// won't survive a device reboot on its own, so re-post it on every cold
+// start of the main app.
+const _settingsChannel = MethodChannel('com.watermelon.lifeflow/settings');
+const _quickAddNotificationKey = 'settings_quick_add_notification';
+
+Future<void> _restoreQuickAddNotification() async {
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    final backTapEnabled = prefs.getBool(_backTapKey) ?? false;
+    // If Back Tap is on, _restoreBackTapService() re-posts the shared
+    // notification itself — skip here to avoid a redundant duplicate post.
+    if (backTapEnabled) return;
+    final enabled = prefs.getBool(_quickAddNotificationKey) ?? false;
+    if (!enabled) return;
+    await _settingsChannel.invokeMethod('showQuickAddNotification');
+  } catch (e) {
+    debugPrint('⚠️ Failed to restore Quick Add notification: $e');
+  }
+}
+
+const _backTapKey = 'settings_back_tap_enabled';
+
+Future<void> _restoreBackTapService() async {
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    final enabled = prefs.getBool(_backTapKey) ?? false;
+    if (!enabled) return;
+    await _settingsChannel.invokeMethod('startBackTapService');
+  } catch (e) {
+    debugPrint('⚠️ Failed to restore Back Tap service: $e');
   }
 }
 

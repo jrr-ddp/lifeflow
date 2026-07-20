@@ -30,6 +30,22 @@ class MainActivity : FlutterFragmentActivity() {
                             ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
                         result.success(uri?.toString())
                     }
+                    "showQuickAddNotification" -> {
+                        QuickAddNotificationHelper.show(this)
+                        result.success(null)
+                    }
+                    "hideQuickAddNotification" -> {
+                        QuickAddNotificationHelper.hide(this)
+                        result.success(null)
+                    }
+                    "startBackTapService" -> {
+                        BackTapService.start(this)
+                        result.success(null)
+                    }
+                    "stopBackTapService" -> {
+                        BackTapService.stop(this)
+                        result.success(null)
+                    }
                     else -> result.notImplemented()
                 }
             }

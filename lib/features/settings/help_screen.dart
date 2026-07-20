@@ -45,6 +45,9 @@ class _HelpScreenState extends State<HelpScreen> {
                 _buildWelcomeSection(),
                 const SizedBox(height: 24),
 
+                _buildQuickAddSpotlight(context),
+                const SizedBox(height: 24),
+
           _buildSection(
             context,
             icon: Icons.account_balance_wallet,
@@ -1202,6 +1205,126 @@ Recovery:
             'Find answers to common questions below, or contact us for additional support.',
             style: TextStyle(color: Colors.white, fontSize: 14),
           ),
+        ],
+      ),
+    );
+  }
+
+  /// Distinct "spotlight" card for the Quick Add home-screen widget — always
+  /// visible (not filtered by search) so it reads as an announcement rather
+  /// than just another FAQ entry.
+  Widget _buildQuickAddSpotlight(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
+    final items = [
+      _HelpItem(
+        question: 'How do I add the Quick Add widget?',
+        answer:
+            '''Long-press an empty area of your home screen → Widgets → find LifeFlow → drag "Quick Add" onto your home screen.
+
+Tap it any time to log something without opening the full app.''',
+      ),
+      _HelpItem(
+        question: 'What other ways can I trigger Quick Add?',
+        answer:
+            '''Besides the home-screen widget, from Settings → Notifications you can turn on:
+
+🔔 Quick Add Notification — a persistent shortcut in your notification shade. Tap it any time to open Quick Add.
+
+⚡ Quick Settings tile — swipe down twice from the top of your screen → the pencil/edit icon → drag "Quick Add" into your tiles. After that it's a one-tap shortcut from anywhere, including the lock screen.
+
+📳 Double Back Tap — double-tap the back of your phone to open Quick Add from anywhere, even when it's locked. Off by default since it needs a background service running continuously, which uses extra battery — turn it on only if you'll actually use it. While your phone is unlocked and you're in another app, it shows a tap-to-open banner instead of popping up instantly — Android intentionally avoids yanking the screen away from whatever you're doing.''',
+      ),
+      _HelpItem(
+        question: 'What can I add from Quick Add?',
+        answer:
+            '''Three things — switch between them with the segmented control at the top of the popup:
+
+💸 Expense — amount, category, optional note
+💰 Income — same form, just the other direction
+✅ Task — title, optional due date, optional description
+
+Bills, Assets and Services aren't included since they're set up once rather than logged spontaneously — add those from inside the app.''',
+      ),
+      _HelpItem(
+        question: 'Is it safe if I have a PIN or biometric lock enabled?',
+        answer:
+            '''Yes. If app lock is on, Quick Add asks you to unlock (PIN or biometric) before showing the form — the same protection as opening the app normally, no matter which trigger opened it. Your data is never exposed without unlocking first.''',
+      ),
+      _HelpItem(
+        question: 'Does it count toward my free-tier limits?',
+        answer:
+            '''Yes — entries added from Quick Add count the same as entries added inside the app. If you're on the free tier and hit your transaction or task limit, Quick Add shows an upgrade prompt instead of the form.''',
+      ),
+    ];
+
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: primary, width: 1.5),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            primary.withValues(alpha: 0.14),
+            primary.withValues(alpha: 0.02),
+          ],
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: primary.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Icon(Icons.bolt, color: primary, size: 24),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'Quick Add',
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: primary,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: const Text(
+                    'NEW',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 0.5,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            child: Text(
+              'Log an expense, income, or task in seconds — from a home-screen widget, a notification, a Quick Settings tile, or a double back-tap — without opening the app.',
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+          ),
+          const Divider(height: 1),
+          ...items.map((item) => _buildHelpItem(context, item)),
         ],
       ),
     );

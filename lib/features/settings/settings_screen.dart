@@ -39,6 +39,30 @@ import 'package:lifeflow/data/models/account.dart';
 import 'package:lifeflow/data/repositories/account_repository.dart';
 import 'package:lifeflow/services/default_account_service.dart';
 
+/// Decides how the "Quick Add Notification" toggle behaves when "Double
+/// Back Tap" is also present — extracted as pure logic (no widget/Isar/
+/// platform-channel dependency) so it's directly unit-testable without
+/// pumping the full SettingsScreen.
+///
+/// Android forces a persistent notification for any running foreground
+/// service, so while Back Tap is on, the plain notification toggle always
+/// reads as on and can't be independently turned off.
+class QuickAddNotificationCoupling {
+  const QuickAddNotificationCoupling._();
+
+  static bool displayedValue({
+    required bool userPreference,
+    required bool backTapEnabled,
+  }) => userPreference || backTapEnabled;
+
+  static bool isEditable({required bool backTapEnabled}) => !backTapEnabled;
+
+  /// After Back Tap is turned off, the plain notification should only stay
+  /// up if the user separately opted into it before Back Tap forced it on.
+  static bool shouldRestorePlainNotification({required bool userPreference}) =>
+      userPreference;
+}
+
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
 
@@ -52,6 +76,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _billReminders = true;
   bool _taskReminders = true;
   bool _serviceReminders = true;
+  bool _quickAddNotification = false;
+  bool _backTapEnabled = false;
   bool _loadingPrefs = true;
   bool _exporting = false;
   List<Account> _settingsAccounts = [];
@@ -63,6 +89,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   static const _billReminderKey = 'settings_bill_reminders';
   static const _taskReminderKey = 'settings_task_reminders';
   static const _serviceReminderKey = 'settings_service_reminders';
+  static const _quickAddNotificationKey = 'settings_quick_add_notification';
+  static const _backTapKey = 'settings_back_tap_enabled';
+
+  static const _settingsChannel = MethodChannel('com.watermelon.lifeflow/settings');
 
   @override
   void initState() {
@@ -101,6 +131,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       _billReminders = prefs.getBool(_billReminderKey) ?? true;
       _taskReminders = prefs.getBool(_taskReminderKey) ?? true;
       _serviceReminders = prefs.getBool(_serviceReminderKey) ?? true;
+      _quickAddNotification = prefs.getBool(_quickAddNotificationKey) ?? false;
+      _backTapEnabled = prefs.getBool(_backTapKey) ?? false;
       _loadingPrefs = false;
     });
   }
@@ -216,6 +248,46 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Future<void> _saveBool(String key, bool value) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(key, value);
+  }
+
+  Future<void> _toggleQuickAddNotification(bool value) async {
+    HapticFeedback.lightImpact();
+    setState(() => _quickAddNotification = value);
+    await _saveBool(_quickAddNotificationKey, value);
+    try {
+      await _settingsChannel.invokeMethod(
+        value ? 'showQuickAddNotification' : 'hideQuickAddNotification',
+      );
+    } catch (_) {
+      // Native call is best-effort — the preference is still saved, and
+      // bootstrap() re-applies it (and surfaces the permission dialog if
+      // needed) on the next app start.
+    }
+  }
+
+  Future<void> _toggleBackTap(bool value) async {
+    HapticFeedback.lightImpact();
+    setState(() => _backTapEnabled = value);
+    await _saveBool(_backTapKey, value);
+    try {
+      if (value) {
+        // The foreground service posts the shared Quick Add notification
+        // itself (with back-tap-aware text) via startForeground() — no
+        // separate showQuickAddNotification call needed here.
+        await _settingsChannel.invokeMethod('startBackTapService');
+      } else {
+        await _settingsChannel.invokeMethod('stopBackTapService');
+        // Stopping the foreground service removes its notification —
+        // restore the plain one if the user separately wants it kept.
+        if (QuickAddNotificationCoupling.shouldRestorePlainNotification(
+          userPreference: _quickAddNotification,
+        )) {
+          await _settingsChannel.invokeMethod('showQuickAddNotification');
+        }
+      }
+    } catch (_) {
+      // Best-effort — preference is saved regardless.
+    }
   }
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -1666,6 +1738,35 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         await _saveBool(_serviceReminderKey, value);
                       },
                     ),
+                    const SizedBox(height: 8),
+                    _SettingsSwitchTile(
+                      icon: Icons.bolt_outlined,
+                      title: 'Quick Add Notification',
+                      subtitle: _backTapEnabled
+                          ? 'Required while Double Back Tap is on'
+                          : 'Persistent shortcut in your notification shade',
+                      value: QuickAddNotificationCoupling.displayedValue(
+                        userPreference: _quickAddNotification,
+                        backTapEnabled: _backTapEnabled,
+                      ),
+                      onChanged:
+                          QuickAddNotificationCoupling.isEditable(
+                            backTapEnabled: _backTapEnabled,
+                          )
+                          ? _toggleQuickAddNotification
+                          : null,
+                    ),
+                    const SizedBox(height: 8),
+                    _SettingsSwitchTile(
+                      icon: Icons.vibration,
+                      title: 'Double Back Tap',
+                      subtitle:
+                          'Double-tap the back of your phone to open Quick '
+                          'Add from anywhere — even locked. Uses extra '
+                          'battery while enabled.',
+                      value: _backTapEnabled,
+                      onChanged: _toggleBackTap,
+                    ),
                   ],
                 ),
                 const SizedBox(height: 16),
@@ -1988,7 +2089,7 @@ class _SettingsSwitchTile extends StatelessWidget {
   final String title;
   final String subtitle;
   final bool value;
-  final ValueChanged<bool> onChanged;
+  final ValueChanged<bool>? onChanged;
 
   const _SettingsSwitchTile({
     required this.icon,

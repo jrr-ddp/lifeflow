@@ -1,6 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../services/promo_code_service.dart';
 import '../services/purchase_service.dart';
+
+/// Cache key for [PremiumStatus.hasFullAccess], written whenever the real
+/// status resolves. Lets lightweight surfaces (e.g. the quick-add widget
+/// entry point, which doesn't initialize RevenueCat) read a fast, offline
+/// approximation instead of hitting the network. Missing key = fail open.
+const String cachedHasFullAccessKey = 'cached_has_full_access';
 
 // ── Model ──────────────────────────────────────────────────────────────────
 
@@ -47,12 +54,19 @@ class PremiumStatusNotifier extends AsyncNotifier<PremiumStatus> {
     final isInTrial = await service.isInTrial;
     final daysLeft = await service.trialDaysLeft;
     final isPromoActive = await PromoCodeService.instance.isActive;
-    return PremiumStatus(
+    final status = PremiumStatus(
       isPremium: isPremium,
       isInTrial: isInTrial,
       isPromoActive: isPromoActive,
       trialDaysLeft: daysLeft,
     );
+
+    // Write-through cache for surfaces that can't afford a full RevenueCat
+    // round-trip (e.g. the quick-add widget's lightweight engine).
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(cachedHasFullAccessKey, status.hasFullAccess);
+
+    return status;
   }
 
   /// Call this after a successful purchase, restore, or promo activation.
