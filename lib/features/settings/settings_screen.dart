@@ -24,6 +24,7 @@ import 'package:lifeflow/features/settings/help_screen.dart';
 import 'package:lifeflow/features/settings/privacy_policy_screen.dart';
 import 'package:lifeflow/features/settings/terms_of_service_screen.dart';
 import 'package:lifeflow/features/settings/data_management_help_screen.dart';
+import 'package:lifeflow/features/onboarding/daily_reminder_prompt.dart';
 import 'package:lifeflow/services/notifications/notification_service.dart';
 import 'package:lifeflow/services/security/biometric_service.dart';
 import 'package:lifeflow/services/security/secure_storage_service.dart';
@@ -78,6 +79,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _serviceReminders = true;
   bool _quickAddNotification = false;
   bool _backTapEnabled = false;
+  bool _dailyReminderEnabled = false;
+  TimeOfDay _dailyReminderTime = DailyReminderPrompt.defaultTime;
   bool _loadingPrefs = true;
   bool _exporting = false;
   List<Account> _settingsAccounts = [];
@@ -133,6 +136,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       _serviceReminders = prefs.getBool(_serviceReminderKey) ?? true;
       _quickAddNotification = prefs.getBool(_quickAddNotificationKey) ?? false;
       _backTapEnabled = prefs.getBool(_backTapKey) ?? false;
+      _dailyReminderEnabled =
+          prefs.getBool(DailyReminderPrompt.enabledKey) ?? false;
+      _dailyReminderTime = TimeOfDay(
+        hour:
+            prefs.getInt(DailyReminderPrompt.hourKey) ??
+            DailyReminderPrompt.defaultTime.hour,
+        minute:
+            prefs.getInt(DailyReminderPrompt.minuteKey) ??
+            DailyReminderPrompt.defaultTime.minute,
+      );
       _loadingPrefs = false;
     });
   }
@@ -287,6 +300,39 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       }
     } catch (_) {
       // Best-effort — preference is saved regardless.
+    }
+  }
+
+  Future<void> _toggleDailyReminder(bool value) async {
+    HapticFeedback.lightImpact();
+    setState(() => _dailyReminderEnabled = value);
+    await _saveBool(DailyReminderPrompt.enabledKey, value);
+    // Also mark the one-time prompt as resolved — if the user turns this on
+    // manually from Settings, it should never pop up separately later.
+    await _saveBool(DailyReminderPrompt.resolvedKey, true);
+    if (value) {
+      await NotificationService.instance.scheduleDailyExpenseReminder(
+        _dailyReminderTime,
+      );
+    } else {
+      await NotificationService.instance.cancelDailyExpenseReminder();
+    }
+  }
+
+  Future<void> _pickDailyReminderTime() async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: _dailyReminderTime,
+      helpText: 'Select reminder time',
+    );
+    if (picked == null) return;
+    HapticFeedback.lightImpact();
+    setState(() => _dailyReminderTime = picked);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(DailyReminderPrompt.hourKey, picked.hour);
+    await prefs.setInt(DailyReminderPrompt.minuteKey, picked.minute);
+    if (_dailyReminderEnabled) {
+      await NotificationService.instance.scheduleDailyExpenseReminder(picked);
     }
   }
 
@@ -1767,6 +1813,27 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       value: _backTapEnabled,
                       onChanged: _toggleBackTap,
                     ),
+                    const SizedBox(height: 8),
+                    _SettingsSwitchTile(
+                      icon: Icons.event_repeat_outlined,
+                      title: 'Daily Expense Reminder',
+                      subtitle:
+                          'A daily nudge to log your expenses and income',
+                      value: _dailyReminderEnabled,
+                      onChanged: _toggleDailyReminder,
+                    ),
+                    if (_dailyReminderEnabled) ...[
+                      const SizedBox(height: 8),
+                      _SettingsTile(
+                        icon: Icons.access_time,
+                        title: 'Reminder Time',
+                        subtitle: 'Daily at ${_dailyReminderTime.format(context)}',
+                        trailing: TextButton(
+                          onPressed: _pickDailyReminderTime,
+                          child: const Text('Change'),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
                 const SizedBox(height: 16),

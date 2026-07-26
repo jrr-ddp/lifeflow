@@ -5,6 +5,7 @@ import '../features/auth/login_screen.dart';
 import '../features/main_navigation.dart';
 import '../features/paywall/upgrade_screen.dart';
 import '../data/repositories/auth_repository.dart';
+import 'navigator_key.dart';
 import 'theme/theme_provider.dart';
 import 'package:lifeflow/app/theme/lifeflow_theme.dart';
 
@@ -26,6 +27,7 @@ class LifeFlowApp extends ConsumerWidget {
     final splashShown = ref.watch(splashShownProvider);
 
     return MaterialApp(
+      navigatorKey: rootNavigatorKey,
       title: 'LifeFlow',
       debugShowCheckedModeBanner: false,
 

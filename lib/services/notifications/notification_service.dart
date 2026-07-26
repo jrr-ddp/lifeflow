@@ -1,12 +1,33 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/timezone.dart' as tz;
 import 'package:timezone/data/latest_all.dart' as tz;
+import '../../app/navigator_key.dart';
 import '../../data/models/bill.dart';
 import '../../data/models/task_item.dart';
 import '../../data/models/service_record.dart';
+import '../../features/money/quick_add_screen.dart';
+
+/// Returns the next [DateTime] at which [time] occurs at or after [now] —
+/// today if [time] hasn't passed yet, otherwise tomorrow. Seeds the first
+/// fire time for the daily-repeating expense reminder (the OS then repeats
+/// it natively via `matchDateTimeComponents: DateTimeComponents.time`).
+DateTime nextDailyOccurrence(TimeOfDay time, DateTime now) {
+  var candidate = DateTime(
+    now.year,
+    now.month,
+    now.day,
+    time.hour,
+    time.minute,
+  );
+  if (!candidate.isAfter(now)) {
+    candidate = candidate.add(const Duration(days: 1));
+  }
+  return candidate;
+}
 
 // MethodChannel for native Android helpers (notification settings + alarm URI)
 const _settingsChannel = MethodChannel('com.watermelon.lifeflow/settings');
@@ -48,6 +69,16 @@ class NotificationService {
         ),
         onDidReceiveNotificationResponse: _onNotificationTapped,
       );
+
+      // 2b. Handle a cold start caused by tapping a notification (app was
+      // fully killed) — onDidReceiveNotificationResponse above only fires
+      // while the plugin is already attached, so this is the only way to
+      // catch that case.
+      final launchDetails = await _notifications
+          .getNotificationAppLaunchDetails();
+      if (launchDetails?.didNotificationLaunchApp ?? false) {
+        _handleNotificationPayload(launchDetails?.notificationResponse?.payload);
+      }
 
       // 3. Request permissions (Android 13+ / iOS)
       await _requestPermissions();
@@ -153,6 +184,16 @@ class NotificationService {
         playSound: true,
       ),
     );
+
+    await androidImpl.createNotificationChannel(
+      const AndroidNotificationChannel(
+        'daily_expense_reminder_channel',
+        'Daily Expense Reminder',
+        description: 'Daily nudge to log your expenses and income',
+        importance: Importance.high,
+        playSound: true,
+      ),
+    );
   }
 
   // ── Permissions ────────────────────────────────────────────────────────────
@@ -191,6 +232,27 @@ class NotificationService {
 
   void _onNotificationTapped(NotificationResponse response) {
     if (kDebugMode) debugPrint('Notification tapped: ${response.payload}');
+    _handleNotificationPayload(response.payload);
+  }
+
+  /// Routes a tapped notification's payload to the right in-app action.
+  /// Currently only the daily expense reminder needs this — task/bill/service
+  /// notifications just open the app normally with no special routing.
+  void _handleNotificationPayload(String? payload) {
+    if (payload != _dailyReminderPayload) return;
+    // Wait for the current frame (and any splash/auth screen already queued)
+    // rather than pushing immediately — the navigator may not have a route
+    // to push on top of yet, especially right after a cold start.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      rootNavigatorKey.currentState?.push(
+        PageRouteBuilder(
+          opaque: false,
+          barrierColor: Colors.transparent,
+          pageBuilder: (context, animation, secondaryAnimation) =>
+              const QuickAddScreen(),
+        ),
+      );
+    });
   }
 
   // ── Task Notifications ─────────────────────────────────────────────────────
@@ -666,6 +728,50 @@ class NotificationService {
         payload: 'service_${service.id}',
       );
     }
+  }
+
+  // ── Daily Expense Reminder ──────────────────────────────────────────────────
+
+  static const int _dailyReminderNotificationId = 90010;
+  static const String _dailyReminderPayload = 'daily_expense_reminder';
+
+  /// Schedules (or reschedules, if already scheduled) a daily notification at
+  /// [time] nudging the user to log their expenses/income. Repeats natively
+  /// via `matchDateTimeComponents: DateTimeComponents.time` — the OS re-fires
+  /// it every day with no further app involvement needed.
+  Future<void> scheduleDailyExpenseReminder(TimeOfDay time) async {
+    if (!_initialized) await initialize();
+
+    final firstFireTime = nextDailyOccurrence(time, DateTime.now());
+
+    await _notifications.zonedSchedule(
+      _dailyReminderNotificationId,
+      'Daily reminder',
+      'Time to add your expenses!',
+      tz.TZDateTime.from(firstFireTime, tz.local),
+      const NotificationDetails(
+        android: AndroidNotificationDetails(
+          'daily_expense_reminder_channel',
+          'Daily Expense Reminder',
+          importance: Importance.high,
+          priority: Priority.high,
+          icon: '@mipmap/ic_launcher',
+          playSound: true,
+        ),
+        iOS: DarwinNotificationDetails(
+          presentAlert: true,
+          presentBadge: true,
+          presentSound: true,
+        ),
+      ),
+      androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+      matchDateTimeComponents: DateTimeComponents.time,
+      payload: _dailyReminderPayload,
+    );
+  }
+
+  Future<void> cancelDailyExpenseReminder() async {
+    await _notifications.cancel(_dailyReminderNotificationId);
   }
 
   // ── Settings & System ──────────────────────────────────────────────────────

@@ -9,7 +9,9 @@ import 'package:lifeflow/data/models/currency_model.dart';
 import 'package:lifeflow/features/onboarding/quick_start_dialog.dart';
 import 'package:lifeflow/features/onboarding/currency_onboarding_dialog.dart';
 import 'package:lifeflow/features/onboarding/account_onboarding_dialog.dart';
+import 'package:lifeflow/features/onboarding/daily_reminder_prompt.dart';
 import 'package:lifeflow/features/settings/help_screen.dart';
+import '../../data/local/isar_service.dart';
 import 'package:lifeflow/services/currency_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:intl/intl.dart';
@@ -51,7 +53,22 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       ref.read(dashboardProvider.notifier).loadDashboard();
       ref.read(accountsProvider.notifier).loadData();
       _checkFirstLaunch();
+      _checkDailyReminderPrompt();
     });
+  }
+
+  /// Unlike `_checkFirstLaunch`, this isn't gated on first launch — the
+  /// transaction count only crosses the "show the reminder prompt" threshold
+  /// well after the user has been using the app for a while, so this check
+  /// runs on every dashboard load and is cheap/no-op once already resolved.
+  Future<void> _checkDailyReminderPrompt() async {
+    final isar = await IsarService.ensureInitialized();
+    final transactionCount = await isar.transactions.count();
+    if (!mounted) return;
+    await DailyReminderPrompt.showIfNeeded(
+      context,
+      transactionCount: transactionCount,
+    );
   }
 
   Future<void> _checkFirstLaunch() async {

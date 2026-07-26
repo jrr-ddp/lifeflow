@@ -1266,6 +1266,13 @@ Turning Double Back Tap off and back on in LifeFlow's Settings restarts the serv
         answer:
             '''Yes — entries added from Quick Add count the same as entries added inside the app. If you're on the free tier and hit your transaction or task limit, Quick Add shows an upgrade prompt instead of the form.''',
       ),
+      _HelpItem(
+        question: 'What is the Daily Expense Reminder?',
+        answer:
+            '''A once-a-day notification nudging you to log your spending — separate from Bill/Task/Service reminders, which are tied to a specific due date. This one just repeats every day at a time you choose (9:00 PM by default).
+
+You'll be asked to turn it on after you've logged a few transactions. Skip it then and it won't ask again, but you can turn it on (or change the time) any time from Settings → Notifications → Daily Expense Reminder. Tapping it opens Quick Add directly.''',
+      ),
     ];
 
     return Container(
