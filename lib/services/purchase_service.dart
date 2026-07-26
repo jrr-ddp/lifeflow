@@ -105,7 +105,8 @@ class PurchaseService {
   Future<CustomerInfo?> purchase(StoreProduct product) async {
     if (!_initialized) return null;
     try {
-      return await Purchases.purchaseStoreProduct(product);
+      final result = await Purchases.purchaseStoreProduct(product);
+      return result.customerInfo;
     } on PurchasesError catch (e) {
       if (e.code != PurchasesErrorCode.purchaseCancelledError) {
         debugPrint('⚠️ Purchase error: ${e.message}');

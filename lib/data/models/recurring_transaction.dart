@@ -1,4 +1,4 @@
-import 'package:isar/isar.dart';
+import 'package:isar_community/isar.dart';
 import 'transaction.dart'; // Import to use TransactionType and TransactionScope
 
 part 'recurring_transaction.g.dart';

@@ -17,84 +17,33 @@ const BillSchema = CollectionSchema(
   name: r'Bill',
   id: 7031121081258233164,
   properties: {
-    r'a': PropertySchema(
-      id: 0,
-      name: r'a',
-      type: IsarType.double,
-    ),
-    r'aid': PropertySchema(
-      id: 1,
-      name: r'aid',
-      type: IsarType.long,
-    ),
-    r'c': PropertySchema(
-      id: 2,
-      name: r'c',
-      type: IsarType.string,
-    ),
-    r'ca': PropertySchema(
-      id: 3,
-      name: r'ca',
-      type: IsarType.dateTime,
-    ),
-    r'ci': PropertySchema(
-      id: 4,
-      name: r'ci',
-      type: IsarType.long,
-    ),
-    r'dd': PropertySchema(
-      id: 5,
-      name: r'dd',
-      type: IsarType.dateTime,
-    ),
-    r'lp': PropertySchema(
-      id: 6,
-      name: r'lp',
-      type: IsarType.dateTime,
-    ),
-    r'n': PropertySchema(
-      id: 7,
-      name: r'n',
-      type: IsarType.string,
-    ),
-    r'nd': PropertySchema(
-      id: 8,
-      name: r'nd',
-      type: IsarType.dateTime,
-    ),
-    r'ni': PropertySchema(
-      id: 9,
-      name: r'ni',
-      type: IsarType.long,
-    ),
+    r'a': PropertySchema(id: 0, name: r'a', type: IsarType.double),
+    r'aid': PropertySchema(id: 1, name: r'aid', type: IsarType.long),
+    r'c': PropertySchema(id: 2, name: r'c', type: IsarType.string),
+    r'ca': PropertySchema(id: 3, name: r'ca', type: IsarType.dateTime),
+    r'ci': PropertySchema(id: 4, name: r'ci', type: IsarType.long),
+    r'dd': PropertySchema(id: 5, name: r'dd', type: IsarType.dateTime),
+    r'lp': PropertySchema(id: 6, name: r'lp', type: IsarType.dateTime),
+    r'n': PropertySchema(id: 7, name: r'n', type: IsarType.string),
+    r'nd': PropertySchema(id: 8, name: r'nd', type: IsarType.dateTime),
+    r'ni': PropertySchema(id: 9, name: r'ni', type: IsarType.long),
     r'r': PropertySchema(
       id: 10,
       name: r'r',
       type: IsarType.byte,
       enumMap: _BillrecurrenceEnumValueMap,
     ),
-    r'ra': PropertySchema(
-      id: 11,
-      name: r'ra',
-      type: IsarType.dateTime,
-    ),
+    r'ra': PropertySchema(id: 11, name: r'ra', type: IsarType.dateTime),
     r's': PropertySchema(
       id: 12,
       name: r's',
       type: IsarType.byte,
       enumMap: _BillstatusEnumValueMap,
     ),
-    r'u': PropertySchema(
-      id: 13,
-      name: r'u',
-      type: IsarType.string,
-    ),
-    r'ua': PropertySchema(
-      id: 14,
-      name: r'ua',
-      type: IsarType.dateTime,
-    )
+    r'u': PropertySchema(id: 13, name: r'u', type: IsarType.string),
+    r'ua': PropertySchema(id: 14, name: r'ua', type: IsarType.dateTime),
   },
+
   estimateSize: _billEstimateSize,
   serialize: _billSerialize,
   deserialize: _billDeserialize,
@@ -111,7 +60,7 @@ const BillSchema = CollectionSchema(
           name: r'u',
           type: IndexType.hash,
           caseSensitive: true,
-        )
+        ),
       ],
     ),
     r'ci': IndexSchema(
@@ -124,7 +73,7 @@ const BillSchema = CollectionSchema(
           name: r'ci',
           type: IndexType.value,
           caseSensitive: false,
-        )
+        ),
       ],
     ),
     r's': IndexSchema(
@@ -137,7 +86,7 @@ const BillSchema = CollectionSchema(
           name: r's',
           type: IndexType.value,
           caseSensitive: false,
-        )
+        ),
       ],
     ),
     r'nd': IndexSchema(
@@ -150,7 +99,7 @@ const BillSchema = CollectionSchema(
           name: r'nd',
           type: IndexType.value,
           caseSensitive: false,
-        )
+        ),
       ],
     ),
     r'ra': IndexSchema(
@@ -163,7 +112,7 @@ const BillSchema = CollectionSchema(
           name: r'ra',
           type: IndexType.value,
           caseSensitive: false,
-        )
+        ),
       ],
     ),
     r'aid': IndexSchema(
@@ -176,7 +125,7 @@ const BillSchema = CollectionSchema(
           name: r'aid',
           type: IndexType.value,
           caseSensitive: false,
-        )
+        ),
       ],
     ),
     r'ni': IndexSchema(
@@ -189,7 +138,7 @@ const BillSchema = CollectionSchema(
           name: r'ni',
           type: IndexType.value,
           caseSensitive: false,
-        )
+        ),
       ],
     ),
     r'ca': IndexSchema(
@@ -202,7 +151,7 @@ const BillSchema = CollectionSchema(
           name: r'ca',
           type: IndexType.value,
           caseSensitive: false,
-        )
+        ),
       ],
     ),
     r'ua': IndexSchema(
@@ -215,16 +164,17 @@ const BillSchema = CollectionSchema(
           name: r'ua',
           type: IndexType.value,
           caseSensitive: false,
-        )
+        ),
       ],
-    )
+    ),
   },
   links: {},
   embeddedSchemas: {},
+
   getId: _billGetId,
   getLinks: _billGetLinks,
   attach: _billAttach,
-  version: '3.1.0+1',
+  version: '3.3.2',
 );
 
 int _billEstimateSize(
@@ -282,9 +232,10 @@ Bill _billDeserialize(
   object.notificationId = reader.readLongOrNull(offsets[9]);
   object.recurrence =
       _BillrecurrenceValueEnumMap[reader.readByteOrNull(offsets[10])] ??
-          BillRecurrence.oneTime;
+      BillRecurrence.oneTime;
   object.remindAt = reader.readDateTimeOrNull(offsets[11]);
-  object.status = _BillstatusValueEnumMap[reader.readByteOrNull(offsets[12])] ??
+  object.status =
+      _BillstatusValueEnumMap[reader.readByteOrNull(offsets[12])] ??
       BillStatus.pending;
   object.uid = reader.readString(offsets[13]);
   object.updatedAt = reader.readDateTime(offsets[14]);
@@ -320,12 +271,14 @@ P _billDeserializeProp<P>(
       return (reader.readLongOrNull(offset)) as P;
     case 10:
       return (_BillrecurrenceValueEnumMap[reader.readByteOrNull(offset)] ??
-          BillRecurrence.oneTime) as P;
+              BillRecurrence.oneTime)
+          as P;
     case 11:
       return (reader.readDateTimeOrNull(offset)) as P;
     case 12:
       return (_BillstatusValueEnumMap[reader.readByteOrNull(offset)] ??
-          BillStatus.pending) as P;
+              BillStatus.pending)
+          as P;
     case 13:
       return (reader.readString(offset)) as P;
     case 14:
@@ -353,11 +306,7 @@ const _BillrecurrenceValueEnumMap = {
   5: BillRecurrence.everySixMonths,
   6: BillRecurrence.yearly,
 };
-const _BillstatusEnumValueMap = {
-  'pending': 0,
-  'paid': 1,
-  'overdue': 2,
-};
+const _BillstatusEnumValueMap = {'pending': 0, 'paid': 1, 'overdue': 2};
 const _BillstatusValueEnumMap = {
   0: BillStatus.pending,
   1: BillStatus.paid,
@@ -439,33 +388,25 @@ extension BillQueryWhereSort on QueryBuilder<Bill, Bill, QWhere> {
 
   QueryBuilder<Bill, Bill, QAfterWhere> anyCategoryId() {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(
-        const IndexWhereClause.any(indexName: r'ci'),
-      );
+      return query.addWhereClause(const IndexWhereClause.any(indexName: r'ci'));
     });
   }
 
   QueryBuilder<Bill, Bill, QAfterWhere> anyStatus() {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(
-        const IndexWhereClause.any(indexName: r's'),
-      );
+      return query.addWhereClause(const IndexWhereClause.any(indexName: r's'));
     });
   }
 
   QueryBuilder<Bill, Bill, QAfterWhere> anyNextDueDate() {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(
-        const IndexWhereClause.any(indexName: r'nd'),
-      );
+      return query.addWhereClause(const IndexWhereClause.any(indexName: r'nd'));
     });
   }
 
   QueryBuilder<Bill, Bill, QAfterWhere> anyRemindAt() {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(
-        const IndexWhereClause.any(indexName: r'ra'),
-      );
+      return query.addWhereClause(const IndexWhereClause.any(indexName: r'ra'));
     });
   }
 
@@ -479,25 +420,19 @@ extension BillQueryWhereSort on QueryBuilder<Bill, Bill, QWhere> {
 
   QueryBuilder<Bill, Bill, QAfterWhere> anyNotificationId() {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(
-        const IndexWhereClause.any(indexName: r'ni'),
-      );
+      return query.addWhereClause(const IndexWhereClause.any(indexName: r'ni'));
     });
   }
 
   QueryBuilder<Bill, Bill, QAfterWhere> anyCreatedAt() {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(
-        const IndexWhereClause.any(indexName: r'ca'),
-      );
+      return query.addWhereClause(const IndexWhereClause.any(indexName: r'ca'));
     });
   }
 
   QueryBuilder<Bill, Bill, QAfterWhere> anyUpdatedAt() {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(
-        const IndexWhereClause.any(indexName: r'ua'),
-      );
+      return query.addWhereClause(const IndexWhereClause.any(indexName: r'ua'));
     });
   }
 }
@@ -505,10 +440,7 @@ extension BillQueryWhereSort on QueryBuilder<Bill, Bill, QWhere> {
 extension BillQueryWhere on QueryBuilder<Bill, Bill, QWhereClause> {
   QueryBuilder<Bill, Bill, QAfterWhereClause> idEqualTo(Id id) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IdWhereClause.between(
-        lower: id,
-        upper: id,
-      ));
+      return query.addWhereClause(IdWhereClause.between(lower: id, upper: id));
     });
   }
 
@@ -534,8 +466,10 @@ extension BillQueryWhere on QueryBuilder<Bill, Bill, QWhereClause> {
     });
   }
 
-  QueryBuilder<Bill, Bill, QAfterWhereClause> idGreaterThan(Id id,
-      {bool include = false}) {
+  QueryBuilder<Bill, Bill, QAfterWhereClause> idGreaterThan(
+    Id id, {
+    bool include = false,
+  }) {
     return QueryBuilder.apply(this, (query) {
       return query.addWhereClause(
         IdWhereClause.greaterThan(lower: id, includeLower: include),
@@ -543,8 +477,10 @@ extension BillQueryWhere on QueryBuilder<Bill, Bill, QWhereClause> {
     });
   }
 
-  QueryBuilder<Bill, Bill, QAfterWhereClause> idLessThan(Id id,
-      {bool include = false}) {
+  QueryBuilder<Bill, Bill, QAfterWhereClause> idLessThan(
+    Id id, {
+    bool include = false,
+  }) {
     return QueryBuilder.apply(this, (query) {
       return query.addWhereClause(
         IdWhereClause.lessThan(upper: id, includeUpper: include),
@@ -559,21 +495,22 @@ extension BillQueryWhere on QueryBuilder<Bill, Bill, QWhereClause> {
     bool includeUpper = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IdWhereClause.between(
-        lower: lowerId,
-        includeLower: includeLower,
-        upper: upperId,
-        includeUpper: includeUpper,
-      ));
+      return query.addWhereClause(
+        IdWhereClause.between(
+          lower: lowerId,
+          includeLower: includeLower,
+          upper: upperId,
+          includeUpper: includeUpper,
+        ),
+      );
     });
   }
 
   QueryBuilder<Bill, Bill, QAfterWhereClause> uidEqualTo(String uid) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.equalTo(
-        indexName: r'u',
-        value: [uid],
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.equalTo(indexName: r'u', value: [uid]),
+      );
     });
   }
 
@@ -581,77 +518,94 @@ extension BillQueryWhere on QueryBuilder<Bill, Bill, QWhereClause> {
     return QueryBuilder.apply(this, (query) {
       if (query.whereSort == Sort.asc) {
         return query
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'u',
-              lower: [],
-              upper: [uid],
-              includeUpper: false,
-            ))
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'u',
-              lower: [uid],
-              includeLower: false,
-              upper: [],
-            ));
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'u',
+                lower: [],
+                upper: [uid],
+                includeUpper: false,
+              ),
+            )
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'u',
+                lower: [uid],
+                includeLower: false,
+                upper: [],
+              ),
+            );
       } else {
         return query
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'u',
-              lower: [uid],
-              includeLower: false,
-              upper: [],
-            ))
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'u',
-              lower: [],
-              upper: [uid],
-              includeUpper: false,
-            ));
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'u',
+                lower: [uid],
+                includeLower: false,
+                upper: [],
+              ),
+            )
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'u',
+                lower: [],
+                upper: [uid],
+                includeUpper: false,
+              ),
+            );
       }
     });
   }
 
   QueryBuilder<Bill, Bill, QAfterWhereClause> categoryIdEqualTo(
-      int categoryId) {
+    int categoryId,
+  ) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.equalTo(
-        indexName: r'ci',
-        value: [categoryId],
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.equalTo(indexName: r'ci', value: [categoryId]),
+      );
     });
   }
 
   QueryBuilder<Bill, Bill, QAfterWhereClause> categoryIdNotEqualTo(
-      int categoryId) {
+    int categoryId,
+  ) {
     return QueryBuilder.apply(this, (query) {
       if (query.whereSort == Sort.asc) {
         return query
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'ci',
-              lower: [],
-              upper: [categoryId],
-              includeUpper: false,
-            ))
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'ci',
-              lower: [categoryId],
-              includeLower: false,
-              upper: [],
-            ));
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'ci',
+                lower: [],
+                upper: [categoryId],
+                includeUpper: false,
+              ),
+            )
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'ci',
+                lower: [categoryId],
+                includeLower: false,
+                upper: [],
+              ),
+            );
       } else {
         return query
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'ci',
-              lower: [categoryId],
-              includeLower: false,
-              upper: [],
-            ))
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'ci',
-              lower: [],
-              upper: [categoryId],
-              includeUpper: false,
-            ));
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'ci',
+                lower: [categoryId],
+                includeLower: false,
+                upper: [],
+              ),
+            )
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'ci',
+                lower: [],
+                upper: [categoryId],
+                includeUpper: false,
+              ),
+            );
       }
     });
   }
@@ -661,12 +615,14 @@ extension BillQueryWhere on QueryBuilder<Bill, Bill, QWhereClause> {
     bool include = false,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.between(
-        indexName: r'ci',
-        lower: [categoryId],
-        includeLower: include,
-        upper: [],
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.between(
+          indexName: r'ci',
+          lower: [categoryId],
+          includeLower: include,
+          upper: [],
+        ),
+      );
     });
   }
 
@@ -675,12 +631,14 @@ extension BillQueryWhere on QueryBuilder<Bill, Bill, QWhereClause> {
     bool include = false,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.between(
-        indexName: r'ci',
-        lower: [],
-        upper: [categoryId],
-        includeUpper: include,
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.between(
+          indexName: r'ci',
+          lower: [],
+          upper: [categoryId],
+          includeUpper: include,
+        ),
+      );
     });
   }
 
@@ -691,56 +649,66 @@ extension BillQueryWhere on QueryBuilder<Bill, Bill, QWhereClause> {
     bool includeUpper = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.between(
-        indexName: r'ci',
-        lower: [lowerCategoryId],
-        includeLower: includeLower,
-        upper: [upperCategoryId],
-        includeUpper: includeUpper,
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.between(
+          indexName: r'ci',
+          lower: [lowerCategoryId],
+          includeLower: includeLower,
+          upper: [upperCategoryId],
+          includeUpper: includeUpper,
+        ),
+      );
     });
   }
 
   QueryBuilder<Bill, Bill, QAfterWhereClause> statusEqualTo(BillStatus status) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.equalTo(
-        indexName: r's',
-        value: [status],
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.equalTo(indexName: r's', value: [status]),
+      );
     });
   }
 
   QueryBuilder<Bill, Bill, QAfterWhereClause> statusNotEqualTo(
-      BillStatus status) {
+    BillStatus status,
+  ) {
     return QueryBuilder.apply(this, (query) {
       if (query.whereSort == Sort.asc) {
         return query
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r's',
-              lower: [],
-              upper: [status],
-              includeUpper: false,
-            ))
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r's',
-              lower: [status],
-              includeLower: false,
-              upper: [],
-            ));
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r's',
+                lower: [],
+                upper: [status],
+                includeUpper: false,
+              ),
+            )
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r's',
+                lower: [status],
+                includeLower: false,
+                upper: [],
+              ),
+            );
       } else {
         return query
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r's',
-              lower: [status],
-              includeLower: false,
-              upper: [],
-            ))
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r's',
-              lower: [],
-              upper: [status],
-              includeUpper: false,
-            ));
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r's',
+                lower: [status],
+                includeLower: false,
+                upper: [],
+              ),
+            )
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r's',
+                lower: [],
+                upper: [status],
+                includeUpper: false,
+              ),
+            );
       }
     });
   }
@@ -750,12 +718,14 @@ extension BillQueryWhere on QueryBuilder<Bill, Bill, QWhereClause> {
     bool include = false,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.between(
-        indexName: r's',
-        lower: [status],
-        includeLower: include,
-        upper: [],
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.between(
+          indexName: r's',
+          lower: [status],
+          includeLower: include,
+          upper: [],
+        ),
+      );
     });
   }
 
@@ -764,12 +734,14 @@ extension BillQueryWhere on QueryBuilder<Bill, Bill, QWhereClause> {
     bool include = false,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.between(
-        indexName: r's',
-        lower: [],
-        upper: [status],
-        includeUpper: include,
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.between(
+          indexName: r's',
+          lower: [],
+          upper: [status],
+          includeUpper: include,
+        ),
+      );
     });
   }
 
@@ -780,57 +752,68 @@ extension BillQueryWhere on QueryBuilder<Bill, Bill, QWhereClause> {
     bool includeUpper = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.between(
-        indexName: r's',
-        lower: [lowerStatus],
-        includeLower: includeLower,
-        upper: [upperStatus],
-        includeUpper: includeUpper,
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.between(
+          indexName: r's',
+          lower: [lowerStatus],
+          includeLower: includeLower,
+          upper: [upperStatus],
+          includeUpper: includeUpper,
+        ),
+      );
     });
   }
 
   QueryBuilder<Bill, Bill, QAfterWhereClause> nextDueDateEqualTo(
-      DateTime nextDueDate) {
+    DateTime nextDueDate,
+  ) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.equalTo(
-        indexName: r'nd',
-        value: [nextDueDate],
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.equalTo(indexName: r'nd', value: [nextDueDate]),
+      );
     });
   }
 
   QueryBuilder<Bill, Bill, QAfterWhereClause> nextDueDateNotEqualTo(
-      DateTime nextDueDate) {
+    DateTime nextDueDate,
+  ) {
     return QueryBuilder.apply(this, (query) {
       if (query.whereSort == Sort.asc) {
         return query
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'nd',
-              lower: [],
-              upper: [nextDueDate],
-              includeUpper: false,
-            ))
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'nd',
-              lower: [nextDueDate],
-              includeLower: false,
-              upper: [],
-            ));
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'nd',
+                lower: [],
+                upper: [nextDueDate],
+                includeUpper: false,
+              ),
+            )
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'nd',
+                lower: [nextDueDate],
+                includeLower: false,
+                upper: [],
+              ),
+            );
       } else {
         return query
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'nd',
-              lower: [nextDueDate],
-              includeLower: false,
-              upper: [],
-            ))
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'nd',
-              lower: [],
-              upper: [nextDueDate],
-              includeUpper: false,
-            ));
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'nd',
+                lower: [nextDueDate],
+                includeLower: false,
+                upper: [],
+              ),
+            )
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'nd',
+                lower: [],
+                upper: [nextDueDate],
+                includeUpper: false,
+              ),
+            );
       }
     });
   }
@@ -840,12 +823,14 @@ extension BillQueryWhere on QueryBuilder<Bill, Bill, QWhereClause> {
     bool include = false,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.between(
-        indexName: r'nd',
-        lower: [nextDueDate],
-        includeLower: include,
-        upper: [],
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.between(
+          indexName: r'nd',
+          lower: [nextDueDate],
+          includeLower: include,
+          upper: [],
+        ),
+      );
     });
   }
 
@@ -854,12 +839,14 @@ extension BillQueryWhere on QueryBuilder<Bill, Bill, QWhereClause> {
     bool include = false,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.between(
-        indexName: r'nd',
-        lower: [],
-        upper: [nextDueDate],
-        includeUpper: include,
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.between(
+          indexName: r'nd',
+          lower: [],
+          upper: [nextDueDate],
+          includeUpper: include,
+        ),
+      );
     });
   }
 
@@ -870,77 +857,89 @@ extension BillQueryWhere on QueryBuilder<Bill, Bill, QWhereClause> {
     bool includeUpper = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.between(
-        indexName: r'nd',
-        lower: [lowerNextDueDate],
-        includeLower: includeLower,
-        upper: [upperNextDueDate],
-        includeUpper: includeUpper,
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.between(
+          indexName: r'nd',
+          lower: [lowerNextDueDate],
+          includeLower: includeLower,
+          upper: [upperNextDueDate],
+          includeUpper: includeUpper,
+        ),
+      );
     });
   }
 
   QueryBuilder<Bill, Bill, QAfterWhereClause> remindAtIsNull() {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.equalTo(
-        indexName: r'ra',
-        value: [null],
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.equalTo(indexName: r'ra', value: [null]),
+      );
     });
   }
 
   QueryBuilder<Bill, Bill, QAfterWhereClause> remindAtIsNotNull() {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.between(
-        indexName: r'ra',
-        lower: [null],
-        includeLower: false,
-        upper: [],
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.between(
+          indexName: r'ra',
+          lower: [null],
+          includeLower: false,
+          upper: [],
+        ),
+      );
     });
   }
 
   QueryBuilder<Bill, Bill, QAfterWhereClause> remindAtEqualTo(
-      DateTime? remindAt) {
+    DateTime? remindAt,
+  ) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.equalTo(
-        indexName: r'ra',
-        value: [remindAt],
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.equalTo(indexName: r'ra', value: [remindAt]),
+      );
     });
   }
 
   QueryBuilder<Bill, Bill, QAfterWhereClause> remindAtNotEqualTo(
-      DateTime? remindAt) {
+    DateTime? remindAt,
+  ) {
     return QueryBuilder.apply(this, (query) {
       if (query.whereSort == Sort.asc) {
         return query
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'ra',
-              lower: [],
-              upper: [remindAt],
-              includeUpper: false,
-            ))
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'ra',
-              lower: [remindAt],
-              includeLower: false,
-              upper: [],
-            ));
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'ra',
+                lower: [],
+                upper: [remindAt],
+                includeUpper: false,
+              ),
+            )
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'ra',
+                lower: [remindAt],
+                includeLower: false,
+                upper: [],
+              ),
+            );
       } else {
         return query
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'ra',
-              lower: [remindAt],
-              includeLower: false,
-              upper: [],
-            ))
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'ra',
-              lower: [],
-              upper: [remindAt],
-              includeUpper: false,
-            ));
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'ra',
+                lower: [remindAt],
+                includeLower: false,
+                upper: [],
+              ),
+            )
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'ra',
+                lower: [],
+                upper: [remindAt],
+                includeUpper: false,
+              ),
+            );
       }
     });
   }
@@ -950,12 +949,14 @@ extension BillQueryWhere on QueryBuilder<Bill, Bill, QWhereClause> {
     bool include = false,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.between(
-        indexName: r'ra',
-        lower: [remindAt],
-        includeLower: include,
-        upper: [],
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.between(
+          indexName: r'ra',
+          lower: [remindAt],
+          includeLower: include,
+          upper: [],
+        ),
+      );
     });
   }
 
@@ -964,12 +965,14 @@ extension BillQueryWhere on QueryBuilder<Bill, Bill, QWhereClause> {
     bool include = false,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.between(
-        indexName: r'ra',
-        lower: [],
-        upper: [remindAt],
-        includeUpper: include,
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.between(
+          indexName: r'ra',
+          lower: [],
+          upper: [remindAt],
+          includeUpper: include,
+        ),
+      );
     });
   }
 
@@ -980,76 +983,87 @@ extension BillQueryWhere on QueryBuilder<Bill, Bill, QWhereClause> {
     bool includeUpper = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.between(
-        indexName: r'ra',
-        lower: [lowerRemindAt],
-        includeLower: includeLower,
-        upper: [upperRemindAt],
-        includeUpper: includeUpper,
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.between(
+          indexName: r'ra',
+          lower: [lowerRemindAt],
+          includeLower: includeLower,
+          upper: [upperRemindAt],
+          includeUpper: includeUpper,
+        ),
+      );
     });
   }
 
   QueryBuilder<Bill, Bill, QAfterWhereClause> accountIdIsNull() {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.equalTo(
-        indexName: r'aid',
-        value: [null],
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.equalTo(indexName: r'aid', value: [null]),
+      );
     });
   }
 
   QueryBuilder<Bill, Bill, QAfterWhereClause> accountIdIsNotNull() {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.between(
-        indexName: r'aid',
-        lower: [null],
-        includeLower: false,
-        upper: [],
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.between(
+          indexName: r'aid',
+          lower: [null],
+          includeLower: false,
+          upper: [],
+        ),
+      );
     });
   }
 
   QueryBuilder<Bill, Bill, QAfterWhereClause> accountIdEqualTo(int? accountId) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.equalTo(
-        indexName: r'aid',
-        value: [accountId],
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.equalTo(indexName: r'aid', value: [accountId]),
+      );
     });
   }
 
   QueryBuilder<Bill, Bill, QAfterWhereClause> accountIdNotEqualTo(
-      int? accountId) {
+    int? accountId,
+  ) {
     return QueryBuilder.apply(this, (query) {
       if (query.whereSort == Sort.asc) {
         return query
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'aid',
-              lower: [],
-              upper: [accountId],
-              includeUpper: false,
-            ))
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'aid',
-              lower: [accountId],
-              includeLower: false,
-              upper: [],
-            ));
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'aid',
+                lower: [],
+                upper: [accountId],
+                includeUpper: false,
+              ),
+            )
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'aid',
+                lower: [accountId],
+                includeLower: false,
+                upper: [],
+              ),
+            );
       } else {
         return query
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'aid',
-              lower: [accountId],
-              includeLower: false,
-              upper: [],
-            ))
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'aid',
-              lower: [],
-              upper: [accountId],
-              includeUpper: false,
-            ));
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'aid',
+                lower: [accountId],
+                includeLower: false,
+                upper: [],
+              ),
+            )
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'aid',
+                lower: [],
+                upper: [accountId],
+                includeUpper: false,
+              ),
+            );
       }
     });
   }
@@ -1059,12 +1073,14 @@ extension BillQueryWhere on QueryBuilder<Bill, Bill, QWhereClause> {
     bool include = false,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.between(
-        indexName: r'aid',
-        lower: [accountId],
-        includeLower: include,
-        upper: [],
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.between(
+          indexName: r'aid',
+          lower: [accountId],
+          includeLower: include,
+          upper: [],
+        ),
+      );
     });
   }
 
@@ -1073,12 +1089,14 @@ extension BillQueryWhere on QueryBuilder<Bill, Bill, QWhereClause> {
     bool include = false,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.between(
-        indexName: r'aid',
-        lower: [],
-        upper: [accountId],
-        includeUpper: include,
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.between(
+          indexName: r'aid',
+          lower: [],
+          upper: [accountId],
+          includeUpper: include,
+        ),
+      );
     });
   }
 
@@ -1089,77 +1107,89 @@ extension BillQueryWhere on QueryBuilder<Bill, Bill, QWhereClause> {
     bool includeUpper = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.between(
-        indexName: r'aid',
-        lower: [lowerAccountId],
-        includeLower: includeLower,
-        upper: [upperAccountId],
-        includeUpper: includeUpper,
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.between(
+          indexName: r'aid',
+          lower: [lowerAccountId],
+          includeLower: includeLower,
+          upper: [upperAccountId],
+          includeUpper: includeUpper,
+        ),
+      );
     });
   }
 
   QueryBuilder<Bill, Bill, QAfterWhereClause> notificationIdIsNull() {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.equalTo(
-        indexName: r'ni',
-        value: [null],
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.equalTo(indexName: r'ni', value: [null]),
+      );
     });
   }
 
   QueryBuilder<Bill, Bill, QAfterWhereClause> notificationIdIsNotNull() {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.between(
-        indexName: r'ni',
-        lower: [null],
-        includeLower: false,
-        upper: [],
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.between(
+          indexName: r'ni',
+          lower: [null],
+          includeLower: false,
+          upper: [],
+        ),
+      );
     });
   }
 
   QueryBuilder<Bill, Bill, QAfterWhereClause> notificationIdEqualTo(
-      int? notificationId) {
+    int? notificationId,
+  ) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.equalTo(
-        indexName: r'ni',
-        value: [notificationId],
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.equalTo(indexName: r'ni', value: [notificationId]),
+      );
     });
   }
 
   QueryBuilder<Bill, Bill, QAfterWhereClause> notificationIdNotEqualTo(
-      int? notificationId) {
+    int? notificationId,
+  ) {
     return QueryBuilder.apply(this, (query) {
       if (query.whereSort == Sort.asc) {
         return query
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'ni',
-              lower: [],
-              upper: [notificationId],
-              includeUpper: false,
-            ))
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'ni',
-              lower: [notificationId],
-              includeLower: false,
-              upper: [],
-            ));
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'ni',
+                lower: [],
+                upper: [notificationId],
+                includeUpper: false,
+              ),
+            )
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'ni',
+                lower: [notificationId],
+                includeLower: false,
+                upper: [],
+              ),
+            );
       } else {
         return query
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'ni',
-              lower: [notificationId],
-              includeLower: false,
-              upper: [],
-            ))
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'ni',
-              lower: [],
-              upper: [notificationId],
-              includeUpper: false,
-            ));
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'ni',
+                lower: [notificationId],
+                includeLower: false,
+                upper: [],
+              ),
+            )
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'ni',
+                lower: [],
+                upper: [notificationId],
+                includeUpper: false,
+              ),
+            );
       }
     });
   }
@@ -1169,12 +1199,14 @@ extension BillQueryWhere on QueryBuilder<Bill, Bill, QWhereClause> {
     bool include = false,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.between(
-        indexName: r'ni',
-        lower: [notificationId],
-        includeLower: include,
-        upper: [],
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.between(
+          indexName: r'ni',
+          lower: [notificationId],
+          includeLower: include,
+          upper: [],
+        ),
+      );
     });
   }
 
@@ -1183,12 +1215,14 @@ extension BillQueryWhere on QueryBuilder<Bill, Bill, QWhereClause> {
     bool include = false,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.between(
-        indexName: r'ni',
-        lower: [],
-        upper: [notificationId],
-        includeUpper: include,
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.between(
+          indexName: r'ni',
+          lower: [],
+          upper: [notificationId],
+          includeUpper: include,
+        ),
+      );
     });
   }
 
@@ -1199,57 +1233,68 @@ extension BillQueryWhere on QueryBuilder<Bill, Bill, QWhereClause> {
     bool includeUpper = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.between(
-        indexName: r'ni',
-        lower: [lowerNotificationId],
-        includeLower: includeLower,
-        upper: [upperNotificationId],
-        includeUpper: includeUpper,
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.between(
+          indexName: r'ni',
+          lower: [lowerNotificationId],
+          includeLower: includeLower,
+          upper: [upperNotificationId],
+          includeUpper: includeUpper,
+        ),
+      );
     });
   }
 
   QueryBuilder<Bill, Bill, QAfterWhereClause> createdAtEqualTo(
-      DateTime createdAt) {
+    DateTime createdAt,
+  ) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.equalTo(
-        indexName: r'ca',
-        value: [createdAt],
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.equalTo(indexName: r'ca', value: [createdAt]),
+      );
     });
   }
 
   QueryBuilder<Bill, Bill, QAfterWhereClause> createdAtNotEqualTo(
-      DateTime createdAt) {
+    DateTime createdAt,
+  ) {
     return QueryBuilder.apply(this, (query) {
       if (query.whereSort == Sort.asc) {
         return query
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'ca',
-              lower: [],
-              upper: [createdAt],
-              includeUpper: false,
-            ))
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'ca',
-              lower: [createdAt],
-              includeLower: false,
-              upper: [],
-            ));
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'ca',
+                lower: [],
+                upper: [createdAt],
+                includeUpper: false,
+              ),
+            )
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'ca',
+                lower: [createdAt],
+                includeLower: false,
+                upper: [],
+              ),
+            );
       } else {
         return query
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'ca',
-              lower: [createdAt],
-              includeLower: false,
-              upper: [],
-            ))
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'ca',
-              lower: [],
-              upper: [createdAt],
-              includeUpper: false,
-            ));
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'ca',
+                lower: [createdAt],
+                includeLower: false,
+                upper: [],
+              ),
+            )
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'ca',
+                lower: [],
+                upper: [createdAt],
+                includeUpper: false,
+              ),
+            );
       }
     });
   }
@@ -1259,12 +1304,14 @@ extension BillQueryWhere on QueryBuilder<Bill, Bill, QWhereClause> {
     bool include = false,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.between(
-        indexName: r'ca',
-        lower: [createdAt],
-        includeLower: include,
-        upper: [],
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.between(
+          indexName: r'ca',
+          lower: [createdAt],
+          includeLower: include,
+          upper: [],
+        ),
+      );
     });
   }
 
@@ -1273,12 +1320,14 @@ extension BillQueryWhere on QueryBuilder<Bill, Bill, QWhereClause> {
     bool include = false,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.between(
-        indexName: r'ca',
-        lower: [],
-        upper: [createdAt],
-        includeUpper: include,
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.between(
+          indexName: r'ca',
+          lower: [],
+          upper: [createdAt],
+          includeUpper: include,
+        ),
+      );
     });
   }
 
@@ -1289,57 +1338,68 @@ extension BillQueryWhere on QueryBuilder<Bill, Bill, QWhereClause> {
     bool includeUpper = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.between(
-        indexName: r'ca',
-        lower: [lowerCreatedAt],
-        includeLower: includeLower,
-        upper: [upperCreatedAt],
-        includeUpper: includeUpper,
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.between(
+          indexName: r'ca',
+          lower: [lowerCreatedAt],
+          includeLower: includeLower,
+          upper: [upperCreatedAt],
+          includeUpper: includeUpper,
+        ),
+      );
     });
   }
 
   QueryBuilder<Bill, Bill, QAfterWhereClause> updatedAtEqualTo(
-      DateTime updatedAt) {
+    DateTime updatedAt,
+  ) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.equalTo(
-        indexName: r'ua',
-        value: [updatedAt],
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.equalTo(indexName: r'ua', value: [updatedAt]),
+      );
     });
   }
 
   QueryBuilder<Bill, Bill, QAfterWhereClause> updatedAtNotEqualTo(
-      DateTime updatedAt) {
+    DateTime updatedAt,
+  ) {
     return QueryBuilder.apply(this, (query) {
       if (query.whereSort == Sort.asc) {
         return query
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'ua',
-              lower: [],
-              upper: [updatedAt],
-              includeUpper: false,
-            ))
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'ua',
-              lower: [updatedAt],
-              includeLower: false,
-              upper: [],
-            ));
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'ua',
+                lower: [],
+                upper: [updatedAt],
+                includeUpper: false,
+              ),
+            )
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'ua',
+                lower: [updatedAt],
+                includeLower: false,
+                upper: [],
+              ),
+            );
       } else {
         return query
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'ua',
-              lower: [updatedAt],
-              includeLower: false,
-              upper: [],
-            ))
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'ua',
-              lower: [],
-              upper: [updatedAt],
-              includeUpper: false,
-            ));
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'ua',
+                lower: [updatedAt],
+                includeLower: false,
+                upper: [],
+              ),
+            )
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'ua',
+                lower: [],
+                upper: [updatedAt],
+                includeUpper: false,
+              ),
+            );
       }
     });
   }
@@ -1349,12 +1409,14 @@ extension BillQueryWhere on QueryBuilder<Bill, Bill, QWhereClause> {
     bool include = false,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.between(
-        indexName: r'ua',
-        lower: [updatedAt],
-        includeLower: include,
-        upper: [],
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.between(
+          indexName: r'ua',
+          lower: [updatedAt],
+          includeLower: include,
+          upper: [],
+        ),
+      );
     });
   }
 
@@ -1363,12 +1425,14 @@ extension BillQueryWhere on QueryBuilder<Bill, Bill, QWhereClause> {
     bool include = false,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.between(
-        indexName: r'ua',
-        lower: [],
-        upper: [updatedAt],
-        includeUpper: include,
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.between(
+          indexName: r'ua',
+          lower: [],
+          upper: [updatedAt],
+          includeUpper: include,
+        ),
+      );
     });
   }
 
@@ -1379,13 +1443,15 @@ extension BillQueryWhere on QueryBuilder<Bill, Bill, QWhereClause> {
     bool includeUpper = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.between(
-        indexName: r'ua',
-        lower: [lowerUpdatedAt],
-        includeLower: includeLower,
-        upper: [upperUpdatedAt],
-        includeUpper: includeUpper,
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.between(
+          indexName: r'ua',
+          lower: [lowerUpdatedAt],
+          includeLower: includeLower,
+          upper: [upperUpdatedAt],
+          includeUpper: includeUpper,
+        ),
+      );
     });
   }
 }
@@ -1396,11 +1462,9 @@ extension BillQueryFilter on QueryBuilder<Bill, Bill, QFilterCondition> {
     double epsilon = Query.epsilon,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'a',
-        value: value,
-        epsilon: epsilon,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'a', value: value, epsilon: epsilon),
+      );
     });
   }
 
@@ -1410,12 +1474,15 @@ extension BillQueryFilter on QueryBuilder<Bill, Bill, QFilterCondition> {
     double epsilon = Query.epsilon,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        include: include,
-        property: r'a',
-        value: value,
-        epsilon: epsilon,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'a',
+          value: value,
+
+          epsilon: epsilon,
+        ),
+      );
     });
   }
 
@@ -1425,12 +1492,15 @@ extension BillQueryFilter on QueryBuilder<Bill, Bill, QFilterCondition> {
     double epsilon = Query.epsilon,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.lessThan(
-        include: include,
-        property: r'a',
-        value: value,
-        epsilon: epsilon,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'a',
+          value: value,
+
+          epsilon: epsilon,
+        ),
+      );
     });
   }
 
@@ -1442,39 +1512,41 @@ extension BillQueryFilter on QueryBuilder<Bill, Bill, QFilterCondition> {
     double epsilon = Query.epsilon,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.between(
-        property: r'a',
-        lower: lower,
-        includeLower: includeLower,
-        upper: upper,
-        includeUpper: includeUpper,
-        epsilon: epsilon,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'a',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+
+          epsilon: epsilon,
+        ),
+      );
     });
   }
 
   QueryBuilder<Bill, Bill, QAfterFilterCondition> accountIdIsNull() {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(const FilterCondition.isNull(
-        property: r'aid',
-      ));
+      return query.addFilterCondition(
+        const FilterCondition.isNull(property: r'aid'),
+      );
     });
   }
 
   QueryBuilder<Bill, Bill, QAfterFilterCondition> accountIdIsNotNull() {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(const FilterCondition.isNotNull(
-        property: r'aid',
-      ));
+      return query.addFilterCondition(
+        const FilterCondition.isNotNull(property: r'aid'),
+      );
     });
   }
 
   QueryBuilder<Bill, Bill, QAfterFilterCondition> accountIdEqualTo(int? value) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'aid',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'aid', value: value),
+      );
     });
   }
 
@@ -1483,11 +1555,13 @@ extension BillQueryFilter on QueryBuilder<Bill, Bill, QFilterCondition> {
     bool include = false,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        include: include,
-        property: r'aid',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'aid',
+          value: value,
+        ),
+      );
     });
   }
 
@@ -1496,11 +1570,13 @@ extension BillQueryFilter on QueryBuilder<Bill, Bill, QFilterCondition> {
     bool include = false,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.lessThan(
-        include: include,
-        property: r'aid',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'aid',
+          value: value,
+        ),
+      );
     });
   }
 
@@ -1511,13 +1587,15 @@ extension BillQueryFilter on QueryBuilder<Bill, Bill, QFilterCondition> {
     bool includeUpper = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.between(
-        property: r'aid',
-        lower: lower,
-        includeLower: includeLower,
-        upper: upper,
-        includeUpper: includeUpper,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'aid',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+        ),
+      );
     });
   }
 
@@ -1526,11 +1604,13 @@ extension BillQueryFilter on QueryBuilder<Bill, Bill, QFilterCondition> {
     bool caseSensitive = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'c',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.equalTo(
+          property: r'c',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
     });
   }
 
@@ -1540,12 +1620,14 @@ extension BillQueryFilter on QueryBuilder<Bill, Bill, QFilterCondition> {
     bool caseSensitive = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        include: include,
-        property: r'c',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'c',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
     });
   }
 
@@ -1555,12 +1637,14 @@ extension BillQueryFilter on QueryBuilder<Bill, Bill, QFilterCondition> {
     bool caseSensitive = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.lessThan(
-        include: include,
-        property: r'c',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'c',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
     });
   }
 
@@ -1572,14 +1656,16 @@ extension BillQueryFilter on QueryBuilder<Bill, Bill, QFilterCondition> {
     bool caseSensitive = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.between(
-        property: r'c',
-        lower: lower,
-        includeLower: includeLower,
-        upper: upper,
-        includeUpper: includeUpper,
-        caseSensitive: caseSensitive,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'c',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+          caseSensitive: caseSensitive,
+        ),
+      );
     });
   }
 
@@ -1588,11 +1674,13 @@ extension BillQueryFilter on QueryBuilder<Bill, Bill, QFilterCondition> {
     bool caseSensitive = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.startsWith(
-        property: r'c',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.startsWith(
+          property: r'c',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
     });
   }
 
@@ -1601,62 +1689,69 @@ extension BillQueryFilter on QueryBuilder<Bill, Bill, QFilterCondition> {
     bool caseSensitive = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.endsWith(
-        property: r'c',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.endsWith(
+          property: r'c',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
     });
   }
 
-  QueryBuilder<Bill, Bill, QAfterFilterCondition> currencyContains(String value,
-      {bool caseSensitive = true}) {
+  QueryBuilder<Bill, Bill, QAfterFilterCondition> currencyContains(
+    String value, {
+    bool caseSensitive = true,
+  }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.contains(
-        property: r'c',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.contains(
+          property: r'c',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
     });
   }
 
   QueryBuilder<Bill, Bill, QAfterFilterCondition> currencyMatches(
-      String pattern,
-      {bool caseSensitive = true}) {
+    String pattern, {
+    bool caseSensitive = true,
+  }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.matches(
-        property: r'c',
-        wildcard: pattern,
-        caseSensitive: caseSensitive,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.matches(
+          property: r'c',
+          wildcard: pattern,
+          caseSensitive: caseSensitive,
+        ),
+      );
     });
   }
 
   QueryBuilder<Bill, Bill, QAfterFilterCondition> currencyIsEmpty() {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'c',
-        value: '',
-      ));
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'c', value: ''),
+      );
     });
   }
 
   QueryBuilder<Bill, Bill, QAfterFilterCondition> currencyIsNotEmpty() {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        property: r'c',
-        value: '',
-      ));
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(property: r'c', value: ''),
+      );
     });
   }
 
   QueryBuilder<Bill, Bill, QAfterFilterCondition> createdAtEqualTo(
-      DateTime value) {
+    DateTime value,
+  ) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'ca',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'ca', value: value),
+      );
     });
   }
 
@@ -1665,11 +1760,13 @@ extension BillQueryFilter on QueryBuilder<Bill, Bill, QFilterCondition> {
     bool include = false,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        include: include,
-        property: r'ca',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'ca',
+          value: value,
+        ),
+      );
     });
   }
 
@@ -1678,11 +1775,13 @@ extension BillQueryFilter on QueryBuilder<Bill, Bill, QFilterCondition> {
     bool include = false,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.lessThan(
-        include: include,
-        property: r'ca',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'ca',
+          value: value,
+        ),
+      );
     });
   }
 
@@ -1693,22 +1792,23 @@ extension BillQueryFilter on QueryBuilder<Bill, Bill, QFilterCondition> {
     bool includeUpper = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.between(
-        property: r'ca',
-        lower: lower,
-        includeLower: includeLower,
-        upper: upper,
-        includeUpper: includeUpper,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'ca',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+        ),
+      );
     });
   }
 
   QueryBuilder<Bill, Bill, QAfterFilterCondition> categoryIdEqualTo(int value) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'ci',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'ci', value: value),
+      );
     });
   }
 
@@ -1717,11 +1817,13 @@ extension BillQueryFilter on QueryBuilder<Bill, Bill, QFilterCondition> {
     bool include = false,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        include: include,
-        property: r'ci',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'ci',
+          value: value,
+        ),
+      );
     });
   }
 
@@ -1730,11 +1832,13 @@ extension BillQueryFilter on QueryBuilder<Bill, Bill, QFilterCondition> {
     bool include = false,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.lessThan(
-        include: include,
-        property: r'ci',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'ci',
+          value: value,
+        ),
+      );
     });
   }
 
@@ -1745,23 +1849,25 @@ extension BillQueryFilter on QueryBuilder<Bill, Bill, QFilterCondition> {
     bool includeUpper = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.between(
-        property: r'ci',
-        lower: lower,
-        includeLower: includeLower,
-        upper: upper,
-        includeUpper: includeUpper,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'ci',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+        ),
+      );
     });
   }
 
   QueryBuilder<Bill, Bill, QAfterFilterCondition> dueDateEqualTo(
-      DateTime value) {
+    DateTime value,
+  ) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'dd',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'dd', value: value),
+      );
     });
   }
 
@@ -1770,11 +1876,13 @@ extension BillQueryFilter on QueryBuilder<Bill, Bill, QFilterCondition> {
     bool include = false,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        include: include,
-        property: r'dd',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'dd',
+          value: value,
+        ),
+      );
     });
   }
 
@@ -1783,11 +1891,13 @@ extension BillQueryFilter on QueryBuilder<Bill, Bill, QFilterCondition> {
     bool include = false,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.lessThan(
-        include: include,
-        property: r'dd',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'dd',
+          value: value,
+        ),
+      );
     });
   }
 
@@ -1798,22 +1908,23 @@ extension BillQueryFilter on QueryBuilder<Bill, Bill, QFilterCondition> {
     bool includeUpper = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.between(
-        property: r'dd',
-        lower: lower,
-        includeLower: includeLower,
-        upper: upper,
-        includeUpper: includeUpper,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'dd',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+        ),
+      );
     });
   }
 
   QueryBuilder<Bill, Bill, QAfterFilterCondition> idEqualTo(Id value) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'id',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'id', value: value),
+      );
     });
   }
 
@@ -1822,11 +1933,13 @@ extension BillQueryFilter on QueryBuilder<Bill, Bill, QFilterCondition> {
     bool include = false,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        include: include,
-        property: r'id',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'id',
+          value: value,
+        ),
+      );
     });
   }
 
@@ -1835,11 +1948,13 @@ extension BillQueryFilter on QueryBuilder<Bill, Bill, QFilterCondition> {
     bool include = false,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.lessThan(
-        include: include,
-        property: r'id',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'id',
+          value: value,
+        ),
+      );
     });
   }
 
@@ -1850,39 +1965,41 @@ extension BillQueryFilter on QueryBuilder<Bill, Bill, QFilterCondition> {
     bool includeUpper = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.between(
-        property: r'id',
-        lower: lower,
-        includeLower: includeLower,
-        upper: upper,
-        includeUpper: includeUpper,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'id',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+        ),
+      );
     });
   }
 
   QueryBuilder<Bill, Bill, QAfterFilterCondition> lastPaidAtIsNull() {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(const FilterCondition.isNull(
-        property: r'lp',
-      ));
+      return query.addFilterCondition(
+        const FilterCondition.isNull(property: r'lp'),
+      );
     });
   }
 
   QueryBuilder<Bill, Bill, QAfterFilterCondition> lastPaidAtIsNotNull() {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(const FilterCondition.isNotNull(
-        property: r'lp',
-      ));
+      return query.addFilterCondition(
+        const FilterCondition.isNotNull(property: r'lp'),
+      );
     });
   }
 
   QueryBuilder<Bill, Bill, QAfterFilterCondition> lastPaidAtEqualTo(
-      DateTime? value) {
+    DateTime? value,
+  ) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'lp',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'lp', value: value),
+      );
     });
   }
 
@@ -1891,11 +2008,13 @@ extension BillQueryFilter on QueryBuilder<Bill, Bill, QFilterCondition> {
     bool include = false,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        include: include,
-        property: r'lp',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'lp',
+          value: value,
+        ),
+      );
     });
   }
 
@@ -1904,11 +2023,13 @@ extension BillQueryFilter on QueryBuilder<Bill, Bill, QFilterCondition> {
     bool include = false,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.lessThan(
-        include: include,
-        property: r'lp',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'lp',
+          value: value,
+        ),
+      );
     });
   }
 
@@ -1919,13 +2040,15 @@ extension BillQueryFilter on QueryBuilder<Bill, Bill, QFilterCondition> {
     bool includeUpper = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.between(
-        property: r'lp',
-        lower: lower,
-        includeLower: includeLower,
-        upper: upper,
-        includeUpper: includeUpper,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'lp',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+        ),
+      );
     });
   }
 
@@ -1934,11 +2057,13 @@ extension BillQueryFilter on QueryBuilder<Bill, Bill, QFilterCondition> {
     bool caseSensitive = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'n',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.equalTo(
+          property: r'n',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
     });
   }
 
@@ -1948,12 +2073,14 @@ extension BillQueryFilter on QueryBuilder<Bill, Bill, QFilterCondition> {
     bool caseSensitive = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        include: include,
-        property: r'n',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'n',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
     });
   }
 
@@ -1963,12 +2090,14 @@ extension BillQueryFilter on QueryBuilder<Bill, Bill, QFilterCondition> {
     bool caseSensitive = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.lessThan(
-        include: include,
-        property: r'n',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'n',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
     });
   }
 
@@ -1980,14 +2109,16 @@ extension BillQueryFilter on QueryBuilder<Bill, Bill, QFilterCondition> {
     bool caseSensitive = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.between(
-        property: r'n',
-        lower: lower,
-        includeLower: includeLower,
-        upper: upper,
-        includeUpper: includeUpper,
-        caseSensitive: caseSensitive,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'n',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+          caseSensitive: caseSensitive,
+        ),
+      );
     });
   }
 
@@ -1996,11 +2127,13 @@ extension BillQueryFilter on QueryBuilder<Bill, Bill, QFilterCondition> {
     bool caseSensitive = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.startsWith(
-        property: r'n',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.startsWith(
+          property: r'n',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
     });
   }
 
@@ -2009,61 +2142,69 @@ extension BillQueryFilter on QueryBuilder<Bill, Bill, QFilterCondition> {
     bool caseSensitive = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.endsWith(
-        property: r'n',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.endsWith(
+          property: r'n',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
     });
   }
 
-  QueryBuilder<Bill, Bill, QAfterFilterCondition> nameContains(String value,
-      {bool caseSensitive = true}) {
+  QueryBuilder<Bill, Bill, QAfterFilterCondition> nameContains(
+    String value, {
+    bool caseSensitive = true,
+  }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.contains(
-        property: r'n',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.contains(
+          property: r'n',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
     });
   }
 
-  QueryBuilder<Bill, Bill, QAfterFilterCondition> nameMatches(String pattern,
-      {bool caseSensitive = true}) {
+  QueryBuilder<Bill, Bill, QAfterFilterCondition> nameMatches(
+    String pattern, {
+    bool caseSensitive = true,
+  }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.matches(
-        property: r'n',
-        wildcard: pattern,
-        caseSensitive: caseSensitive,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.matches(
+          property: r'n',
+          wildcard: pattern,
+          caseSensitive: caseSensitive,
+        ),
+      );
     });
   }
 
   QueryBuilder<Bill, Bill, QAfterFilterCondition> nameIsEmpty() {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'n',
-        value: '',
-      ));
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'n', value: ''),
+      );
     });
   }
 
   QueryBuilder<Bill, Bill, QAfterFilterCondition> nameIsNotEmpty() {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        property: r'n',
-        value: '',
-      ));
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(property: r'n', value: ''),
+      );
     });
   }
 
   QueryBuilder<Bill, Bill, QAfterFilterCondition> nextDueDateEqualTo(
-      DateTime value) {
+    DateTime value,
+  ) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'nd',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'nd', value: value),
+      );
     });
   }
 
@@ -2072,11 +2213,13 @@ extension BillQueryFilter on QueryBuilder<Bill, Bill, QFilterCondition> {
     bool include = false,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        include: include,
-        property: r'nd',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'nd',
+          value: value,
+        ),
+      );
     });
   }
 
@@ -2085,11 +2228,13 @@ extension BillQueryFilter on QueryBuilder<Bill, Bill, QFilterCondition> {
     bool include = false,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.lessThan(
-        include: include,
-        property: r'nd',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'nd',
+          value: value,
+        ),
+      );
     });
   }
 
@@ -2100,39 +2245,41 @@ extension BillQueryFilter on QueryBuilder<Bill, Bill, QFilterCondition> {
     bool includeUpper = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.between(
-        property: r'nd',
-        lower: lower,
-        includeLower: includeLower,
-        upper: upper,
-        includeUpper: includeUpper,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'nd',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+        ),
+      );
     });
   }
 
   QueryBuilder<Bill, Bill, QAfterFilterCondition> notificationIdIsNull() {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(const FilterCondition.isNull(
-        property: r'ni',
-      ));
+      return query.addFilterCondition(
+        const FilterCondition.isNull(property: r'ni'),
+      );
     });
   }
 
   QueryBuilder<Bill, Bill, QAfterFilterCondition> notificationIdIsNotNull() {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(const FilterCondition.isNotNull(
-        property: r'ni',
-      ));
+      return query.addFilterCondition(
+        const FilterCondition.isNotNull(property: r'ni'),
+      );
     });
   }
 
   QueryBuilder<Bill, Bill, QAfterFilterCondition> notificationIdEqualTo(
-      int? value) {
+    int? value,
+  ) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'ni',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'ni', value: value),
+      );
     });
   }
 
@@ -2141,11 +2288,13 @@ extension BillQueryFilter on QueryBuilder<Bill, Bill, QFilterCondition> {
     bool include = false,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        include: include,
-        property: r'ni',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'ni',
+          value: value,
+        ),
+      );
     });
   }
 
@@ -2154,11 +2303,13 @@ extension BillQueryFilter on QueryBuilder<Bill, Bill, QFilterCondition> {
     bool include = false,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.lessThan(
-        include: include,
-        property: r'ni',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'ni',
+          value: value,
+        ),
+      );
     });
   }
 
@@ -2169,23 +2320,25 @@ extension BillQueryFilter on QueryBuilder<Bill, Bill, QFilterCondition> {
     bool includeUpper = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.between(
-        property: r'ni',
-        lower: lower,
-        includeLower: includeLower,
-        upper: upper,
-        includeUpper: includeUpper,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'ni',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+        ),
+      );
     });
   }
 
   QueryBuilder<Bill, Bill, QAfterFilterCondition> recurrenceEqualTo(
-      BillRecurrence value) {
+    BillRecurrence value,
+  ) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'r',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'r', value: value),
+      );
     });
   }
 
@@ -2194,11 +2347,13 @@ extension BillQueryFilter on QueryBuilder<Bill, Bill, QFilterCondition> {
     bool include = false,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        include: include,
-        property: r'r',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'r',
+          value: value,
+        ),
+      );
     });
   }
 
@@ -2207,11 +2362,13 @@ extension BillQueryFilter on QueryBuilder<Bill, Bill, QFilterCondition> {
     bool include = false,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.lessThan(
-        include: include,
-        property: r'r',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'r',
+          value: value,
+        ),
+      );
     });
   }
 
@@ -2222,39 +2379,41 @@ extension BillQueryFilter on QueryBuilder<Bill, Bill, QFilterCondition> {
     bool includeUpper = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.between(
-        property: r'r',
-        lower: lower,
-        includeLower: includeLower,
-        upper: upper,
-        includeUpper: includeUpper,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'r',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+        ),
+      );
     });
   }
 
   QueryBuilder<Bill, Bill, QAfterFilterCondition> remindAtIsNull() {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(const FilterCondition.isNull(
-        property: r'ra',
-      ));
+      return query.addFilterCondition(
+        const FilterCondition.isNull(property: r'ra'),
+      );
     });
   }
 
   QueryBuilder<Bill, Bill, QAfterFilterCondition> remindAtIsNotNull() {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(const FilterCondition.isNotNull(
-        property: r'ra',
-      ));
+      return query.addFilterCondition(
+        const FilterCondition.isNotNull(property: r'ra'),
+      );
     });
   }
 
   QueryBuilder<Bill, Bill, QAfterFilterCondition> remindAtEqualTo(
-      DateTime? value) {
+    DateTime? value,
+  ) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'ra',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'ra', value: value),
+      );
     });
   }
 
@@ -2263,11 +2422,13 @@ extension BillQueryFilter on QueryBuilder<Bill, Bill, QFilterCondition> {
     bool include = false,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        include: include,
-        property: r'ra',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'ra',
+          value: value,
+        ),
+      );
     });
   }
 
@@ -2276,11 +2437,13 @@ extension BillQueryFilter on QueryBuilder<Bill, Bill, QFilterCondition> {
     bool include = false,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.lessThan(
-        include: include,
-        property: r'ra',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'ra',
+          value: value,
+        ),
+      );
     });
   }
 
@@ -2291,23 +2454,25 @@ extension BillQueryFilter on QueryBuilder<Bill, Bill, QFilterCondition> {
     bool includeUpper = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.between(
-        property: r'ra',
-        lower: lower,
-        includeLower: includeLower,
-        upper: upper,
-        includeUpper: includeUpper,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'ra',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+        ),
+      );
     });
   }
 
   QueryBuilder<Bill, Bill, QAfterFilterCondition> statusEqualTo(
-      BillStatus value) {
+    BillStatus value,
+  ) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r's',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r's', value: value),
+      );
     });
   }
 
@@ -2316,11 +2481,13 @@ extension BillQueryFilter on QueryBuilder<Bill, Bill, QFilterCondition> {
     bool include = false,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        include: include,
-        property: r's',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r's',
+          value: value,
+        ),
+      );
     });
   }
 
@@ -2329,11 +2496,13 @@ extension BillQueryFilter on QueryBuilder<Bill, Bill, QFilterCondition> {
     bool include = false,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.lessThan(
-        include: include,
-        property: r's',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r's',
+          value: value,
+        ),
+      );
     });
   }
 
@@ -2344,13 +2513,15 @@ extension BillQueryFilter on QueryBuilder<Bill, Bill, QFilterCondition> {
     bool includeUpper = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.between(
-        property: r's',
-        lower: lower,
-        includeLower: includeLower,
-        upper: upper,
-        includeUpper: includeUpper,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r's',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+        ),
+      );
     });
   }
 
@@ -2359,11 +2530,13 @@ extension BillQueryFilter on QueryBuilder<Bill, Bill, QFilterCondition> {
     bool caseSensitive = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'u',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.equalTo(
+          property: r'u',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
     });
   }
 
@@ -2373,12 +2546,14 @@ extension BillQueryFilter on QueryBuilder<Bill, Bill, QFilterCondition> {
     bool caseSensitive = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        include: include,
-        property: r'u',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'u',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
     });
   }
 
@@ -2388,12 +2563,14 @@ extension BillQueryFilter on QueryBuilder<Bill, Bill, QFilterCondition> {
     bool caseSensitive = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.lessThan(
-        include: include,
-        property: r'u',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'u',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
     });
   }
 
@@ -2405,14 +2582,16 @@ extension BillQueryFilter on QueryBuilder<Bill, Bill, QFilterCondition> {
     bool caseSensitive = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.between(
-        property: r'u',
-        lower: lower,
-        includeLower: includeLower,
-        upper: upper,
-        includeUpper: includeUpper,
-        caseSensitive: caseSensitive,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'u',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+          caseSensitive: caseSensitive,
+        ),
+      );
     });
   }
 
@@ -2421,11 +2600,13 @@ extension BillQueryFilter on QueryBuilder<Bill, Bill, QFilterCondition> {
     bool caseSensitive = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.startsWith(
-        property: r'u',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.startsWith(
+          property: r'u',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
     });
   }
 
@@ -2434,61 +2615,69 @@ extension BillQueryFilter on QueryBuilder<Bill, Bill, QFilterCondition> {
     bool caseSensitive = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.endsWith(
-        property: r'u',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.endsWith(
+          property: r'u',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
     });
   }
 
-  QueryBuilder<Bill, Bill, QAfterFilterCondition> uidContains(String value,
-      {bool caseSensitive = true}) {
+  QueryBuilder<Bill, Bill, QAfterFilterCondition> uidContains(
+    String value, {
+    bool caseSensitive = true,
+  }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.contains(
-        property: r'u',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.contains(
+          property: r'u',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
     });
   }
 
-  QueryBuilder<Bill, Bill, QAfterFilterCondition> uidMatches(String pattern,
-      {bool caseSensitive = true}) {
+  QueryBuilder<Bill, Bill, QAfterFilterCondition> uidMatches(
+    String pattern, {
+    bool caseSensitive = true,
+  }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.matches(
-        property: r'u',
-        wildcard: pattern,
-        caseSensitive: caseSensitive,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.matches(
+          property: r'u',
+          wildcard: pattern,
+          caseSensitive: caseSensitive,
+        ),
+      );
     });
   }
 
   QueryBuilder<Bill, Bill, QAfterFilterCondition> uidIsEmpty() {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'u',
-        value: '',
-      ));
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'u', value: ''),
+      );
     });
   }
 
   QueryBuilder<Bill, Bill, QAfterFilterCondition> uidIsNotEmpty() {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        property: r'u',
-        value: '',
-      ));
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(property: r'u', value: ''),
+      );
     });
   }
 
   QueryBuilder<Bill, Bill, QAfterFilterCondition> updatedAtEqualTo(
-      DateTime value) {
+    DateTime value,
+  ) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'ua',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'ua', value: value),
+      );
     });
   }
 
@@ -2497,11 +2686,13 @@ extension BillQueryFilter on QueryBuilder<Bill, Bill, QFilterCondition> {
     bool include = false,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        include: include,
-        property: r'ua',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'ua',
+          value: value,
+        ),
+      );
     });
   }
 
@@ -2510,11 +2701,13 @@ extension BillQueryFilter on QueryBuilder<Bill, Bill, QFilterCondition> {
     bool include = false,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.lessThan(
-        include: include,
-        property: r'ua',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'ua',
+          value: value,
+        ),
+      );
     });
   }
 
@@ -2525,13 +2718,15 @@ extension BillQueryFilter on QueryBuilder<Bill, Bill, QFilterCondition> {
     bool includeUpper = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.between(
-        property: r'ua',
-        lower: lower,
-        includeLower: includeLower,
-        upper: upper,
-        includeUpper: includeUpper,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'ua',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+        ),
+      );
     });
   }
 }
@@ -2929,8 +3124,9 @@ extension BillQueryWhereDistinct on QueryBuilder<Bill, Bill, QDistinct> {
     });
   }
 
-  QueryBuilder<Bill, Bill, QDistinct> distinctByCurrency(
-      {bool caseSensitive = true}) {
+  QueryBuilder<Bill, Bill, QDistinct> distinctByCurrency({
+    bool caseSensitive = true,
+  }) {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'c', caseSensitive: caseSensitive);
     });
@@ -2960,8 +3156,9 @@ extension BillQueryWhereDistinct on QueryBuilder<Bill, Bill, QDistinct> {
     });
   }
 
-  QueryBuilder<Bill, Bill, QDistinct> distinctByName(
-      {bool caseSensitive = true}) {
+  QueryBuilder<Bill, Bill, QDistinct> distinctByName({
+    bool caseSensitive = true,
+  }) {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'n', caseSensitive: caseSensitive);
     });
@@ -2997,8 +3194,9 @@ extension BillQueryWhereDistinct on QueryBuilder<Bill, Bill, QDistinct> {
     });
   }
 
-  QueryBuilder<Bill, Bill, QDistinct> distinctByUid(
-      {bool caseSensitive = true}) {
+  QueryBuilder<Bill, Bill, QDistinct> distinctByUid({
+    bool caseSensitive = true,
+  }) {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'u', caseSensitive: caseSensitive);
     });

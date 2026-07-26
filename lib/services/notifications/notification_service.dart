@@ -257,7 +257,6 @@ class NotificationService {
     final priority = intensity == NotificationIntensity.strong
         ? Priority.max
         : Priority.high;
-    final fullScreenIntent = intensity == NotificationIntensity.strong;
     // Sound: strong uses alarm URI if available, others use channel default
     final AndroidNotificationSound? sound =
         (intensity == NotificationIntensity.strong && _alarmSoundUri != null)
@@ -321,8 +320,6 @@ class NotificationService {
         icon: '@mipmap/ic_launcher',
         playSound: true,
         sound: sound,
-        fullScreenIntent: fullScreenIntent,
-        category: fullScreenIntent ? AndroidNotificationCategory.alarm : null,
         enableVibration: intensity != NotificationIntensity.light,
         channelShowBadge: true,
       ),

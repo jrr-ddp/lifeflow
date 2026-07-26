@@ -28,7 +28,7 @@ class QuickAddActivity : FlutterActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Show directly over the lock screen and wake the display — without
-        // this, a Back Tap or full-screen-intent trigger while the phone is
+        // this, tapping the Back Tap trigger notification while the phone is
         // locked just sits behind the keyguard and the user has to swipe/PIN
         // through it before Quick Add ever appears. LifeFlow's own PIN/
         // biometric gate inside QuickAddScreen still applies afterwards if

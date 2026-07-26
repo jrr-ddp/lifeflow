@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart' show debugPrint;
-import 'package:isar/isar.dart';
+import 'package:isar_community/isar.dart';
 import 'package:lifeflow/data/models/bill.dart';
 import 'package:lifeflow/data/models/transaction.dart';
 import '../local/isar_service.dart';

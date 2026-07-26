@@ -14,7 +14,9 @@ class BackTapDetectorTest {
 
         assertFalse(detector.onSample(0f, 0f, restingZ + 6f, 600L)) // tap 1
         assertFalse(detector.onSample(0f, 0f, restingZ, 620L)) // settle
-        assertTrue(detector.onSample(0f, 0f, restingZ + 6f, 750L)) // tap 2 (150ms later)
+        assertFalse(detector.onSample(0f, 0f, restingZ + 6f, 750L)) // tap 2 (150ms later) — pending
+        assertFalse(detector.onSample(0f, 0f, restingZ, 800L)) // still inside confirmation window
+        assertTrue(detector.onSample(0f, 0f, restingZ, 1200L)) // confirmed quiet afterward
     }
 
     @Test
@@ -44,8 +46,10 @@ class BackTapDetectorTest {
         assertFalse(detector.onSample(0f, 0f, restingZ + 6f, 600L)) // tap 1
         // 30ms later — within the 60ms same-tap ringing window, ignored.
         assertFalse(detector.onSample(0f, 0f, restingZ + 6f, 630L))
-        // A real second tap 150ms after the original peak still triggers.
-        assertTrue(detector.onSample(0f, 0f, restingZ + 6f, 750L))
+        // A real second tap 150ms after the original peak still triggers,
+        // once the confirmation window passes quietly.
+        assertFalse(detector.onSample(0f, 0f, restingZ + 6f, 750L))
+        assertTrue(detector.onSample(0f, 0f, restingZ, 1200L))
     }
 
     @Test
@@ -54,12 +58,15 @@ class BackTapDetectorTest {
 
         assertFalse(detector.onSample(0f, 0f, restingZ + 6f, 600L))
         assertFalse(detector.onSample(0f, 0f, restingZ, 620L))
-        assertTrue(detector.onSample(0f, 0f, restingZ + 6f, 750L)) // first trigger
+        assertFalse(detector.onSample(0f, 0f, restingZ + 6f, 750L))
+        assertTrue(detector.onSample(0f, 0f, restingZ, 1200L)) // first trigger confirms
 
-        // Another valid-looking pair well within the 1500ms cooldown.
-        assertFalse(detector.onSample(0f, 0f, restingZ + 6f, 900L))
-        assertFalse(detector.onSample(0f, 0f, restingZ, 920L))
-        assertFalse(detector.onSample(0f, 0f, restingZ + 6f, 1050L))
+        // Another valid-looking pair well within the 1500ms cooldown
+        // (measured from the original trigger at 750L), fed after the first
+        // pair's own confirmation has already resolved at 1200L.
+        assertFalse(detector.onSample(0f, 0f, restingZ + 6f, 1300L))
+        assertFalse(detector.onSample(0f, 0f, restingZ, 1320L))
+        assertFalse(detector.onSample(0f, 0f, restingZ + 6f, 1450L))
     }
 
     @Test
@@ -129,7 +136,8 @@ class BackTapDetectorTest {
         // A deliberate double-tap 200ms later still registers normally.
         assertFalse(detector.onSample(0f, 0f, restingZ + 6f, 600L))
         assertFalse(detector.onSample(0f, 0f, restingZ, 620L))
-        assertTrue(detector.onSample(0f, 0f, restingZ + 6f, 750L))
+        assertFalse(detector.onSample(0f, 0f, restingZ + 6f, 750L))
+        assertTrue(detector.onSample(0f, 0f, restingZ, 1200L))
     }
 
     @Test
@@ -139,6 +147,43 @@ class BackTapDetectorTest {
         assertFalse(detector.onSample(0f, 0f, restingZ + 5f, 600L))
         assertFalse(detector.onSample(0f, 0f, restingZ, 620L))
         // Second tap a bit stronger, but well within the similar-force ratio.
-        assertTrue(detector.onSample(0f, 0f, restingZ + 7f, 780L))
+        assertFalse(detector.onSample(0f, 0f, restingZ + 7f, 780L))
+        assertTrue(detector.onSample(0f, 0f, restingZ, 1230L))
+    }
+
+    @Test
+    fun `candidate callback fires immediately, well before the confirmed trigger`() {
+        var candidateFiredAt = -1L
+        val detector = BackTapDetector(onCandidateAccepted = { candidateFiredAt = 750L })
+
+        assertFalse(detector.onSample(0f, 0f, restingZ + 6f, 600L))
+        assertFalse(detector.onSample(0f, 0f, restingZ, 620L))
+        assertFalse(detector.onSample(0f, 0f, restingZ + 6f, 750L)) // candidate accepted here
+        assertTrue(candidateFiredAt == 750L)
+        assertTrue(detector.onSample(0f, 0f, restingZ, 1200L)) // confirmed later
+    }
+
+    @Test
+    fun `walking with the phone in a pocket never triggers`() {
+        val detector = BackTapDetector()
+
+        // Each stride bounces the phone twice in the pocket (impact + settle)
+        // — same orientation, similar force, valid double-tap timing — with
+        // a genuine quiet gap to the next stride. Only the very first stride
+        // could even be mistaken for an isolated pair; every stride after it
+        // has a recent-enough prior peak to be rejected outright, and the
+        // first one's pending confirmation gets cancelled by the next
+        // stride's opening bounce before it can fire.
+        var t = 1000L
+        var everTriggered = false
+        repeat(8) {
+            everTriggered = everTriggered || detector.onSample(0f, 0f, restingZ + 6f, t)
+            everTriggered = everTriggered || detector.onSample(0f, 0f, restingZ + 6f, t + 150L)
+            t += 550L
+        }
+        // Flush the confirmation window after the last stride too.
+        everTriggered = everTriggered || detector.onSample(0f, 0f, restingZ, t + 500L)
+
+        assertFalse(everTriggered)
     }
 }

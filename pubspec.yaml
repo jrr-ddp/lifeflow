@@ -16,7 +16,7 @@ publish_to: "none" # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.0.0
+version: 1.0.0+2
 
 environment:
   # sdk: ^3.10.1
@@ -39,8 +39,8 @@ dependencies:
   cupertino_icons: ^1.0.9
 
   # Database (Current - will migrate to Firestore later)
-  isar: ^3.1.0+1
-  isar_flutter_libs: ^3.1.0+1
+  isar_community: ^3.3.2
+  isar_community_flutter_libs: ^3.3.2
   path_provider: ^2.1.6
   encrypt: ^5.0.3
 
@@ -81,7 +81,7 @@ dependencies:
   share_plus: ^7.2.1
 
   # In-App Purchases (RevenueCat)
-  purchases_flutter: ^8.7.0
+  purchases_flutter: ^9.0.0
 
   # File Operations
   file_picker: ^10.3.10
@@ -103,7 +103,7 @@ dev_dependencies:
 
   # ISAR CODE GENERATION
   build_runner: ^2.4.13
-  isar_generator: ^3.1.0+1
+  isar_community_generator: ^3.3.2
 
   # The "flutter_lints" package below contains a set of recommended lints to
   # encourage good coding practices. The lint set provided by the package is

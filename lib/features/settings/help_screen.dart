@@ -1232,7 +1232,7 @@ Tap it any time to log something without opening the full app.''',
 
 ⚡ Quick Settings tile — swipe down twice from the top of your screen → the pencil/edit icon → drag "Quick Add" into your tiles. After that it's a one-tap shortcut from anywhere, including the lock screen.
 
-📳 Double Back Tap — double-tap the back of your phone to open Quick Add from anywhere, even when it's locked. Off by default since it needs a background service running continuously, which uses extra battery — turn it on only if you'll actually use it. While your phone is unlocked and you're in another app, it shows a tap-to-open banner instead of popping up instantly — Android intentionally avoids yanking the screen away from whatever you're doing.''',
+📳 Double Back Tap — double-tap the back of your phone to open Quick Add. If LifeFlow's already open, it appears instantly. From the lock screen, home screen, or another app, you'll get a notification to tap first — Android reserves true instant pop-open for alarms and calls, so any background trigger needs that one tap. Off by default since it needs a background service running continuously, which uses extra battery — turn it on only if you'll actually use it.''',
       ),
       _HelpItem(
         question: 'What can I add from Quick Add?',
@@ -1249,6 +1249,17 @@ Bills, Assets and Services aren't included since they're set up once rather than
         question: 'Is it safe if I have a PIN or biometric lock enabled?',
         answer:
             '''Yes. If app lock is on, Quick Add asks you to unlock (PIN or biometric) before showing the form — the same protection as opening the app normally, no matter which trigger opened it. Your data is never exposed without unlocking first.''',
+      ),
+      _HelpItem(
+        question: 'Double Back Tap stopped working after a while — why?',
+        answer:
+            '''Some phone makers (Xiaomi, Oppo, Vivo, OnePlus, and Samsung to a lesser extent) aggressively kill background services to save battery, even ones you've explicitly turned on. If Back Tap stops responding after your phone's been idle:
+
+1. Go to Settings → Battery → find LifeFlow
+2. Set its battery usage to "Unrestricted" or "Don't optimize"
+3. On Xiaomi/MIUI, also check Settings → Apps → Permissions → Autostart and enable it for LifeFlow
+
+Turning Double Back Tap off and back on in LifeFlow's Settings restarts the service too, if it's been killed.''',
       ),
       _HelpItem(
         question: 'Does it count toward my free-tier limits?',

@@ -1,4 +1,4 @@
-import 'package:isar/isar.dart';
+import 'package:isar_community/isar.dart';
 import '../../core/constants/defaults.dart';
 import '../models/app_settings.dart';
 import '../models/category.dart';

@@ -49,10 +49,11 @@ class BackTapService : Service(), SensorEventListener {
     }
 
     private var sensorManager: SensorManager? = null
-    private val detector = BackTapDetector()
+    private val detector = BackTapDetector(onCandidateAccepted = { vibrate(15L) })
 
     override fun onCreate() {
         super.onCreate()
+        AppForegroundTracker.ensureRegistered(application)
         sensorManager = getSystemService(Context.SENSOR_SERVICE) as? SensorManager
         val accelerometer = sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
         if (accelerometer != null) {
@@ -89,11 +90,23 @@ class BackTapService : Service(), SensorEventListener {
 
     private fun onDoubleTapDetected() {
         vibrate()
-        showTriggerNotification()
+        if (AppForegroundTracker.isAppInForeground) {
+            // LifeFlow already has the user's attention (the main app or the
+            // popup itself is on screen) — Android's background-activity-
+            // launch restriction doesn't apply here, so we can open the
+            // popup directly instead of routing through a notification tap.
+            startActivity(buildLaunchIntent())
+        } else {
+            showTriggerNotification()
+        }
     }
 
-    private fun vibrate() {
-        val effect = VibrationEffect.createOneShot(40, VibrationEffect.DEFAULT_AMPLITUDE)
+    private fun buildLaunchIntent(): Intent = Intent(this, QuickAddActivity::class.java).apply {
+        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+    }
+
+    private fun vibrate(durationMs: Long = 40L) {
+        val effect = VibrationEffect.createOneShot(durationMs, VibrationEffect.DEFAULT_AMPLITUDE)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val manager = getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
             manager?.defaultVibrator?.vibrate(effect)
@@ -108,31 +121,34 @@ class BackTapService : Service(), SensorEventListener {
         if (!QuickAddNotificationHelper.hasNotificationPermission(this)) return
         ensureTriggerChannel()
 
-        val launchIntent = Intent(this, QuickAddActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-        }
         val pendingIntent = PendingIntent.getActivity(
             this,
             1,
-            launchIntent,
+            buildLaunchIntent(),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
-        // Full-screen intent is the OS-sanctioned way to launch an Activity from
-        // a background service context (same mechanism alarm/call apps use).
-        // It auto-launches when the screen is off/locked; while another app is
-        // in the foreground it instead shows as a heads-up banner requiring a
-        // tap — Android intentionally avoids hijacking the active screen.
         val notification = NotificationCompat.Builder(this, TRIGGER_CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_input_add)
+            .setSmallIcon(R.drawable.ic_stat_quick_add)
             .setContentTitle("Quick Add")
             .setContentText("Double-tap detected — tap to add")
+            .setSubText("LifeFlow Quick Add")
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            // Not sensitive — safe to show in full on the lock screen rather
+            // than being redacted to "New notification" for users who have
+            // "hide sensitive content" enabled system-wide.
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            // We already trigger our own vibration pattern in code (a light
+            // tick on candidate acceptance, a fuller buzz on confirmation) —
+            // this avoids the channel's own default sound/vibration doubling
+            // up on top of that. (No-op below API 31; the channel itself is
+            // also configured with no sound/vibration in ensureTriggerChannel
+            // for full coverage on older versions.)
+            .setSilent(true)
             .setAutoCancel(true)
-            .setTimeoutAfter(6000)
+            .setTimeoutAfter(30000) // Auto-dismiss if left untapped, rather than sitting stale forever.
             .setContentIntent(pendingIntent)
-            .setFullScreenIntent(pendingIntent, true)
             .build()
 
         NotificationManagerCompat.from(this).notify(TRIGGER_NOTIFICATION_ID, notification)
@@ -147,6 +163,11 @@ class BackTapService : Service(), SensorEventListener {
             NotificationManager.IMPORTANCE_HIGH,
         ).apply {
             description = "Fires when a double back-tap gesture is detected"
+            // We trigger our own vibration pattern in code instead — without
+            // this, a fresh install of this channel would also buzz on its
+            // own default pattern, doubling up on top of that.
+            enableVibration(false)
+            setSound(null, null)
         }
         manager.createNotificationChannel(channel)
     }

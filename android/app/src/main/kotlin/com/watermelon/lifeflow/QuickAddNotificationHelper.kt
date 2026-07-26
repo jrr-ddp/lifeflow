@@ -59,7 +59,7 @@ object QuickAddNotificationHelper {
         }
 
         return NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_input_add)
+            .setSmallIcon(R.drawable.ic_stat_quick_add)
             .setContentTitle("Quick Add")
             .setContentText(text)
             .setOngoing(true)
@@ -67,6 +67,8 @@ object QuickAddNotificationHelper {
             .setOnlyAlertOnce(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            // Not sensitive — safe to show in full on the lock screen.
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setContentIntent(pendingIntent)
             .build()
     }

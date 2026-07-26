@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart' show debugPrint;
-import 'package:isar/isar.dart';
+import 'package:isar_community/isar.dart';
 import '../models/category.dart';
 import 'isar_service.dart';
 

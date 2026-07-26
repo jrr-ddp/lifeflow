@@ -17,77 +17,22 @@ const ServiceRecordSchema = CollectionSchema(
   name: r'ServiceRecord',
   id: 1320320961809859071,
   properties: {
-    r'acid': PropertySchema(
-      id: 0,
-      name: r'acid',
-      type: IsarType.long,
-    ),
-    r'ai': PropertySchema(
-      id: 1,
-      name: r'ai',
-      type: IsarType.long,
-    ),
-    r'c': PropertySchema(
-      id: 2,
-      name: r'c',
-      type: IsarType.double,
-    ),
-    r'ca': PropertySchema(
-      id: 3,
-      name: r'ca',
-      type: IsarType.dateTime,
-    ),
-    r'cur': PropertySchema(
-      id: 4,
-      name: r'cur',
-      type: IsarType.string,
-    ),
-    r'i': PropertySchema(
-      id: 5,
-      name: r'i',
-      type: IsarType.long,
-    ),
-    r'ld': PropertySchema(
-      id: 6,
-      name: r'ld',
-      type: IsarType.dateTime,
-    ),
-    r'n': PropertySchema(
-      id: 7,
-      name: r'n',
-      type: IsarType.string,
-    ),
-    r'nd': PropertySchema(
-      id: 8,
-      name: r'nd',
-      type: IsarType.dateTime,
-    ),
-    r'ni': PropertySchema(
-      id: 9,
-      name: r'ni',
-      type: IsarType.long,
-    ),
-    r'ra': PropertySchema(
-      id: 10,
-      name: r'ra',
-      type: IsarType.dateTime,
-    ),
-    r'st': PropertySchema(
-      id: 11,
-      name: r'st',
-      type: IsarType.string,
-    ),
-    r'u': PropertySchema(
-      id: 12,
-      name: r'u',
-      type: IsarType.string,
-    ),
-    r'ua': PropertySchema(
-      id: 13,
-      name: r'ua',
-      type: IsarType.dateTime,
-    )
+    r'acid': PropertySchema(id: 0, name: r'acid', type: IsarType.long),
+    r'ai': PropertySchema(id: 1, name: r'ai', type: IsarType.long),
+    r'c': PropertySchema(id: 2, name: r'c', type: IsarType.double),
+    r'ca': PropertySchema(id: 3, name: r'ca', type: IsarType.dateTime),
+    r'cur': PropertySchema(id: 4, name: r'cur', type: IsarType.string),
+    r'i': PropertySchema(id: 5, name: r'i', type: IsarType.long),
+    r'ld': PropertySchema(id: 6, name: r'ld', type: IsarType.dateTime),
+    r'n': PropertySchema(id: 7, name: r'n', type: IsarType.string),
+    r'nd': PropertySchema(id: 8, name: r'nd', type: IsarType.dateTime),
+    r'ni': PropertySchema(id: 9, name: r'ni', type: IsarType.long),
+    r'ra': PropertySchema(id: 10, name: r'ra', type: IsarType.dateTime),
+    r'st': PropertySchema(id: 11, name: r'st', type: IsarType.string),
+    r'u': PropertySchema(id: 12, name: r'u', type: IsarType.string),
+    r'ua': PropertySchema(id: 13, name: r'ua', type: IsarType.dateTime),
   },
+
   estimateSize: _serviceRecordEstimateSize,
   serialize: _serviceRecordSerialize,
   deserialize: _serviceRecordDeserialize,
@@ -104,7 +49,7 @@ const ServiceRecordSchema = CollectionSchema(
           name: r'u',
           type: IndexType.hash,
           caseSensitive: true,
-        )
+        ),
       ],
     ),
     r'ai': IndexSchema(
@@ -117,7 +62,7 @@ const ServiceRecordSchema = CollectionSchema(
           name: r'ai',
           type: IndexType.value,
           caseSensitive: false,
-        )
+        ),
       ],
     ),
     r'st': IndexSchema(
@@ -130,7 +75,7 @@ const ServiceRecordSchema = CollectionSchema(
           name: r'st',
           type: IndexType.hash,
           caseSensitive: true,
-        )
+        ),
       ],
     ),
     r'nd': IndexSchema(
@@ -143,7 +88,7 @@ const ServiceRecordSchema = CollectionSchema(
           name: r'nd',
           type: IndexType.value,
           caseSensitive: false,
-        )
+        ),
       ],
     ),
     r'ra': IndexSchema(
@@ -156,7 +101,7 @@ const ServiceRecordSchema = CollectionSchema(
           name: r'ra',
           type: IndexType.value,
           caseSensitive: false,
-        )
+        ),
       ],
     ),
     r'acid': IndexSchema(
@@ -169,7 +114,7 @@ const ServiceRecordSchema = CollectionSchema(
           name: r'acid',
           type: IndexType.value,
           caseSensitive: false,
-        )
+        ),
       ],
     ),
     r'ni': IndexSchema(
@@ -182,7 +127,7 @@ const ServiceRecordSchema = CollectionSchema(
           name: r'ni',
           type: IndexType.value,
           caseSensitive: false,
-        )
+        ),
       ],
     ),
     r'ca': IndexSchema(
@@ -195,7 +140,7 @@ const ServiceRecordSchema = CollectionSchema(
           name: r'ca',
           type: IndexType.value,
           caseSensitive: false,
-        )
+        ),
       ],
     ),
     r'ua': IndexSchema(
@@ -208,16 +153,17 @@ const ServiceRecordSchema = CollectionSchema(
           name: r'ua',
           type: IndexType.value,
           caseSensitive: false,
-        )
+        ),
       ],
-    )
+    ),
   },
   links: {},
   embeddedSchemas: {},
+
   getId: _serviceRecordGetId,
   getLinks: _serviceRecordGetLinks,
   attach: _serviceRecordAttach,
-  version: '3.1.0+1',
+  version: '3.3.2',
 );
 
 int _serviceRecordEstimateSize(
@@ -339,7 +285,10 @@ List<IsarLinkBase<dynamic>> _serviceRecordGetLinks(ServiceRecord object) {
 }
 
 void _serviceRecordAttach(
-    IsarCollection<dynamic> col, Id id, ServiceRecord object) {
+  IsarCollection<dynamic> col,
+  Id id,
+  ServiceRecord object,
+) {
   object.id = id;
 }
 
@@ -392,8 +341,10 @@ extension ServiceRecordByIndex on IsarCollection<ServiceRecord> {
     return putAllByIndex(r'u', objects);
   }
 
-  List<Id> putAllByUidSync(List<ServiceRecord> objects,
-      {bool saveLinks = true}) {
+  List<Id> putAllByUidSync(
+    List<ServiceRecord> objects, {
+    bool saveLinks = true,
+  }) {
     return putAllByIndexSync(r'u', objects, saveLinks: saveLinks);
   }
 }
@@ -408,25 +359,19 @@ extension ServiceRecordQueryWhereSort
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhere> anyAssetId() {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(
-        const IndexWhereClause.any(indexName: r'ai'),
-      );
+      return query.addWhereClause(const IndexWhereClause.any(indexName: r'ai'));
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhere> anyNextDueDate() {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(
-        const IndexWhereClause.any(indexName: r'nd'),
-      );
+      return query.addWhereClause(const IndexWhereClause.any(indexName: r'nd'));
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhere> anyRemindAt() {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(
-        const IndexWhereClause.any(indexName: r'ra'),
-      );
+      return query.addWhereClause(const IndexWhereClause.any(indexName: r'ra'));
     });
   }
 
@@ -440,25 +385,19 @@ extension ServiceRecordQueryWhereSort
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhere> anyNotificationId() {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(
-        const IndexWhereClause.any(indexName: r'ni'),
-      );
+      return query.addWhereClause(const IndexWhereClause.any(indexName: r'ni'));
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhere> anyCreatedAt() {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(
-        const IndexWhereClause.any(indexName: r'ca'),
-      );
+      return query.addWhereClause(const IndexWhereClause.any(indexName: r'ca'));
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhere> anyUpdatedAt() {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(
-        const IndexWhereClause.any(indexName: r'ua'),
-      );
+      return query.addWhereClause(const IndexWhereClause.any(indexName: r'ua'));
     });
   }
 }
@@ -466,17 +405,16 @@ extension ServiceRecordQueryWhereSort
 extension ServiceRecordQueryWhere
     on QueryBuilder<ServiceRecord, ServiceRecord, QWhereClause> {
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhereClause> idEqualTo(
-      Id id) {
+    Id id,
+  ) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IdWhereClause.between(
-        lower: id,
-        upper: id,
-      ));
+      return query.addWhereClause(IdWhereClause.between(lower: id, upper: id));
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhereClause> idNotEqualTo(
-      Id id) {
+    Id id,
+  ) {
     return QueryBuilder.apply(this, (query) {
       if (query.whereSort == Sort.asc) {
         return query
@@ -499,8 +437,9 @@ extension ServiceRecordQueryWhere
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhereClause> idGreaterThan(
-      Id id,
-      {bool include = false}) {
+    Id id, {
+    bool include = false,
+  }) {
     return QueryBuilder.apply(this, (query) {
       return query.addWhereClause(
         IdWhereClause.greaterThan(lower: id, includeLower: include),
@@ -509,8 +448,9 @@ extension ServiceRecordQueryWhere
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhereClause> idLessThan(
-      Id id,
-      {bool include = false}) {
+    Id id, {
+    bool include = false,
+  }) {
     return QueryBuilder.apply(this, (query) {
       return query.addWhereClause(
         IdWhereClause.lessThan(upper: id, includeUpper: include),
@@ -525,117 +465,135 @@ extension ServiceRecordQueryWhere
     bool includeUpper = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IdWhereClause.between(
-        lower: lowerId,
-        includeLower: includeLower,
-        upper: upperId,
-        includeUpper: includeUpper,
-      ));
+      return query.addWhereClause(
+        IdWhereClause.between(
+          lower: lowerId,
+          includeLower: includeLower,
+          upper: upperId,
+          includeUpper: includeUpper,
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhereClause> uidEqualTo(
-      String uid) {
+    String uid,
+  ) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.equalTo(
-        indexName: r'u',
-        value: [uid],
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.equalTo(indexName: r'u', value: [uid]),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhereClause> uidNotEqualTo(
-      String uid) {
+    String uid,
+  ) {
     return QueryBuilder.apply(this, (query) {
       if (query.whereSort == Sort.asc) {
         return query
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'u',
-              lower: [],
-              upper: [uid],
-              includeUpper: false,
-            ))
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'u',
-              lower: [uid],
-              includeLower: false,
-              upper: [],
-            ));
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'u',
+                lower: [],
+                upper: [uid],
+                includeUpper: false,
+              ),
+            )
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'u',
+                lower: [uid],
+                includeLower: false,
+                upper: [],
+              ),
+            );
       } else {
         return query
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'u',
-              lower: [uid],
-              includeLower: false,
-              upper: [],
-            ))
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'u',
-              lower: [],
-              upper: [uid],
-              includeUpper: false,
-            ));
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'u',
+                lower: [uid],
+                includeLower: false,
+                upper: [],
+              ),
+            )
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'u',
+                lower: [],
+                upper: [uid],
+                includeUpper: false,
+              ),
+            );
       }
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhereClause> assetIdEqualTo(
-      int assetId) {
+    int assetId,
+  ) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.equalTo(
-        indexName: r'ai',
-        value: [assetId],
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.equalTo(indexName: r'ai', value: [assetId]),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhereClause>
-      assetIdNotEqualTo(int assetId) {
+  assetIdNotEqualTo(int assetId) {
     return QueryBuilder.apply(this, (query) {
       if (query.whereSort == Sort.asc) {
         return query
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'ai',
-              lower: [],
-              upper: [assetId],
-              includeUpper: false,
-            ))
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'ai',
-              lower: [assetId],
-              includeLower: false,
-              upper: [],
-            ));
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'ai',
+                lower: [],
+                upper: [assetId],
+                includeUpper: false,
+              ),
+            )
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'ai',
+                lower: [assetId],
+                includeLower: false,
+                upper: [],
+              ),
+            );
       } else {
         return query
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'ai',
-              lower: [assetId],
-              includeLower: false,
-              upper: [],
-            ))
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'ai',
-              lower: [],
-              upper: [assetId],
-              includeUpper: false,
-            ));
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'ai',
+                lower: [assetId],
+                includeLower: false,
+                upper: [],
+              ),
+            )
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'ai',
+                lower: [],
+                upper: [assetId],
+                includeUpper: false,
+              ),
+            );
       }
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhereClause>
-      assetIdGreaterThan(
-    int assetId, {
-    bool include = false,
-  }) {
+  assetIdGreaterThan(int assetId, {bool include = false}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.between(
-        indexName: r'ai',
-        lower: [assetId],
-        includeLower: include,
-        upper: [],
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.between(
+          indexName: r'ai',
+          lower: [assetId],
+          includeLower: include,
+          upper: [],
+        ),
+      );
     });
   }
 
@@ -644,12 +602,14 @@ extension ServiceRecordQueryWhere
     bool include = false,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.between(
-        indexName: r'ai',
-        lower: [],
-        upper: [assetId],
-        includeUpper: include,
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.between(
+          indexName: r'ai',
+          lower: [],
+          upper: [assetId],
+          includeUpper: include,
+        ),
+      );
     });
   }
 
@@ -660,270 +620,294 @@ extension ServiceRecordQueryWhere
     bool includeUpper = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.between(
-        indexName: r'ai',
-        lower: [lowerAssetId],
-        includeLower: includeLower,
-        upper: [upperAssetId],
-        includeUpper: includeUpper,
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.between(
+          indexName: r'ai',
+          lower: [lowerAssetId],
+          includeLower: includeLower,
+          upper: [upperAssetId],
+          includeUpper: includeUpper,
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhereClause>
-      serviceTypeEqualTo(String serviceType) {
+  serviceTypeEqualTo(String serviceType) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.equalTo(
-        indexName: r'st',
-        value: [serviceType],
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.equalTo(indexName: r'st', value: [serviceType]),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhereClause>
-      serviceTypeNotEqualTo(String serviceType) {
+  serviceTypeNotEqualTo(String serviceType) {
     return QueryBuilder.apply(this, (query) {
       if (query.whereSort == Sort.asc) {
         return query
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'st',
-              lower: [],
-              upper: [serviceType],
-              includeUpper: false,
-            ))
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'st',
-              lower: [serviceType],
-              includeLower: false,
-              upper: [],
-            ));
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'st',
+                lower: [],
+                upper: [serviceType],
+                includeUpper: false,
+              ),
+            )
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'st',
+                lower: [serviceType],
+                includeLower: false,
+                upper: [],
+              ),
+            );
       } else {
         return query
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'st',
-              lower: [serviceType],
-              includeLower: false,
-              upper: [],
-            ))
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'st',
-              lower: [],
-              upper: [serviceType],
-              includeUpper: false,
-            ));
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'st',
+                lower: [serviceType],
+                includeLower: false,
+                upper: [],
+              ),
+            )
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'st',
+                lower: [],
+                upper: [serviceType],
+                includeUpper: false,
+              ),
+            );
       }
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhereClause>
-      nextDueDateIsNull() {
+  nextDueDateIsNull() {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.equalTo(
-        indexName: r'nd',
-        value: [null],
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.equalTo(indexName: r'nd', value: [null]),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhereClause>
-      nextDueDateIsNotNull() {
+  nextDueDateIsNotNull() {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.between(
-        indexName: r'nd',
-        lower: [null],
-        includeLower: false,
-        upper: [],
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.between(
+          indexName: r'nd',
+          lower: [null],
+          includeLower: false,
+          upper: [],
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhereClause>
-      nextDueDateEqualTo(DateTime? nextDueDate) {
+  nextDueDateEqualTo(DateTime? nextDueDate) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.equalTo(
-        indexName: r'nd',
-        value: [nextDueDate],
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.equalTo(indexName: r'nd', value: [nextDueDate]),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhereClause>
-      nextDueDateNotEqualTo(DateTime? nextDueDate) {
+  nextDueDateNotEqualTo(DateTime? nextDueDate) {
     return QueryBuilder.apply(this, (query) {
       if (query.whereSort == Sort.asc) {
         return query
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'nd',
-              lower: [],
-              upper: [nextDueDate],
-              includeUpper: false,
-            ))
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'nd',
-              lower: [nextDueDate],
-              includeLower: false,
-              upper: [],
-            ));
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'nd',
+                lower: [],
+                upper: [nextDueDate],
+                includeUpper: false,
+              ),
+            )
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'nd',
+                lower: [nextDueDate],
+                includeLower: false,
+                upper: [],
+              ),
+            );
       } else {
         return query
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'nd',
-              lower: [nextDueDate],
-              includeLower: false,
-              upper: [],
-            ))
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'nd',
-              lower: [],
-              upper: [nextDueDate],
-              includeUpper: false,
-            ));
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'nd',
+                lower: [nextDueDate],
+                includeLower: false,
+                upper: [],
+              ),
+            )
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'nd',
+                lower: [],
+                upper: [nextDueDate],
+                includeUpper: false,
+              ),
+            );
       }
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhereClause>
-      nextDueDateGreaterThan(
-    DateTime? nextDueDate, {
-    bool include = false,
-  }) {
+  nextDueDateGreaterThan(DateTime? nextDueDate, {bool include = false}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.between(
-        indexName: r'nd',
-        lower: [nextDueDate],
-        includeLower: include,
-        upper: [],
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.between(
+          indexName: r'nd',
+          lower: [nextDueDate],
+          includeLower: include,
+          upper: [],
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhereClause>
-      nextDueDateLessThan(
-    DateTime? nextDueDate, {
-    bool include = false,
-  }) {
+  nextDueDateLessThan(DateTime? nextDueDate, {bool include = false}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.between(
-        indexName: r'nd',
-        lower: [],
-        upper: [nextDueDate],
-        includeUpper: include,
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.between(
+          indexName: r'nd',
+          lower: [],
+          upper: [nextDueDate],
+          includeUpper: include,
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhereClause>
-      nextDueDateBetween(
+  nextDueDateBetween(
     DateTime? lowerNextDueDate,
     DateTime? upperNextDueDate, {
     bool includeLower = true,
     bool includeUpper = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.between(
-        indexName: r'nd',
-        lower: [lowerNextDueDate],
-        includeLower: includeLower,
-        upper: [upperNextDueDate],
-        includeUpper: includeUpper,
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.between(
+          indexName: r'nd',
+          lower: [lowerNextDueDate],
+          includeLower: includeLower,
+          upper: [upperNextDueDate],
+          includeUpper: includeUpper,
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhereClause>
-      remindAtIsNull() {
+  remindAtIsNull() {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.equalTo(
-        indexName: r'ra',
-        value: [null],
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.equalTo(indexName: r'ra', value: [null]),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhereClause>
-      remindAtIsNotNull() {
+  remindAtIsNotNull() {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.between(
-        indexName: r'ra',
-        lower: [null],
-        includeLower: false,
-        upper: [],
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.between(
+          indexName: r'ra',
+          lower: [null],
+          includeLower: false,
+          upper: [],
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhereClause> remindAtEqualTo(
-      DateTime? remindAt) {
+    DateTime? remindAt,
+  ) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.equalTo(
-        indexName: r'ra',
-        value: [remindAt],
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.equalTo(indexName: r'ra', value: [remindAt]),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhereClause>
-      remindAtNotEqualTo(DateTime? remindAt) {
+  remindAtNotEqualTo(DateTime? remindAt) {
     return QueryBuilder.apply(this, (query) {
       if (query.whereSort == Sort.asc) {
         return query
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'ra',
-              lower: [],
-              upper: [remindAt],
-              includeUpper: false,
-            ))
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'ra',
-              lower: [remindAt],
-              includeLower: false,
-              upper: [],
-            ));
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'ra',
+                lower: [],
+                upper: [remindAt],
+                includeUpper: false,
+              ),
+            )
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'ra',
+                lower: [remindAt],
+                includeLower: false,
+                upper: [],
+              ),
+            );
       } else {
         return query
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'ra',
-              lower: [remindAt],
-              includeLower: false,
-              upper: [],
-            ))
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'ra',
-              lower: [],
-              upper: [remindAt],
-              includeUpper: false,
-            ));
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'ra',
+                lower: [remindAt],
+                includeLower: false,
+                upper: [],
+              ),
+            )
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'ra',
+                lower: [],
+                upper: [remindAt],
+                includeUpper: false,
+              ),
+            );
       }
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhereClause>
-      remindAtGreaterThan(
-    DateTime? remindAt, {
-    bool include = false,
-  }) {
+  remindAtGreaterThan(DateTime? remindAt, {bool include = false}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.between(
-        indexName: r'ra',
-        lower: [remindAt],
-        includeLower: include,
-        upper: [],
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.between(
+          indexName: r'ra',
+          lower: [remindAt],
+          includeLower: include,
+          upper: [],
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhereClause>
-      remindAtLessThan(
-    DateTime? remindAt, {
-    bool include = false,
-  }) {
+  remindAtLessThan(DateTime? remindAt, {bool include = false}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.between(
-        indexName: r'ra',
-        lower: [],
-        upper: [remindAt],
-        includeUpper: include,
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.between(
+          indexName: r'ra',
+          lower: [],
+          upper: [remindAt],
+          includeUpper: include,
+        ),
+      );
     });
   }
 
@@ -934,429 +918,461 @@ extension ServiceRecordQueryWhere
     bool includeUpper = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.between(
-        indexName: r'ra',
-        lower: [lowerRemindAt],
-        includeLower: includeLower,
-        upper: [upperRemindAt],
-        includeUpper: includeUpper,
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.between(
+          indexName: r'ra',
+          lower: [lowerRemindAt],
+          includeLower: includeLower,
+          upper: [upperRemindAt],
+          includeUpper: includeUpper,
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhereClause>
-      accountIdIsNull() {
+  accountIdIsNull() {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.equalTo(
-        indexName: r'acid',
-        value: [null],
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.equalTo(indexName: r'acid', value: [null]),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhereClause>
-      accountIdIsNotNull() {
+  accountIdIsNotNull() {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.between(
-        indexName: r'acid',
-        lower: [null],
-        includeLower: false,
-        upper: [],
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.between(
+          indexName: r'acid',
+          lower: [null],
+          includeLower: false,
+          upper: [],
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhereClause>
-      accountIdEqualTo(int? accountId) {
+  accountIdEqualTo(int? accountId) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.equalTo(
-        indexName: r'acid',
-        value: [accountId],
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.equalTo(indexName: r'acid', value: [accountId]),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhereClause>
-      accountIdNotEqualTo(int? accountId) {
+  accountIdNotEqualTo(int? accountId) {
     return QueryBuilder.apply(this, (query) {
       if (query.whereSort == Sort.asc) {
         return query
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'acid',
-              lower: [],
-              upper: [accountId],
-              includeUpper: false,
-            ))
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'acid',
-              lower: [accountId],
-              includeLower: false,
-              upper: [],
-            ));
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'acid',
+                lower: [],
+                upper: [accountId],
+                includeUpper: false,
+              ),
+            )
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'acid',
+                lower: [accountId],
+                includeLower: false,
+                upper: [],
+              ),
+            );
       } else {
         return query
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'acid',
-              lower: [accountId],
-              includeLower: false,
-              upper: [],
-            ))
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'acid',
-              lower: [],
-              upper: [accountId],
-              includeUpper: false,
-            ));
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'acid',
+                lower: [accountId],
+                includeLower: false,
+                upper: [],
+              ),
+            )
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'acid',
+                lower: [],
+                upper: [accountId],
+                includeUpper: false,
+              ),
+            );
       }
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhereClause>
-      accountIdGreaterThan(
-    int? accountId, {
-    bool include = false,
-  }) {
+  accountIdGreaterThan(int? accountId, {bool include = false}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.between(
-        indexName: r'acid',
-        lower: [accountId],
-        includeLower: include,
-        upper: [],
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.between(
+          indexName: r'acid',
+          lower: [accountId],
+          includeLower: include,
+          upper: [],
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhereClause>
-      accountIdLessThan(
-    int? accountId, {
-    bool include = false,
-  }) {
+  accountIdLessThan(int? accountId, {bool include = false}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.between(
-        indexName: r'acid',
-        lower: [],
-        upper: [accountId],
-        includeUpper: include,
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.between(
+          indexName: r'acid',
+          lower: [],
+          upper: [accountId],
+          includeUpper: include,
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhereClause>
-      accountIdBetween(
+  accountIdBetween(
     int? lowerAccountId,
     int? upperAccountId, {
     bool includeLower = true,
     bool includeUpper = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.between(
-        indexName: r'acid',
-        lower: [lowerAccountId],
-        includeLower: includeLower,
-        upper: [upperAccountId],
-        includeUpper: includeUpper,
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.between(
+          indexName: r'acid',
+          lower: [lowerAccountId],
+          includeLower: includeLower,
+          upper: [upperAccountId],
+          includeUpper: includeUpper,
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhereClause>
-      notificationIdIsNull() {
+  notificationIdIsNull() {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.equalTo(
-        indexName: r'ni',
-        value: [null],
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.equalTo(indexName: r'ni', value: [null]),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhereClause>
-      notificationIdIsNotNull() {
+  notificationIdIsNotNull() {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.between(
-        indexName: r'ni',
-        lower: [null],
-        includeLower: false,
-        upper: [],
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.between(
+          indexName: r'ni',
+          lower: [null],
+          includeLower: false,
+          upper: [],
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhereClause>
-      notificationIdEqualTo(int? notificationId) {
+  notificationIdEqualTo(int? notificationId) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.equalTo(
-        indexName: r'ni',
-        value: [notificationId],
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.equalTo(indexName: r'ni', value: [notificationId]),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhereClause>
-      notificationIdNotEqualTo(int? notificationId) {
+  notificationIdNotEqualTo(int? notificationId) {
     return QueryBuilder.apply(this, (query) {
       if (query.whereSort == Sort.asc) {
         return query
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'ni',
-              lower: [],
-              upper: [notificationId],
-              includeUpper: false,
-            ))
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'ni',
-              lower: [notificationId],
-              includeLower: false,
-              upper: [],
-            ));
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'ni',
+                lower: [],
+                upper: [notificationId],
+                includeUpper: false,
+              ),
+            )
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'ni',
+                lower: [notificationId],
+                includeLower: false,
+                upper: [],
+              ),
+            );
       } else {
         return query
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'ni',
-              lower: [notificationId],
-              includeLower: false,
-              upper: [],
-            ))
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'ni',
-              lower: [],
-              upper: [notificationId],
-              includeUpper: false,
-            ));
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'ni',
+                lower: [notificationId],
+                includeLower: false,
+                upper: [],
+              ),
+            )
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'ni',
+                lower: [],
+                upper: [notificationId],
+                includeUpper: false,
+              ),
+            );
       }
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhereClause>
-      notificationIdGreaterThan(
-    int? notificationId, {
-    bool include = false,
-  }) {
+  notificationIdGreaterThan(int? notificationId, {bool include = false}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.between(
-        indexName: r'ni',
-        lower: [notificationId],
-        includeLower: include,
-        upper: [],
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.between(
+          indexName: r'ni',
+          lower: [notificationId],
+          includeLower: include,
+          upper: [],
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhereClause>
-      notificationIdLessThan(
-    int? notificationId, {
-    bool include = false,
-  }) {
+  notificationIdLessThan(int? notificationId, {bool include = false}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.between(
-        indexName: r'ni',
-        lower: [],
-        upper: [notificationId],
-        includeUpper: include,
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.between(
+          indexName: r'ni',
+          lower: [],
+          upper: [notificationId],
+          includeUpper: include,
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhereClause>
-      notificationIdBetween(
+  notificationIdBetween(
     int? lowerNotificationId,
     int? upperNotificationId, {
     bool includeLower = true,
     bool includeUpper = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.between(
-        indexName: r'ni',
-        lower: [lowerNotificationId],
-        includeLower: includeLower,
-        upper: [upperNotificationId],
-        includeUpper: includeUpper,
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.between(
+          indexName: r'ni',
+          lower: [lowerNotificationId],
+          includeLower: includeLower,
+          upper: [upperNotificationId],
+          includeUpper: includeUpper,
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhereClause>
-      createdAtEqualTo(DateTime createdAt) {
+  createdAtEqualTo(DateTime createdAt) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.equalTo(
-        indexName: r'ca',
-        value: [createdAt],
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.equalTo(indexName: r'ca', value: [createdAt]),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhereClause>
-      createdAtNotEqualTo(DateTime createdAt) {
+  createdAtNotEqualTo(DateTime createdAt) {
     return QueryBuilder.apply(this, (query) {
       if (query.whereSort == Sort.asc) {
         return query
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'ca',
-              lower: [],
-              upper: [createdAt],
-              includeUpper: false,
-            ))
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'ca',
-              lower: [createdAt],
-              includeLower: false,
-              upper: [],
-            ));
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'ca',
+                lower: [],
+                upper: [createdAt],
+                includeUpper: false,
+              ),
+            )
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'ca',
+                lower: [createdAt],
+                includeLower: false,
+                upper: [],
+              ),
+            );
       } else {
         return query
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'ca',
-              lower: [createdAt],
-              includeLower: false,
-              upper: [],
-            ))
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'ca',
-              lower: [],
-              upper: [createdAt],
-              includeUpper: false,
-            ));
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'ca',
+                lower: [createdAt],
+                includeLower: false,
+                upper: [],
+              ),
+            )
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'ca',
+                lower: [],
+                upper: [createdAt],
+                includeUpper: false,
+              ),
+            );
       }
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhereClause>
-      createdAtGreaterThan(
-    DateTime createdAt, {
-    bool include = false,
-  }) {
+  createdAtGreaterThan(DateTime createdAt, {bool include = false}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.between(
-        indexName: r'ca',
-        lower: [createdAt],
-        includeLower: include,
-        upper: [],
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.between(
+          indexName: r'ca',
+          lower: [createdAt],
+          includeLower: include,
+          upper: [],
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhereClause>
-      createdAtLessThan(
-    DateTime createdAt, {
-    bool include = false,
-  }) {
+  createdAtLessThan(DateTime createdAt, {bool include = false}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.between(
-        indexName: r'ca',
-        lower: [],
-        upper: [createdAt],
-        includeUpper: include,
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.between(
+          indexName: r'ca',
+          lower: [],
+          upper: [createdAt],
+          includeUpper: include,
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhereClause>
-      createdAtBetween(
+  createdAtBetween(
     DateTime lowerCreatedAt,
     DateTime upperCreatedAt, {
     bool includeLower = true,
     bool includeUpper = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.between(
-        indexName: r'ca',
-        lower: [lowerCreatedAt],
-        includeLower: includeLower,
-        upper: [upperCreatedAt],
-        includeUpper: includeUpper,
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.between(
+          indexName: r'ca',
+          lower: [lowerCreatedAt],
+          includeLower: includeLower,
+          upper: [upperCreatedAt],
+          includeUpper: includeUpper,
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhereClause>
-      updatedAtEqualTo(DateTime updatedAt) {
+  updatedAtEqualTo(DateTime updatedAt) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.equalTo(
-        indexName: r'ua',
-        value: [updatedAt],
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.equalTo(indexName: r'ua', value: [updatedAt]),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhereClause>
-      updatedAtNotEqualTo(DateTime updatedAt) {
+  updatedAtNotEqualTo(DateTime updatedAt) {
     return QueryBuilder.apply(this, (query) {
       if (query.whereSort == Sort.asc) {
         return query
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'ua',
-              lower: [],
-              upper: [updatedAt],
-              includeUpper: false,
-            ))
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'ua',
-              lower: [updatedAt],
-              includeLower: false,
-              upper: [],
-            ));
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'ua',
+                lower: [],
+                upper: [updatedAt],
+                includeUpper: false,
+              ),
+            )
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'ua',
+                lower: [updatedAt],
+                includeLower: false,
+                upper: [],
+              ),
+            );
       } else {
         return query
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'ua',
-              lower: [updatedAt],
-              includeLower: false,
-              upper: [],
-            ))
-            .addWhereClause(IndexWhereClause.between(
-              indexName: r'ua',
-              lower: [],
-              upper: [updatedAt],
-              includeUpper: false,
-            ));
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'ua',
+                lower: [updatedAt],
+                includeLower: false,
+                upper: [],
+              ),
+            )
+            .addWhereClause(
+              IndexWhereClause.between(
+                indexName: r'ua',
+                lower: [],
+                upper: [updatedAt],
+                includeUpper: false,
+              ),
+            );
       }
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhereClause>
-      updatedAtGreaterThan(
-    DateTime updatedAt, {
-    bool include = false,
-  }) {
+  updatedAtGreaterThan(DateTime updatedAt, {bool include = false}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.between(
-        indexName: r'ua',
-        lower: [updatedAt],
-        includeLower: include,
-        upper: [],
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.between(
+          indexName: r'ua',
+          lower: [updatedAt],
+          includeLower: include,
+          upper: [],
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhereClause>
-      updatedAtLessThan(
-    DateTime updatedAt, {
-    bool include = false,
-  }) {
+  updatedAtLessThan(DateTime updatedAt, {bool include = false}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.between(
-        indexName: r'ua',
-        lower: [],
-        upper: [updatedAt],
-        includeUpper: include,
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.between(
+          indexName: r'ua',
+          lower: [],
+          upper: [updatedAt],
+          includeUpper: include,
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterWhereClause>
-      updatedAtBetween(
+  updatedAtBetween(
     DateTime lowerUpdatedAt,
     DateTime upperUpdatedAt, {
     bool includeLower = true,
     bool includeUpper = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addWhereClause(IndexWhereClause.between(
-        indexName: r'ua',
-        lower: [lowerUpdatedAt],
-        includeLower: includeLower,
-        upper: [upperUpdatedAt],
-        includeUpper: includeUpper,
-      ));
+      return query.addWhereClause(
+        IndexWhereClause.between(
+          indexName: r'ua',
+          lower: [lowerUpdatedAt],
+          includeLower: includeLower,
+          upper: [upperUpdatedAt],
+          includeUpper: includeUpper,
+        ),
+      );
     });
   }
 }
@@ -1364,150 +1380,148 @@ extension ServiceRecordQueryWhere
 extension ServiceRecordQueryFilter
     on QueryBuilder<ServiceRecord, ServiceRecord, QFilterCondition> {
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      accountIdIsNull() {
+  accountIdIsNull() {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(const FilterCondition.isNull(
-        property: r'acid',
-      ));
+      return query.addFilterCondition(
+        const FilterCondition.isNull(property: r'acid'),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      accountIdIsNotNull() {
+  accountIdIsNotNull() {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(const FilterCondition.isNotNull(
-        property: r'acid',
-      ));
+      return query.addFilterCondition(
+        const FilterCondition.isNotNull(property: r'acid'),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      accountIdEqualTo(int? value) {
+  accountIdEqualTo(int? value) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'acid',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'acid', value: value),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      accountIdGreaterThan(
-    int? value, {
-    bool include = false,
-  }) {
+  accountIdGreaterThan(int? value, {bool include = false}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        include: include,
-        property: r'acid',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'acid',
+          value: value,
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      accountIdLessThan(
-    int? value, {
-    bool include = false,
-  }) {
+  accountIdLessThan(int? value, {bool include = false}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.lessThan(
-        include: include,
-        property: r'acid',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'acid',
+          value: value,
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      accountIdBetween(
+  accountIdBetween(
     int? lower,
     int? upper, {
     bool includeLower = true,
     bool includeUpper = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.between(
-        property: r'acid',
-        lower: lower,
-        includeLower: includeLower,
-        upper: upper,
-        includeUpper: includeUpper,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'acid',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      assetIdEqualTo(int value) {
+  assetIdEqualTo(int value) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'ai',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'ai', value: value),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      assetIdGreaterThan(
-    int value, {
-    bool include = false,
-  }) {
+  assetIdGreaterThan(int value, {bool include = false}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        include: include,
-        property: r'ai',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'ai',
+          value: value,
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      assetIdLessThan(
-    int value, {
-    bool include = false,
-  }) {
+  assetIdLessThan(int value, {bool include = false}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.lessThan(
-        include: include,
-        property: r'ai',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'ai',
+          value: value,
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      assetIdBetween(
+  assetIdBetween(
     int lower,
     int upper, {
     bool includeLower = true,
     bool includeUpper = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.between(
-        property: r'ai',
-        lower: lower,
-        includeLower: includeLower,
-        upper: upper,
-        includeUpper: includeUpper,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'ai',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      costIsNull() {
+  costIsNull() {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(const FilterCondition.isNull(
-        property: r'c',
-      ));
+      return query.addFilterCondition(
+        const FilterCondition.isNull(property: r'c'),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      costIsNotNull() {
+  costIsNotNull() {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(const FilterCondition.isNotNull(
-        property: r'c',
-      ));
+      return query.addFilterCondition(
+        const FilterCondition.isNotNull(property: r'c'),
+      );
     });
   }
 
@@ -1516,43 +1530,47 @@ extension ServiceRecordQueryFilter
     double epsilon = Query.epsilon,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'c',
-        value: value,
-        epsilon: epsilon,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'c', value: value, epsilon: epsilon),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      costGreaterThan(
+  costGreaterThan(
     double? value, {
     bool include = false,
     double epsilon = Query.epsilon,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        include: include,
-        property: r'c',
-        value: value,
-        epsilon: epsilon,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'c',
+          value: value,
+
+          epsilon: epsilon,
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      costLessThan(
+  costLessThan(
     double? value, {
     bool include = false,
     double epsilon = Query.epsilon,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.lessThan(
-        include: include,
-        property: r'c',
-        value: value,
-        epsilon: epsilon,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'c',
+          value: value,
+
+          epsilon: epsilon,
+        ),
+      );
     });
   }
 
@@ -1564,139 +1582,144 @@ extension ServiceRecordQueryFilter
     double epsilon = Query.epsilon,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.between(
-        property: r'c',
-        lower: lower,
-        includeLower: includeLower,
-        upper: upper,
-        includeUpper: includeUpper,
-        epsilon: epsilon,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'c',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+
+          epsilon: epsilon,
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      createdAtEqualTo(DateTime value) {
+  createdAtEqualTo(DateTime value) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'ca',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'ca', value: value),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      createdAtGreaterThan(
-    DateTime value, {
-    bool include = false,
-  }) {
+  createdAtGreaterThan(DateTime value, {bool include = false}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        include: include,
-        property: r'ca',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'ca',
+          value: value,
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      createdAtLessThan(
-    DateTime value, {
-    bool include = false,
-  }) {
+  createdAtLessThan(DateTime value, {bool include = false}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.lessThan(
-        include: include,
-        property: r'ca',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'ca',
+          value: value,
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      createdAtBetween(
+  createdAtBetween(
     DateTime lower,
     DateTime upper, {
     bool includeLower = true,
     bool includeUpper = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.between(
-        property: r'ca',
-        lower: lower,
-        includeLower: includeLower,
-        upper: upper,
-        includeUpper: includeUpper,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'ca',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      currencyIsNull() {
+  currencyIsNull() {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(const FilterCondition.isNull(
-        property: r'cur',
-      ));
+      return query.addFilterCondition(
+        const FilterCondition.isNull(property: r'cur'),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      currencyIsNotNull() {
+  currencyIsNotNull() {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(const FilterCondition.isNotNull(
-        property: r'cur',
-      ));
+      return query.addFilterCondition(
+        const FilterCondition.isNotNull(property: r'cur'),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      currencyEqualTo(
-    String? value, {
-    bool caseSensitive = true,
-  }) {
+  currencyEqualTo(String? value, {bool caseSensitive = true}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'cur',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.equalTo(
+          property: r'cur',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      currencyGreaterThan(
-    String? value, {
-    bool include = false,
-    bool caseSensitive = true,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        include: include,
-        property: r'cur',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
-    });
-  }
-
-  QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      currencyLessThan(
+  currencyGreaterThan(
     String? value, {
     bool include = false,
     bool caseSensitive = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.lessThan(
-        include: include,
-        property: r'cur',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'cur',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      currencyBetween(
+  currencyLessThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'cur',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
+  currencyBetween(
     String? lower,
     String? upper, {
     bool includeLower = true,
@@ -1704,164 +1727,164 @@ extension ServiceRecordQueryFilter
     bool caseSensitive = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.between(
-        property: r'cur',
-        lower: lower,
-        includeLower: includeLower,
-        upper: upper,
-        includeUpper: includeUpper,
-        caseSensitive: caseSensitive,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'cur',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+          caseSensitive: caseSensitive,
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      currencyStartsWith(
-    String value, {
-    bool caseSensitive = true,
-  }) {
+  currencyStartsWith(String value, {bool caseSensitive = true}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.startsWith(
-        property: r'cur',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.startsWith(
+          property: r'cur',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      currencyEndsWith(
-    String value, {
-    bool caseSensitive = true,
-  }) {
+  currencyEndsWith(String value, {bool caseSensitive = true}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.endsWith(
-        property: r'cur',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.endsWith(
+          property: r'cur',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      currencyContains(String value, {bool caseSensitive = true}) {
+  currencyContains(String value, {bool caseSensitive = true}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.contains(
-        property: r'cur',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.contains(
+          property: r'cur',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      currencyMatches(String pattern, {bool caseSensitive = true}) {
+  currencyMatches(String pattern, {bool caseSensitive = true}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.matches(
-        property: r'cur',
-        wildcard: pattern,
-        caseSensitive: caseSensitive,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.matches(
+          property: r'cur',
+          wildcard: pattern,
+          caseSensitive: caseSensitive,
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      currencyIsEmpty() {
+  currencyIsEmpty() {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'cur',
-        value: '',
-      ));
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'cur', value: ''),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      currencyIsNotEmpty() {
+  currencyIsNotEmpty() {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        property: r'cur',
-        value: '',
-      ));
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(property: r'cur', value: ''),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      intervalDaysEqualTo(int value) {
+  intervalDaysEqualTo(int value) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'i',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'i', value: value),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      intervalDaysGreaterThan(
-    int value, {
-    bool include = false,
-  }) {
+  intervalDaysGreaterThan(int value, {bool include = false}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        include: include,
-        property: r'i',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'i',
+          value: value,
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      intervalDaysLessThan(
-    int value, {
-    bool include = false,
-  }) {
+  intervalDaysLessThan(int value, {bool include = false}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.lessThan(
-        include: include,
-        property: r'i',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'i',
+          value: value,
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      intervalDaysBetween(
+  intervalDaysBetween(
     int lower,
     int upper, {
     bool includeLower = true,
     bool includeUpper = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.between(
-        property: r'i',
-        lower: lower,
-        includeLower: includeLower,
-        upper: upper,
-        includeUpper: includeUpper,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'i',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition> idEqualTo(
-      Id value) {
+    Id value,
+  ) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'id',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'id', value: value),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      idGreaterThan(
-    Id value, {
-    bool include = false,
-  }) {
+  idGreaterThan(Id value, {bool include = false}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        include: include,
-        property: r'id',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'id',
+          value: value,
+        ),
+      );
     });
   }
 
@@ -1870,11 +1893,13 @@ extension ServiceRecordQueryFilter
     bool include = false,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.lessThan(
-        include: include,
-        property: r'id',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'id',
+          value: value,
+        ),
+      );
     });
   }
 
@@ -1885,138 +1910,142 @@ extension ServiceRecordQueryFilter
     bool includeUpper = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.between(
-        property: r'id',
-        lower: lower,
-        includeLower: includeLower,
-        upper: upper,
-        includeUpper: includeUpper,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'id',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      lastServiceDateEqualTo(DateTime value) {
+  lastServiceDateEqualTo(DateTime value) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'ld',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'ld', value: value),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      lastServiceDateGreaterThan(
-    DateTime value, {
-    bool include = false,
-  }) {
+  lastServiceDateGreaterThan(DateTime value, {bool include = false}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        include: include,
-        property: r'ld',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'ld',
+          value: value,
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      lastServiceDateLessThan(
-    DateTime value, {
-    bool include = false,
-  }) {
+  lastServiceDateLessThan(DateTime value, {bool include = false}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.lessThan(
-        include: include,
-        property: r'ld',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'ld',
+          value: value,
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      lastServiceDateBetween(
+  lastServiceDateBetween(
     DateTime lower,
     DateTime upper, {
     bool includeLower = true,
     bool includeUpper = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.between(
-        property: r'ld',
-        lower: lower,
-        includeLower: includeLower,
-        upper: upper,
-        includeUpper: includeUpper,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'ld',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      notesIsNull() {
+  notesIsNull() {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(const FilterCondition.isNull(
-        property: r'n',
-      ));
+      return query.addFilterCondition(
+        const FilterCondition.isNull(property: r'n'),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      notesIsNotNull() {
+  notesIsNotNull() {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(const FilterCondition.isNotNull(
-        property: r'n',
-      ));
+      return query.addFilterCondition(
+        const FilterCondition.isNotNull(property: r'n'),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      notesEqualTo(
-    String? value, {
-    bool caseSensitive = true,
-  }) {
+  notesEqualTo(String? value, {bool caseSensitive = true}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'n',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.equalTo(
+          property: r'n',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      notesGreaterThan(
-    String? value, {
-    bool include = false,
-    bool caseSensitive = true,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        include: include,
-        property: r'n',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
-    });
-  }
-
-  QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      notesLessThan(
+  notesGreaterThan(
     String? value, {
     bool include = false,
     bool caseSensitive = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.lessThan(
-        include: include,
-        property: r'n',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'n',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      notesBetween(
+  notesLessThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'n',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
+  notesBetween(
     String? lower,
     String? upper, {
     bool includeLower = true,
@@ -2024,357 +2053,359 @@ extension ServiceRecordQueryFilter
     bool caseSensitive = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.between(
-        property: r'n',
-        lower: lower,
-        includeLower: includeLower,
-        upper: upper,
-        includeUpper: includeUpper,
-        caseSensitive: caseSensitive,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'n',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+          caseSensitive: caseSensitive,
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      notesStartsWith(
-    String value, {
-    bool caseSensitive = true,
-  }) {
+  notesStartsWith(String value, {bool caseSensitive = true}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.startsWith(
-        property: r'n',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.startsWith(
+          property: r'n',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      notesEndsWith(
-    String value, {
-    bool caseSensitive = true,
-  }) {
+  notesEndsWith(String value, {bool caseSensitive = true}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.endsWith(
-        property: r'n',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.endsWith(
+          property: r'n',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      notesContains(String value, {bool caseSensitive = true}) {
+  notesContains(String value, {bool caseSensitive = true}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.contains(
-        property: r'n',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.contains(
+          property: r'n',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      notesMatches(String pattern, {bool caseSensitive = true}) {
+  notesMatches(String pattern, {bool caseSensitive = true}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.matches(
-        property: r'n',
-        wildcard: pattern,
-        caseSensitive: caseSensitive,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.matches(
+          property: r'n',
+          wildcard: pattern,
+          caseSensitive: caseSensitive,
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      notesIsEmpty() {
+  notesIsEmpty() {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'n',
-        value: '',
-      ));
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'n', value: ''),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      notesIsNotEmpty() {
+  notesIsNotEmpty() {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        property: r'n',
-        value: '',
-      ));
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(property: r'n', value: ''),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      nextDueDateIsNull() {
+  nextDueDateIsNull() {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(const FilterCondition.isNull(
-        property: r'nd',
-      ));
+      return query.addFilterCondition(
+        const FilterCondition.isNull(property: r'nd'),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      nextDueDateIsNotNull() {
+  nextDueDateIsNotNull() {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(const FilterCondition.isNotNull(
-        property: r'nd',
-      ));
+      return query.addFilterCondition(
+        const FilterCondition.isNotNull(property: r'nd'),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      nextDueDateEqualTo(DateTime? value) {
+  nextDueDateEqualTo(DateTime? value) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'nd',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'nd', value: value),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      nextDueDateGreaterThan(
-    DateTime? value, {
-    bool include = false,
-  }) {
+  nextDueDateGreaterThan(DateTime? value, {bool include = false}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        include: include,
-        property: r'nd',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'nd',
+          value: value,
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      nextDueDateLessThan(
-    DateTime? value, {
-    bool include = false,
-  }) {
+  nextDueDateLessThan(DateTime? value, {bool include = false}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.lessThan(
-        include: include,
-        property: r'nd',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'nd',
+          value: value,
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      nextDueDateBetween(
+  nextDueDateBetween(
     DateTime? lower,
     DateTime? upper, {
     bool includeLower = true,
     bool includeUpper = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.between(
-        property: r'nd',
-        lower: lower,
-        includeLower: includeLower,
-        upper: upper,
-        includeUpper: includeUpper,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'nd',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      notificationIdIsNull() {
+  notificationIdIsNull() {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(const FilterCondition.isNull(
-        property: r'ni',
-      ));
+      return query.addFilterCondition(
+        const FilterCondition.isNull(property: r'ni'),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      notificationIdIsNotNull() {
+  notificationIdIsNotNull() {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(const FilterCondition.isNotNull(
-        property: r'ni',
-      ));
+      return query.addFilterCondition(
+        const FilterCondition.isNotNull(property: r'ni'),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      notificationIdEqualTo(int? value) {
+  notificationIdEqualTo(int? value) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'ni',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'ni', value: value),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      notificationIdGreaterThan(
-    int? value, {
-    bool include = false,
-  }) {
+  notificationIdGreaterThan(int? value, {bool include = false}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        include: include,
-        property: r'ni',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'ni',
+          value: value,
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      notificationIdLessThan(
-    int? value, {
-    bool include = false,
-  }) {
+  notificationIdLessThan(int? value, {bool include = false}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.lessThan(
-        include: include,
-        property: r'ni',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'ni',
+          value: value,
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      notificationIdBetween(
+  notificationIdBetween(
     int? lower,
     int? upper, {
     bool includeLower = true,
     bool includeUpper = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.between(
-        property: r'ni',
-        lower: lower,
-        includeLower: includeLower,
-        upper: upper,
-        includeUpper: includeUpper,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'ni',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      remindAtIsNull() {
+  remindAtIsNull() {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(const FilterCondition.isNull(
-        property: r'ra',
-      ));
+      return query.addFilterCondition(
+        const FilterCondition.isNull(property: r'ra'),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      remindAtIsNotNull() {
+  remindAtIsNotNull() {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(const FilterCondition.isNotNull(
-        property: r'ra',
-      ));
+      return query.addFilterCondition(
+        const FilterCondition.isNotNull(property: r'ra'),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      remindAtEqualTo(DateTime? value) {
+  remindAtEqualTo(DateTime? value) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'ra',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'ra', value: value),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      remindAtGreaterThan(
-    DateTime? value, {
-    bool include = false,
-  }) {
+  remindAtGreaterThan(DateTime? value, {bool include = false}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        include: include,
-        property: r'ra',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'ra',
+          value: value,
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      remindAtLessThan(
-    DateTime? value, {
-    bool include = false,
-  }) {
+  remindAtLessThan(DateTime? value, {bool include = false}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.lessThan(
-        include: include,
-        property: r'ra',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'ra',
+          value: value,
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      remindAtBetween(
+  remindAtBetween(
     DateTime? lower,
     DateTime? upper, {
     bool includeLower = true,
     bool includeUpper = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.between(
-        property: r'ra',
-        lower: lower,
-        includeLower: includeLower,
-        upper: upper,
-        includeUpper: includeUpper,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'ra',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      serviceTypeEqualTo(
-    String value, {
-    bool caseSensitive = true,
-  }) {
+  serviceTypeEqualTo(String value, {bool caseSensitive = true}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'st',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.equalTo(
+          property: r'st',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      serviceTypeGreaterThan(
-    String value, {
-    bool include = false,
-    bool caseSensitive = true,
-  }) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        include: include,
-        property: r'st',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
-    });
-  }
-
-  QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      serviceTypeLessThan(
+  serviceTypeGreaterThan(
     String value, {
     bool include = false,
     bool caseSensitive = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.lessThan(
-        include: include,
-        property: r'st',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'st',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      serviceTypeBetween(
+  serviceTypeLessThan(
+    String value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'st',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
+  serviceTypeBetween(
     String lower,
     String upper, {
     bool includeLower = true,
@@ -2382,84 +2413,86 @@ extension ServiceRecordQueryFilter
     bool caseSensitive = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.between(
-        property: r'st',
-        lower: lower,
-        includeLower: includeLower,
-        upper: upper,
-        includeUpper: includeUpper,
-        caseSensitive: caseSensitive,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'st',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+          caseSensitive: caseSensitive,
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      serviceTypeStartsWith(
-    String value, {
-    bool caseSensitive = true,
-  }) {
+  serviceTypeStartsWith(String value, {bool caseSensitive = true}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.startsWith(
-        property: r'st',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.startsWith(
+          property: r'st',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      serviceTypeEndsWith(
-    String value, {
-    bool caseSensitive = true,
-  }) {
+  serviceTypeEndsWith(String value, {bool caseSensitive = true}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.endsWith(
-        property: r'st',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.endsWith(
+          property: r'st',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      serviceTypeContains(String value, {bool caseSensitive = true}) {
+  serviceTypeContains(String value, {bool caseSensitive = true}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.contains(
-        property: r'st',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.contains(
+          property: r'st',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      serviceTypeMatches(String pattern, {bool caseSensitive = true}) {
+  serviceTypeMatches(String pattern, {bool caseSensitive = true}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.matches(
-        property: r'st',
-        wildcard: pattern,
-        caseSensitive: caseSensitive,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.matches(
+          property: r'st',
+          wildcard: pattern,
+          caseSensitive: caseSensitive,
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      serviceTypeIsEmpty() {
+  serviceTypeIsEmpty() {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'st',
-        value: '',
-      ));
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'st', value: ''),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      serviceTypeIsNotEmpty() {
+  serviceTypeIsNotEmpty() {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        property: r'st',
-        value: '',
-      ));
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(property: r'st', value: ''),
+      );
     });
   }
 
@@ -2468,27 +2501,31 @@ extension ServiceRecordQueryFilter
     bool caseSensitive = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'u',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.equalTo(
+          property: r'u',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      uidGreaterThan(
+  uidGreaterThan(
     String value, {
     bool include = false,
     bool caseSensitive = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        include: include,
-        property: r'u',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'u',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
     });
   }
 
@@ -2498,12 +2535,14 @@ extension ServiceRecordQueryFilter
     bool caseSensitive = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.lessThan(
-        include: include,
-        property: r'u',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'u',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
     });
   }
 
@@ -2515,28 +2554,29 @@ extension ServiceRecordQueryFilter
     bool caseSensitive = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.between(
-        property: r'u',
-        lower: lower,
-        includeLower: includeLower,
-        upper: upper,
-        includeUpper: includeUpper,
-        caseSensitive: caseSensitive,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'u',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+          caseSensitive: caseSensitive,
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      uidStartsWith(
-    String value, {
-    bool caseSensitive = true,
-  }) {
+  uidStartsWith(String value, {bool caseSensitive = true}) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.startsWith(
-        property: r'u',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.startsWith(
+          property: r'u',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
     });
   }
 
@@ -2545,111 +2585,116 @@ extension ServiceRecordQueryFilter
     bool caseSensitive = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.endsWith(
-        property: r'u',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.endsWith(
+          property: r'u',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition> uidContains(
-      String value,
-      {bool caseSensitive = true}) {
+    String value, {
+    bool caseSensitive = true,
+  }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.contains(
-        property: r'u',
-        value: value,
-        caseSensitive: caseSensitive,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.contains(
+          property: r'u',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition> uidMatches(
-      String pattern,
-      {bool caseSensitive = true}) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.matches(
-        property: r'u',
-        wildcard: pattern,
-        caseSensitive: caseSensitive,
-      ));
-    });
-  }
-
-  QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      uidIsEmpty() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'u',
-        value: '',
-      ));
-    });
-  }
-
-  QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      uidIsNotEmpty() {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        property: r'u',
-        value: '',
-      ));
-    });
-  }
-
-  QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      updatedAtEqualTo(DateTime value) {
-    return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.equalTo(
-        property: r'ua',
-        value: value,
-      ));
-    });
-  }
-
-  QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      updatedAtGreaterThan(
-    DateTime value, {
-    bool include = false,
+    String pattern, {
+    bool caseSensitive = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.greaterThan(
-        include: include,
-        property: r'ua',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.matches(
+          property: r'u',
+          wildcard: pattern,
+          caseSensitive: caseSensitive,
+        ),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      updatedAtLessThan(
-    DateTime value, {
-    bool include = false,
-  }) {
+  uidIsEmpty() {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.lessThan(
-        include: include,
-        property: r'ua',
-        value: value,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'u', value: ''),
+      );
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
-      updatedAtBetween(
+  uidIsNotEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(property: r'u', value: ''),
+      );
+    });
+  }
+
+  QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
+  updatedAtEqualTo(DateTime value) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'ua', value: value),
+      );
+    });
+  }
+
+  QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
+  updatedAtGreaterThan(DateTime value, {bool include = false}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'ua',
+          value: value,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
+  updatedAtLessThan(DateTime value, {bool include = false}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'ua',
+          value: value,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<ServiceRecord, ServiceRecord, QAfterFilterCondition>
+  updatedAtBetween(
     DateTime lower,
     DateTime upper, {
     bool includeLower = true,
     bool includeUpper = true,
   }) {
     return QueryBuilder.apply(this, (query) {
-      return query.addFilterCondition(FilterCondition.between(
-        property: r'ua',
-        lower: lower,
-        includeLower: includeLower,
-        upper: upper,
-        includeUpper: includeUpper,
-      ));
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'ua',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+        ),
+      );
     });
   }
 }
@@ -2669,7 +2714,7 @@ extension ServiceRecordQuerySortBy
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterSortBy>
-      sortByAccountIdDesc() {
+  sortByAccountIdDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'acid', Sort.desc);
     });
@@ -2706,7 +2751,7 @@ extension ServiceRecordQuerySortBy
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterSortBy>
-      sortByCreatedAtDesc() {
+  sortByCreatedAtDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'ca', Sort.desc);
     });
@@ -2719,35 +2764,35 @@ extension ServiceRecordQuerySortBy
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterSortBy>
-      sortByCurrencyDesc() {
+  sortByCurrencyDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'cur', Sort.desc);
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterSortBy>
-      sortByIntervalDays() {
+  sortByIntervalDays() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'i', Sort.asc);
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterSortBy>
-      sortByIntervalDaysDesc() {
+  sortByIntervalDaysDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'i', Sort.desc);
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterSortBy>
-      sortByLastServiceDate() {
+  sortByLastServiceDate() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'ld', Sort.asc);
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterSortBy>
-      sortByLastServiceDateDesc() {
+  sortByLastServiceDateDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'ld', Sort.desc);
     });
@@ -2772,21 +2817,21 @@ extension ServiceRecordQuerySortBy
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterSortBy>
-      sortByNextDueDateDesc() {
+  sortByNextDueDateDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'nd', Sort.desc);
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterSortBy>
-      sortByNotificationId() {
+  sortByNotificationId() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'ni', Sort.asc);
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterSortBy>
-      sortByNotificationIdDesc() {
+  sortByNotificationIdDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'ni', Sort.desc);
     });
@@ -2799,7 +2844,7 @@ extension ServiceRecordQuerySortBy
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterSortBy>
-      sortByRemindAtDesc() {
+  sortByRemindAtDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'ra', Sort.desc);
     });
@@ -2812,7 +2857,7 @@ extension ServiceRecordQuerySortBy
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterSortBy>
-      sortByServiceTypeDesc() {
+  sortByServiceTypeDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'st', Sort.desc);
     });
@@ -2837,7 +2882,7 @@ extension ServiceRecordQuerySortBy
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterSortBy>
-      sortByUpdatedAtDesc() {
+  sortByUpdatedAtDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'ua', Sort.desc);
     });
@@ -2853,7 +2898,7 @@ extension ServiceRecordQuerySortThenBy
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterSortBy>
-      thenByAccountIdDesc() {
+  thenByAccountIdDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'acid', Sort.desc);
     });
@@ -2890,7 +2935,7 @@ extension ServiceRecordQuerySortThenBy
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterSortBy>
-      thenByCreatedAtDesc() {
+  thenByCreatedAtDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'ca', Sort.desc);
     });
@@ -2903,21 +2948,21 @@ extension ServiceRecordQuerySortThenBy
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterSortBy>
-      thenByCurrencyDesc() {
+  thenByCurrencyDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'cur', Sort.desc);
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterSortBy>
-      thenByIntervalDays() {
+  thenByIntervalDays() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'i', Sort.asc);
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterSortBy>
-      thenByIntervalDaysDesc() {
+  thenByIntervalDaysDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'i', Sort.desc);
     });
@@ -2936,14 +2981,14 @@ extension ServiceRecordQuerySortThenBy
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterSortBy>
-      thenByLastServiceDate() {
+  thenByLastServiceDate() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'ld', Sort.asc);
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterSortBy>
-      thenByLastServiceDateDesc() {
+  thenByLastServiceDateDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'ld', Sort.desc);
     });
@@ -2968,21 +3013,21 @@ extension ServiceRecordQuerySortThenBy
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterSortBy>
-      thenByNextDueDateDesc() {
+  thenByNextDueDateDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'nd', Sort.desc);
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterSortBy>
-      thenByNotificationId() {
+  thenByNotificationId() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'ni', Sort.asc);
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterSortBy>
-      thenByNotificationIdDesc() {
+  thenByNotificationIdDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'ni', Sort.desc);
     });
@@ -2995,7 +3040,7 @@ extension ServiceRecordQuerySortThenBy
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterSortBy>
-      thenByRemindAtDesc() {
+  thenByRemindAtDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'ra', Sort.desc);
     });
@@ -3008,7 +3053,7 @@ extension ServiceRecordQuerySortThenBy
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterSortBy>
-      thenByServiceTypeDesc() {
+  thenByServiceTypeDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'st', Sort.desc);
     });
@@ -3033,7 +3078,7 @@ extension ServiceRecordQuerySortThenBy
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QAfterSortBy>
-      thenByUpdatedAtDesc() {
+  thenByUpdatedAtDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'ua', Sort.desc);
     });
@@ -3066,43 +3111,45 @@ extension ServiceRecordQueryWhereDistinct
     });
   }
 
-  QueryBuilder<ServiceRecord, ServiceRecord, QDistinct> distinctByCurrency(
-      {bool caseSensitive = true}) {
+  QueryBuilder<ServiceRecord, ServiceRecord, QDistinct> distinctByCurrency({
+    bool caseSensitive = true,
+  }) {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'cur', caseSensitive: caseSensitive);
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QDistinct>
-      distinctByIntervalDays() {
+  distinctByIntervalDays() {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'i');
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QDistinct>
-      distinctByLastServiceDate() {
+  distinctByLastServiceDate() {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'ld');
     });
   }
 
-  QueryBuilder<ServiceRecord, ServiceRecord, QDistinct> distinctByNotes(
-      {bool caseSensitive = true}) {
+  QueryBuilder<ServiceRecord, ServiceRecord, QDistinct> distinctByNotes({
+    bool caseSensitive = true,
+  }) {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'n', caseSensitive: caseSensitive);
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QDistinct>
-      distinctByNextDueDate() {
+  distinctByNextDueDate() {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'nd');
     });
   }
 
   QueryBuilder<ServiceRecord, ServiceRecord, QDistinct>
-      distinctByNotificationId() {
+  distinctByNotificationId() {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'ni');
     });
@@ -3114,15 +3161,17 @@ extension ServiceRecordQueryWhereDistinct
     });
   }
 
-  QueryBuilder<ServiceRecord, ServiceRecord, QDistinct> distinctByServiceType(
-      {bool caseSensitive = true}) {
+  QueryBuilder<ServiceRecord, ServiceRecord, QDistinct> distinctByServiceType({
+    bool caseSensitive = true,
+  }) {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'st', caseSensitive: caseSensitive);
     });
   }
 
-  QueryBuilder<ServiceRecord, ServiceRecord, QDistinct> distinctByUid(
-      {bool caseSensitive = true}) {
+  QueryBuilder<ServiceRecord, ServiceRecord, QDistinct> distinctByUid({
+    bool caseSensitive = true,
+  }) {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'u', caseSensitive: caseSensitive);
     });
@@ -3180,7 +3229,7 @@ extension ServiceRecordQueryProperty
   }
 
   QueryBuilder<ServiceRecord, DateTime, QQueryOperations>
-      lastServiceDateProperty() {
+  lastServiceDateProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'ld');
     });
@@ -3193,7 +3242,7 @@ extension ServiceRecordQueryProperty
   }
 
   QueryBuilder<ServiceRecord, DateTime?, QQueryOperations>
-      nextDueDateProperty() {
+  nextDueDateProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'nd');
     });
