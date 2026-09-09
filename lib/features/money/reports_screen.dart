@@ -383,9 +383,18 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         if (transaction.type.toString().contains('income')) {
           income += transaction.amount;
         } else if (transaction.type.toString().contains('expense')) {
-          final id = transaction.categoryId as int;
-          if (!isFiltered || selectedCategoryIds.contains(id)) {
-            expense += transaction.amount;
+          final splits = transaction.categorySplits;
+          if (splits != null && splits.isNotEmpty) {
+            for (final split in splits) {
+              if (!isFiltered || selectedCategoryIds.contains(split.categoryId)) {
+                expense += split.amount;
+              }
+            }
+          } else {
+            final id = transaction.categoryId;
+            if (!isFiltered || selectedCategoryIds.contains(id)) {
+              expense += transaction.amount;
+            }
           }
         }
       }
@@ -965,9 +974,20 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     for (var transaction in transactions) {
       if (transaction.currency == currencyCode &&
           transaction.type.toString().contains('expense')) {
-        final id = transaction.categoryId as int;
-        if (selectedCategoryIds.isEmpty || selectedCategoryIds.contains(id)) {
-          categoryTotals[id] = (categoryTotals[id] ?? 0) + transaction.amount;
+        final splits = transaction.categorySplits;
+        if (splits != null && splits.isNotEmpty) {
+          for (final split in splits) {
+            if (selectedCategoryIds.isEmpty ||
+                selectedCategoryIds.contains(split.categoryId)) {
+              categoryTotals[split.categoryId] =
+                  (categoryTotals[split.categoryId] ?? 0) + split.amount;
+            }
+          }
+        } else {
+          final id = transaction.categoryId;
+          if (selectedCategoryIds.isEmpty || selectedCategoryIds.contains(id)) {
+            categoryTotals[id] = (categoryTotals[id] ?? 0) + transaction.amount;
+          }
         }
       }
     }

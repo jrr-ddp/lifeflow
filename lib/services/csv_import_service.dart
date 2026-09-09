@@ -374,6 +374,7 @@ class CsvImportService {
     final amountIdx = _findColumn(headers, ['amount']);
     final currencyIdx = _findColumn(headers, ['currency']);
     final categoryIdx = _findColumn(headers, ['category']);
+    final categorySplitsIdx = _findColumn(headers, ['categorysplits']);
     final noteIdx = _findColumn(headers, ['note', 'notes']);
 
     if (dateIdx == -1 || typeIdx == -1 || amountIdx == -1) {
@@ -384,14 +385,33 @@ class CsvImportService {
       if (row.length <= amountIdx) continue;
 
       try {
+        List<CategorySplit>? categorySplits;
+        if (categorySplitsIdx != -1 && categorySplitsIdx < row.length) {
+          final raw = row[categorySplitsIdx].toString().trim();
+          if (raw.isNotEmpty) {
+            categorySplits = raw.split('|').map((entry) {
+              final parts = entry.split(':');
+              final amount = parts.length > 1
+                  ? double.tryParse(parts.last) ?? 0
+                  : 0.0;
+              return CategorySplit()
+                ..categoryId = _findCategoryId(parts.first, categoryMap)
+                ..amount = amount;
+            }).toList();
+          }
+        }
+
         final transaction = Transaction()
           ..date = DateTime.parse(row[dateIdx].toString())
           ..type = _parseTransactionType(row[typeIdx].toString())
           ..amount = double.parse(row[amountIdx].toString())
           ..currency = currencyIdx != -1 ? row[currencyIdx].toString() : 'AED'
-          ..categoryId = categoryIdx != -1 && categoryIdx < row.length
-              ? _findCategoryId(row[categoryIdx].toString(), categoryMap)
-              : 1
+          ..categoryId = categorySplits != null && categorySplits.isNotEmpty
+              ? categorySplits.first.categoryId
+              : (categoryIdx != -1 && categoryIdx < row.length
+                  ? _findCategoryId(row[categoryIdx].toString(), categoryMap)
+                  : 1)
+          ..categorySplits = categorySplits
           ..scope = TransactionScope.personal
           ..isPersonal = true
           ..note = noteIdx != -1 && noteIdx < row.length

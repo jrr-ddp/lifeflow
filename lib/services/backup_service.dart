@@ -494,12 +494,28 @@ class BackupService {
         ? _accountsCache[t.accountId]?.name
         : null;
 
+    List<Map<String, dynamic>>? categorySplits;
+    if (t.categorySplits != null && t.categorySplits!.isNotEmpty) {
+      categorySplits = t.categorySplits!.map((split) {
+        String splitCategoryName;
+        try {
+          splitCategoryName = _categories
+              .firstWhere((c) => c.id == split.categoryId)
+              .name;
+        } catch (e) {
+          splitCategoryName = 'Other';
+        }
+        return {'categoryName': splitCategoryName, 'amount': split.amount};
+      }).toList();
+    }
+
     return {
       'type': t.type.name,
       'date': t.date.toIso8601String(),
       'amount': t.amount,
       'currency': t.currency,
       'categoryName': categoryName,
+      'categorySplits': categorySplits,
       'isPersonal': t.isPersonal,
       'scope': t.scope.name,
       'note': t.note,
@@ -712,12 +728,30 @@ class BackupService {
 
     final accountName = json['accountName'] as String?;
 
+    List<CategorySplit>? categorySplits;
+    final rawSplits = json['categorySplits'] as List<dynamic>?;
+    if (rawSplits != null && rawSplits.isNotEmpty) {
+      categorySplits = rawSplits.map((raw) {
+        final splitMap = raw as Map<String, dynamic>;
+        final splitCategoryName = splitMap['categoryName'] ?? 'Other';
+        final splitCategory = _categories.firstWhere(
+          (c) => c.name == splitCategoryName,
+          orElse: () => _categories.first,
+        );
+        return CategorySplit()
+          ..categoryId = splitCategory.id
+          ..amount = (splitMap['amount'] as num).toDouble();
+      }).toList();
+      categoryId = categorySplits.first.categoryId;
+    }
+
     return Transaction()
       ..type = TransactionType.values.firstWhere((e) => e.name == json['type'])
       ..date = DateTime.parse(json['date'])
       ..amount = json['amount']
       ..currency = json['currency']
       ..categoryId = categoryId
+      ..categorySplits = categorySplits
       ..isPersonal = json['isPersonal'] ?? true
       ..scope = TransactionScope.values.firstWhere(
         (e) => e.name == json['scope'],

@@ -256,6 +256,7 @@ class CsvExportService {
         'Amount',
         'Currency',
         'Category',
+        'CategorySplits',
         'Scope',
         'Note',
         'Created At',
@@ -264,12 +265,23 @@ class CsvExportService {
 
     // Data rows
     for (var t in transactions) {
+      final splits = t.categorySplits;
+      final categorySplitsStr = (splits != null && splits.isNotEmpty)
+          ? splits
+              .map(
+                (s) =>
+                    '${categoryMap[s.categoryId] ?? 'Unknown'}:${s.amount.toStringAsFixed(2)}',
+              )
+              .join('|')
+          : '';
+
       rows.add([
         _dateFormat.format(t.date),
         t.type.name.toUpperCase(),
         t.amount.toStringAsFixed(2),
         t.currency,
         categoryMap[t.categoryId] ?? 'Unknown',
+        categorySplitsStr,
         t.scope.name.toUpperCase(),
         t.note ?? '',
         _dateTimeFormat.format(t.createdAt),

@@ -6,6 +6,13 @@ enum TransactionType { expense, income }
 
 enum TransactionScope { personal, business }
 
+@embedded
+class CategorySplit {
+  late int categoryId;
+
+  late double amount;
+}
+
 @Collection(accessor: 'transactions')
 class Transaction {
   Id id = Isar.autoIncrement;
@@ -32,6 +39,13 @@ class Transaction {
   @Index()
   @Name('ci')
   late int categoryId;
+
+  /// Optional per-category amount breakdown. When non-null and non-empty,
+  /// this transaction is split across multiple categories and `categoryId`
+  /// holds the primary (first) split's category for backward compatibility
+  /// with code that only understands a single category per transaction.
+  @Name('cs')
+  List<CategorySplit>? categorySplits;
 
   @Index()
   @Name('isp')

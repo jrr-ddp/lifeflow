@@ -22,26 +22,33 @@ const TransactionSchema = CollectionSchema(
     r'c': PropertySchema(id: 2, name: r'c', type: IsarType.string),
     r'ca': PropertySchema(id: 3, name: r'ca', type: IsarType.dateTime),
     r'ci': PropertySchema(id: 4, name: r'ci', type: IsarType.long),
-    r'd': PropertySchema(id: 5, name: r'd', type: IsarType.dateTime),
-    r'ip': PropertySchema(id: 6, name: r'ip', type: IsarType.bool),
-    r'isp': PropertySchema(id: 7, name: r'isp', type: IsarType.bool),
-    r'lt': PropertySchema(id: 8, name: r'lt', type: IsarType.long),
-    r'n': PropertySchema(id: 9, name: r'n', type: IsarType.string),
-    r'rid': PropertySchema(id: 10, name: r'rid', type: IsarType.long),
+    r'cs': PropertySchema(
+      id: 5,
+      name: r'cs',
+      type: IsarType.objectList,
+
+      target: r'CategorySplit',
+    ),
+    r'd': PropertySchema(id: 6, name: r'd', type: IsarType.dateTime),
+    r'ip': PropertySchema(id: 7, name: r'ip', type: IsarType.bool),
+    r'isp': PropertySchema(id: 8, name: r'isp', type: IsarType.bool),
+    r'lt': PropertySchema(id: 9, name: r'lt', type: IsarType.long),
+    r'n': PropertySchema(id: 10, name: r'n', type: IsarType.string),
+    r'rid': PropertySchema(id: 11, name: r'rid', type: IsarType.long),
     r's': PropertySchema(
-      id: 11,
+      id: 12,
       name: r's',
       type: IsarType.byte,
       enumMap: _TransactionscopeEnumValueMap,
     ),
     r't': PropertySchema(
-      id: 12,
+      id: 13,
       name: r't',
       type: IsarType.byte,
       enumMap: _TransactiontypeEnumValueMap,
     ),
-    r'u': PropertySchema(id: 13, name: r'u', type: IsarType.string),
-    r'ua': PropertySchema(id: 14, name: r'ua', type: IsarType.dateTime),
+    r'u': PropertySchema(id: 14, name: r'u', type: IsarType.string),
+    r'ua': PropertySchema(id: 15, name: r'ua', type: IsarType.dateTime),
   },
 
   estimateSize: _transactionEstimateSize,
@@ -169,7 +176,7 @@ const TransactionSchema = CollectionSchema(
     ),
   },
   links: {},
-  embeddedSchemas: {},
+  embeddedSchemas: {r'CategorySplit': CategorySplitSchema},
 
   getId: _transactionGetId,
   getLinks: _transactionGetLinks,
@@ -184,6 +191,23 @@ int _transactionEstimateSize(
 ) {
   var bytesCount = offsets.last;
   bytesCount += 3 + object.currency.length * 3;
+  {
+    final list = object.categorySplits;
+    if (list != null) {
+      bytesCount += 3 + list.length * 3;
+      {
+        final offsets = allOffsets[CategorySplit]!;
+        for (var i = 0; i < list.length; i++) {
+          final value = list[i];
+          bytesCount += CategorySplitSchema.estimateSize(
+            value,
+            offsets,
+            allOffsets,
+          );
+        }
+      }
+    }
+  }
   {
     final value = object.note;
     if (value != null) {
@@ -205,16 +229,22 @@ void _transactionSerialize(
   writer.writeString(offsets[2], object.currency);
   writer.writeDateTime(offsets[3], object.createdAt);
   writer.writeLong(offsets[4], object.categoryId);
-  writer.writeDateTime(offsets[5], object.date);
-  writer.writeBool(offsets[6], object.isPending);
-  writer.writeBool(offsets[7], object.isPersonal);
-  writer.writeLong(offsets[8], object.linkedTaskId);
-  writer.writeString(offsets[9], object.note);
-  writer.writeLong(offsets[10], object.recurringTransactionId);
-  writer.writeByte(offsets[11], object.scope.index);
-  writer.writeByte(offsets[12], object.type.index);
-  writer.writeString(offsets[13], object.uid);
-  writer.writeDateTime(offsets[14], object.updatedAt);
+  writer.writeObjectList<CategorySplit>(
+    offsets[5],
+    allOffsets,
+    CategorySplitSchema.serialize,
+    object.categorySplits,
+  );
+  writer.writeDateTime(offsets[6], object.date);
+  writer.writeBool(offsets[7], object.isPending);
+  writer.writeBool(offsets[8], object.isPersonal);
+  writer.writeLong(offsets[9], object.linkedTaskId);
+  writer.writeString(offsets[10], object.note);
+  writer.writeLong(offsets[11], object.recurringTransactionId);
+  writer.writeByte(offsets[12], object.scope.index);
+  writer.writeByte(offsets[13], object.type.index);
+  writer.writeString(offsets[14], object.uid);
+  writer.writeDateTime(offsets[15], object.updatedAt);
 }
 
 Transaction _transactionDeserialize(
@@ -229,21 +259,27 @@ Transaction _transactionDeserialize(
   object.currency = reader.readString(offsets[2]);
   object.createdAt = reader.readDateTime(offsets[3]);
   object.categoryId = reader.readLong(offsets[4]);
-  object.date = reader.readDateTime(offsets[5]);
+  object.categorySplits = reader.readObjectList<CategorySplit>(
+    offsets[5],
+    CategorySplitSchema.deserialize,
+    allOffsets,
+    CategorySplit(),
+  );
+  object.date = reader.readDateTime(offsets[6]);
   object.id = id;
-  object.isPending = reader.readBool(offsets[6]);
-  object.isPersonal = reader.readBool(offsets[7]);
-  object.linkedTaskId = reader.readLongOrNull(offsets[8]);
-  object.note = reader.readStringOrNull(offsets[9]);
-  object.recurringTransactionId = reader.readLongOrNull(offsets[10]);
+  object.isPending = reader.readBool(offsets[7]);
+  object.isPersonal = reader.readBool(offsets[8]);
+  object.linkedTaskId = reader.readLongOrNull(offsets[9]);
+  object.note = reader.readStringOrNull(offsets[10]);
+  object.recurringTransactionId = reader.readLongOrNull(offsets[11]);
   object.scope =
-      _TransactionscopeValueEnumMap[reader.readByteOrNull(offsets[11])] ??
+      _TransactionscopeValueEnumMap[reader.readByteOrNull(offsets[12])] ??
       TransactionScope.personal;
   object.type =
-      _TransactiontypeValueEnumMap[reader.readByteOrNull(offsets[12])] ??
+      _TransactiontypeValueEnumMap[reader.readByteOrNull(offsets[13])] ??
       TransactionType.expense;
-  object.uid = reader.readString(offsets[13]);
-  object.updatedAt = reader.readDateTime(offsets[14]);
+  object.uid = reader.readString(offsets[14]);
+  object.updatedAt = reader.readDateTime(offsets[15]);
   return object;
 }
 
@@ -265,28 +301,36 @@ P _transactionDeserializeProp<P>(
     case 4:
       return (reader.readLong(offset)) as P;
     case 5:
-      return (reader.readDateTime(offset)) as P;
+      return (reader.readObjectList<CategorySplit>(
+            offset,
+            CategorySplitSchema.deserialize,
+            allOffsets,
+            CategorySplit(),
+          ))
+          as P;
     case 6:
-      return (reader.readBool(offset)) as P;
+      return (reader.readDateTime(offset)) as P;
     case 7:
       return (reader.readBool(offset)) as P;
     case 8:
-      return (reader.readLongOrNull(offset)) as P;
+      return (reader.readBool(offset)) as P;
     case 9:
-      return (reader.readStringOrNull(offset)) as P;
-    case 10:
       return (reader.readLongOrNull(offset)) as P;
+    case 10:
+      return (reader.readStringOrNull(offset)) as P;
     case 11:
+      return (reader.readLongOrNull(offset)) as P;
+    case 12:
       return (_TransactionscopeValueEnumMap[reader.readByteOrNull(offset)] ??
               TransactionScope.personal)
           as P;
-    case 12:
+    case 13:
       return (_TransactiontypeValueEnumMap[reader.readByteOrNull(offset)] ??
               TransactionType.expense)
           as P;
-    case 13:
-      return (reader.readString(offset)) as P;
     case 14:
+      return (reader.readString(offset)) as P;
+    case 15:
       return (reader.readDateTime(offset)) as P;
     default:
       throw IsarError('Unknown property with id $propertyId');
@@ -1762,6 +1806,71 @@ extension TransactionQueryFilter
     });
   }
 
+  QueryBuilder<Transaction, Transaction, QAfterFilterCondition>
+  categorySplitsIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNull(property: r'cs'),
+      );
+    });
+  }
+
+  QueryBuilder<Transaction, Transaction, QAfterFilterCondition>
+  categorySplitsIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNotNull(property: r'cs'),
+      );
+    });
+  }
+
+  QueryBuilder<Transaction, Transaction, QAfterFilterCondition>
+  categorySplitsLengthEqualTo(int length) {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(r'cs', length, true, length, true);
+    });
+  }
+
+  QueryBuilder<Transaction, Transaction, QAfterFilterCondition>
+  categorySplitsIsEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(r'cs', 0, true, 0, true);
+    });
+  }
+
+  QueryBuilder<Transaction, Transaction, QAfterFilterCondition>
+  categorySplitsIsNotEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(r'cs', 0, false, 999999, true);
+    });
+  }
+
+  QueryBuilder<Transaction, Transaction, QAfterFilterCondition>
+  categorySplitsLengthLessThan(int length, {bool include = false}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(r'cs', 0, true, length, include);
+    });
+  }
+
+  QueryBuilder<Transaction, Transaction, QAfterFilterCondition>
+  categorySplitsLengthGreaterThan(int length, {bool include = false}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(r'cs', length, include, 999999, true);
+    });
+  }
+
+  QueryBuilder<Transaction, Transaction, QAfterFilterCondition>
+  categorySplitsLengthBetween(
+    int lower,
+    int upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(r'cs', lower, includeLower, upper, includeUpper);
+    });
+  }
+
   QueryBuilder<Transaction, Transaction, QAfterFilterCondition> dateEqualTo(
     DateTime value,
   ) {
@@ -2528,7 +2637,14 @@ extension TransactionQueryFilter
 }
 
 extension TransactionQueryObject
-    on QueryBuilder<Transaction, Transaction, QFilterCondition> {}
+    on QueryBuilder<Transaction, Transaction, QFilterCondition> {
+  QueryBuilder<Transaction, Transaction, QAfterFilterCondition>
+  categorySplitsElement(FilterQuery<CategorySplit> q) {
+    return QueryBuilder.apply(this, (query) {
+      return query.object(q, r'cs');
+    });
+  }
+}
 
 extension TransactionQueryLinks
     on QueryBuilder<Transaction, Transaction, QFilterCondition> {}
@@ -3055,6 +3171,13 @@ extension TransactionQueryProperty
     });
   }
 
+  QueryBuilder<Transaction, List<CategorySplit>?, QQueryOperations>
+  categorySplitsProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'cs');
+    });
+  }
+
   QueryBuilder<Transaction, DateTime, QQueryOperations> dateProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'd');
@@ -3117,3 +3240,211 @@ extension TransactionQueryProperty
     });
   }
 }
+
+// **************************************************************************
+// IsarEmbeddedGenerator
+// **************************************************************************
+
+// coverage:ignore-file
+// ignore_for_file: duplicate_ignore, non_constant_identifier_names, constant_identifier_names, invalid_use_of_protected_member, unnecessary_cast, prefer_const_constructors, lines_longer_than_80_chars, require_trailing_commas, inference_failure_on_function_invocation, unnecessary_parenthesis, unnecessary_raw_strings, unnecessary_null_checks, join_return_with_assignment, prefer_final_locals, avoid_js_rounded_ints, avoid_positional_boolean_parameters, always_specify_types
+
+const CategorySplitSchema = Schema(
+  name: r'CategorySplit',
+  id: -1801168814047561751,
+  properties: {
+    r'amount': PropertySchema(id: 0, name: r'amount', type: IsarType.double),
+    r'categoryId': PropertySchema(
+      id: 1,
+      name: r'categoryId',
+      type: IsarType.long,
+    ),
+  },
+
+  estimateSize: _categorySplitEstimateSize,
+  serialize: _categorySplitSerialize,
+  deserialize: _categorySplitDeserialize,
+  deserializeProp: _categorySplitDeserializeProp,
+);
+
+int _categorySplitEstimateSize(
+  CategorySplit object,
+  List<int> offsets,
+  Map<Type, List<int>> allOffsets,
+) {
+  var bytesCount = offsets.last;
+  return bytesCount;
+}
+
+void _categorySplitSerialize(
+  CategorySplit object,
+  IsarWriter writer,
+  List<int> offsets,
+  Map<Type, List<int>> allOffsets,
+) {
+  writer.writeDouble(offsets[0], object.amount);
+  writer.writeLong(offsets[1], object.categoryId);
+}
+
+CategorySplit _categorySplitDeserialize(
+  Id id,
+  IsarReader reader,
+  List<int> offsets,
+  Map<Type, List<int>> allOffsets,
+) {
+  final object = CategorySplit();
+  object.amount = reader.readDouble(offsets[0]);
+  object.categoryId = reader.readLong(offsets[1]);
+  return object;
+}
+
+P _categorySplitDeserializeProp<P>(
+  IsarReader reader,
+  int propertyId,
+  int offset,
+  Map<Type, List<int>> allOffsets,
+) {
+  switch (propertyId) {
+    case 0:
+      return (reader.readDouble(offset)) as P;
+    case 1:
+      return (reader.readLong(offset)) as P;
+    default:
+      throw IsarError('Unknown property with id $propertyId');
+  }
+}
+
+extension CategorySplitQueryFilter
+    on QueryBuilder<CategorySplit, CategorySplit, QFilterCondition> {
+  QueryBuilder<CategorySplit, CategorySplit, QAfterFilterCondition>
+  amountEqualTo(double value, {double epsilon = Query.epsilon}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(
+          property: r'amount',
+          value: value,
+
+          epsilon: epsilon,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<CategorySplit, CategorySplit, QAfterFilterCondition>
+  amountGreaterThan(
+    double value, {
+    bool include = false,
+    double epsilon = Query.epsilon,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'amount',
+          value: value,
+
+          epsilon: epsilon,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<CategorySplit, CategorySplit, QAfterFilterCondition>
+  amountLessThan(
+    double value, {
+    bool include = false,
+    double epsilon = Query.epsilon,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'amount',
+          value: value,
+
+          epsilon: epsilon,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<CategorySplit, CategorySplit, QAfterFilterCondition>
+  amountBetween(
+    double lower,
+    double upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+    double epsilon = Query.epsilon,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'amount',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+
+          epsilon: epsilon,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<CategorySplit, CategorySplit, QAfterFilterCondition>
+  categoryIdEqualTo(int value) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'categoryId', value: value),
+      );
+    });
+  }
+
+  QueryBuilder<CategorySplit, CategorySplit, QAfterFilterCondition>
+  categoryIdGreaterThan(int value, {bool include = false}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'categoryId',
+          value: value,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<CategorySplit, CategorySplit, QAfterFilterCondition>
+  categoryIdLessThan(int value, {bool include = false}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'categoryId',
+          value: value,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<CategorySplit, CategorySplit, QAfterFilterCondition>
+  categoryIdBetween(
+    int lower,
+    int upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'categoryId',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+        ),
+      );
+    });
+  }
+}
+
+extension CategorySplitQueryObject
+    on QueryBuilder<CategorySplit, CategorySplit, QFilterCondition> {}

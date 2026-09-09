@@ -14,6 +14,7 @@ import 'package:lifeflow/services/default_account_service.dart';
 import '../../data/repositories/category_repository.dart';
 import '../../core/utils/error_handler.dart';
 import '../../core/utils/validators.dart';
+import 'package:lifeflow/app/theme/lifeflow_theme.dart';
 
 class AddTransactionScreen extends ConsumerStatefulWidget {
   final Transaction? transaction;
@@ -32,6 +33,14 @@ class AddTransactionScreen extends ConsumerStatefulWidget {
       _AddTransactionScreenState();
 }
 
+class _SplitEntry {
+  Category? category;
+  final TextEditingController amountController;
+
+  _SplitEntry({this.category, String amount = ''})
+      : amountController = TextEditingController(text: amount);
+}
+
 class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
   final _formKey = GlobalKey<FormState>();
   final _amountController = TextEditingController();
@@ -45,6 +54,9 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
   List<Account> _accounts = [];
   Account? _selectedAccount;
   bool _loading = false;
+
+  bool _isSplit = false;
+  final List<_SplitEntry> _splitEntries = [];
 
   late String _selectedCurrency;
 
@@ -61,12 +73,14 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
       _scope = widget.transaction!.scope;
       _selectedDate = widget.transaction!.date;
       _selectedCurrency = widget.transaction!.currency;
+      _isSplit = widget.transaction!.categorySplits?.isNotEmpty ?? false;
     } else if (widget.prefilledData != null) {
       _amountController.text = widget.prefilledData!['amount'] ?? '';
       _noteController.text = widget.prefilledData!['note'] ?? '';
       _scope = widget.prefilledData!['scope'] ?? TransactionScope.personal;
       _selectedCurrency =
           widget.prefilledData!['currency'] ?? CurrencyService.instance.code;
+      _selectedDate = widget.prefilledData!['date'] ?? DateTime.now();
 
       if (widget.initialType != null) {
         _type = widget.initialType!;
@@ -120,6 +134,22 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
             (c) => c.id == widget.transaction!.categoryId,
             orElse: () => _categories.first,
           );
+          final splits = widget.transaction!.categorySplits;
+          if (splits != null && splits.isNotEmpty) {
+            _splitEntries.clear();
+            for (final split in splits) {
+              final splitCategory = _categories.firstWhere(
+                (c) => c.id == split.categoryId,
+                orElse: () => _categories.first,
+              );
+              _splitEntries.add(
+                _SplitEntry(
+                  category: splitCategory,
+                  amount: split.amount.toString(),
+                ),
+              );
+            }
+          }
         } else if (widget.prefilledData != null &&
             widget.prefilledData!['categoryId'] != null) {
           _selectedCategory = _categories.firstWhere(
@@ -137,12 +167,71 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
   void dispose() {
     _amountController.dispose();
     _noteController.dispose();
+    for (final entry in _splitEntries) {
+      entry.amountController.dispose();
+    }
     super.dispose();
+  }
+
+  double get _splitTotal => _splitEntries.fold<double>(
+        0,
+        (sum, entry) =>
+            sum + (double.tryParse(entry.amountController.text) ?? 0),
+      );
+
+  void _addSplitRow() {
+    setState(() {
+      _splitEntries.add(_SplitEntry());
+    });
+  }
+
+  void _removeSplitRow(int index) {
+    setState(() {
+      _splitEntries[index].amountController.dispose();
+      _splitEntries.removeAt(index);
+    });
+  }
+
+  void _toggleSplit(bool value) {
+    setState(() {
+      _isSplit = value;
+      if (value && _splitEntries.isEmpty) {
+        _splitEntries.add(
+          _SplitEntry(
+            category: _selectedCategory,
+            amount: _amountController.text,
+          ),
+        );
+        _splitEntries.add(_SplitEntry());
+      }
+    });
   }
 
   Future<void> _saveTransaction() async {
     if (!_formKey.currentState!.validate()) return;
-    if (_selectedCategory == null) {
+
+    final totalAmount = double.parse(_amountController.text);
+    List<CategorySplit>? splits;
+
+    if (_isSplit) {
+      if (_splitEntries.any((e) => e.category == null)) {
+        context.showWarning('Please select a category for every split');
+        return;
+      }
+      if ((_splitTotal - totalAmount).abs() > 0.01) {
+        context.showWarning(
+          'Split amounts must add up to the total amount',
+        );
+        return;
+      }
+      splits = _splitEntries
+          .map(
+            (e) => CategorySplit()
+              ..categoryId = e.category!.id
+              ..amount = double.tryParse(e.amountController.text) ?? 0,
+          )
+          .toList();
+    } else if (_selectedCategory == null) {
       context.showWarning('Please select a category');
       return;
     }
@@ -152,8 +241,9 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
     try {
       final transaction = widget.transaction ?? Transaction();
       transaction
-        ..amount = double.parse(_amountController.text)
-        ..categoryId = _selectedCategory!.id
+        ..amount = totalAmount
+        ..categoryId = splits != null ? splits.first.categoryId : _selectedCategory!.id
+        ..categorySplits = splits
         ..type = _type
         ..scope = _scope
         ..isPersonal = _scope == TransactionScope.personal
@@ -231,60 +321,8 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                     _buildAmountFieldWithCurrency(),
                     const SizedBox(height: 16),
 
-                    // Category dropdown
-                    InputDecorator(
-                      decoration: const InputDecoration(
-                        labelText: 'Category',
-                        border: OutlineInputBorder(),
-                        contentPadding: EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
-                        ),
-                      ),
-                      child: DropdownButtonHideUnderline(
-                        child: DropdownButton<Category>(
-                          value: _selectedCategory,
-                          isExpanded: true,
-                          icon: const Icon(Icons.arrow_drop_down),
-                          items: _categories.map((category) {
-                            return DropdownMenuItem<Category>(
-                              value: category,
-                              child: Row(
-                                children: [
-                                  if (category.isFavorite)
-                                    const Icon(
-                                      Icons.star,
-                                      size: 16,
-                                      color: Colors.orange,
-                                    ),
-                                  if (category.isFavorite)
-                                    const SizedBox(width: 4),
-                                  Icon(
-                                    IconPicker.getIcon(category.iconKey),
-                                    size: 20,
-                                    color: Theme.of(
-                                      context,
-                                    ).colorScheme.primary,
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Text(
-                                      category.name,
-                                      style: const TextStyle(fontSize: 16),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            );
-                          }).toList(),
-                          onChanged: (Category? value) {
-                            setState(() {
-                              _selectedCategory = value;
-                            });
-                          },
-                        ),
-                      ),
-                    ),
+                    // Category (single or split across multiple)
+                    _buildCategorySection(),
                     const SizedBox(height: 16),
 
                     // Account selector (optional)
@@ -349,6 +387,261 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                 ),
               ),
             ),
+    );
+  }
+
+  Widget _buildCategorySection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'Category',
+          style: Theme.of(
+            context,
+          ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+        ),
+        const SizedBox(height: 8),
+        SegmentedButton<bool>(
+          segments: const [
+            ButtonSegment(
+              value: false,
+              label: Text('Single'),
+              icon: Icon(Icons.label_outline),
+            ),
+            ButtonSegment(
+              value: true,
+              label: Text('Split'),
+              icon: Icon(Icons.call_split),
+            ),
+          ],
+          selected: {_isSplit},
+          onSelectionChanged: (selection) => _toggleSplit(selection.first),
+        ),
+        const SizedBox(height: 12),
+        if (_isSplit) _buildSplitRows() else _buildCategoryDropdown(),
+      ],
+    );
+  }
+
+  Widget _buildCategoryDropdown() {
+    return InputDecorator(
+      decoration: const InputDecoration(
+        border: OutlineInputBorder(),
+        contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      ),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<Category>(
+          value: _selectedCategory,
+          isExpanded: true,
+          icon: const Icon(Icons.arrow_drop_down),
+          items: _categories.map((category) {
+            return DropdownMenuItem<Category>(
+              value: category,
+              child: Row(
+                children: [
+                  if (category.isFavorite)
+                    const Icon(Icons.star, size: 16, color: Colors.orange),
+                  if (category.isFavorite) const SizedBox(width: 4),
+                  Icon(
+                    IconPicker.getIcon(category.iconKey),
+                    size: 20,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      category.name,
+                      style: const TextStyle(fontSize: 16),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }).toList(),
+          onChanged: (Category? value) {
+            setState(() {
+              _selectedCategory = value;
+            });
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSplitRows() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final totalAmount = double.tryParse(_amountController.text) ?? 0;
+    final remaining = totalAmount - _splitTotal;
+    final isBalanced = remaining.abs() <= 0.01;
+    final currency = Currencies.fromCode(_selectedCurrency);
+    final successColor = isDark
+        ? LifeFlowPalette.darkSuccess
+        : LifeFlowPalette.lightSuccess;
+    final errorColor = Theme.of(context).colorScheme.error;
+    final dividerColor = Theme.of(context).dividerColor;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'Divide this amount across categories — the split amounts must add up to the total.',
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            color: Theme.of(
+              context,
+            ).textTheme.bodySmall?.color?.withValues(alpha: 0.7),
+          ),
+        ),
+        const SizedBox(height: 10),
+        Container(
+          decoration: BoxDecoration(
+            border: Border.all(color: dividerColor),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Column(
+            children: [
+              for (int i = 0; i < _splitEntries.length; i++) ...[
+                if (i > 0) Divider(height: 1, color: dividerColor),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        flex: 3,
+                        child: DropdownButtonHideUnderline(
+                          child: DropdownButton<Category>(
+                            value: _splitEntries[i].category,
+                            isExpanded: true,
+                            icon: const Icon(Icons.arrow_drop_down, size: 20),
+                            hint: Text(
+                              'Choose category',
+                              style: Theme.of(context).textTheme.bodyMedium,
+                            ),
+                            items: _categories.map((category) {
+                              return DropdownMenuItem<Category>(
+                                value: category,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      IconPicker.getIcon(category.iconKey),
+                                      size: 16,
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.primary,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Flexible(
+                                      child: Text(
+                                        category.name,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(fontSize: 14),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            }).toList(),
+                            onChanged: (value) {
+                              setState(
+                                () => _splitEntries[i].category = value,
+                              );
+                            },
+                          ),
+                        ),
+                      ),
+                      Container(
+                        width: 1,
+                        height: 28,
+                        margin: const EdgeInsets.symmetric(horizontal: 8),
+                        color: dividerColor,
+                      ),
+                      Expanded(
+                        flex: 2,
+                        child: TextFormField(
+                          controller: _splitEntries[i].amountController,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          textAlign: TextAlign.right,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          decoration: InputDecoration(
+                            isDense: true,
+                            border: InputBorder.none,
+                            prefixText: '${currency.symbol} ',
+                            prefixStyle: Theme.of(context).textTheme.bodySmall,
+                            hintText: '0.00',
+                          ),
+                          onChanged: (_) => setState(() {}),
+                        ),
+                      ),
+                      SizedBox(
+                        width: 36,
+                        child: _splitEntries.length > 1
+                            ? IconButton(
+                                padding: EdgeInsets.zero,
+                                iconSize: 20,
+                                visualDensity: VisualDensity.compact,
+                                icon: Icon(Icons.close, color: errorColor),
+                                tooltip: 'Remove split',
+                                onPressed: () => _removeSplitRow(i),
+                              )
+                            : null,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: _addSplitRow,
+          icon: const Icon(Icons.add, size: 18),
+          label: const Text('Add another category'),
+        ),
+        const SizedBox(height: 10),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: (isBalanced ? successColor : errorColor).withValues(
+              alpha: isDark ? 0.18 : 0.1,
+            ),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                isBalanced ? Icons.check_circle : Icons.error_outline,
+                size: 18,
+                color: isBalanced ? successColor : errorColor,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  isBalanced
+                      ? 'Fully allocated'
+                      : remaining > 0
+                      ? '${currency.format(remaining, showSymbol: false)} left to allocate'
+                      : '${currency.format(remaining.abs(), showSymbol: false)} over the total',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13,
+                    color: isBalanced ? successColor : errorColor,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -497,6 +790,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
           validator: Validators.amount,
+          onChanged: _isSplit ? (_) => setState(() {}) : null,
         ),
 
         const SizedBox(height: 6),

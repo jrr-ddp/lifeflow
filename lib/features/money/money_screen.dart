@@ -977,13 +977,19 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
         return false;
       }
       if (query.isNotEmpty) {
-        final category = state.categories.firstWhere(
-          (c) => c.id == t.categoryId,
-          orElse: () => state.categories.isNotEmpty
-              ? state.categories.first
-              : Category(),
-        );
-        return category.name.toLowerCase().contains(query) ||
+        final categoryIds = (t.categorySplits?.isNotEmpty ?? false)
+            ? t.categorySplits!.map((s) => s.categoryId)
+            : [t.categoryId];
+        final matchesCategory = categoryIds.any((id) {
+          final category = state.categories.firstWhere(
+            (c) => c.id == id,
+            orElse: () => state.categories.isNotEmpty
+                ? state.categories.first
+                : Category(),
+          );
+          return category.name.toLowerCase().contains(query);
+        });
+        return matchesCategory ||
             (t.note?.toLowerCase().contains(query) ?? false) ||
             t.amount.toString().contains(query);
       }
@@ -1013,42 +1019,61 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
         // Transaction List
         Expanded(
           child: filtered.isEmpty
-              ? Center(
-                  child: Container(
-                    margin: const EdgeInsets.all(24),
-                    padding: const EdgeInsets.all(24),
-                    decoration: BoxDecoration(
-                      color: LifeFlowScreenTheme.money(context).card,
-                      borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
-                      border: Border.all(
-                        color: Theme.of(context).dividerColor,
-                        width: 1,
-                      ),
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          query.isNotEmpty
-                              ? Icons.search_off
-                              : (type == TransactionType.expense
-                                    ? Icons.remove_circle_outline
-                                    : Icons.add_circle_outline),
-                          size: 52,
-                          color: Theme.of(context).textTheme.bodySmall?.color,
+              ? RefreshIndicator(
+                  onRefresh: _loadData,
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      return SingleChildScrollView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            minHeight: constraints.maxHeight,
+                          ),
+                          child: Center(
+                            child: Container(
+                              margin: const EdgeInsets.all(24),
+                              padding: const EdgeInsets.all(24),
+                              decoration: BoxDecoration(
+                                color: LifeFlowScreenTheme.money(context).card,
+                                borderRadius: BorderRadius.circular(
+                                  LifeFlowTheme.radius,
+                                ),
+                                border: Border.all(
+                                  color: Theme.of(context).dividerColor,
+                                  width: 1,
+                                ),
+                              ),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    query.isNotEmpty
+                                        ? Icons.search_off
+                                        : (type == TransactionType.expense
+                                              ? Icons.remove_circle_outline
+                                              : Icons.add_circle_outline),
+                                    size: 52,
+                                    color: Theme.of(
+                                      context,
+                                    ).textTheme.bodySmall?.color,
+                                  ),
+                                  const SizedBox(height: 12),
+                                  Text(
+                                    query.isNotEmpty
+                                        ? 'No results for "$query"'
+                                        : (type == TransactionType.expense
+                                              ? 'No expenses this month'
+                                              : 'No income this month'),
+                                    style: Theme.of(context).textTheme.bodyMedium,
+                                    textAlign: TextAlign.center,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
                         ),
-                        const SizedBox(height: 12),
-                        Text(
-                          query.isNotEmpty
-                              ? 'No results for "$query"'
-                              : (type == TransactionType.expense
-                                    ? 'No expenses this month'
-                                    : 'No income this month'),
-                          style: Theme.of(context).textTheme.bodyMedium,
-                          textAlign: TextAlign.center,
-                        ),
-                      ],
-                    ),
+                      );
+                    },
                   ),
                 )
               : RefreshIndicator(
@@ -1289,7 +1314,9 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
           ),
         ),
         title: Text(
-          category.name,
+          (transaction.categorySplits?.length ?? 0) > 1
+              ? '${category.name} +${transaction.categorySplits!.length - 1}'
+              : category.name,
           style: Theme.of(context).textTheme.labelLarge,
         ),
         subtitle: Column(
@@ -1492,6 +1519,25 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                   label: 'Amount',
                   value: currency.format(transaction.amount),
                 ),
+                if ((transaction.categorySplits?.length ?? 0) > 1) ...[
+                  Padding(
+                    padding: const EdgeInsets.only(left: 32, bottom: 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        for (final split in transaction.categorySplits!)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Text(
+                              '• ${_categoryCache[split.categoryId]?.name ?? 'Unknown'}: '
+                              '${currency.format(split.amount)}',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
                 _DetailRow(
                   icon: Icons.calendar_today,
                   label: 'Date',
@@ -1595,6 +1641,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
             'categoryId': transaction.categoryId,
             'scope': transaction.scope,
             'currency': transaction.currency,
+            'date': transaction.date,
             'note': transaction.note != null
                 ? '${transaction.note} (Copy)'
                 : null,
@@ -1774,6 +1821,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
             'categoryId': template.categoryId,
             'scope': template.scope,
             'currency': template.currency,
+            'date': template.date,
             'note': template.note,
           },
         ),

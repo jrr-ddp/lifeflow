@@ -97,15 +97,26 @@ class CategoryRepository {
     }
 
     await isar.writeTxn(() async {
-      // Reassign all transactions using this category to "Other"
-      final transactions = await isar.transactions
-          .filter()
-          .categoryIdEqualTo(id)
-          .findAll();
-
-      for (final transaction in transactions) {
-        transaction.categoryId = otherCategory.id;
-        await isar.transactions.put(transaction);
+      // Reassign all transactions using this category (as the primary
+      // category, or inside a split) to "Other"
+      final allTransactions = await isar.transactions.where().findAll();
+      final transactionsToUpdate = <Transaction>[];
+      for (final transaction in allTransactions) {
+        var changed = false;
+        if (transaction.categoryId == id) {
+          transaction.categoryId = otherCategory.id;
+          changed = true;
+        }
+        for (final split in transaction.categorySplits ?? const []) {
+          if (split.categoryId == id) {
+            split.categoryId = otherCategory.id;
+            changed = true;
+          }
+        }
+        if (changed) transactionsToUpdate.add(transaction);
+      }
+      if (transactionsToUpdate.isNotEmpty) {
+        await isar.transactions.putAll(transactionsToUpdate);
       }
 
       // Reassign all bills using this category to "Other"
@@ -127,10 +138,20 @@ class CategoryRepository {
   Future<Map<String, int>> getCategoryUsage(int categoryId) async {
     final isar = IsarService.db;
 
-    final transactionCount = await isar.transactions
+    final directTransactionCount = await isar.transactions
         .filter()
         .categoryIdEqualTo(categoryId)
         .count();
+    final allTransactions = await isar.transactions.where().findAll();
+    final splitOnlyCount = allTransactions
+        .where(
+          (t) =>
+              t.categoryId != categoryId &&
+              (t.categorySplits?.any((s) => s.categoryId == categoryId) ??
+                  false),
+        )
+        .length;
+    final transactionCount = directTransactionCount + splitOnlyCount;
 
     final billCount = await isar.bills
         .filter()
@@ -386,11 +407,21 @@ class CategoryRepository {
         .findAll();
 
     await isar.writeTxn(() async {
-      // Fix transactions with invalid categories
+      // Fix transactions with invalid categories (primary or within a split)
       final transactions = await isar.transactions.where().findAll();
       for (final transaction in transactions) {
+        var changed = false;
         if (!validCategoryIds.contains(transaction.categoryId)) {
           transaction.categoryId = otherCategory.id;
+          changed = true;
+        }
+        for (final split in transaction.categorySplits ?? const []) {
+          if (!validCategoryIds.contains(split.categoryId)) {
+            split.categoryId = otherCategory.id;
+            changed = true;
+          }
+        }
+        if (changed) {
           await isar.transactions.put(transaction);
         }
       }
