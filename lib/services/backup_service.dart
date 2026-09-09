@@ -18,6 +18,7 @@ import '../data/repositories/recurring_transaction_repository.dart';
 import '../data/repositories/transfer_repository.dart';
 import '../data/models/account.dart';
 import '../data/models/transaction.dart';
+import '../core/utils/category_splits_json.dart';
 import '../data/models/bill.dart';
 import '../data/models/task_item.dart';
 import '../data/models/service_record.dart';
@@ -494,20 +495,13 @@ class BackupService {
         ? _accountsCache[t.accountId]?.name
         : null;
 
-    List<Map<String, dynamic>>? categorySplits;
-    if (t.categorySplits != null && t.categorySplits!.isNotEmpty) {
-      categorySplits = t.categorySplits!.map((split) {
-        String splitCategoryName;
-        try {
-          splitCategoryName = _categories
-              .firstWhere((c) => c.id == split.categoryId)
-              .name;
-        } catch (e) {
-          splitCategoryName = 'Other';
-        }
-        return {'categoryName': splitCategoryName, 'amount': split.amount};
-      }).toList();
-    }
+    final categorySplits = encodeCategorySplitsJson(t.categorySplits, (id) {
+      try {
+        return _categories.firstWhere((c) => c.id == id).name;
+      } catch (e) {
+        return 'Other';
+      }
+    });
 
     return {
       'type': t.type.name,
@@ -728,20 +722,16 @@ class BackupService {
 
     final accountName = json['accountName'] as String?;
 
-    List<CategorySplit>? categorySplits;
-    final rawSplits = json['categorySplits'] as List<dynamic>?;
-    if (rawSplits != null && rawSplits.isNotEmpty) {
-      categorySplits = rawSplits.map((raw) {
-        final splitMap = raw as Map<String, dynamic>;
-        final splitCategoryName = splitMap['categoryName'] ?? 'Other';
-        final splitCategory = _categories.firstWhere(
-          (c) => c.name == splitCategoryName,
-          orElse: () => _categories.first,
-        );
-        return CategorySplit()
-          ..categoryId = splitCategory.id
-          ..amount = (splitMap['amount'] as num).toDouble();
-      }).toList();
+    final categorySplits = decodeCategorySplitsJson(json['categorySplits'], (
+      name,
+    ) {
+      final category = _categories.firstWhere(
+        (c) => c.name == name,
+        orElse: () => _categories.first,
+      );
+      return category.id;
+    });
+    if (categorySplits != null && categorySplits.isNotEmpty) {
       categoryId = categorySplits.first.categoryId;
     }
 
