@@ -81,6 +81,9 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
       _selectedCurrency =
           widget.prefilledData!['currency'] ?? CurrencyService.instance.code;
       _selectedDate = widget.prefilledData!['date'] ?? DateTime.now();
+      final prefilledSplits =
+          widget.prefilledData!['categorySplits'] as List<CategorySplit>?;
+      _isSplit = prefilledSplits?.isNotEmpty ?? false;
 
       if (widget.initialType != null) {
         _type = widget.initialType!;
@@ -134,33 +137,35 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
             (c) => c.id == widget.transaction!.categoryId,
             orElse: () => _categories.first,
           );
-          final splits = widget.transaction!.categorySplits;
-          if (splits != null && splits.isNotEmpty) {
-            _splitEntries.clear();
-            for (final split in splits) {
-              final splitCategory = _categories.firstWhere(
-                (c) => c.id == split.categoryId,
-                orElse: () => _categories.first,
-              );
-              _splitEntries.add(
-                _SplitEntry(
-                  category: splitCategory,
-                  amount: split.amount.toString(),
-                ),
-              );
-            }
-          }
+          _populateSplitEntries(widget.transaction!.categorySplits);
         } else if (widget.prefilledData != null &&
             widget.prefilledData!['categoryId'] != null) {
           _selectedCategory = _categories.firstWhere(
             (c) => c.id == widget.prefilledData!['categoryId'],
             orElse: () => _categories.first,
           );
+          _populateSplitEntries(
+            widget.prefilledData!['categorySplits'] as List<CategorySplit>?,
+          );
         } else {
           _selectedCategory = _categories.first;
         }
       }
     });
+  }
+
+  void _populateSplitEntries(List<CategorySplit>? splits) {
+    if (splits == null || splits.isEmpty) return;
+    _splitEntries.clear();
+    for (final split in splits) {
+      final splitCategory = _categories.firstWhere(
+        (c) => c.id == split.categoryId,
+        orElse: () => _categories.first,
+      );
+      _splitEntries.add(
+        _SplitEntry(category: splitCategory, amount: split.amount.toString()),
+      );
+    }
   }
 
   @override
@@ -218,10 +223,12 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
         context.showWarning('Please select a category for every split');
         return;
       }
-      if ((_splitTotal - totalAmount).abs() > 0.01) {
-        context.showWarning(
-          'Split amounts must add up to the total amount',
-        );
+      final splitError = Validators.categorySplitTotal(
+        totalAmount: totalAmount,
+        splitTotal: _splitTotal,
+      );
+      if (splitError != null) {
+        context.showWarning(splitError);
         return;
       }
       splits = _splitEntries
@@ -472,7 +479,12 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final totalAmount = double.tryParse(_amountController.text) ?? 0;
     final remaining = totalAmount - _splitTotal;
-    final isBalanced = remaining.abs() <= 0.01;
+    final isBalanced =
+        Validators.categorySplitTotal(
+          totalAmount: totalAmount,
+          splitTotal: _splitTotal,
+        ) ==
+        null;
     final currency = Currencies.fromCode(_selectedCurrency);
     final successColor = isDark
         ? LifeFlowPalette.darkSuccess

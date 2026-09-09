@@ -6,6 +6,7 @@ import 'package:lifeflow/features/recurring/add_recurring_screen.dart';
 import 'package:lifeflow/services/currency_service.dart';
 import 'package:lifeflow/data/models/currency_model.dart';
 import '../../core/config/premium_config.dart';
+import '../../core/utils/category_allocations.dart';
 import '../../providers/premium_status_provider.dart';
 import 'money_controller.dart';
 import 'add_transaction_screen.dart';
@@ -977,9 +978,9 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
         return false;
       }
       if (query.isNotEmpty) {
-        final categoryIds = (t.categorySplits?.isNotEmpty ?? false)
-            ? t.categorySplits!.map((s) => s.categoryId)
-            : [t.categoryId];
+        final categoryIds = categoryAllocationsFor(
+          t,
+        ).map((alloc) => alloc.categoryId);
         final matchesCategory = categoryIds.any((id) {
           final category = state.categories.firstWhere(
             (c) => c.id == id,
@@ -1639,6 +1640,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
           prefilledData: {
             'amount': transaction.amount.toString(),
             'categoryId': transaction.categoryId,
+            'categorySplits': transaction.categorySplits,
             'scope': transaction.scope,
             'currency': transaction.currency,
             'date': transaction.date,
@@ -1819,6 +1821,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
           prefilledData: {
             'amount': template.amount.toString(),
             'categoryId': template.categoryId,
+            'categorySplits': template.categorySplits,
             'scope': template.scope,
             'currency': template.currency,
             'date': template.date,

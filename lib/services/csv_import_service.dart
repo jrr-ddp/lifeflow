@@ -17,6 +17,7 @@ import '../data/models/service_record.dart';
 import '../data/models/asset.dart';
 import '../data/models/category.dart';
 import '../data/models/recurring_transaction.dart';
+import '../core/utils/category_splits_csv.dart';
 
 /// COMPLETE CSV IMPORT SERVICE
 /// Handles importing all data types including categories, assets, and recurring
@@ -387,18 +388,11 @@ class CsvImportService {
       try {
         List<CategorySplit>? categorySplits;
         if (categorySplitsIdx != -1 && categorySplitsIdx < row.length) {
-          final raw = row[categorySplitsIdx].toString().trim();
-          if (raw.isNotEmpty) {
-            categorySplits = raw.split('|').map((entry) {
-              final parts = entry.split(':');
-              final amount = parts.length > 1
-                  ? double.tryParse(parts.last) ?? 0
-                  : 0.0;
-              return CategorySplit()
-                ..categoryId = _findCategoryId(parts.first, categoryMap)
-                ..amount = amount;
-            }).toList();
-          }
+          final decoded = decodeCategorySplitsCsv(
+            row[categorySplitsIdx].toString(),
+            (name) => _findCategoryId(name, categoryMap),
+          );
+          if (decoded.isNotEmpty) categorySplits = decoded;
         }
 
         final transaction = Transaction()

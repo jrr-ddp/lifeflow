@@ -4,6 +4,7 @@ import 'package:lifeflow/data/models/bill.dart';
 import 'package:lifeflow/data/models/transaction.dart';
 import '../local/isar_service.dart';
 import '../models/category.dart';
+import '../../core/utils/category_allocations.dart';
 
 class CategoryRepository {
   // Get all categories by type
@@ -102,17 +103,11 @@ class CategoryRepository {
       final allTransactions = await isar.transactions.where().findAll();
       final transactionsToUpdate = <Transaction>[];
       for (final transaction in allTransactions) {
-        var changed = false;
-        if (transaction.categoryId == id) {
-          transaction.categoryId = otherCategory.id;
-          changed = true;
-        }
-        for (final split in transaction.categorySplits ?? const []) {
-          if (split.categoryId == id) {
-            split.categoryId = otherCategory.id;
-            changed = true;
-          }
-        }
+        final changed = reassignCategoryReferences(
+          transaction,
+          fromId: id,
+          toId: otherCategory.id,
+        );
         if (changed) transactionsToUpdate.add(transaction);
       }
       if (transactionsToUpdate.isNotEmpty) {
@@ -138,20 +133,10 @@ class CategoryRepository {
   Future<Map<String, int>> getCategoryUsage(int categoryId) async {
     final isar = IsarService.db;
 
-    final directTransactionCount = await isar.transactions
-        .filter()
-        .categoryIdEqualTo(categoryId)
-        .count();
     final allTransactions = await isar.transactions.where().findAll();
-    final splitOnlyCount = allTransactions
-        .where(
-          (t) =>
-              t.categoryId != categoryId &&
-              (t.categorySplits?.any((s) => s.categoryId == categoryId) ??
-                  false),
-        )
+    final transactionCount = allTransactions
+        .where((t) => transactionReferencesCategory(t, categoryId))
         .length;
-    final transactionCount = directTransactionCount + splitOnlyCount;
 
     final billCount = await isar.bills
         .filter()

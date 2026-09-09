@@ -30,6 +30,19 @@ class Validators {
     return null;
   }
 
+  /// Validate that a set of category-split amounts adds up to the
+  /// transaction's total amount (within a small rounding tolerance).
+  /// Returns a user-friendly error message, or null when balanced.
+  static String? categorySplitTotal({
+    required double totalAmount,
+    required double splitTotal,
+  }) {
+    if ((splitTotal - totalAmount).abs() > 0.01) {
+      return 'Split amounts must add up to the total amount';
+    }
+    return null;
+  }
+
   /// Validate positive number
   static String? positiveNumber(String? value, {String fieldName = 'Value'}) {
     if (value == null || value.trim().isEmpty) {

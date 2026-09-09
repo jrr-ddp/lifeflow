@@ -63,6 +63,44 @@ void main() {
     });
   });
 
+  // ── categorySplitTotal ───────────────────────────────────────────────────────
+  group('Validators.categorySplitTotal', () {
+    test('returns null when split total exactly matches the total amount', () {
+      expect(
+        Validators.categorySplitTotal(totalAmount: 100, splitTotal: 100),
+        isNull,
+      );
+    });
+
+    test('returns null when the difference is within rounding tolerance', () {
+      expect(
+        Validators.categorySplitTotal(totalAmount: 100, splitTotal: 100.005),
+        isNull,
+      );
+    });
+
+    test('returns an error when split total is less than the total amount', () {
+      expect(
+        Validators.categorySplitTotal(totalAmount: 100, splitTotal: 60),
+        isNotNull,
+      );
+    });
+
+    test('returns an error when split total exceeds the total amount', () {
+      expect(
+        Validators.categorySplitTotal(totalAmount: 100, splitTotal: 150),
+        isNotNull,
+      );
+    });
+
+    test('returns an error just outside the rounding tolerance', () {
+      expect(
+        Validators.categorySplitTotal(totalAmount: 100, splitTotal: 100.02),
+        isNotNull,
+      );
+    });
+  });
+
   // ── positiveNumber ───────────────────────────────────────────────────────────
   group('Validators.positiveNumber', () {
     test('returns null for zero (zero is non-negative)', () {

@@ -7,6 +7,7 @@ import 'package:lifeflow/data/models/currency_model.dart';
 import 'package:lifeflow/app/theme/lifeflow_theme.dart';
 import 'money_controller.dart';
 import '../../core/widgets/icon_picker.dart';
+import '../../core/utils/category_allocations.dart';
 
 class ReportsScreen extends ConsumerStatefulWidget {
   const ReportsScreen({super.key});
@@ -383,17 +384,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         if (transaction.type.toString().contains('income')) {
           income += transaction.amount;
         } else if (transaction.type.toString().contains('expense')) {
-          final splits = transaction.categorySplits;
-          if (splits != null && splits.isNotEmpty) {
-            for (final split in splits) {
-              if (!isFiltered || selectedCategoryIds.contains(split.categoryId)) {
-                expense += split.amount;
-              }
-            }
-          } else {
-            final id = transaction.categoryId;
-            if (!isFiltered || selectedCategoryIds.contains(id)) {
-              expense += transaction.amount;
+          for (final alloc in categoryAllocationsFor(transaction)) {
+            if (!isFiltered || selectedCategoryIds.contains(alloc.categoryId)) {
+              expense += alloc.amount;
             }
           }
         }
@@ -974,19 +967,11 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     for (var transaction in transactions) {
       if (transaction.currency == currencyCode &&
           transaction.type.toString().contains('expense')) {
-        final splits = transaction.categorySplits;
-        if (splits != null && splits.isNotEmpty) {
-          for (final split in splits) {
-            if (selectedCategoryIds.isEmpty ||
-                selectedCategoryIds.contains(split.categoryId)) {
-              categoryTotals[split.categoryId] =
-                  (categoryTotals[split.categoryId] ?? 0) + split.amount;
-            }
-          }
-        } else {
-          final id = transaction.categoryId;
-          if (selectedCategoryIds.isEmpty || selectedCategoryIds.contains(id)) {
-            categoryTotals[id] = (categoryTotals[id] ?? 0) + transaction.amount;
+        for (final alloc in categoryAllocationsFor(transaction)) {
+          if (selectedCategoryIds.isEmpty ||
+              selectedCategoryIds.contains(alloc.categoryId)) {
+            categoryTotals[alloc.categoryId] =
+                (categoryTotals[alloc.categoryId] ?? 0) + alloc.amount;
           }
         }
       }

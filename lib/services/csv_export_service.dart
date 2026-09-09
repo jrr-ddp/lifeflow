@@ -15,6 +15,7 @@ import '../data/repositories/account_repository.dart';
 import '../data/repositories/transfer_repository.dart';
 import '../data/models/transaction.dart';
 import '../data/models/bill.dart';
+import '../core/utils/category_splits_csv.dart';
 
 /// Export Data Types
 enum ExportDataType { transactions, bills, tasks, services }
@@ -265,15 +266,10 @@ class CsvExportService {
 
     // Data rows
     for (var t in transactions) {
-      final splits = t.categorySplits;
-      final categorySplitsStr = (splits != null && splits.isNotEmpty)
-          ? splits
-              .map(
-                (s) =>
-                    '${categoryMap[s.categoryId] ?? 'Unknown'}:${s.amount.toStringAsFixed(2)}',
-              )
-              .join('|')
-          : '';
+      final categorySplitsStr = encodeCategorySplitsCsv(
+        t.categorySplits,
+        categoryMap,
+      );
 
       rows.add([
         _dateFormat.format(t.date),
