@@ -25,6 +25,7 @@ import '../../data/repositories/account_repository.dart';
 import 'package:flutter/services.dart';
 import 'package:lifeflow/app/theme/lifeflow_theme.dart';
 import '../accounts/accounts_screen.dart';
+import '../navigation_intent.dart';
 
 class MoneyScreen extends ConsumerStatefulWidget {
   const MoneyScreen({super.key});
@@ -41,6 +42,10 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
   Map<int, Category> _categoryCache = {};
   Map<int, Account> _accountCache = {};
   Account? _filterAccount;
+
+  /// Set when the user taps a category row on a dashboard summary card; the
+  /// transaction list is then filtered to that category until "Clear" is tapped.
+  int? _filterCategoryId;
 
   // Search state — one controller per tab
   final _expenseSearchController = TextEditingController();
@@ -88,6 +93,14 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
   Widget build(BuildContext context) {
     final state = ref.watch(moneyProvider);
     final colors = LifeFlowScreenTheme.money(context);
+
+    // A dashboard summary card can ask us to open a specific inner tab,
+    // optionally pre-filtered to one category.
+    ref.listen<MoneyViewRequest?>(moneyViewRequestProvider, (_, request) {
+      if (request == null) return;
+      _tabController.animateTo(request.innerTab);
+      setState(() => _filterCategoryId = request.categoryId);
+    });
 
     return Scaffold(
       backgroundColor: colors.body,
@@ -906,6 +919,40 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
     });
   }
 
+  Widget _buildCategoryFilterBanner() {
+    final name = _categoryCache[_filterCategoryId]?.name ?? 'Category';
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+      child: Row(
+        children: [
+          Icon(
+            Icons.filter_alt,
+            size: 16,
+            color: Theme.of(context).colorScheme.primary,
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              'Filtered to "$name"',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          TextButton(
+            onPressed: () => setState(() => _filterCategoryId = null),
+            style: TextButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+            ),
+            child: const Text('Clear'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildAccountFilterRow(List<Account> accounts) {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
@@ -977,6 +1024,10 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
       if (_filterAccount != null && t.accountId != _filterAccount!.id) {
         return false;
       }
+      if (_filterCategoryId != null &&
+          !transactionReferencesCategory(t, _filterCategoryId!)) {
+        return false;
+      }
       if (query.isNotEmpty) {
         final categoryIds = categoryAllocationsFor(
           t,
@@ -1009,6 +1060,9 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
 
         // Search bar
         _buildSearchBar(searchController, searchActive, isExpense),
+
+        // Category filter (set from a dashboard summary-card breakdown row)
+        if (_filterCategoryId != null) _buildCategoryFilterBanner(),
 
         // Account filter chips (only shown when accounts are linked to transactions)
         if (accountsInList.isNotEmpty)

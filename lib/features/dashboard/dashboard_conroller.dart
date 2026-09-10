@@ -3,6 +3,7 @@ import '../../data/repositories/transaction_repository.dart';
 import '../../data/repositories/bill_repository.dart';
 import '../../data/repositories/task_repository.dart';
 import '../../data/repositories/service_repository.dart';
+import '../../data/repositories/category_repository.dart';
 import '../../data/models/transaction.dart';
 import '../../data/models/bill.dart';
 import '../../data/models/task_item.dart';
@@ -14,6 +15,13 @@ class DashboardState {
   final Map<String, double> totalExpenseByCurrency;
   final Map<String, double> balanceByCurrency;
   final Map<String, double> expenseOnlyCurrencies; //  NEW
+
+  /// The selected month's transactions, kept so the summary-card breakdown
+  /// sheet can group them by category without another DB round-trip.
+  final List<Transaction> monthTransactions;
+
+  /// Category id -> name, for labelling the breakdown sheet rows.
+  final Map<int, String> categoryNames;
 
   final List<Bill> upcomingBills;
   final List<TaskItem> todayTasks;
@@ -28,6 +36,8 @@ class DashboardState {
     this.totalExpenseByCurrency = const {},
     this.balanceByCurrency = const {},
     this.expenseOnlyCurrencies = const {}, //  NEW
+    this.monthTransactions = const [],
+    this.categoryNames = const {},
     this.upcomingBills = const [],
     this.todayTasks = const [],
     this.upcomingServices = const [],
@@ -42,6 +52,8 @@ class DashboardState {
     Map<String, double>? totalExpenseByCurrency,
     Map<String, double>? balanceByCurrency,
     Map<String, double>? expenseOnlyCurrencies, //  NEW
+    List<Transaction>? monthTransactions,
+    Map<int, String>? categoryNames,
     List<Bill>? upcomingBills,
     List<TaskItem>? todayTasks,
     List<ServiceRecord>? upcomingServices,
@@ -58,6 +70,8 @@ class DashboardState {
       balanceByCurrency: balanceByCurrency ?? this.balanceByCurrency,
       expenseOnlyCurrencies:
           expenseOnlyCurrencies ?? this.expenseOnlyCurrencies, //  NEW
+      monthTransactions: monthTransactions ?? this.monthTransactions,
+      categoryNames: categoryNames ?? this.categoryNames,
       upcomingBills: upcomingBills ?? this.upcomingBills,
       todayTasks: todayTasks ?? this.todayTasks,
       upcomingServices: upcomingServices ?? this.upcomingServices,
@@ -77,6 +91,7 @@ class DashboardController extends StateNotifier<DashboardState> {
   final _taskRepo = TaskRepository();
   final _serviceRepo = ServiceRepository();
   final _assetRepo = AssetRepository();
+  final _categoryRepo = CategoryRepository();
 
   Future<void> loadDashboard() async {
     state = state.copyWith(isLoading: true, error: null);
@@ -91,6 +106,12 @@ class DashboardController extends StateNotifier<DashboardState> {
         currentMonth,
         nextMonth,
       );
+
+      //  Category id -> name, for the summary-card breakdown sheet
+      final allCategories = await _categoryRepo.getAll();
+      final categoryNames = {
+        for (final category in allCategories) category.id: category.name,
+      };
 
       //  Calculate totals PER CURRENCY
       final incomeByCurrency = <String, double>{};
@@ -194,6 +215,8 @@ class DashboardController extends StateNotifier<DashboardState> {
         totalExpenseByCurrency: expenseByCurrency,
         balanceByCurrency: balanceByCurrency,
         expenseOnlyCurrencies: expenseOnlyCurrencies,
+        monthTransactions: allTransactions,
+        categoryNames: categoryNames,
         upcomingBills: upcomingBills,
         todayTasks: todayTasks,
         upcomingServices: upcomingServices,

@@ -5,6 +5,7 @@ import 'money/money_screen.dart';
 import 'bills/bills_screen.dart';
 import 'tasks/tasks_screen.dart';
 import 'services/services_screen.dart';
+import 'navigation_intent.dart';
 
 class MainNavigation extends ConsumerStatefulWidget {
   const MainNavigation({super.key});
@@ -14,8 +15,6 @@ class MainNavigation extends ConsumerStatefulWidget {
 }
 
 class _MainNavigationState extends ConsumerState<MainNavigation> {
-  int _currentIndex = 0;
-
   final List<Widget> _screens = const [
     DashboardScreen(),
     MoneyScreen(),
@@ -27,9 +26,10 @@ class _MainNavigationState extends ConsumerState<MainNavigation> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final currentIndex = ref.watch(navIndexProvider);
 
     return Scaffold(
-      body: IndexedStack(index: _currentIndex, children: _screens),
+      body: IndexedStack(index: currentIndex, children: _screens),
       bottomNavigationBar: SafeArea(
         top: false,
         child: Padding(
@@ -38,14 +38,14 @@ class _MainNavigationState extends ConsumerState<MainNavigation> {
             borderRadius: BorderRadius.circular(24),
             child: NavigationBar(
               height: 72,
-              selectedIndex: _currentIndex,
+              selectedIndex: currentIndex,
               backgroundColor: theme.navigationBarTheme.backgroundColor,
               indicatorColor: theme.colorScheme.primary.withValues(alpha: 
                 theme.brightness == Brightness.dark ? 0.18 : 0.14,
               ),
               labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
               onDestinationSelected: (index) {
-                setState(() => _currentIndex = index);
+                ref.read(navIndexProvider.notifier).state = index;
               },
               destinations: const [
                 NavigationDestination(

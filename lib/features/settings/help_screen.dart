@@ -80,6 +80,15 @@ class _HelpScreenState extends State<HelpScreen> {
               ),
               _HelpItem(
                 question:
+                    'What happens when I tap the Income, Expense, or Balance card?',
+                answer:
+                    '''On the Dashboard, the three summary cards are shortcuts:
+
+• Income / Expense — opens a sheet breaking that month down by category, largest first, each with its share of the total. Tap a category to jump to the Money tab showing just those transactions; or use "View all" to open the full list. The month matches the one selected on the Dashboard.
+• Balance — this is the month's income minus expense, so it opens the Money tab → Reports for a fuller picture. (It is not your account balance or net worth — see the Accounts tab for those.)''',
+              ),
+              _HelpItem(
+                question:
                     'Can I split one transaction across multiple categories?',
                 answer:
                     'Yes! When adding or editing a transaction, tap "Split" next to Category. Add as many categories as you need and enter an amount for each — the amounts must add up to the total, and a banner shows whether you\'re still short or fully allocated. This is useful when a single payment covers more than one category (for example, part personal / part business), and each category\'s share is counted correctly in Reports, CSV export, and backups.',

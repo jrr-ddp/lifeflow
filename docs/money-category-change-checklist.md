@@ -69,9 +69,14 @@ apply" — confirm it, then move on.
       `categoryAllocationsFor`, not `transaction.categoryId`/
       `transaction.amount` directly, or split amounts get
       double-counted or dropped.
-- [ ] Check `lib/features/dashboard/dashboard_screen.dart` for any
-      category-based aggregation too (none as of this writing, but
-      re-check — dashboards tend to grow new widgets).
+- [ ] `lib/features/dashboard/dashboard_breakdown.dart` —
+      `buildCategoryBreakdown` powers the Income/Expense summary-card
+      breakdown sheet. It already routes through `categoryAllocationsFor`;
+      keep it that way. Note it deliberately does **not** filter pending
+      (to reconcile with the dashboard card totals, which also don't).
+- [ ] Check `lib/features/dashboard/dashboard_screen.dart` for any other
+      category-based aggregation (the breakdown sheet aside, none as of
+      this writing — re-check, dashboards tend to grow new widgets).
 
 ## 5. Data portability — CSV
 - [ ] `lib/services/csv_export_service.dart` — `_exportTransactions`

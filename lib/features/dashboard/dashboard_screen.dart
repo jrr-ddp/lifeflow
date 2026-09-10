@@ -38,6 +38,8 @@ import '../../features/money/widgets/financial_trend_line_chart.dart';
 import '../money/money_controller.dart';
 import '../accounts/accounts_controller.dart';
 import '../accounts/accounts_screen.dart';
+import '../navigation_intent.dart';
+import 'dashboard_breakdown.dart';
 
 class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
@@ -850,6 +852,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 iconColor: isDark
                     ? LifeFlowPalette.darkSuccess
                     : LifeFlowPalette.lightSuccess,
+                onTap: () => _showBreakdownSheet(TransactionType.income),
               ),
             ),
             const SizedBox(width: 12),
@@ -864,6 +867,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 iconColor: isDark
                     ? LifeFlowPalette.darkDanger
                     : LifeFlowPalette.lightDanger,
+                onTap: () => _showBreakdownSheet(TransactionType.expense),
               ),
             ),
             const SizedBox(width: 12),
@@ -878,6 +882,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 iconColor: isDark
                     ? LifeFlowPalette.darkPrimary
                     : LifeFlowPalette.lightPrimary,
+                onTap: _openMoneyReports,
               ),
             ),
           ],
@@ -942,6 +947,179 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     );
   }
 
+  /// Balance card → Money tab → Reports (monthly cash-flow has no list of its
+  /// own; Reports is the closest existing view).
+  void _openMoneyReports() {
+    final month = ref.read(dashboardProvider).selectedMonth;
+    if (month != null) ref.read(moneyProvider.notifier).changeMonth(month);
+    ref.read(moneyViewRequestProvider.notifier).state =
+        MoneyViewRequest.reports();
+    ref.read(navIndexProvider.notifier).state = 1;
+  }
+
+  /// Jump to the Money tab's Income/Expenses list, optionally filtered to one
+  /// category, for the month currently shown on the dashboard.
+  void _jumpToMoney(TransactionType type, {int? categoryId}) {
+    final month = ref.read(dashboardProvider).selectedMonth;
+    if (month != null) ref.read(moneyProvider.notifier).changeMonth(month);
+    ref.read(moneyViewRequestProvider.notifier).state =
+        type == TransactionType.income
+        ? MoneyViewRequest.income(categoryId: categoryId)
+        : MoneyViewRequest.expenses(categoryId: categoryId);
+    ref.read(navIndexProvider.notifier).state = 1;
+  }
+
+  /// Income/Expense card → bottom sheet with this month's per-category
+  /// breakdown; each row jumps into the matching Money list filtered to it.
+  Future<void> _showBreakdownSheet(TransactionType type) async {
+    final state = ref.read(dashboardProvider);
+    final currencyCode = CurrencyService.instance.code;
+    final rows = buildCategoryBreakdown(
+      transactions: state.monthTransactions,
+      type: type,
+      currencyCode: currencyCode,
+      categoryNamesById: state.categoryNames,
+    );
+    final isIncome = type == TransactionType.income;
+    final total = rows.fold<double>(0, (sum, r) => sum + r.amount);
+    final monthLabel = DateFormat(
+      'MMMM yyyy',
+    ).format(state.selectedMonth ?? DateTime.now());
+    final colors = LifeFlowScreenTheme.dashboard(context);
+
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: colors.card,
+      showDragHandle: true,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetContext) {
+        return SafeArea(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.of(sheetContext).size.height * 0.75,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        isIncome
+                            ? "This month's income"
+                            : "This month's expenses",
+                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        monthLabel,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                      const SizedBox(height: 8),
+                      MoneyText(
+                        currencyCode,
+                        total,
+                        style: Theme.of(context).textTheme.headlineSmall
+                            ?.copyWith(fontWeight: FontWeight.w800),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 8),
+                if (rows.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+                    child: Text(
+                      isIncome
+                          ? 'No income recorded this month in $currencyCode.'
+                          : 'No expenses recorded this month in $currencyCode.',
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                  )
+                else
+                  Flexible(
+                    child: ListView.separated(
+                      shrinkWrap: true,
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      itemCount: rows.length,
+                      separatorBuilder: (context, index) =>
+                          const Divider(height: 1),
+                      itemBuilder: (context, index) {
+                        final row = rows[index];
+                        return ListTile(
+                          dense: true,
+                          title: Text(row.name),
+                          subtitle: Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(4),
+                              child: LinearProgressIndicator(
+                                value: row.fraction.clamp(0.0, 1.0),
+                                minHeight: 4,
+                                backgroundColor: Theme.of(context).dividerColor,
+                              ),
+                            ),
+                          ),
+                          trailing: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              MoneyText(
+                                currencyCode,
+                                row.amount,
+                                style: Theme.of(context).textTheme.bodyMedium
+                                    ?.copyWith(fontWeight: FontWeight.w700),
+                              ),
+                              Text(
+                                '${(row.fraction * 100).round()}%',
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ],
+                          ),
+                          onTap: () {
+                            Navigator.pop(sheetContext);
+                            _jumpToMoney(type, categoryId: row.categoryId);
+                          },
+                        );
+                      },
+                    ),
+                  ),
+                const Divider(height: 1),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: TextButton.icon(
+                      onPressed: () {
+                        Navigator.pop(sheetContext);
+                        _jumpToMoney(type);
+                      },
+                      icon: const Icon(Icons.list_alt),
+                      label: Text(
+                        isIncome
+                            ? 'View all income in Money'
+                            : 'View all expenses in Money',
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   //UPDATE: Single currency summary card
   Widget _buildSummaryCard({
     required String label,
@@ -951,13 +1129,22 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     required IconData icon,
     required Color bgColor,
     required Color iconColor,
+    VoidCallback? onTap,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final curr = Currencies.fromCode(currency);
 
-    return AnimatedCard(
-      child: Container(
-        padding: const EdgeInsets.all(16),
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap == null
+          ? null
+          : () {
+              HapticFeedback.lightImpact();
+              onTap();
+            },
+      child: AnimatedCard(
+        child: Container(
+          padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: bgColor,
           borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
@@ -1028,6 +1215,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             const SizedBox(height: 2),
             Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
           ],
+          ),
         ),
       ),
     );
