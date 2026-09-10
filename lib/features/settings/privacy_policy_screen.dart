@@ -94,9 +94,29 @@ class PrivacyPolicyScreen extends StatelessWidget {
               content:
                   '• Notifications: To send bill and task reminders\n'
                   '• Biometric (Optional): For app lock security\n'
+                  '• Microphone (Optional): Only while you tap the mic button to '
+                  'dictate a note, title, or description into a text field. '
+                  'The microphone is never used in the background.\n'
                   '• Storage (Future): For receipt photo storage\n'
                   '• Camera (Future): For receipt scanning (OCR feature)\n\n'
                   'You can manage permissions in your device settings.',
+              colors: colors,
+              isDark: isDark,
+            ),
+            _PolicySectionCard(
+              title: 'Voice Input',
+              content:
+                  'When you use the mic button to dictate text, your speech is '
+                  'converted to text by your device\'s own speech-recognition '
+                  'service:\n\n'
+                  '• On phones that support on-device recognition, the audio '
+                  'never leaves your device.\n'
+                  '• On other phones, the operating system may send the audio '
+                  'to its speech service (e.g. Google or Apple) to transcribe '
+                  'it, under that provider\'s privacy policy. LifeFlow does not '
+                  'choose or control this.\n'
+                  '• LifeFlow only receives the finished text. We do not record, '
+                  'store, or transmit audio ourselves.',
               colors: colors,
               isDark: isDark,
             ),

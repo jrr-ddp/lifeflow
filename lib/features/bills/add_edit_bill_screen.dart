@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lifeflow/data/models/currency_model.dart';
 import 'package:lifeflow/services/currency_service.dart';
 import 'package:lifeflow/widgets/currency_selector_dialog.dart';
+import '../../core/text_suggestions/suggestion_providers.dart';
 import '../../core/widgets/icon_picker.dart';
+import '../../core/widgets/smart_text_field.dart';
 import '../../data/models/account.dart';
 import '../../data/models/bill.dart';
 import '../../data/models/category.dart';
@@ -164,8 +166,9 @@ class _AddEditBillScreenState extends ConsumerState<AddEditBillScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     // Bill name
-                    TextFormField(
+                    SmartTextField(
                       controller: _nameController,
+                      suggestionField: SuggestionField.billName,
                       decoration: const InputDecoration(
                         labelText: 'Bill Name',
                         hintText: 'e.g., Rent, Electricity, Netflix',

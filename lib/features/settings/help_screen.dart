@@ -95,6 +95,27 @@ class _HelpScreenState extends State<HelpScreen> {
                 answer:
                     'Pull down on the transaction list to refresh it — this works even when the list is empty, not just when it already has entries.',
               ),
+              _HelpItem(
+                question: 'Does LifeFlow suggest text as I type?',
+                answer:
+                    '''Yes. In the note, bill name, and task title/description fields, LifeFlow suggests values you have entered in that same field before.
+
+• Suggestions come only from your own past entries — nothing is pre-loaded, and it never mixes fields (bill names will not show up under task titles).
+• It matches anywhere in the text: typing "amazon" finds "Purchased from Amazon".
+• More frequently and recently used values rank higher.
+• Every value you save is added to the list automatically — there is nothing to manage.
+
+It all runs offline from the local database.''',
+              ),
+              _HelpItem(
+                question: 'Can I dictate with my voice instead of typing?',
+                answer:
+                    '''Yes. The note, bill name, and task title/description fields have a mic button. Tap it, speak, and the text is inserted where the cursor is. Tap it again (or just pause) to stop.
+
+• The first time, your phone asks for microphone permission.
+• Recognition uses the speech engine built into your phone — on-device where the phone supports it, otherwise the phone routes it through its own speech service. LifeFlow only receives the finished text.
+• If the mic button does not appear, your device does not offer speech recognition.''',
+              ),
             ],
           ),
 

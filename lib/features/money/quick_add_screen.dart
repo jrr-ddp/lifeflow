@@ -4,8 +4,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../app/theme/lifeflow_theme.dart';
 import '../../core/config/premium_config.dart';
+import '../../core/text_suggestions/suggestion_providers.dart';
 import '../../core/utils/validators.dart';
 import '../../core/widgets/icon_picker.dart';
+import '../../core/widgets/smart_text_field.dart';
 import '../../data/local/isar_service.dart';
 import '../../data/models/account.dart';
 import '../../data/models/app_settings.dart';
@@ -517,9 +519,12 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
       children: [
         if (_type == _QuickAddType.task) ..._buildTaskFields() else ..._buildTransactionFields(),
         const SizedBox(height: 16),
-        TextFormField(
+        SmartTextField(
           key: const ValueKey('quick_add_note'),
           controller: _noteController,
+          suggestionField: _type == _QuickAddType.task
+              ? SuggestionField.taskDescription
+              : SuggestionField.transactionNote,
           decoration: InputDecoration(
             labelText: _type == _QuickAddType.task
                 ? 'Description (optional)'

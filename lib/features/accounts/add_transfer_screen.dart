@@ -4,9 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lifeflow/data/models/currency_model.dart';
 import 'package:lifeflow/services/currency_service.dart';
 import 'package:lifeflow/widgets/currency_selector_dialog.dart';
+import '../../core/text_suggestions/suggestion_providers.dart';
 import '../../core/utils/error_handler.dart';
 import '../../core/utils/validators.dart';
 import '../../core/widgets/icon_picker.dart';
+import '../../core/widgets/smart_text_field.dart';
 import '../../data/models/account.dart';
 import '../../data/models/transfer.dart';
 import '../../data/repositories/account_repository.dart';
@@ -245,8 +247,9 @@ class _AddTransferScreenState extends ConsumerState<AddTransferScreen> {
                         const SizedBox(height: 16),
 
                         // ── Note ───────────────────────────────────────────
-                        TextFormField(
+                        SmartTextField(
                           controller: _noteController,
+                          suggestionField: SuggestionField.transferNote,
                           decoration: const InputDecoration(
                             labelText: 'Note (Optional)',
                             hintText:

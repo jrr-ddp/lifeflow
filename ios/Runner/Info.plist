@@ -47,6 +47,10 @@
 		<true/>
 		<key>NSFaceIDUsageDescription</key>
 		<string>We need Face ID to secure your financial data</string>
+		<key>NSMicrophoneUsageDescription</key>
+		<string>LifeFlow uses the microphone only while you tap the mic button to dictate a note, title, or description into a text field.</string>
+		<key>NSSpeechRecognitionUsageDescription</key>
+		<string>LifeFlow uses speech recognition to turn what you dictate into text for notes, titles, and descriptions. Recognition runs on your device where supported.</string>
 		<key>UIStatusBarHidden</key>
 		<false/>
 	</dict>

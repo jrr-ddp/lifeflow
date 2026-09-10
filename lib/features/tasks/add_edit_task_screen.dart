@@ -4,8 +4,10 @@ import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 import '../../data/models/task_item.dart';
 import '../../data/repositories/task_repository.dart';
+import '../../core/text_suggestions/suggestion_providers.dart';
 import '../../core/utils/error_handler.dart';
 import '../../core/utils/validators.dart';
+import '../../core/widgets/smart_text_field.dart';
 import 'nlp_task_parser.dart';
 import 'reminder_time_suggestions.dart';
 
@@ -327,8 +329,9 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
   // ── Title + NLP ───────────────────────────────────────────────────────────
 
   Widget _buildTitleField() {
-    return TextFormField(
+    return SmartTextField(
       controller: _titleController,
+      suggestionField: SuggestionField.taskTitle,
       decoration: const InputDecoration(
         labelText: 'Task Title',
         hintText: 'What needs to be done?',
@@ -455,8 +458,9 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
   // ── Description ───────────────────────────────────────────────────────────
 
   Widget _buildDescriptionField() {
-    return TextFormField(
+    return SmartTextField(
       controller: _descriptionController,
+      suggestionField: SuggestionField.taskDescription,
       decoration: const InputDecoration(
         labelText: 'Description (Optional)',
         hintText: 'Add more details...',

@@ -89,6 +89,9 @@ dependencies:
   archive: ^3.6.1
   flutter_svg: ^2.3.0
 
+  # Voice input (device speech recognition, on-device where supported)
+  speech_to_text: ^7.0.0
+
   # Notifications
   timezone: ^0.10.1
   # flutter_local_notifications: ^19.5.0

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lifeflow/core/text_suggestions/suggestion_providers.dart';
+import 'package:lifeflow/core/widgets/smart_text_field.dart';
 import 'package:lifeflow/services/currency_service.dart';
 import 'package:lifeflow/data/models/currency_model.dart';
 import 'package:lifeflow/widgets/currency_selector_dialog.dart';
@@ -362,8 +364,9 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                     const SizedBox(height: 16),
 
                     // Note field
-                    TextFormField(
+                    SmartTextField(
                       controller: _noteController,
+                      suggestionField: SuggestionField.transactionNote,
                       decoration: const InputDecoration(
                         labelText: 'Note (Optional)',
                         border: OutlineInputBorder(),
