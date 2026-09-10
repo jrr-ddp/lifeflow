@@ -827,13 +827,47 @@ The type affects the icon and label on your transaction history but does not cha
               _HelpItem(
                 question: 'How is my account balance calculated?',
                 answer:
-                    '''Balance = Starting Balance + all linked income − all linked expenses
+                    '''Balance = Starting Balance + linked income − linked expenses − transfers out + transfers in
 
-LifeFlow adds up every income transaction linked to the account and subtracts every expense. The result is shown as the current balance.
+LifeFlow adds up every income transaction linked to the account, subtracts every expense, then applies any transfers to or from the account. The result is shown as the current balance.
+
+For a credit card the figure is "amount owed" instead: it goes up with every charge and down with every payment (a transfer into the card).
+
+Two things are deliberately left out of the balance:
+• Pending transactions (recurring items awaiting confirmation)
+• Transactions in a currency other than the account's own currency — LifeFlow never auto-converts
 
 The Accounts screen also shows:
 • Committed — the total of pending bills linked to that account (money you owe but haven't paid yet)
 • Available — balance minus committed amount (what you can actually spend)''',
+              ),
+              _HelpItem(
+                question: 'How do I see an account\'s full history?',
+                answer:
+                    '''Two ways from the Accounts screen:
+
+• Tap the balance figure on an account card (it has a small clock icon)
+• Long-press an account card → "View History"
+
+The history screen lists every movement that touched that account in date order, newest first:
+• Income and expense transactions (with category and note)
+• Transfers out — "Transfer to <account>"
+• Transfers in — "Transfer from <account>", or "Payment from <account>" on a credit card
+• An opening-balance row, if the account was created with a starting balance
+
+Use the All / In / Out chips to filter. Tap any row to open that transaction or transfer for editing.''',
+              ),
+              _HelpItem(
+                question: 'What is the running balance in account history?',
+                answer:
+                    '''Each row shows the account balance (or amount owed, for a credit card) as it stood right after that movement — labelled "Bal" or "Owed". It is built up from the opening balance, oldest to newest, so the top row always matches the account's current balance.
+
+Some rows show "—" instead of a running balance and are greyed out. These are movements that don't affect the balance:
+• "Pending" — a recurring transaction you haven't confirmed yet
+• "Other currency" — a transaction in a different currency from the account
+• "Not applied to balance" — e.g. income booked against a credit card, which only tracks charges and payments
+
+The header of the screen shows the current balance plus total in and total out for everything listed.''',
               ),
               _HelpItem(
                 question: 'What is the default account?',

@@ -2,8 +2,11 @@ import 'package:isar_community/isar.dart';
 import 'package:lifeflow/data/models/transfer.dart';
 import 'package:uuid/uuid.dart';
 import '../local/isar_service.dart';
+import '../../features/accounts/account_history_builder.dart';
+import '../../features/accounts/account_history_entry.dart';
 import '../models/account.dart';
 import '../models/bill.dart';
+import '../models/category.dart';
 import '../models/transaction.dart';
 
 class AccountRepository {
@@ -209,5 +212,56 @@ class AccountRepository {
       result[account.id] = await getBalance(account.id);
     }
     return result;
+  }
+
+  // ─── Activity history ────────────────────────────────────────────────────
+
+  /// Full chronological history for one account: every transaction and every
+  /// transfer leg that touched it, plus a synthetic opening-balance row for
+  /// non-card accounts with a non-zero initial balance.
+  ///
+  /// Returned newest-first (opening row always last). The running balance is
+  /// accumulated oldest-first from the opening balance — `0` for credit cards,
+  /// where the running figure is "amount owed" — and follows the exact same
+  /// rules as [getBalance]: pending and currency-mismatched transactions are
+  /// still listed but flagged, excluded from the running total, and left
+  /// without a `runningBalance`. Likewise movements the balance formula
+  /// ignores for a given account type (income or an outgoing transfer on a
+  /// credit card).
+  Future<List<AccountHistoryEntry>> getAccountHistory(int accountId) async {
+    final isar = IsarService.db;
+    final account = await getById(accountId);
+    if (account == null) return [];
+
+    final txns = await isar.transactions
+        .filter()
+        .accountIdEqualTo(accountId)
+        .findAll();
+    final transfersOut = await isar.transfers
+        .filter()
+        .fromAccountIdEqualTo(accountId)
+        .findAll();
+    final transfersIn = await isar.transfers
+        .filter()
+        .toAccountIdEqualTo(accountId)
+        .findAll();
+
+    final allAccounts = await isar.accounts.where().findAll();
+    final accountNameById = <int, String>{
+      for (final a in allAccounts) a.id: a.name,
+    };
+    final allCats = await isar.categorys.where().findAll();
+    final categoryNameById = <int, String>{
+      for (final Category c in allCats) c.id: c.name,
+    };
+
+    return buildAccountHistory(
+      account: account,
+      transactions: txns,
+      transfersOut: transfersOut,
+      transfersIn: transfersIn,
+      accountNamesById: accountNameById,
+      categoryNamesById: categoryNameById,
+    );
   }
 }

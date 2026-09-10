@@ -31,6 +31,7 @@ import '../../data/repositories/auth_repository.dart';
 import '../auth/login_screen.dart';
 import '../../app/app.dart';
 import '../settings/settings_screen.dart';
+import '../../core/widgets/currency_symbol.dart';
 import '../../core/widgets/expandable_fab.dart';
 import '../../features/money/widgets/monthly_comparison_bar_chart.dart';
 import '../../features/money/widgets/financial_trend_line_chart.dart';
@@ -2744,7 +2745,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     AccountsState accountsState,
   ) {
     final colorScheme = Theme.of(context).colorScheme;
-    final currencySymbol = CurrencyService.instance.symbol;
+    final currencyCode = CurrencyService.instance.code;
     final netWorth = accountsState.netWorth;
     final totalAssets = accountsState.totalAssets;
     final totalDebt = accountsState.totalDebt;
@@ -2779,8 +2780,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 ),
               ),
               const SizedBox(height: 2),
-              Text(
-                '$currencySymbol${netWorth.abs().toStringAsFixed(2)}',
+              MoneyText(
+                currencyCode,
+                netWorth.abs(),
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.bold,
                   color: isPositive ? Colors.green : Colors.red,
@@ -2800,8 +2802,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                   color: Colors.green.shade600,
                 ),
                 const SizedBox(width: 2),
-                Text(
-                  '$currencySymbol${totalAssets.toStringAsFixed(2)}',
+                MoneyText(
+                  currencyCode,
+                  totalAssets,
+                  gap: 2,
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: Colors.green.shade600,
                     fontWeight: FontWeight.w600,
@@ -2818,8 +2822,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                   color: Colors.red.shade400,
                 ),
                 const SizedBox(width: 2),
-                Text(
-                  '$currencySymbol${totalDebt.toStringAsFixed(2)}',
+                MoneyText(
+                  currencyCode,
+                  totalDebt,
+                  gap: 2,
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: Colors.red.shade400,
                     fontWeight: FontWeight.w600,
@@ -2879,8 +2885,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 runSpacing: 2,
                 children: netWorthByCur.entries.map((e) {
                   final isPos = e.value >= 0;
-                  return Text(
-                    '${e.key} ${e.value.abs().toStringAsFixed(2)}',
+                  return MoneyText(
+                    e.key,
+                    e.value.abs(),
+                    gap: 2,
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       fontWeight: FontWeight.bold,
                       color: isPos ? Colors.green : Colors.red,

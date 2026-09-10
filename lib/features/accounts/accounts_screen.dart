@@ -5,9 +5,11 @@ import 'package:lifeflow/app/theme/lifeflow_theme.dart';
 import 'package:lifeflow/core/config/premium_config.dart';
 import 'package:lifeflow/core/utils/error_handler.dart';
 import 'package:lifeflow/core/widgets/icon_picker.dart';
+import 'package:lifeflow/core/widgets/currency_symbol.dart';
 import 'package:lifeflow/core/widgets/premium_gate.dart';
 import 'package:lifeflow/data/models/account.dart';
 import 'package:lifeflow/services/currency_service.dart';
+import 'account_history_screen.dart';
 import 'accounts_controller.dart';
 import 'add_edit_account_screen.dart';
 import 'add_transfer_screen.dart';
@@ -146,8 +148,10 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
           ),
         ),
         const SizedBox(height: 4),
-        Text(
-          '${netWorth < 0 ? '−' : ''}$currencyCode ${netWorth.abs().toStringAsFixed(2)}',
+        MoneyText(
+          currencyCode,
+          netWorth,
+          signed: true,
           style: const TextStyle(
             color: Colors.white,
             fontSize: 28,
@@ -228,8 +232,10 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
             child: Row(
               children: [
                 Expanded(
-                  child: Text(
-                    '${nw < 0 ? '−' : ''}$cur ${nw.abs().toStringAsFixed(2)}',
+                  child: MoneyText(
+                    cur,
+                    nw,
+                    signed: true,
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 18,
@@ -245,8 +251,11 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
                         const Icon(Icons.arrow_upward,
                             size: 10, color: Colors.white60),
                         const SizedBox(width: 2),
-                        Text(
-                          '$cur ${assets.toStringAsFixed(0)}',
+                        MoneyText(
+                          cur,
+                          assets,
+                          decimals: 0,
+                          gap: 2,
                           style: const TextStyle(
                               fontSize: 10, color: Colors.white70),
                         ),
@@ -258,8 +267,11 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
                           const Icon(Icons.arrow_downward,
                               size: 10, color: Color(0xFFFFCDD2)),
                           const SizedBox(width: 2),
-                          Text(
-                            '$cur ${debt.toStringAsFixed(0)}',
+                          MoneyText(
+                            cur,
+                            debt,
+                            decimals: 0,
+                            gap: 2,
                             style: const TextStyle(
                                 fontSize: 10, color: Color(0xFFFFCDD2)),
                           ),
@@ -298,8 +310,9 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
             ],
           ),
           const SizedBox(height: 2),
-          Text(
-            '$currencyCode ${value.toStringAsFixed(2)}',
+          MoneyText(
+            currencyCode,
+            value,
             style: TextStyle(
               color: isDebt && value > 0
                   ? const Color(0xFFFFCDD2)
@@ -408,37 +421,71 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
                   ),
                 ),
 
-                // Balance
-                Padding(
+                // Balance — tap to open this account's history
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => _openHistory(context, account),
+                  child: Padding(
                   padding: const EdgeInsets.only(right: 16),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      Text(
-                        '${account.currency} ${balance.toStringAsFixed(2)}',
+                      MoneyText(
+                        account.currency,
+                        balance,
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w700,
                           color: _balanceColor(context, balance, isCreditCard),
                         ),
                       ),
-                      Text(
-                        isCreditCard ? 'Owed' : 'Balance',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color:
-                              Theme.of(context).textTheme.bodySmall?.color,
-                        ),
-                      ),
-                      if (isCreditCard && account.creditLimit != null) ...[
-                        const SizedBox(height: 2),
-                        Text(
-                          'of ${account.currency} ${account.creditLimit!.toStringAsFixed(0)}',
-                          style: TextStyle(
-                            fontSize: 11,
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            isCreditCard ? 'Owed' : 'Balance',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color:
+                                  Theme.of(context).textTheme.bodySmall?.color,
+                            ),
+                          ),
+                          const SizedBox(width: 2),
+                          Icon(
+                            Icons.history,
+                            size: 11,
                             color:
                                 Theme.of(context).textTheme.bodySmall?.color,
                           ),
+                        ],
+                      ),
+                      if (isCreditCard && account.creditLimit != null) ...[
+                        const SizedBox(height: 2),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              'of ',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: Theme.of(
+                                  context,
+                                ).textTheme.bodySmall?.color,
+                              ),
+                            ),
+                            MoneyText(
+                              account.currency,
+                              account.creditLimit!,
+                              decimals: 0,
+                              gap: 2,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: Theme.of(
+                                  context,
+                                ).textTheme.bodySmall?.color,
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                       // Committed bills (next 30 days)
@@ -460,8 +507,21 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
                                       .error
                                       .withValues(alpha: 0.7)),
                               const SizedBox(width: 3),
+                              MoneyText(
+                                account.currency,
+                                committed,
+                                decimals: 0,
+                                gap: 2,
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .error
+                                      .withValues(alpha: 0.7),
+                                ),
+                              ),
                               Text(
-                                '${account.currency} ${committed.toStringAsFixed(0)} due',
+                                ' due',
                                 style: TextStyle(
                                   fontSize: 10,
                                   color: Theme.of(context)
@@ -476,6 +536,7 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
                       }),
                     ],
                   ),
+                ),
                 ),
               ],
             ),
@@ -507,6 +568,15 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
       MaterialPageRoute(builder: (_) => AddEditAccountScreen(account: account)),
     );
     if (result == true) ref.read(accountsProvider.notifier).loadData();
+  }
+
+  Future<void> _openHistory(BuildContext context, Account account) async {
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(builder: (_) => AccountHistoryScreen(account: account)),
+    );
+    // History may have edited an underlying transaction/transfer.
+    if (mounted) ref.read(accountsProvider.notifier).loadData();
   }
 
   Future<void> _openTransfer(
@@ -543,6 +613,17 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
               ),
             ),
             const SizedBox(height: 12),
+            ListTile(
+              leading: const Icon(Icons.history),
+              title: const Text('View History'),
+              subtitle: const Text(
+                'Every transaction and transfer, with running balance',
+              ),
+              onTap: () {
+                Navigator.pop(ctx);
+                _openHistory(context, account);
+              },
+            ),
             ListTile(
               leading: const Icon(Icons.edit_outlined),
               title: const Text('Edit Account'),

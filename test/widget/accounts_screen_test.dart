@@ -83,5 +83,28 @@ void main() {
       await tester.pump();
       expect(find.text('Visa Card'), findsOneWidget);
     });
+
+    testWidgets('long-press on an account card offers "View History"', (
+      tester,
+    ) async {
+      final account = makeAccount(name: 'Main Bank');
+      await tester.pumpWidget(
+        testApp(
+          const AccountsScreen(),
+          overrides: [
+            accountsOverride(
+              AccountsState(accounts: [account], balances: {1: 500}),
+            ),
+          ],
+        ),
+      );
+      await tester.pump();
+
+      await tester.longPress(find.text('Main Bank'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('View History'), findsOneWidget);
+      expect(find.text('Edit Account'), findsOneWidget);
+    });
   });
 }
