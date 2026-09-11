@@ -178,6 +178,60 @@ void main() {
       expect(state.pendingExpenses.length, 1);
       expect(state.pendingExpenses.first.amount, 50);
     });
+
+    test('excludes a pending entry dated in another (past) month', () {
+      final state = MoneyState(
+        selectedMonth: june2025,
+        transactions: [
+          _makeTx(type: TransactionType.income, amount: 1000, currency: 'AED', date: may2025, isPending: true),
+        ],
+      );
+      // Viewing June, the entry belongs to May and June is not the real
+      // current month, so it must not appear.
+      expect(state.pendingIncomes, isEmpty);
+    });
+
+    test('shows an overdue pending entry when viewing the current month', () {
+      final now = DateTime.now();
+      final thisMonth = DateTime(now.year, now.month, 15);
+      final lastMonthOverdue = DateTime(now.year, now.month - 1, 10);
+      final state = MoneyState(
+        selectedMonth: thisMonth,
+        transactions: [
+          _makeTx(type: TransactionType.expense, amount: 75, currency: 'AED', date: lastMonthOverdue, isPending: true),
+        ],
+      );
+      expect(state.pendingExpenses.length, 1);
+      expect(state.pendingExpenses.first.amount, 75);
+    });
+
+    test('hides an entry snoozed to a future date, even in its own month', () {
+      // "Skip / Remind later" pushes the expected date forward; the banner
+      // must stay hidden until that date actually arrives, or it's no
+      // different from confirming it wasn't there at all.
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day);
+      final tomorrow = today.add(const Duration(days: 1));
+      final state = MoneyState(
+        selectedMonth: today,
+        transactions: [
+          _makeTx(type: TransactionType.expense, amount: 250, currency: 'AED', date: tomorrow, isPending: true),
+        ],
+      );
+      expect(state.pendingExpenses, isEmpty);
+    });
+
+    test('shows a snoozed entry again once its date arrives', () {
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day);
+      final state = MoneyState(
+        selectedMonth: today,
+        transactions: [
+          _makeTx(type: TransactionType.expense, amount: 250, currency: 'AED', date: today, isPending: true),
+        ],
+      );
+      expect(state.pendingExpenses.length, 1);
+    });
   });
 
   group('MoneyState.recentTransactions', () {

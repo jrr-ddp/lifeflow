@@ -115,4 +115,14 @@ class TransactionRepository {
     transaction.note = note;
     await update(transaction);
   }
+
+  /// Pushes a pending transaction's expected [date] to [newDate] (a "skip /
+  /// remind later"). The entry stays pending; only its date moves so its
+  /// reminder resurfaces later instead of nagging every day.
+  Future<void> snoozePending(int id, DateTime newDate) async {
+    final transaction = await getById(id);
+    if (transaction == null || !transaction.isPending) return;
+    transaction.date = newDate;
+    await update(transaction);
+  }
 }

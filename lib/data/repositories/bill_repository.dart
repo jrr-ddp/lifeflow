@@ -2,6 +2,7 @@ import 'package:isar_community/isar.dart';
 import 'package:uuid/uuid.dart';
 import '../local/isar_service.dart';
 import '../models/bill.dart';
+import '../../features/bills/bill_schedule.dart';
 import '../../services/notifications/notification_service.dart';
 
 class BillRepository {
@@ -96,42 +97,10 @@ class BillRepository {
       // For one-time bills, just mark as paid
       bill.status = BillStatus.paid;
     } else {
-      // For recurring bills, calculate next due date and keep as pending
-      int monthsToAdd = 0;
-      switch (bill.recurrence) {
-        case BillRecurrence.monthly:
-          monthsToAdd = 1;
-          break;
-        case BillRecurrence.everyTwoMonths:
-          monthsToAdd = 2;
-          break;
-        case BillRecurrence.everyThreeMonths:
-          monthsToAdd = 3;
-          break;
-        case BillRecurrence.everyFourMonths:
-          monthsToAdd = 4;
-          break;
-        case BillRecurrence.everySixMonths:
-          monthsToAdd = 6;
-          break;
-        case BillRecurrence.yearly:
-          bill.nextDueDate = DateTime(
-            bill.nextDueDate.year + 1,
-            bill.nextDueDate.month,
-            bill.nextDueDate.day,
-          );
-          break;
-        case BillRecurrence.oneTime:
-          break;
-      }
-
-      if (monthsToAdd > 0) {
-        bill.nextDueDate = DateTime(
-          bill.nextDueDate.year,
-          bill.nextDueDate.month + monthsToAdd,
-          bill.nextDueDate.day,
-        );
-      }
+      // For recurring bills, advance one cycle from the SCHEDULED due date
+      // (fixed calendar cadence — a late/early payment doesn't shift the
+      // schedule) and keep the bill pending for the next occurrence.
+      bill.nextDueDate = nextBillDueDate(bill.nextDueDate, bill.recurrence);
       bill.status = BillStatus.pending;
 
       // Schedule notification for next occurrence
@@ -159,42 +128,8 @@ class BillRepository {
       // For one-time bills, restore to original due date
       bill.nextDueDate = bill.dueDate;
     } else {
-      // For recurring bills, go back one cycle from current nextDueDate
-      int monthsToSubtract = 0;
-      switch (bill.recurrence) {
-        case BillRecurrence.monthly:
-          monthsToSubtract = 1;
-          break;
-        case BillRecurrence.everyTwoMonths:
-          monthsToSubtract = 2;
-          break;
-        case BillRecurrence.everyThreeMonths:
-          monthsToSubtract = 3;
-          break;
-        case BillRecurrence.everyFourMonths:
-          monthsToSubtract = 4;
-          break;
-        case BillRecurrence.everySixMonths:
-          monthsToSubtract = 6;
-          break;
-        case BillRecurrence.yearly:
-          bill.nextDueDate = DateTime(
-            bill.nextDueDate.year - 1,
-            bill.nextDueDate.month,
-            bill.nextDueDate.day,
-          );
-          break;
-        case BillRecurrence.oneTime:
-          break;
-      }
-
-      if (monthsToSubtract > 0) {
-        bill.nextDueDate = DateTime(
-          bill.nextDueDate.year,
-          bill.nextDueDate.month - monthsToSubtract,
-          bill.nextDueDate.day,
-        );
-      }
+      // For recurring bills, step back one cycle from the current nextDueDate.
+      bill.nextDueDate = previousBillDueDate(bill.nextDueDate, bill.recurrence);
     }
 
     await isar.writeTxn(() async {

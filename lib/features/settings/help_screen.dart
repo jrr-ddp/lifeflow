@@ -466,6 +466,17 @@ The modal shows 4 sections:
                 answer:
                     'Yes! After marking a bill as paid, you can choose to automatically create an expense transaction.',
               ),
+              _HelpItem(
+                question: 'How do I choose the right recurrence interval?',
+                answer:
+                    '''The recurrence options are the gap between payments, not how many month names you can count between them.
+
+Example: you paid Rent in June and the next payment should land in September. June → September is 3 months apart, so pick "Every 3 Months (Quarterly)" — NOT "Every 4 Months" (that lands in October).
+
+💡 If you think in cheques/payments per year: 4 payments a year = Every 3 Months. 3 payments a year = Every 4 Months.
+
+The next due date always advances from the bill's scheduled due date (not from when you actually paid), so paying a little early or late doesn't shift the cadence.''',
+              ),
             ],
           ),
 
@@ -775,16 +786,28 @@ What happens:
                 question: 'How do I confirm a pending transaction?',
                 answer: '''When a recurring transaction is pending confirmation:
 
-1. Open the Money tab — you'll see a yellow "Pending Confirmation" banner
-2. Tap a pending item to open the confirmation sheet
+1. Open the Money tab — you'll see a yellow "Awaiting Confirmation" banner
+2. Tap "Confirm" on a pending item to open the confirmation sheet
 3. Adjust the date, amount, and note to match the actual transaction
-4. Tap "Confirm" to save it as a real transaction
+4. Tap "Confirm & Save" to save it as a real transaction
 
 Other options in the sheet:
+• Skip / Remind later — not ready yet? Push the reminder to Tomorrow, in 3 days, or a date you pick. The banner disappears until that date arrives — handy when a payment date shifts a few days.
 • Dismiss — removes the pending item without recording a transaction
 • Add Extra — opens the full Add Transaction screen for more detail
 
 Once confirmed, the transaction appears in your regular income/expense list and counts toward your totals.''',
+              ),
+              _HelpItem(
+                question: 'Which months show the Awaiting Confirmation banner?',
+                answer:
+                    '''The banner only shows where it's relevant, so it doesn't clutter every month's expense list:
+
+• It shows in the month the pending entry is expected in
+• If you're late confirming it, it also keeps showing in today's real current month, so it isn't lost by navigating away
+• If you used Skip / Remind later, it stays hidden everywhere — even in its own month — until the date you picked actually arrives
+
+So switching between past/future months only shows the pending items that actually belong there.''',
               ),
               _HelpItem(
                 question: 'What is "Record Now"?',

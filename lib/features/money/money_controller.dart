@@ -135,19 +135,52 @@ class MoneyState {
   List<Transaction> get income =>
       transactions.where((t) => t.type == TransactionType.income).toList();
 
-  /// Pending income entries awaiting user confirmation (sorted by date asc)
-  List<Transaction> get pendingIncomes {
-    return transactions
-        .where((t) => t.isPending && t.type == TransactionType.income)
-        .toList()
-      ..sort((a, b) => a.date.compareTo(b.date));
-  }
+  /// Pending income entries awaiting confirmation, scoped to [selectedMonth]
+  /// (sorted by date asc). See [_pendingFor].
+  List<Transaction> get pendingIncomes => _pendingFor(TransactionType.income);
 
-  /// Pending expense entries awaiting user confirmation (sorted by date asc)
-  List<Transaction> get pendingExpenses {
-    return transactions
-        .where((t) => t.isPending && t.type == TransactionType.expense)
-        .toList()
+  /// Pending expense entries awaiting confirmation, scoped to [selectedMonth]
+  /// (sorted by date asc). See [_pendingFor].
+  List<Transaction> get pendingExpenses => _pendingFor(TransactionType.expense);
+
+  /// Pending entries of [type] relevant to the month being viewed.
+  ///
+  /// An entry that isn't due yet (its expected date, possibly pushed forward
+  /// by "Skip / Remind later", is still in the future) never shows — that's
+  /// the whole point of skipping it. Once it's due, it's shown when its
+  /// expected date falls inside [selectedMonth], or — when [selectedMonth] is
+  /// the real current month — when it is overdue (expected date before today)
+  /// and still unconfirmed, so a late confirmation isn't lost by navigating
+  /// away from its original month.
+  List<Transaction> _pendingFor(TransactionType type) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final startOfMonth = DateTime(selectedMonth.year, selectedMonth.month, 1);
+    final endOfMonth = DateTime(
+      selectedMonth.year,
+      selectedMonth.month + 1,
+      0,
+      23,
+      59,
+      59,
+    );
+    final viewingCurrentMonth =
+        selectedMonth.year == now.year && selectedMonth.month == now.month;
+
+    return transactions.where((t) {
+      if (!t.isPending || t.type != type) return false;
+
+      // Not due yet (e.g. snoozed to a future date) → stay hidden everywhere
+      // until that date arrives.
+      final dueDate = DateTime(t.date.year, t.date.month, t.date.day);
+      if (dueDate.isAfter(today)) return false;
+
+      final inSelectedMonth =
+          !t.date.isBefore(startOfMonth) && !t.date.isAfter(endOfMonth);
+      if (inSelectedMonth) return true;
+      // Overdue and still pending → also surface it in the current month.
+      return viewingCurrentMonth;
+    }).toList()
       ..sort((a, b) => a.date.compareTo(b.date));
   }
 

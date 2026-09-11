@@ -147,6 +147,78 @@ class _ConfirmTransactionSheetState extends State<ConfirmTransactionSheet> {
     }
   }
 
+  /// "Skip / remind later" — moves the pending entry's expected date forward so
+  /// its reminder resurfaces later. Forward only (the payment may land a few
+  /// days late); to record it for an earlier date, use Confirm with the date
+  /// picker instead.
+  Future<void> _skip() async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final tomorrow = today.add(const Duration(days: 1));
+
+    final picked = await showModalBottomSheet<DateTime>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 16, 16, 4),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text('Remind me…'),
+              ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.wb_sunny_outlined),
+              title: const Text('Tomorrow'),
+              onTap: () => Navigator.pop(ctx, tomorrow),
+            ),
+            ListTile(
+              leading: const Icon(Icons.calendar_view_week_outlined),
+              title: const Text('In 3 days'),
+              onTap: () => Navigator.pop(ctx, today.add(const Duration(days: 3))),
+            ),
+            ListTile(
+              leading: const Icon(Icons.event_outlined),
+              title: const Text('Pick a date…'),
+              onTap: () async {
+                final d = await showDatePicker(
+                  context: ctx,
+                  initialDate: tomorrow,
+                  firstDate: tomorrow,
+                  lastDate: DateTime.now().add(const Duration(days: 365)),
+                );
+                if (ctx.mounted) Navigator.pop(ctx, d);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (picked == null) return;
+
+    setState(() => _loading = true);
+    try {
+      await TransactionRepository().snoozePending(
+        widget.pendingTransaction!.id,
+        picked,
+      );
+      if (!mounted) return;
+      context.showSuccess(
+        'Reminder moved to ${picked.day}/${picked.month}/${picked.year}',
+      );
+      Navigator.pop(context, true);
+    } catch (e) {
+      ErrorHandler.logError('ConfirmTransactionSheet._skip', e);
+      if (!mounted) return;
+      context.showError(e);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final isIncome = _type == TransactionType.income;
@@ -303,6 +375,16 @@ class _ConfirmTransactionSheetState extends State<ConfirmTransactionSheet> {
               icon: const Icon(Icons.add, size: 16),
               label: const Text('Add Extra (e.g. leave salary)'),
             ),
+
+            // Skip / remind later (pending entries only)
+            if (widget.pendingTransaction != null) ...[
+              const SizedBox(height: 4),
+              TextButton.icon(
+                onPressed: _loading ? null : _skip,
+                icon: const Icon(Icons.snooze, size: 16),
+                label: const Text('Skip / Remind later'),
+              ),
+            ],
             const SizedBox(height: 12),
 
             // Confirm / Dismiss buttons
