@@ -295,6 +295,24 @@ class TasksController extends StateNotifier<TasksState> {
     }
   }
 
+  Future<void> deleteEntireSeries(String seriesId) async {
+    try {
+      await _taskRepo.deleteEntireSeries(seriesId);
+      await loadData();
+    } catch (e) {
+      state = state.copyWith(error: e.toString());
+    }
+  }
+
+  Future<void> toggleSeriesPaused(String seriesId, bool paused) async {
+    try {
+      await _taskRepo.toggleSeriesPaused(seriesId, paused);
+      await loadData();
+    } catch (e) {
+      state = state.copyWith(error: e.toString());
+    }
+  }
+
   Future<void> updateThisAndFuture(TaskItem task) async {
     try {
       await _taskRepo.updateThisAndFuture(task);

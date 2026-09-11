@@ -1,15 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../data/models/task_item.dart';
+import '../dashboard/dashboard_conroller.dart';
 import 'add_edit_task_screen.dart';
+import 'recurring_task_delete_sheet.dart';
+import 'tasks_controller.dart';
 
-class TaskCalendarScreen extends StatefulWidget {
-  final List<TaskItem> tasks;
-
-  const TaskCalendarScreen({super.key, required this.tasks});
+class TaskCalendarScreen extends ConsumerStatefulWidget {
+  const TaskCalendarScreen({super.key});
 
   @override
-  State<TaskCalendarScreen> createState() => _TaskCalendarScreenState();
+  ConsumerState<TaskCalendarScreen> createState() => _TaskCalendarScreenState();
 }
 
 /// Lightweight projection of a recurring task onto a specific calendar date.
@@ -30,7 +32,7 @@ class _CalendarEntry {
   bool get isCompleted => source.isCompleted && !isProjected;
 }
 
-class _TaskCalendarScreenState extends State<TaskCalendarScreen> {
+class _TaskCalendarScreenState extends ConsumerState<TaskCalendarScreen> {
   late DateTime _focusedMonth;
   DateTime? _selectedDay;
 
@@ -131,27 +133,34 @@ class _TaskCalendarScreenState extends State<TaskCalendarScreen> {
   // ── Entries (real + projected) for a given month ──────────────────────────
 
   /// All calendar entries (real stored tasks + projected recurring occurrences)
-  /// for the currently focused month. Deduplicated by task+date.
+  /// for the currently focused month. Deduplicated by series+date (falling
+  /// back to task id for non-recurring tasks or legacy rows with no series).
   List<_CalendarEntry> _entriesForMonth(int year, int month) {
     final entries = <_CalendarEntry>[];
-    final seen = <String>{}; // "taskId_yyyy-mm-dd"
+    final seen = <String>{}; // "seriesOrTaskId_yyyy-mm-dd"
 
-    for (final task in widget.tasks) {
+    final tasks = ref.watch(tasksProvider).tasks;
+    for (final task in tasks) {
       if (task.dueDate == null) continue;
+      final seriesKey = task.seriesId ?? 'row_${task.id}';
       final d = task.dueDate!;
 
       // Real stored task occurrence
       if (d.year == year && d.month == month) {
-        final key = '${task.id}_${d.year}-${d.month}-${d.day}';
+        final key = '${seriesKey}_${d.year}-${d.month}-${d.day}';
         if (seen.add(key)) {
           entries.add(_CalendarEntry(source: task, projectedDate: d));
         }
       }
 
-      // Projected future occurrences (virtual — not yet in DB)
-      if (task.isRecurring) {
+      // Projected future occurrences (virtual — not yet in DB). A completed
+      // task is a dead end — its live continuation (if any) is its own
+      // separate, non-completed row already in widget.tasks — so it must
+      // never fan out projections of its own, or every historical occurrence
+      // of a series re-projects the same future dates in parallel.
+      if (task.isRecurring && !task.isCompleted) {
         for (final proj in _projectRecurrenceInMonth(task, year, month)) {
-          final key = '${task.id}_${proj.year}-${proj.month}-${proj.day}';
+          final key = '${seriesKey}_${proj.year}-${proj.month}-${proj.day}';
           if (seen.add(key)) {
             entries.add(
               _CalendarEntry(
@@ -202,9 +211,12 @@ class _TaskCalendarScreenState extends State<TaskCalendarScreen> {
         children: [
           _buildMonthHeader(),
           _buildWeekDayLabels(),
-          _buildCalendarGrid(),
+          // Fixed flex (rather than a fixed pixel height) so a 6-week month
+          // fits the same allotted space as a 5-week one instead of pushing
+          // the layout past the screen height.
+          Expanded(flex: 3, child: _buildCalendarGrid()),
           const Divider(height: 1),
-          Expanded(child: _buildDayTaskList()),
+          Expanded(flex: 4, child: _buildDayTaskList()),
         ],
       ),
     );
@@ -254,11 +266,15 @@ class _TaskCalendarScreenState extends State<TaskCalendarScreen> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text(
-                    DateFormat('MMMM yyyy').format(_focusedMonth),
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
+                  Flexible(
+                    child: Text(
+                      DateFormat('MMMM yyyy').format(_focusedMonth),
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 4),
@@ -382,14 +398,15 @@ class _TaskCalendarScreenState extends State<TaskCalendarScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       child: Column(
         children: List.generate(rows, (row) {
-          return Row(
-            children: List.generate(7, (col) {
-              final cellIndex = row * 7 + col;
-              final dayNum = cellIndex - startOffset + 1;
+          return Expanded(
+            child: Row(
+              children: List.generate(7, (col) {
+                final cellIndex = row * 7 + col;
+                final dayNum = cellIndex - startOffset + 1;
 
-              if (dayNum < 1 || dayNum > daysInMonth) {
-                return const Expanded(child: SizedBox(height: 48));
-              }
+                if (dayNum < 1 || dayNum > daysInMonth) {
+                  return const Expanded(child: SizedBox());
+                }
 
               final date = DateTime(
                 _focusedMonth.year,
@@ -420,7 +437,6 @@ class _TaskCalendarScreenState extends State<TaskCalendarScreen> {
                 child: GestureDetector(
                   onTap: () => setState(() => _selectedDay = date),
                   child: Container(
-                    height: 52,
                     margin: const EdgeInsets.all(2),
                     decoration: BoxDecoration(
                       color: isSelected
@@ -479,7 +495,8 @@ class _TaskCalendarScreenState extends State<TaskCalendarScreen> {
                   ),
                 ),
               );
-            }),
+              }),
+            ),
           );
         }),
       ),
@@ -565,6 +582,19 @@ class _TaskCalendarScreenState extends State<TaskCalendarScreen> {
     );
   }
 
+  Future<void> _editTask(TaskItem task) async {
+    final result = await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => AddEditTaskScreen(task: task)),
+    );
+    // The calendar watches tasksProvider directly, so refreshing the provider
+    // here is enough to update this screen too — no need to pop back up.
+    if (result == true && mounted) {
+      await ref.read(tasksProvider.notifier).loadData();
+      ref.read(dashboardProvider.notifier).loadDashboard();
+    }
+  }
+
   Widget _buildCalendarTaskTile(_CalendarEntry entry) {
     final task = entry.source;
     final today = DateTime(
@@ -632,17 +662,21 @@ class _TaskCalendarScreenState extends State<TaskCalendarScreen> {
               ),
           ],
         ),
-        trailing: const Icon(Icons.chevron_right, size: 18),
-        onTap: () async {
-          // Projected occurrences navigate to the source task for editing.
-          final result = await Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => AddEditTaskScreen(task: task)),
-          );
-          if (result == true && mounted) {
-            Navigator.pop(context, true);
-          }
-        },
+        trailing: PopupMenuButton<String>(
+          icon: const Icon(Icons.more_vert, size: 18),
+          onSelected: (value) {
+            if (value == 'edit') {
+              _editTask(task);
+            } else if (value == 'delete') {
+              showTaskDeleteOptions(context, ref, task);
+            }
+          },
+          itemBuilder: (_) => const [
+            PopupMenuItem(value: 'edit', child: Text('Edit')),
+            PopupMenuItem(value: 'delete', child: Text('Delete')),
+          ],
+        ),
+        onTap: () => _editTask(task),
       ),
     );
   }

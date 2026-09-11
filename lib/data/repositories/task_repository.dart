@@ -344,13 +344,97 @@ class TaskRepository {
     }
   }
 
+  // ── Series management (pause / resume / delete-all) ────────────────────────
+
+  /// Pauses or resumes an entire recurring series. While paused, completing
+  /// the current occurrence will not generate the next one. Resuming a series
+  /// that has no live (non-completed) occurrence left generates one immediately
+  /// so the toggle has a visible effect right away.
+  Future<void> toggleSeriesPaused(String seriesId, bool paused) async {
+    final isar = IsarService.db;
+    final rows = await isar.taskItems
+        .filter()
+        .seriesIdEqualTo(seriesId)
+        .isCompletedEqualTo(false)
+        .findAll();
+
+    for (final row in rows) {
+      row.isSeriesPaused = paused;
+      await update(row);
+    }
+
+    if (!paused && rows.isEmpty) {
+      final lastCompleted = await isar.taskItems
+          .filter()
+          .seriesIdEqualTo(seriesId)
+          .isCompletedEqualTo(true)
+          .sortByDueDateDesc()
+          .findFirst();
+      if (lastCompleted != null) {
+        lastCompleted.isSeriesPaused = false;
+        await _createNextRecurrence(lastCompleted);
+      }
+    }
+  }
+
+  /// One representative TaskItem per logical recurring series, for management
+  /// UIs. Prefers the current live (non-completed) occurrence; falls back to
+  /// the most recently due row when the whole series is completed/dead.
+  /// Non-recurring tasks are not series and are excluded.
+  Future<List<TaskItem>> getSeriesRepresentatives() async {
+    final all = await getAll();
+    final recurring = all.where((t) => t.isRecurring).toList();
+
+    final bySeries = <String, List<TaskItem>>{};
+    for (final t in recurring) {
+      final key = t.seriesId ?? 'row_${t.id}';
+      bySeries.putIfAbsent(key, () => []).add(t);
+    }
+
+    final representatives = <TaskItem>[];
+    for (final rows in bySeries.values) {
+      final live = rows.where((t) => !t.isCompleted).toList()
+        ..sort((a, b) => (a.dueDate ?? DateTime(2100)).compareTo(b.dueDate ?? DateTime(2100)));
+      if (live.isNotEmpty) {
+        representatives.add(live.first);
+      } else {
+        rows.sort((a, b) => (b.dueDate ?? DateTime(2000)).compareTo(a.dueDate ?? DateTime(2000)));
+        representatives.add(rows.first);
+      }
+    }
+    return representatives;
+  }
+
+  /// Deletes every row belonging to [seriesId], including completed history.
+  /// Use for "delete this whole recurring task" and for cleaning up dead
+  /// duplicate series left behind by the historical backup-restore bug.
+  Future<void> deleteEntireSeries(String seriesId) async {
+    final isar = IsarService.db;
+    final rows = await isar.taskItems.filter().seriesIdEqualTo(seriesId).findAll();
+    for (final row in rows) {
+      await delete(row.id);
+    }
+  }
+
   // ── Recurring helpers ───────────────────────────────────────────────────────
 
   Future<void> _createNextRecurrence(TaskItem completed) async {
+    // Paused series: don't generate any further occurrences until resumed.
+    if (completed.isSeriesPaused) return;
+
     // Check max-occurrences cap
     if (completed.recurrenceMaxOccurrences != null &&
         completed.recurrenceCount >= completed.recurrenceMaxOccurrences!) {
       return;
+    }
+
+    // Legacy rows created before seriesId tracking existed have none. Backfill
+    // one now so this row and every occurrence generated from it converge onto
+    // a single lineage instead of each completion forking a brand-new series
+    // (the root cause of the historical duplicate-series bug).
+    if (completed.seriesId == null) {
+      completed.seriesId = _uuid.v4();
+      await update(completed);
     }
 
     final nextDueDate = _nextDueDate(
@@ -370,19 +454,18 @@ class TaskRepository {
     // Duplicate guard: skip creation if a non-completed occurrence with the
     // same seriesId and dueDate already exists (prevents doubles when the user
     // marks complete → incomplete → complete again).
-    if (completed.seriesId != null) {
-      final isar = IsarService.db;
-      final existing = await isar.taskItems
-          .filter()
-          .seriesIdEqualTo(completed.seriesId!)
-          .isCompletedEqualTo(false)
-          .dueDateEqualTo(nextDueDate)
-          .findFirst();
-      if (existing != null) return;
-    }
+    final isar = IsarService.db;
+    final existing = await isar.taskItems
+        .filter()
+        .seriesIdEqualTo(completed.seriesId!)
+        .isCompletedEqualTo(false)
+        .dueDateEqualTo(nextDueDate)
+        .findFirst();
+    if (existing != null) return;
 
     final next = TaskItem()
       ..seriesId = completed.seriesId
+      ..isSeriesPaused = completed.isSeriesPaused
       ..title = completed.title
       ..description = completed.description
       ..priority = completed.priority

@@ -501,6 +501,20 @@ class CsvImportService {
     String cell(List<dynamic> row, int idx) =>
         (idx != -1 && idx < row.length) ? row[idx].toString() : '';
 
+    // CSV has no seriesId column, so dedupe recurring rows by
+    // title+schedule+dueDate — prevents re-importing the same export from
+    // forking a brand-new duplicate series each time (same root cause as the
+    // JSON backup-restore duplication bug).
+    String? recurringSignature(TaskItem t) {
+      if (!t.isRecurring || t.dueDate == null) return null;
+      return '${t.title}_${t.recurrenceType.index}_${t.recurrenceInterval}_'
+          '${t.dueDate!.millisecondsSinceEpoch}';
+    }
+
+    final existingTasks = await _taskRepo.getAll();
+    final seenSignatures =
+        existingTasks.map(recurringSignature).whereType<String>().toSet();
+
     for (final row in rows) {
       if (row.length <= titleIdx) continue;
 
@@ -562,7 +576,13 @@ class CsvImportService {
           ..createdAt = DateTime.now()
           ..updatedAt = DateTime.now();
 
+        final signature = recurringSignature(task);
+        if (signature != null && seenSignatures.contains(signature)) {
+          continue; // already have this occurrence of this recurring task
+        }
+
         await _taskRepo.create(task, isRestore: true);
+        if (signature != null) seenSignatures.add(signature);
         count++;
       } catch (e) {
         debugPrint('⚠️ Skip task: $e');

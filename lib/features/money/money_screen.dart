@@ -238,6 +238,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
               ],
             ),
       floatingActionButton: FloatingActionButton(
+        heroTag: 'money_add_fab',
         onPressed: () async {
           if (_tabController.index == 3) {
             final result = await Navigator.push(
@@ -1350,7 +1351,11 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
           ),
         ],
       ),
-      child: ListTile(
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
+        clipBehavior: Clip.antiAlias,
+        child: ListTile(
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 12, // ← was 16
           vertical: 4, // ← was 8
@@ -1470,6 +1475,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
         ),
         onTap: () => _showTransactionDetails(transaction),
         onLongPress: () => _showDeleteDialog(transaction),
+        ),
       ),
     );
   }

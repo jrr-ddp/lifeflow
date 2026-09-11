@@ -146,6 +146,7 @@ class _RecurringScreenState extends ConsumerState<RecurringScreen>
         currentCount: state.recurring.length,
         freeLimit: PremiumConfig.freeRecurringLimit,
         child: FloatingActionButton(
+          heroTag: 'recurring_add_fab',
           onPressed: () async {
             final result = await Navigator.push(
               context,

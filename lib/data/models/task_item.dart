@@ -103,6 +103,11 @@ class TaskItem {
   @Name('sid')
   String? seriesId;
 
+  /// True when the user has paused this recurring series — completing the
+  /// current occurrence will not generate the next one until resumed.
+  @Name('sp')
+  bool isSeriesPaused = false;
+
   /// Sub-tasks embedded list
   @Name('st')
   List<SubTask> subTasks = [];

@@ -900,7 +900,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                 ),
               ],
             ),
-            child: ListTile(
+            child: Material(
+              type: MaterialType.transparency,
+              child: ListTile(
               leading: Container(
                 width: 44,
                 height: 44,
@@ -949,6 +951,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                     ),
                   ),
                 ],
+              ),
               ),
             ),
           );

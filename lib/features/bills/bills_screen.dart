@@ -226,6 +226,7 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
         currentCount: state.bills.length,
         freeLimit: PremiumConfig.freeBillLimit,
         child: FloatingActionButton(
+          heroTag: 'bills_add_fab',
           onPressed: () async {
             final result = await Navigator.push(
               context,

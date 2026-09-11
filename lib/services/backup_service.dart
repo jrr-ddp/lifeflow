@@ -408,12 +408,35 @@ class BackupService {
     return count;
   }
 
+  /// Signature used to detect a recurring task already present, so re-running
+  /// a Merge-mode restore (e.g. the same backup imported twice) doesn't fork
+  /// a brand-new duplicate series each time. Prefers seriesId; legacy rows
+  /// without one fall back to title+schedule+dueDate (same key shape as
+  /// TaskRepository.cleanupDuplicateTasks' pass 2).
+  String? _recurringTaskSignature(TaskItem t) {
+    if (!t.isRecurring || t.dueDate == null) return null;
+    final dateKey = t.dueDate!.millisecondsSinceEpoch;
+    if (t.seriesId != null) return 'series_${t.seriesId}_$dateKey';
+    return 'legacy_${t.title}_${t.recurrenceType.index}_${t.recurrenceInterval}_$dateKey';
+  }
+
   Future<int> _importTasks(List<dynamic> data) async {
     int count = 0;
+    final existing = await _taskRepo.getAll();
+    final seenSignatures = existing
+        .map(_recurringTaskSignature)
+        .whereType<String>()
+        .toSet();
+
     for (final item in data) {
       try {
         final task = _jsonToTask(item);
+        final signature = _recurringTaskSignature(task);
+        if (signature != null && seenSignatures.contains(signature)) {
+          continue; // already have this occurrence of this series
+        }
         await _taskRepo.create(task, isRestore: true);
+        if (signature != null) seenSignatures.add(signature);
         count++;
       } catch (e) {
         debugPrint('Skip task: $e');
@@ -579,6 +602,8 @@ class BackupService {
     'taskType': t.taskType.name,
     'isReminderOnly': t.isReminderOnly,
     'isRecurring': t.isRecurring,
+    'seriesId': t.seriesId,
+    'isSeriesPaused': t.isSeriesPaused,
     'recurrenceType': t.recurrenceType.name,
     'recurrenceInterval': t.recurrenceInterval,
     'recurrenceEndDate': t.recurrenceEndDate?.toIso8601String(),
@@ -844,6 +869,8 @@ class BackupService {
       )
       ..isReminderOnly = json['isReminderOnly'] ?? false
       ..isRecurring = json['isRecurring'] ?? false
+      ..seriesId = json['seriesId']
+      ..isSeriesPaused = json['isSeriesPaused'] ?? false
       ..recurrenceType = RecurrenceType.values.firstWhere(
         (e) => e.name == (json['recurrenceType'] ?? 'weekly'),
         orElse: () => RecurrenceType.weekly,

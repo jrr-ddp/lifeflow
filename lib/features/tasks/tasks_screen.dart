@@ -8,6 +8,8 @@ import '../../core/widgets/premium_gate.dart';
 import 'package:lifeflow/features/tasks/add_edit_task_screen.dart';
 import 'package:lifeflow/features/tasks/task_calendar_screen.dart';
 import 'package:lifeflow/features/tasks/task_templates_data.dart';
+import 'package:lifeflow/features/tasks/recurring_task_delete_sheet.dart';
+import 'package:lifeflow/features/tasks/manage_recurring_tasks_screen.dart';
 
 import '../../core/widgets/swipeable_widgets.dart';
 import '../../data/models/task_item.dart';
@@ -95,9 +97,26 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
             onPressed: () => Navigator.push(
               context,
               MaterialPageRoute(
-                builder: (_) => TaskCalendarScreen(tasks: state.tasks),
+                builder: (_) => const TaskCalendarScreen(),
               ),
             ),
+          ),
+          // Manage recurring series (pause/resume/delete)
+          IconButton(
+            icon: const Icon(Icons.repeat),
+            tooltip: 'Manage recurring tasks',
+            onPressed: () async {
+              await Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const ManageRecurringTasksScreen(),
+                ),
+              );
+              if (mounted) {
+                ref.read(tasksProvider.notifier).loadData();
+                ref.read(dashboardProvider.notifier).loadDashboard();
+              }
+            },
           ),
           IconButton(
             icon: Icon(
@@ -843,7 +862,9 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
           ),
         ],
       ),
-      child: ListTile(
+      child: Material(
+        type: MaterialType.transparency,
+        child: ListTile(
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         leading: isSkipped
@@ -911,6 +932,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
           },
         ),
         onTap: () => _showDetails(task),
+        ),
       ),
     );
   }
@@ -1450,118 +1472,9 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
 
   // ── Delete helpers ────────────────────────────────────────────────────────
 
-  /// Single entry-point for all deletes. Shows a two-choice bottom sheet for
-  /// active recurring tasks; falls back to a simple confirm dialog otherwise.
-  void _showDeleteOptions(TaskItem task) {
-    // Simple confirm dialog for non-recurring tasks and already-completed tasks
-    if (!task.isRecurring || task.isCompleted) {
-      showDialog(
-        context: context,
-        builder: (_) => AlertDialog(
-          title: const Text('Delete Task'),
-          content: Text('Delete "${task.title}"?'),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel'),
-            ),
-            TextButton(
-              onPressed: () {
-                Navigator.pop(context);
-                ref.read(tasksProvider.notifier).deleteTask(task.id);
-                ref.read(dashboardProvider.notifier).loadDashboard();
-              },
-              child: Text('Delete',
-                  style: TextStyle(color: Theme.of(context).colorScheme.error)),
-            ),
-          ],
-        ),
-      );
-      return;
-    }
-
-    // Two-choice bottom sheet for active recurring tasks
-    showModalBottomSheet(
-      context: context,
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '"${task.title}"',
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'This is a recurring task. What would you like to delete?',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-              const SizedBox(height: 16),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context)
-                        .colorScheme
-                        .errorContainer
-                        .withValues(alpha: 0.5),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Icon(Icons.event,
-                      color: Theme.of(context).colorScheme.error),
-                ),
-                title: const Text('This occurrence only'),
-                subtitle: const Text(
-                    'Remove this task — the series continues from the next scheduled date'),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  ref
-                      .read(tasksProvider.notifier)
-                      .deleteThisOnlyRecurring(task.id);
-                  ref.read(dashboardProvider.notifier).loadDashboard();
-                },
-              ),
-              const Divider(height: 8),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context)
-                        .colorScheme
-                        .errorContainer
-                        .withValues(alpha: 0.5),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Icon(Icons.delete_forever,
-                      color: Theme.of(context).colorScheme.error),
-                ),
-                title: const Text('This and all future occurrences'),
-                subtitle: const Text(
-                    'Remove this task and all upcoming tasks in the series'),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  ref
-                      .read(tasksProvider.notifier)
-                      .deleteThisAndFuture(task.id);
-                  ref.read(dashboardProvider.notifier).loadDashboard();
-                },
-              ),
-              const SizedBox(height: 4),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  /// Single entry-point for all deletes. Shared with the calendar view —
+  /// see recurring_task_delete_sheet.dart.
+  void _showDeleteOptions(TaskItem task) => showTaskDeleteOptions(context, ref, task);
 
   // ── Edit helpers ──────────────────────────────────────────────────────────
 

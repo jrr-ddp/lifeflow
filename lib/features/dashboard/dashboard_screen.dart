@@ -1685,7 +1685,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             ),
           ],
         ),
-        child: ListTile(
+        child: Material(
+          type: MaterialType.transparency,
+          child: ListTile(
           contentPadding: const EdgeInsets.symmetric(
             horizontal: 12,
             vertical: 6,
@@ -1811,6 +1813,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             ],
           ),
           trailing: const Icon(Icons.chevron_right, size: 18),
+          ),
         ),
       ),
     );
