@@ -50,7 +50,10 @@ class _EnhancedMonthlyComparisonChartState
   void didUpdateWidget(EnhancedMonthlyComparisonChart oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.selectedMonth != widget.selectedMonth) {
-      setState(() => selectedYear = widget.selectedMonth.year);
+      setState(() {
+        selectedYear = widget.selectedMonth.year;
+        availableYears = _getAvailableYears();
+      });
     }
   }
 
@@ -732,8 +735,13 @@ class _EnhancedMonthlyComparisonChartState
   List<int> _getAvailableYears() {
     final cur = DateTime.now().year;
     final fromData = widget.allData.map((d) => d.month.year).toSet();
-    return {...fromData, cur, cur - 1, cur - 2}.toList()
-      ..sort((a, b) => b.compareTo(a));
+    return {
+      ...fromData,
+      cur,
+      cur - 1,
+      cur - 2,
+      widget.selectedMonth.year,
+    }.toList()..sort((a, b) => b.compareTo(a));
   }
 
   List<MonthlyComparisonData> _getFilteredData() {
