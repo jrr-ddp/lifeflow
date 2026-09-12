@@ -137,6 +137,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   Widget build(BuildContext context) {
     final state = ref.watch(dashboardProvider);
     final colors = LifeFlowScreenTheme.dashboard(context);
+    // Shared by both the dashboard's inline "Quick Actions" grid and the
+    // FAB's pop-up sheet, so the two never drift into duplicated (and
+    // possibly diverging) copies of the same navigation/refresh logic.
+    final quickActions = _quickActions();
 
     return Scaffold(
       backgroundColor: colors.body,
@@ -218,9 +222,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                             _buildTrendSection(context, ref),
                             const SizedBox(height: 24),
 
-                            // _buildQuickActions(colors),
-                            const SizedBox(height: 24),
-
                             _buildSectionHeader('Upcoming Bills (Next 7 Days)'),
                             const SizedBox(height: 8),
                             if (state.upcomingBills.isEmpty)
@@ -278,147 +279,153 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       ),
       floatingActionButton: Padding(
         padding: const EdgeInsets.only(bottom: 8, right: 4),
-        child: ExpandableFAB(
-          items: [
-            FABMenuItem(
-              label: 'Add Income',
-              icon: Icons.add_circle,
-              color: Theme.of(context).brightness == Brightness.dark
-                  ? LifeFlowPalette.darkSuccess
-                  : LifeFlowPalette.lightSuccess,
-              onTap: () async {
-                final result = await Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => const AddTransactionScreen(
-                      initialType: TransactionType.income,
-                    ),
-                  ),
-                );
-                if (result == true && mounted) {
-                  ref.read(dashboardProvider.notifier).loadDashboard();
-                }
-              },
-            ),
-            FABMenuItem(
-              label: 'Add Expense',
-              icon: Icons.remove_circle,
-              color: Theme.of(context).brightness == Brightness.dark
-                  ? LifeFlowPalette.darkDanger
-                  : LifeFlowPalette.lightDanger,
-              onTap: () async {
-                final result = await Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => const AddTransactionScreen(
-                      initialType: TransactionType.expense,
-                    ),
-                  ),
-                );
-                if (result == true && mounted) {
-                  ref.read(dashboardProvider.notifier).loadDashboard();
-                }
-              },
-            ),
-            FABMenuItem(
-              label: 'Add Bill',
-              icon: Icons.receipt_long,
-              color: Theme.of(context).brightness == Brightness.dark
-                  ? LifeFlowPalette.darkWarning
-                  : LifeFlowPalette.lightWarning,
-              onTap: () async {
-                final result = await Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => const AddEditBillScreen(),
-                  ),
-                );
-                if (result == true && mounted) {
-                  ref.read(dashboardProvider.notifier).loadDashboard();
-                }
-              },
-            ),
-            FABMenuItem(
-              label: 'Add Task',
-              icon: Icons.task_alt,
-              color: Theme.of(context).brightness == Brightness.dark
-                  ? LifeFlowPalette.darkPrimary
-                  : LifeFlowPalette.lightPrimary,
-              onTap: () async {
-                final result = await Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => const AddEditTaskScreen(),
-                  ),
-                );
-                if (result == true && mounted) {
-                  ref.read(dashboardProvider.notifier).loadDashboard();
-                }
-              },
-            ),
-            FABMenuItem(
-              label: 'Add Asset',
-              icon: Icons.inventory_2_outlined,
-              color: Theme.of(context).brightness == Brightness.dark
-                  ? LifeFlowPalette.darkPrimary
-                  : LifeFlowPalette.lightPrimary,
-              onTap: () async {
-                final result = await Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => const AddEditAssetScreen(),
-                  ),
-                );
-                if (result == true && mounted) {
-                  ref.read(dashboardProvider.notifier).loadDashboard();
-                }
-              },
-            ),
-            FABMenuItem(
-              label: 'Add Service',
-              icon: Icons.build_circle_outlined,
-              color: Theme.of(context).brightness == Brightness.dark
-                  ? LifeFlowPalette.darkPurple
-                  : LifeFlowPalette.lightPurple,
-              onTap: () async {
-                final assets = await AssetRepository().getAll();
-
-                if (!mounted) return;
-
-                if (assets.isEmpty) {
-                  await showDialog<void>(
-                    context: context,
-                    builder: (context) => AlertDialog(
-                      title: const Text('No Assets Found'),
-                      content: const Text(
-                        'Please create an asset first before adding a service.',
-                      ),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.pop(context),
-                          child: const Text('OK'),
-                        ),
-                      ],
-                    ),
-                  );
-                  return;
-                }
-
-                final result = await Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => const AddEditServiceScreen(),
-                  ),
-                );
-                if (result == true && mounted) {
-                  ref.read(dashboardProvider.notifier).loadDashboard();
-                }
-              },
-            ),
-          ],
-        ),
+        child: ExpandableFAB(items: quickActions),
       ),
     );
+  }
+
+  /// The six add-actions shown both inline on the dashboard (Quick Actions
+  /// grid) and in the FAB's pop-up sheet — one list so the two never
+  /// diverge on what each action actually does.
+  List<FABMenuItem> _quickActions() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return [
+      FABMenuItem(
+        label: 'Add Income',
+        subtitle: 'Record earnings',
+        icon: Icons.trending_up_rounded,
+        color: isDark
+            ? LifeFlowPalette.darkSuccess
+            : LifeFlowPalette.lightSuccess,
+        onTap: () async {
+          final result = await Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => const AddTransactionScreen(
+                initialType: TransactionType.income,
+              ),
+            ),
+          );
+          if (result == true && mounted) {
+            ref.read(dashboardProvider.notifier).loadDashboard();
+          }
+        },
+      ),
+      FABMenuItem(
+        label: 'Add Expense',
+        subtitle: 'Track spending',
+        icon: Icons.trending_down_rounded,
+        color: isDark
+            ? LifeFlowPalette.darkDanger
+            : LifeFlowPalette.lightDanger,
+        onTap: () async {
+          final result = await Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => const AddTransactionScreen(
+                initialType: TransactionType.expense,
+              ),
+            ),
+          );
+          if (result == true && mounted) {
+            ref.read(dashboardProvider.notifier).loadDashboard();
+          }
+        },
+      ),
+      FABMenuItem(
+        label: 'Add Bill',
+        subtitle: 'Schedule payment',
+        icon: Icons.receipt_long_rounded,
+        color: isDark
+            ? LifeFlowPalette.darkWarning
+            : LifeFlowPalette.lightWarning,
+        onTap: () async {
+          final result = await Navigator.push(
+            context,
+            MaterialPageRoute(builder: (context) => const AddEditBillScreen()),
+          );
+          if (result == true && mounted) {
+            ref.read(dashboardProvider.notifier).loadDashboard();
+          }
+        },
+      ),
+      FABMenuItem(
+        label: 'Add Task',
+        subtitle: 'Create reminder',
+        icon: Icons.task_alt_rounded,
+        color: isDark
+            ? LifeFlowPalette.darkPrimary
+            : LifeFlowPalette.lightPrimary,
+        onTap: () async {
+          final result = await Navigator.push(
+            context,
+            MaterialPageRoute(builder: (context) => const AddEditTaskScreen()),
+          );
+          if (result == true && mounted) {
+            ref.read(dashboardProvider.notifier).loadDashboard();
+          }
+        },
+      ),
+      FABMenuItem(
+        label: 'Add Asset',
+        subtitle: 'Create an asset',
+        icon: Icons.inventory_2_rounded,
+        color: isDark
+            ? LifeFlowPalette.darkPrimary
+            : LifeFlowPalette.lightPrimary,
+        onTap: () async {
+          final result = await Navigator.push(
+            context,
+            MaterialPageRoute(builder: (context) => const AddEditAssetScreen()),
+          );
+          if (result == true && mounted) {
+            ref.read(dashboardProvider.notifier).loadDashboard();
+          }
+        },
+      ),
+      FABMenuItem(
+        label: 'Add Service',
+        subtitle: 'Schedule maintenance',
+        icon: Icons.handyman_rounded,
+        color: isDark
+            ? LifeFlowPalette.darkPurple
+            : LifeFlowPalette.lightPurple,
+        onTap: () async {
+          final assets = await AssetRepository().getAll();
+          if (!mounted) return;
+
+          if (assets.isEmpty) {
+            await showDialog<void>(
+              context: context,
+              builder: (context) => AlertDialog(
+                title: const Text('No Assets Found'),
+                content: const Text(
+                  'Please create an asset first before adding a service.',
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text('OK'),
+                  ),
+                ],
+              ),
+            );
+            return;
+          }
+
+          final result = await Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => const AddEditServiceScreen(),
+            ),
+          );
+          if (result == true && mounted) {
+            ref.read(dashboardProvider.notifier).loadDashboard();
+          }
+        },
+      ),
+    ];
   }
 
   Widget _buildHelpCard(LifeFlowScreenColors colors) {
@@ -689,8 +696,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       return a.compareTo(b);
     });
 
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     return FutureBuilder<List<MonthlyComparisonData>>(
       future: _getMonthlyComparisonData(ref),
       builder: (context, snapshot) {
@@ -698,10 +703,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           return Container(
             height: 400,
             margin: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF182537) : Colors.white,
-              borderRadius: BorderRadius.circular(16),
-            ),
+            decoration: _glassCardDecoration(),
             child: const Center(child: CircularProgressIndicator()),
           );
         }
@@ -710,10 +712,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           return Container(
             height: 200,
             margin: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF182537) : Colors.white,
-              borderRadius: BorderRadius.circular(16),
-            ),
+            decoration: _glassCardDecoration(),
             child: Center(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -736,17 +735,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
         return Container(
           margin: const EdgeInsets.symmetric(horizontal: 16),
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF182537) : Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.05),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
+          decoration: _glassCardDecoration(),
           child: EnhancedMonthlyComparisonChart(
             allData: snapshot.data!,
             selectedMonth: selectedMonth,
@@ -767,7 +756,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
   Widget _buildTrendSection(BuildContext context, WidgetRef ref) {
     final selectedMonth = ref.watch(moneyProvider).selectedMonth;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return FutureBuilder<List<MonthlyComparisonData>>(
       future: _getMonthlyComparisonData(ref),
@@ -776,10 +764,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           return Container(
             height: 400,
             margin: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF182537) : Colors.white,
-              borderRadius: BorderRadius.circular(16),
-            ),
+            decoration: _glassCardDecoration(),
             child: const Center(child: CircularProgressIndicator()),
           );
         }
@@ -790,17 +775,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
         return Container(
           margin: const EdgeInsets.symmetric(horizontal: 16),
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF182537) : Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.05),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
+          decoration: _glassCardDecoration(),
           child: FinancialTrendLineChart(
             allData: snapshot.data!,
             selectedMonth: selectedMonth,
@@ -962,8 +937,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   void _jumpToMoney(TransactionType type, {int? categoryId}) {
     final month = ref.read(dashboardProvider).selectedMonth;
     if (month != null) ref.read(moneyProvider.notifier).changeMonth(month);
-    ref.read(moneyViewRequestProvider.notifier).state =
-        type == TransactionType.income
+    ref
+        .read(moneyViewRequestProvider.notifier)
+        .state = type == TransactionType.income
         ? MoneyViewRequest.income(categoryId: categoryId)
         : MoneyViewRequest.expenses(categoryId: categoryId);
     ref.read(navIndexProvider.notifier).state = 1;
@@ -1014,9 +990,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                         isIncome
                             ? "This month's income"
                             : "This month's expenses",
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w700),
                       ),
                       const SizedBox(height: 2),
                       Text(
@@ -1134,6 +1109,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final curr = Currencies.fromCode(currency);
 
+    // Dark-theme card colors are already low-alpha tints meant to glass over
+    // the scaffold; light-theme ones are flat opaque pastels — thin those to
+    // the same translucent-glass language instead of a solid fill.
+    final glassBg = isDark ? bgColor : bgColor.withValues(alpha: 0.62);
+
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap == null
@@ -1144,342 +1124,199 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             },
       child: AnimatedCard(
         child: Container(
-          padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: bgColor,
-          borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
-          border: Border.all(
-            color: iconColor.withValues(alpha: isDark ? 0.25 : 0.15),
-            width: 1.5,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: isDark ? 0.12 : 0.04),
-              blurRadius: 16,
-              offset: const Offset(0, 6),
+          padding: const EdgeInsets.fromLTRB(16, 16, 14, 14),
+          decoration: BoxDecoration(
+            // The sheen is baked into the fill (lighter top fading into
+            // `glassBg`) instead of a `foregroundDecoration` — that paints
+            // in FRONT of the card's text/icons and was washing them out,
+            // most visibly in light theme where the highlight alpha is
+            // higher.
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              stops: const [0.0, 0.65],
+              colors: [
+                Color.alphaBlend(
+                  Colors.white.withValues(alpha: isDark ? 0.05 : 0.24),
+                  glassBg,
+                ),
+                glassBg,
+              ],
             ),
-          ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: iconColor.withValues(alpha: isDark ? 0.20 : 0.18),
-                borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
+            border: Border.all(
+              color: iconColor.withValues(alpha: isDark ? 0.28 : 0.18),
+              width: 1,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: iconColor.withValues(alpha: isDark ? 0.16 : 0.12),
+                blurRadius: 20,
+                offset: const Offset(0, 10),
               ),
-              child: Icon(icon, color: iconColor, size: 20),
-            ),
-            const SizedBox(height: 12),
-            Text(label, style: Theme.of(context).textTheme.bodySmall),
-            const SizedBox(height: 4),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                if (curr.pngAsset != null)
-                  Image.asset(
-                    curr.pngAsset!,
-                    width: 18,
-                    height: 18,
-                    color: iconColor,
-                    colorBlendMode: BlendMode.srcIn,
-                  )
-                else
-                  Text(
-                    curr.symbol,
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      color: iconColor,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 18,
+              BoxShadow(
+                color: Colors.black.withValues(alpha: isDark ? 0.22 : 0.04),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: iconColor.withValues(alpha: isDark ? 0.24 : 0.20),
+                  boxShadow: [
+                    BoxShadow(
+                      color: iconColor.withValues(alpha: isDark ? 0.30 : 0.22),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
                     ),
-                  ),
-                const SizedBox(width: 4),
-                Expanded(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      curr.format(amount, showSymbol: false),
+                  ],
+                ),
+                child: Icon(icon, color: iconColor, size: 20),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                label.toUpperCase(),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.6,
+                  fontSize: 11,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  if (curr.pngAsset != null)
+                    Image.asset(
+                      curr.pngAsset!,
+                      width: 18,
+                      height: 18,
+                      color: iconColor,
+                      colorBlendMode: BlendMode.srcIn,
+                    )
+                  else
+                    Text(
+                      curr.symbol,
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
                         color: iconColor,
                         fontWeight: FontWeight.w700,
-                        fontSize: 20,
+                        fontSize: 18,
+                      ),
+                    ),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        curr.format(amount, showSymbol: false),
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          color: iconColor,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 21,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 2),
-            Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
-          ],
+                ],
+              ),
+              const SizedBox(height: 3),
+              Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
+            ],
           ),
         ),
       ),
     );
   }
 
-  // Widget _buildQuickActions(LifeFlowScreenColors colors) {
-  //   final isDark = Theme.of(context).brightness == Brightness.dark;
-
-  //   return Column(
-  //     crossAxisAlignment: CrossAxisAlignment.start,
-  //     children: [
-  //       Text('Quick Actions', style: Theme.of(context).textTheme.titleLarge),
-  //       const SizedBox(height: 12),
-  //       Row(
-  //         children: [
-  //           Expanded(
-  //             child: _buildQuickActionButton(
-  //               colors,
-  //               'Add Income',
-  //               'Record earnings',
-  //               Icons.add_circle_outline,
-  //               isDark
-  //                   ? LifeFlowPalette.darkSuccess
-  //                   : LifeFlowPalette.lightSuccess,
-  //               () async {
-  //                 final result = await Navigator.push(
-  //                   context,
-  //                   MaterialPageRoute(
-  //                     builder: (context) => const AddTransactionScreen(
-  //                       initialType: TransactionType.income,
-  //                     ),
-  //                   ),
-  //                 );
-  //                 if (result == true) {
-  //                   ref.read(dashboardProvider.notifier).loadDashboard();
-  //                 }
-  //               },
-  //             ),
-  //           ),
-  //           const SizedBox(width: 12),
-  //           Expanded(
-  //             child: _buildQuickActionButton(
-  //               colors,
-  //               'Add Expense',
-  //               'Track spending',
-  //               Icons.remove_circle_outline,
-  //               isDark
-  //                   ? LifeFlowPalette.darkDanger
-  //                   : LifeFlowPalette.lightDanger,
-  //               () async {
-  //                 final result = await Navigator.push(
-  //                   context,
-  //                   MaterialPageRoute(
-  //                     builder: (context) => const AddTransactionScreen(
-  //                       initialType: TransactionType.expense,
-  //                     ),
-  //                   ),
-  //                 );
-  //                 if (result == true) {
-  //                   ref.read(dashboardProvider.notifier).loadDashboard();
-  //                 }
-  //               },
-  //             ),
-  //           ),
-  //         ],
-  //       ),
-  //       const SizedBox(height: 12),
-  //       Row(
-  //         children: [
-  //           Expanded(
-  //             child: _buildQuickActionButton(
-  //               colors,
-  //               'Add Bill',
-  //               'Schedule payment',
-  //               Icons.receipt_long,
-  //               isDark
-  //                   ? LifeFlowPalette.darkWarning
-  //                   : LifeFlowPalette.lightWarning,
-  //               () async {
-  //                 final result = await Navigator.push(
-  //                   context,
-  //                   MaterialPageRoute(
-  //                     builder: (context) => const AddEditBillScreen(),
-  //                   ),
-  //                 );
-  //                 if (result == true) {
-  //                   ref.read(dashboardProvider.notifier).loadDashboard();
-  //                 }
-  //               },
-  //             ),
-  //           ),
-  //           const SizedBox(width: 12),
-  //           Expanded(
-  //             child: _buildQuickActionButton(
-  //               colors,
-  //               'Add Task',
-  //               'Create reminder',
-  //               Icons.check_circle_outline,
-  //               isDark
-  //                   ? LifeFlowPalette.darkPrimary
-  //                   : LifeFlowPalette.lightPrimary,
-  //               () async {
-  //                 final result = await Navigator.push(
-  //                   context,
-  //                   MaterialPageRoute(
-  //                     builder: (context) => const AddEditTaskScreen(),
-  //                   ),
-  //                 );
-  //                 if (result == true) {
-  //                   ref.read(dashboardProvider.notifier).loadDashboard();
-  //                 }
-  //               },
-  //             ),
-  //           ),
-  //         ],
-  //       ),
-  //       const SizedBox(height: 12),
-  //       Row(
-  //         children: [
-  //           Expanded(
-  //             child: _buildQuickActionButton(
-  //               colors,
-  //               'Add Asset',
-  //               'Create an asset',
-  //               Icons.inventory_2_outlined,
-  //               isDark
-  //                   ? LifeFlowPalette.darkPrimary
-  //                   : LifeFlowPalette.lightPrimary,
-  //               () async {
-  //                 final result = await Navigator.push(
-  //                   context,
-  //                   MaterialPageRoute(
-  //                     builder: (context) => const AddEditAssetScreen(),
-  //                   ),
-  //                 );
-  //                 if (result == true && mounted) {
-  //                   ref.read(dashboardProvider.notifier).loadDashboard();
-  //                 }
-  //               },
-  //             ),
-  //           ),
-  //           const SizedBox(width: 12),
-  //           Expanded(
-  //             child: _buildQuickActionButton(
-  //               colors,
-  //               'Add Service',
-  //               'Schedule maintenance',
-  //               Icons.build_circle_outlined,
-  //               isDark
-  //                   ? LifeFlowPalette.darkPurple
-  //                   : LifeFlowPalette.lightPurple,
-  //               () async {
-  //                 final assets = await AssetRepository().getAll();
-
-  //                 if (!mounted) return;
-
-  //                 if (assets.isEmpty) {
-  //                   await showDialog<void>(
-  //                     context: context,
-  //                     builder: (context) => AlertDialog(
-  //                       title: const Text('No Assets Found'),
-  //                       content: const Text(
-  //                         'Please create an asset first before adding a service.',
-  //                       ),
-  //                       actions: [
-  //                         TextButton(
-  //                           onPressed: () => Navigator.pop(context),
-  //                           child: const Text('OK'),
-  //                         ),
-  //                       ],
-  //                     ),
-  //                   );
-  //                   return;
-  //                 }
-
-  //                 final result = await Navigator.push(
-  //                   context,
-  //                   MaterialPageRoute(
-  //                     builder: (context) => const AddEditServiceScreen(),
-  //                   ),
-  //                 );
-
-  //                 if (result == true && mounted) {
-  //                   ref.read(dashboardProvider.notifier).loadDashboard();
-  //                 }
-  //               },
-  //             ),
-  //           ),
-  //         ],
-  //       ),
-  //     ],
-  //   );
-  // }
-
-  // Widget _buildQuickActionButton(
-  //   LifeFlowScreenColors colors,
-  //   String label,
-  //   String subtitle,
-  //   IconData icon,
-  //   Color accentColor,
-  //   VoidCallback onTap,
-  // ) {
-  //   final isDark = Theme.of(context).brightness == Brightness.dark;
-
-  //   return InkWell(
-  //     onTap: () {
-  //       HapticFeedback.lightImpact();
-  //       onTap();
-  //     },
-  //     borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
-  //     child: AnimatedCard(
-  //       child: Container(
-  //         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
-  //         decoration: BoxDecoration(
-  //           color: colors.card,
-  //           borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
-  //           border: Border.all(color: Theme.of(context).dividerColor, width: 1),
-  //           boxShadow: [
-  //             BoxShadow(
-  //               color: Colors.black.withValues(alpha: isDark ? 0.16 : 0.04),
-  //               blurRadius: 18,
-  //               offset: const Offset(0, 8),
-  //             ),
-  //           ],
-  //         ),
-  //         child: Column(
-  //           children: [
-  //             Container(
-  //               width: 48,
-  //               height: 48,
-  //               decoration: BoxDecoration(
-  //                 color: accentColor.withValues(alpha: isDark ? 0.18 : 0.16),
-  //                 borderRadius: BorderRadius.circular(16),
-  //                 boxShadow: [
-  //                   BoxShadow(
-  //                     color: accentColor.withValues(alpha: 0.2),
-  //                     blurRadius: 8,
-  //                     spreadRadius: -2,
-  //                   ),
-  //                 ],
-  //               ),
-  //               child: Icon(icon, color: accentColor, size: 22),
-  //             ),
-  //             const SizedBox(height: 12),
-  //             Text(
-  //               label,
-  //               style: Theme.of(context).textTheme.labelLarge,
-  //               textAlign: TextAlign.center,
-  //             ),
-  //             const SizedBox(height: 4),
-  //             Text(
-  //               subtitle,
-  //               style: Theme.of(context).textTheme.bodySmall,
-  //               textAlign: TextAlign.center,
-  //             ),
-  //           ],
-  //         ),
-  //       ),
-  //     ),
-  //   );
-  // }
-
   Widget _buildSectionHeader(String title) {
     return Text(title, style: Theme.of(context).textTheme.titleLarge);
+  }
+
+  /// Shared glass-card treatment for the dashboard's list rows (bills,
+  /// tasks, services, empty states) and the chart card — a translucent
+  /// tint instead of a flat fill, plus a colored ambient shadow under a
+  /// soft black lift shadow. `tint` defaults to the theme's primary so
+  /// untinted cards (e.g. the chart container) still read as "glass".
+  BoxDecoration _glassCardDecoration({
+    Color? tint,
+    Color? borderColor,
+    double borderWidth = 1,
+  }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent = tint ?? Theme.of(context).colorScheme.primary;
+    final base = Color.alphaBlend(
+      accent.withValues(alpha: isDark ? 0.08 : 0.05),
+      Theme.of(context).colorScheme.surface,
+    );
+    // The sheen is baked into the fill itself (a lighter top fading to
+    // `base`) rather than a `foregroundDecoration` — that paints in FRONT
+    // of the card's content and was washing out the text sitting on top of
+    // it, especially in light theme where the highlight alpha is higher.
+    final sheenTop = Color.alphaBlend(
+      Colors.white.withValues(alpha: isDark ? 0.05 : 0.22),
+      base,
+    );
+    return BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        stops: const [0.0, 0.7],
+        colors: [sheenTop, base],
+      ),
+      borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
+      border: Border.all(
+        color: borderColor ?? accent.withValues(alpha: isDark ? 0.20 : 0.12),
+        width: borderWidth,
+      ),
+      boxShadow: [
+        BoxShadow(
+          color: accent.withValues(alpha: isDark ? 0.14 : 0.08),
+          blurRadius: 18,
+          offset: const Offset(0, 8),
+        ),
+        BoxShadow(
+          color: Colors.black.withValues(alpha: isDark ? 0.20 : 0.03),
+          blurRadius: 6,
+          offset: const Offset(0, 2),
+        ),
+      ],
+    );
+  }
+
+  /// A circular icon badge with a soft colored glow — the same shape used
+  /// on the summary cards and Net Worth banner, replacing the old flat
+  /// rounded-square icon tiles.
+  Widget _glassIconBadge(
+    IconData icon,
+    Color color, {
+    double size = 48,
+    double? iconSize,
+  }) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: color.withValues(alpha: 0.16),
+        boxShadow: [
+          BoxShadow(
+            color: color.withValues(alpha: 0.22),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Icon(icon, color: color, size: iconSize ?? size * 0.42),
+    );
   }
 
   Widget _buildEmptyCard(
@@ -1488,38 +1325,14 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     String title,
     String subtitle,
   ) {
+    final secondary = Theme.of(context).colorScheme.secondary;
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
-        border: Border.all(color: Theme.of(context).dividerColor, width: 1),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(
-              alpha: Theme.of(context).brightness == Brightness.dark
-                  ? 0.12
-                  : 0.03,
-            ),
-            blurRadius: 14,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
+      decoration: _glassCardDecoration(tint: secondary),
       child: Row(
         children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: Theme.of(
-                context,
-              ).colorScheme.secondary.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Icon(icon, color: Theme.of(context).colorScheme.secondary),
-          ),
+          _glassIconBadge(icon, secondary, size: 48),
           const SizedBox(width: 16),
           Expanded(
             child: Column(
@@ -1551,22 +1364,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
-        border: Border.all(color: Theme.of(context).dividerColor, width: 1),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(
-              alpha: Theme.of(context).brightness == Brightness.dark
-                  ? 0.12
-                  : 0.03,
-            ),
-            blurRadius: 14,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
+      decoration: _glassCardDecoration(tint: categoryColor),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
         child: Row(
@@ -1577,15 +1375,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 padding: const EdgeInsets.all(16),
                 child: Row(
                   children: [
-                    Container(
-                      width: 48,
-                      height: 48,
-                      decoration: BoxDecoration(
-                        color: categoryColor.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: Icon(Icons.receipt, color: categoryColor),
-                    ),
+                    _glassIconBadge(Icons.receipt, categoryColor, size: 48),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
@@ -1668,151 +1458,136 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       onTap: () => _showTaskDetails(task),
       child: Container(
         margin: const EdgeInsets.only(bottom: 8),
-        decoration: BoxDecoration(
-          color: colors.card,
-          borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
-          border: Border.all(
-            color: isUrgent && !isCompleted
-                ? Colors.red.withValues(alpha: 0.5)
-                : Theme.of(context).dividerColor,
-            width: isUrgent && !isCompleted ? 1.5 : 1,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: isDark ? 0.12 : 0.03),
-              blurRadius: 14,
-              offset: const Offset(0, 6),
-            ),
-          ],
+        decoration: _glassCardDecoration(
+          tint: accentColor,
+          borderColor: isUrgent && !isCompleted
+              ? Colors.red.withValues(alpha: 0.5)
+              : null,
+          borderWidth: isUrgent && !isCompleted ? 1.5 : 1,
         ),
         child: Material(
           type: MaterialType.transparency,
           child: ListTile(
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 12,
-            vertical: 6,
-          ),
-          leading: isSkipped
-              ? Padding(
-                  padding: const EdgeInsets.all(10),
-                  child: Icon(
-                    Icons.skip_next,
-                    color: Colors.orange.withValues(alpha: 0.7),
-                    size: 24,
-                  ),
-                )
-              : task.isReminderOnly
-              ? Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: accentColor.withValues(alpha: 0.12),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: 6,
+            ),
+            leading: isSkipped
+                ? Padding(
+                    padding: const EdgeInsets.all(10),
+                    child: Icon(
+                      Icons.skip_next,
+                      color: Colors.orange.withValues(alpha: 0.7),
+                      size: 24,
+                    ),
+                  )
+                : task.isReminderOnly
+                ? _glassIconBadge(
                     Icons.notifications_active,
-                    size: 20,
-                    color: accentColor,
+                    accentColor,
+                    size: 40,
+                    iconSize: 20,
+                  )
+                : Checkbox(
+                    value: isCompleted,
+                    activeColor: completedColor,
+                    onChanged: (_) {
+                      HapticFeedback.mediumImpact();
+                      ref.read(tasksProvider.notifier).toggleComplete(task.id);
+                      ref.read(dashboardProvider.notifier).loadDashboard();
+                    },
                   ),
-                )
-              : Checkbox(
-                  value: isCompleted,
-                  activeColor: completedColor,
-                  onChanged: (_) {
-                    HapticFeedback.mediumImpact();
-                    ref.read(tasksProvider.notifier).toggleComplete(task.id);
-                    ref.read(dashboardProvider.notifier).loadDashboard();
-                  },
+            title: Row(
+              children: [
+                Icon(
+                  _taskTypeIcon(task.taskType),
+                  size: 13,
+                  color: accentColor.withValues(alpha: 0.8),
                 ),
-          title: Row(
-            children: [
-              Icon(
-                _taskTypeIcon(task.taskType),
-                size: 13,
-                color: accentColor.withValues(alpha: 0.8),
-              ),
-              const SizedBox(width: 5),
-              Expanded(
-                child: Text(
-                  task.title,
-                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                    decoration: isCompleted ? TextDecoration.lineThrough : null,
-                    color: isSkipped
-                        ? Theme.of(context).textTheme.bodySmall?.color
-                        : null,
-                  ),
-                ),
-              ),
-              if (isSkipped)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.orange.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(4),
-                    border: Border.all(
-                      color: Colors.orange.withValues(alpha: 0.4),
-                    ),
-                  ),
+                const SizedBox(width: 5),
+                Expanded(
                   child: Text(
-                    'Skipped',
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: Colors.orange,
-                      fontWeight: FontWeight.w600,
+                    task.title,
+                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                      decoration: isCompleted
+                          ? TextDecoration.lineThrough
+                          : null,
+                      color: isSkipped
+                          ? Theme.of(context).textTheme.bodySmall?.color
+                          : null,
                     ),
                   ),
                 ),
-            ],
-          ),
-          subtitle: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (task.description != null && task.description!.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 3),
-                  child: Text(
-                    task.description!,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodySmall,
+                if (isSkipped)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.orange.withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(4),
+                      border: Border.all(
+                        color: Colors.orange.withValues(alpha: 0.4),
+                      ),
+                    ),
+                    child: Text(
+                      'Skipped',
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: Colors.orange,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                   ),
-                ),
-              if (task.subTasks.isNotEmpty)
+              ],
+            ),
+            subtitle: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (task.description != null && task.description!.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 3),
+                    child: Text(
+                      task.description!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                if (task.subTasks.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 5),
+                    child: _taskSubtaskProgress(task),
+                  ),
                 Padding(
                   padding: const EdgeInsets.only(top: 5),
-                  child: _taskSubtaskProgress(task),
-                ),
-              Padding(
-                padding: const EdgeInsets.only(top: 5),
-                child: Wrap(
-                  spacing: 5,
-                  runSpacing: 3,
-                  children: [
-                    _taskBadge(
-                      _taskTypeIcon(task.taskType),
-                      _taskTypeName(task.taskType),
-                      accentColor,
-                    ),
-                    if (task.isRecurring)
+                  child: Wrap(
+                    spacing: 5,
+                    runSpacing: 3,
+                    children: [
                       _taskBadge(
-                        Icons.repeat,
-                        'Recurring',
-                        Theme.of(context).colorScheme.tertiary,
+                        _taskTypeIcon(task.taskType),
+                        _taskTypeName(task.taskType),
+                        accentColor,
                       ),
-                    if (task.priority != TaskPriority.low)
-                      _taskBadge(
-                        _taskPriorityIcon(task.priority),
-                        _taskPriorityName(task.priority),
-                        _taskPriorityColor(task.priority),
-                      ),
-                  ],
+                      if (task.isRecurring)
+                        _taskBadge(
+                          Icons.repeat,
+                          'Recurring',
+                          Theme.of(context).colorScheme.tertiary,
+                        ),
+                      if (task.priority != TaskPriority.low)
+                        _taskBadge(
+                          _taskPriorityIcon(task.priority),
+                          _taskPriorityName(task.priority),
+                          _taskPriorityColor(task.priority),
+                        ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
-          ),
-          trailing: const Icon(Icons.chevron_right, size: 18),
+              ],
+            ),
+            trailing: const Icon(Icons.chevron_right, size: 18),
           ),
         ),
       ),
@@ -2452,29 +2227,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       return Container(
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: colors.card,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: Theme.of(context).dividerColor, width: 1),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: isDark ? 0.12 : 0.03),
-              blurRadius: 14,
-              offset: const Offset(0, 6),
-            ),
-          ],
-        ),
+        decoration: _glassCardDecoration(tint: purpleColor),
         child: Row(
           children: [
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                color: purpleColor.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Icon(Icons.build_outlined, color: purpleColor, size: 22),
-            ),
+            _glassIconBadge(Icons.build_outlined, purpleColor, size: 48),
             const SizedBox(width: 14),
             Expanded(
               child: Column(
@@ -2509,29 +2265,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: Theme.of(context).dividerColor, width: 1),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.12 : 0.03),
-            blurRadius: 14,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
+      decoration: _glassCardDecoration(tint: purpleColor),
       child: Row(
         children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: purpleColor.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Icon(Icons.build_outlined, color: purpleColor, size: 22),
-          ),
+          _glassIconBadge(Icons.build_outlined, purpleColor, size: 48),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
@@ -2902,6 +2639,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     if (accountsState.accounts.isEmpty) return const SizedBox.shrink();
 
     final colorScheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return GestureDetector(
       onTap: () => Navigator.push(
@@ -2911,15 +2649,44 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         decoration: BoxDecoration(
-          color: colorScheme.surface,
-          borderRadius: BorderRadius.circular(16),
+          // A faint primary-tinted glass instead of a flat surface fill —
+          // same translucent language as the summary cards and FAB above.
+          // The sheen is baked into this gradient fill (behind the content)
+          // rather than a `foregroundDecoration`, which paints in FRONT of
+          // the row's text/icons and was washing them out in light theme.
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            stops: const [0.0, 0.7],
+            colors: [
+              Color.alphaBlend(
+                Colors.white.withValues(alpha: isDark ? 0.04 : 0.16),
+                Color.alphaBlend(
+                  colorScheme.primary.withValues(alpha: isDark ? 0.10 : 0.06),
+                  colorScheme.surface,
+                ),
+              ),
+              Color.alphaBlend(
+                colorScheme.primary.withValues(alpha: isDark ? 0.10 : 0.06),
+                colorScheme.surface,
+              ),
+            ],
+          ),
+          borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
           border: Border.all(
-            color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+            color: colorScheme.primary.withValues(alpha: isDark ? 0.22 : 0.14),
           ),
           boxShadow: [
             BoxShadow(
-              color: colorScheme.shadow.withValues(alpha: 0.04),
-              blurRadius: 8,
+              color: colorScheme.primary.withValues(
+                alpha: isDark ? 0.14 : 0.08,
+              ),
+              blurRadius: 18,
+              offset: const Offset(0, 8),
+            ),
+            BoxShadow(
+              color: Colors.black.withValues(alpha: isDark ? 0.20 : 0.03),
+              blurRadius: 6,
               offset: const Offset(0, 2),
             ),
           ],
@@ -2948,10 +2715,19 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           width: 42,
           height: 42,
           decoration: BoxDecoration(
+            shape: BoxShape.circle,
             color: (isPositive ? Colors.green : Colors.red).withValues(
-              alpha: 0.12,
+              alpha: 0.16,
             ),
-            borderRadius: BorderRadius.circular(12),
+            boxShadow: [
+              BoxShadow(
+                color: (isPositive ? Colors.green : Colors.red).withValues(
+                  alpha: 0.22,
+                ),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
+              ),
+            ],
           ),
           child: Icon(
             Icons.account_balance_wallet_outlined,
@@ -3050,8 +2826,15 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           width: 42,
           height: 42,
           decoration: BoxDecoration(
-            color: colorScheme.primary.withValues(alpha: 0.10),
-            borderRadius: BorderRadius.circular(12),
+            shape: BoxShape.circle,
+            color: colorScheme.primary.withValues(alpha: 0.16),
+            boxShadow: [
+              BoxShadow(
+                color: colorScheme.primary.withValues(alpha: 0.22),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
+              ),
+            ],
           ),
           child: Icon(
             Icons.account_balance_wallet_outlined,

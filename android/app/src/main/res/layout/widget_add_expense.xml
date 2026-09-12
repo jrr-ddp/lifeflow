@@ -1,26 +1,59 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- Medium tier — used for the widget's default/initial size and anything
+     between the compact and large breakpoints. See ExpenseWidgetProvider's
+     onAppWidgetOptionsChanged for how a tier is picked. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_add_expense_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="horizontal"
-    android:gravity="center"
     android:background="@drawable/widget_add_expense_background"
-    android:padding="8dp">
+    android:foreground="?android:attr/selectableItemBackground">
 
-    <ImageView
-        android:layout_width="24dp"
-        android:layout_height="24dp"
-        android:src="@android:drawable/ic_input_add"
-        android:tint="#FFFFFF" />
+    <!-- match_parent + center gravity keeps the mark+label centered as one
+         group no matter how large the user resizes the widget, instead of
+         staying pinned to a fixed small size in a corner. -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center"
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingEnd="20dp"
+        android:paddingTop="10dp"
+        android:paddingBottom="10dp">
 
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="8dp"
-        android:text="Quick Add"
-        android:textColor="#FFFFFF"
-        android:textStyle="bold"
-        android:textSize="14sp" />
+        <FrameLayout
+            android:layout_width="44dp"
+            android:layout_height="44dp">
 
-</LinearLayout>
+            <!-- Brand mark: same flame/droplet logo as the app icon, so the
+                 widget is instantly recognizable as LifeFlow. -->
+            <ImageView
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:src="@drawable/ic_launcher_foreground"
+                android:scaleType="fitCenter" />
+
+            <!-- "Add" affordance badge, overlaid on the logo's corner. -->
+            <ImageView
+                android:layout_width="18dp"
+                android:layout_height="18dp"
+                android:layout_gravity="bottom|end"
+                android:background="@drawable/widget_add_badge_background"
+                android:padding="3dp"
+                android:src="@android:drawable/ic_input_add"
+                android:tint="#FFFFFF" />
+        </FrameLayout>
+
+        <TextView
+            android:id="@+id/widget_quick_add_label"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:text="Quick Add"
+            android:textColor="@color/widget_quick_add_text"
+            android:textStyle="bold"
+            android:textSize="18sp" />
+
+    </LinearLayout>
+</FrameLayout>

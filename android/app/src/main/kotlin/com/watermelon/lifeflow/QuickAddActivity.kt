@@ -1,8 +1,14 @@
 package com.watermelon.lifeflow
 
+import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
+import android.widget.FrameLayout
+import android.widget.ProgressBar
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.android.FlutterActivityLaunchConfigs
 import io.flutter.embedding.android.RenderMode
@@ -14,6 +20,8 @@ import io.flutter.embedding.android.RenderMode
  * and RevenueCat init that the full app pays for on every cold start.
  */
 class QuickAddActivity : FlutterActivity() {
+    private var loadingOverlay: View? = null
+
     override fun getDartEntrypointFunctionName(): String = "quickAddMain"
 
     // A transparent background only works with TextureView — the default
@@ -44,5 +52,41 @@ class QuickAddActivity : FlutterActivity() {
                     WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD,
             )
         }
+        showLoadingOverlay()
+    }
+
+    // The engine backing this activity is spun up fresh on every launch, and
+    // with a transparent background there is nothing at all on screen until
+    // its first frame renders — from the widget tap, that gap reads as "did
+    // this even work?". A plain native scrim + spinner costs nothing to show
+    // immediately (no engine needed) and is removed the moment Flutter's
+    // first frame is ready, via onFlutterUiDisplayed() below.
+    private fun showLoadingOverlay() {
+        val overlay = FrameLayout(this).apply {
+            setBackgroundColor(Color.argb(102, 0, 0, 0))
+        }
+        val spinner = ProgressBar(this)
+        overlay.addView(
+            spinner,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER,
+            ),
+        )
+        addContentView(
+            overlay,
+            ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            ),
+        )
+        loadingOverlay = overlay
+    }
+
+    override fun onFlutterUiDisplayed() {
+        super.onFlutterUiDisplayed()
+        loadingOverlay?.let { (it.parent as? ViewGroup)?.removeView(it) }
+        loadingOverlay = null
     }
 }

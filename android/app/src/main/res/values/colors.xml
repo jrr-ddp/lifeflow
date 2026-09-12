@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#EEF1F4</color>
+    <color name="widget_quick_add_text">#1A1A2E</color>
+    <color name="widget_quick_add_text_dark">#F2F2F7</color>
 </resources>

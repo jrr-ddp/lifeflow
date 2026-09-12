@@ -43,6 +43,12 @@ class _FinancialTrendLineChartState extends State<FinancialTrendLineChart> {
     final gridColor = isDark ? Colors.white24 : Colors.black12;
     final cardBg =
         isDark ? const Color(0xFF182537) : const Color(0xFFF8F7F4);
+    // The summary strip sits inside the dashboard's translucent glass card
+    // now, so it can't use a flat opaque fill like cardBg (that painted as
+    // a mismatched solid box on top of the glass tint) — give it the same
+    // glass treatment as the filter chips instead.
+    final stripBg = _chipAccent.withValues(alpha: isDark ? 0.10 : 0.06);
+    final stripBorder = _chipAccent.withValues(alpha: isDark ? 0.22 : 0.14);
 
     final chartPoints = _getChartData();
     final hasData = chartPoints.isNotEmpty &&
@@ -166,7 +172,8 @@ class _FinancialTrendLineChartState extends State<FinancialTrendLineChart> {
             balanceColor,
             cashFlowColor,
             textColor,
-            cardBg,
+            stripBg,
+            stripBorder,
           ),
 
         const SizedBox(height: 16),
@@ -432,7 +439,8 @@ class _FinancialTrendLineChartState extends State<FinancialTrendLineChart> {
     Color balanceColor,
     Color cashFlowColor,
     Color textColor,
-    Color cardBg,
+    Color stripBg,
+    Color stripBorder,
   ) {
     if (pts.isEmpty) return const SizedBox.shrink();
     final current = _touchedIdx >= 0 && _touchedIdx < pts.length
@@ -453,8 +461,9 @@ class _FinancialTrendLineChartState extends State<FinancialTrendLineChart> {
       margin: const EdgeInsets.fromLTRB(16, 6, 16, 0),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       decoration: BoxDecoration(
-        color: cardBg,
-        borderRadius: BorderRadius.circular(10),
+        color: stripBg,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: stripBorder),
       ),
       child: Row(
         children: [
@@ -677,6 +686,10 @@ class _FinancialTrendLineChartState extends State<FinancialTrendLineChart> {
         ],
       );
 
+  // Brand accent (same blue as the Quick Add badge/FAB gradient) used to
+  // tint these chips as translucent glass pills instead of flat rectangles.
+  static const _chipAccent = Color(0xFF2E9DF7);
+
   Widget _filterChip({
     required String value,
     required List<String> items,
@@ -684,13 +697,16 @@ class _FinancialTrendLineChartState extends State<FinancialTrendLineChart> {
     required bool isDark,
   }) =>
       Container(
-        height: 30,
-        padding: const EdgeInsets.symmetric(horizontal: 8),
+        height: 32,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF1E2D3D) : Colors.white,
-          borderRadius: BorderRadius.circular(8),
+          color: Color.alphaBlend(
+            _chipAccent.withValues(alpha: isDark ? 0.16 : 0.08),
+            isDark ? const Color(0xFF1B2636) : Colors.white,
+          ),
+          borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: isDark ? Colors.white12 : Colors.black12,
+            color: _chipAccent.withValues(alpha: isDark ? 0.30 : 0.20),
           ),
         ),
         child: DropdownButtonHideUnderline(
@@ -746,13 +762,16 @@ class _FinancialTrendLineChartState extends State<FinancialTrendLineChart> {
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 160),
       child: Container(
-        height: 30,
-        padding: const EdgeInsets.symmetric(horizontal: 8),
+        height: 32,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF1E2D3D) : Colors.white,
-          borderRadius: BorderRadius.circular(8),
+          color: Color.alphaBlend(
+            _chipAccent.withValues(alpha: isDark ? 0.16 : 0.08),
+            isDark ? const Color(0xFF1B2636) : Colors.white,
+          ),
+          borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: isDark ? Colors.white12 : Colors.black12,
+            color: _chipAccent.withValues(alpha: isDark ? 0.30 : 0.20),
           ),
         ),
         child: DropdownButtonHideUnderline(

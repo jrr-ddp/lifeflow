@@ -46,6 +46,10 @@ class MainActivity : FlutterFragmentActivity() {
                         BackTapService.stop(this)
                         result.success(null)
                     }
+                    "refreshQuickAddWidget" -> {
+                        ExpenseWidgetProvider.refreshAll(this)
+                        result.success(null)
+                    }
                     else -> result.notImplemented()
                 }
             }

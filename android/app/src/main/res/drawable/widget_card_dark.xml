@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- frosted glass surface: translucent so the wallpaper shows through -->
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="#CC1E212B" />
+            <corners android:radius="18dp" />
+            <stroke android:width="1dp" android:color="#40FFFFFF" />
+        </shape>
+    </item>
+    <!-- glass sheen: a soft highlight fading from the top edge -->
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="18dp" />
+            <gradient
+                android:type="linear"
+                android:angle="90"
+                android:startColor="#26FFFFFF"
+                android:centerColor="#00FFFFFF"
+                android:centerY="0.55"
+                android:endColor="#00FFFFFF" />
+        </shape>
+    </item>
+</layer-list>
