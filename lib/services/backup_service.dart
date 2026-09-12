@@ -366,12 +366,34 @@ class BackupService {
     return count;
   }
 
+  /// Content-based signature so re-running a Merge-mode restore (e.g. the
+  /// same backup imported twice, or restoring an older backup after a
+  /// reinstall already repopulated some data) doesn't duplicate records that
+  /// have no stable cross-device ID to key on. Deliberately ignores
+  /// createdAt/updatedAt, which are always rewritten to DateTime.now() on
+  /// import. See docs/money-category-change-checklist.md if this signature
+  /// needs to grow alongside a new Transaction/category field.
+  String _assetSignature(Asset a) => '${a.name}_${a.group.index}';
+
+  String _transactionSignature(Transaction t) =>
+      '${t.type.index}_${t.date.millisecondsSinceEpoch}_${t.amount}_'
+      '${t.currency}_${t.categoryId}_${t.note ?? ''}';
+
+  String _billSignature(Bill b) =>
+      '${b.name}_${b.amount}_${b.currency}_${b.dueDate.millisecondsSinceEpoch}';
+
   Future<int> _importAssets(List<dynamic> data) async {
     int count = 0;
+    final existing = await _assetRepo.getAll();
+    final seenSignatures = existing.map(_assetSignature).toSet();
+
     for (final item in data) {
       try {
         final asset = _jsonToAsset(item);
+        final signature = _assetSignature(asset);
+        if (seenSignatures.contains(signature)) continue;
         await _assetRepo.create(asset);
+        seenSignatures.add(signature);
         count++;
       } catch (e) {
         debugPrint('Skip asset: $e');
@@ -382,10 +404,16 @@ class BackupService {
 
   Future<int> _importTransactions(List<dynamic> data) async {
     int count = 0;
+    final existing = await _transactionRepo.getAll();
+    final seenSignatures = existing.map(_transactionSignature).toSet();
+
     for (final item in data) {
       try {
         final transaction = _jsonToTransaction(item);
+        final signature = _transactionSignature(transaction);
+        if (seenSignatures.contains(signature)) continue;
         await _transactionRepo.create(transaction);
+        seenSignatures.add(signature);
         count++;
       } catch (e) {
         debugPrint('Skip transaction: $e');
@@ -396,10 +424,16 @@ class BackupService {
 
   Future<int> _importBills(List<dynamic> data) async {
     int count = 0;
+    final existing = await _billRepo.getAll();
+    final seenSignatures = existing.map(_billSignature).toSet();
+
     for (final item in data) {
       try {
         final bill = _jsonToBill(item);
+        final signature = _billSignature(bill);
+        if (seenSignatures.contains(signature)) continue;
         await _billRepo.create(bill, isRestore: true);
+        seenSignatures.add(signature);
         count++;
       } catch (e) {
         debugPrint('Skip bill: $e');
@@ -445,12 +479,29 @@ class BackupService {
     return count;
   }
 
+  String _serviceSignature(ServiceRecord s) =>
+      '${s.assetId}_${s.serviceType}_${s.lastServiceDate.millisecondsSinceEpoch}';
+
+  String _recurringSignature(RecurringTransaction r) =>
+      '${r.title}_${r.amount}_${r.startDate.millisecondsSinceEpoch}_'
+      '${r.frequency.index}';
+
+  String _transferSignature(Transfer t) =>
+      '${t.fromAccountId}_${t.toAccountId}_${t.amount}_'
+      '${t.date.millisecondsSinceEpoch}';
+
   Future<int> _importServices(List<dynamic> data) async {
     int count = 0;
+    final existing = await _serviceRepo.getAll();
+    final seenSignatures = existing.map(_serviceSignature).toSet();
+
     for (final item in data) {
       try {
         final service = _jsonToService(item);
+        final signature = _serviceSignature(service);
+        if (seenSignatures.contains(signature)) continue;
         await _serviceRepo.create(service);
+        seenSignatures.add(signature);
         count++;
       } catch (e) {
         debugPrint('Skip service: $e');
@@ -461,9 +512,14 @@ class BackupService {
 
   Future<int> _importRecurring(List<dynamic> data) async {
     int count = 0;
+    final existing = await _recurringRepo.getAll();
+    final seenSignatures = existing.map(_recurringSignature).toSet();
+
     for (final item in data) {
       try {
         final recurring = _jsonToRecurring(item);
+        final signature = _recurringSignature(recurring);
+        if (seenSignatures.contains(signature)) continue;
 
         //  DEBUG: Check before setting
         debugPrint('🔍 Recurring: ${recurring.title}');
@@ -481,6 +537,7 @@ class BackupService {
         );
 
         await _recurringRepo.create(recurring);
+        seenSignatures.add(signature);
         count++;
       } catch (e) {
         debugPrint('Skip recurring: $e');
@@ -1046,12 +1103,18 @@ class BackupService {
 
   Future<int> _importTransfers(List<dynamic> data) async {
     int count = 0;
+    final existing = await _transferRepo.getAll();
+    final seenSignatures = existing.map(_transferSignature).toSet();
+
     for (final item in data) {
       try {
         final transfer = _jsonToTransfer(item as Map<String, dynamic>);
         if (transfer.fromAccountId == 0 || transfer.toAccountId == 0) continue;
         if (transfer.fromAccountId == transfer.toAccountId) continue;
+        final signature = _transferSignature(transfer);
+        if (seenSignatures.contains(signature)) continue;
         await _transferRepo.create(transfer);
+        seenSignatures.add(signature);
         count++;
       } catch (e) {
         debugPrint('Skip transfer: $e');
