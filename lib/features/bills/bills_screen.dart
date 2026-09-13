@@ -132,6 +132,7 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
     );
 
     return Scaffold(
+      resizeToAvoidBottomInset: false,
       backgroundColor: colors.body,
       appBar: AppBar(
         backgroundColor: colors.header,
@@ -466,10 +467,10 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
   }
 
   Widget _buildSearchBar() {
-    return AnimatedContainer(
+    return AnimatedSize(
       duration: const Duration(milliseconds: 220),
       curve: Curves.easeInOut,
-      height: _searchActive ? 56 : 0,
+      alignment: Alignment.topCenter,
       child: _searchActive
           ? Padding(
               padding: const EdgeInsets.fromLTRB(8, 6, 8, 4),

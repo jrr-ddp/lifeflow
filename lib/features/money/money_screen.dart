@@ -103,6 +103,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
     });
 
     return Scaffold(
+      resizeToAvoidBottomInset: false,
       backgroundColor: colors.body,
       appBar: AppBar(
         backgroundColor: colors.header,
@@ -1167,10 +1168,10 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
   ) {
     final colors = LifeFlowScreenTheme.money(context);
 
-    return AnimatedContainer(
+    return AnimatedSize(
       duration: const Duration(milliseconds: 220),
       curve: Curves.easeInOut,
-      height: isActive ? 56 : 0,
+      alignment: Alignment.topCenter,
       child: isActive
           ? Padding(
               padding: const EdgeInsets.fromLTRB(8, 6, 8, 4),

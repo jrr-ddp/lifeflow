@@ -29,6 +29,7 @@ class _MainNavigationState extends ConsumerState<MainNavigation> {
     final currentIndex = ref.watch(navIndexProvider);
 
     return Scaffold(
+      resizeToAvoidBottomInset: false,
       body: IndexedStack(index: currentIndex, children: _screens),
       bottomNavigationBar: SafeArea(
         top: false,

@@ -58,6 +58,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
     final filterActive = state.filter.isActive;
 
     return Scaffold(
+      resizeToAvoidBottomInset: false,
       backgroundColor: colors.body,
       appBar: AppBar(
         backgroundColor: colors.header,
@@ -390,10 +391,10 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
   }
 
   Widget _buildSearchBar() {
-    return AnimatedContainer(
+    return AnimatedSize(
       duration: const Duration(milliseconds: 220),
       curve: Curves.easeInOut,
-      height: _searchActive ? 56 : 0,
+      alignment: Alignment.topCenter,
       child: _searchActive
           ? Padding(
               padding: const EdgeInsets.fromLTRB(8, 6, 8, 4),

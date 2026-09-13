@@ -22,6 +22,7 @@ class _HelpScreenState extends State<HelpScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      resizeToAvoidBottomInset: false,
       appBar: AppBar(
         title: const Text('Help & Support'),
         actions: [
@@ -1213,10 +1214,10 @@ Recovery:
   }
 
   Widget _buildSearchBar() {
-    return AnimatedContainer(
+    return AnimatedSize(
       duration: const Duration(milliseconds: 220),
       curve: Curves.easeInOut,
-      height: _searchActive ? 56 : 0,
+      alignment: Alignment.topCenter,
       child: _searchActive
           ? Padding(
               padding: const EdgeInsets.fromLTRB(8, 6, 8, 4),
