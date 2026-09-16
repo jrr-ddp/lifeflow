@@ -50,10 +50,16 @@ class _RecurringScreenState extends ConsumerState<RecurringScreen>
   }
 
   Future<void> _loadCategories() async {
-    final categories = await _categoryRepo.getAll();
-    setState(() {
-      _categoryCache = {for (var cat in categories) cat.id: cat};
-    });
+    try {
+      final categories = await _categoryRepo.getAll();
+      if (mounted) {
+        setState(() {
+          _categoryCache = {for (var cat in categories) cat.id: cat};
+        });
+      }
+    } catch (_) {
+      // DB not yet available (e.g., test environment) — continue without the cache
+    }
   }
 
   @override

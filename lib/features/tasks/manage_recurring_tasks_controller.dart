@@ -81,6 +81,15 @@ class ManageRecurringTasksController extends StateNotifier<ManageRecurringTasksS
   /// title+schedule matches at least one other equally-dead series. These are
   /// pure clutter — a live task is never part of one, since it isn't "dead".
   Future<List<TaskItem>> findCleanupCandidates() async {
+    try {
+      return await _findCleanupCandidates();
+    } catch (e) {
+      state = state.copyWith(error: e.toString());
+      return [];
+    }
+  }
+
+  Future<List<TaskItem>> _findCleanupCandidates() async {
     final all = await _taskRepo.getAll();
     final recurring = all.where((t) => t.isRecurring).toList();
 
@@ -113,16 +122,27 @@ class ManageRecurringTasksController extends StateNotifier<ManageRecurringTasksS
   /// Deletes every series found by [findCleanupCandidates]. Returns how many
   /// series were removed.
   Future<int> cleanupDuplicates() async {
-    final candidates = await findCleanupCandidates();
-    var deleted = 0;
-    for (final candidate in candidates) {
-      final seriesId = candidate.seriesId;
-      if (seriesId == null) continue;
-      await _taskRepo.deleteEntireSeries(seriesId);
-      deleted++;
+    try {
+      final candidates = await _findCleanupCandidates();
+      var deleted = 0;
+      for (final candidate in candidates) {
+        final seriesId = candidate.seriesId;
+        if (seriesId != null) {
+          await _taskRepo.deleteEntireSeries(seriesId);
+        } else {
+          // Legacy row predating the seriesId field — nothing to group by,
+          // so delete just this row rather than silently skipping it (that
+          // used to leave the "Found N" / "Removed N" counts mismatched).
+          await _taskRepo.delete(candidate.id);
+        }
+        deleted++;
+      }
+      await loadData();
+      return deleted;
+    } catch (e) {
+      state = state.copyWith(error: e.toString());
+      return 0;
     }
-    await loadData();
-    return deleted;
   }
 }
 

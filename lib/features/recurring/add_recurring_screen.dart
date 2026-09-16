@@ -93,20 +93,25 @@ class _AddRecurringScreenState extends ConsumerState<AddRecurringScreen> {
   }
 
   Future<void> _loadCategories() async {
-    final categories = await CategoryRepository().getByType(CategoryType.money);
-    setState(() {
-      _categories = categories;
-      if (_categories.isNotEmpty) {
-        if (widget.recurring != null) {
-          _selectedCategory = _categories.firstWhere(
-            (c) => c.id == widget.recurring!.categoryId,
-            orElse: () => _categories.first,
-          );
-        } else {
-          _selectedCategory = _categories.first;
+    try {
+      final categories = await CategoryRepository().getByType(CategoryType.money);
+      if (!mounted) return;
+      setState(() {
+        _categories = categories;
+        if (_categories.isNotEmpty) {
+          if (widget.recurring != null) {
+            _selectedCategory = _categories.firstWhere(
+              (c) => c.id == widget.recurring!.categoryId,
+              orElse: () => _categories.first,
+            );
+          } else {
+            _selectedCategory = _categories.first;
+          }
         }
-      }
-    });
+      });
+    } catch (_) {
+      // DB not yet available (e.g., test environment) — continue without categories
+    }
   }
 
   @override

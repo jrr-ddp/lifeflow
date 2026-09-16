@@ -44,7 +44,10 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
         _loading = false;
       });
     } catch (e) {
+      ErrorHandler.logError('CategoriesScreen._loadCategories', e);
       setState(() => _loading = false);
+      if (!mounted) return;
+      context.showError(e);
     }
   }
 

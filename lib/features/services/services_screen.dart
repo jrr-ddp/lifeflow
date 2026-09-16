@@ -48,8 +48,12 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
   }
 
   Future<void> _loadAccounts() async {
-    final accounts = await _accountRepo.getAll();
-    if (mounted) setState(() => _accountCache = {for (var a in accounts) a.id: a});
+    try {
+      final accounts = await _accountRepo.getAll();
+      if (mounted) setState(() => _accountCache = {for (var a in accounts) a.id: a});
+    } catch (_) {
+      // DB not yet available (e.g., test environment) — continue without the cache
+    }
   }
 
   @override

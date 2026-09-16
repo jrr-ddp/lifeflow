@@ -2,14 +2,21 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lifeflow/features/tasks/tasks_controller.dart';
+import 'package:lifeflow/features/tasks/manage_recurring_tasks_controller.dart';
+import 'package:lifeflow/features/dashboard/dashboard_conroller.dart';
 import 'package:lifeflow/features/money/money_controller.dart';
 import 'package:lifeflow/features/bills/bills_controller.dart';
 import 'package:lifeflow/features/accounts/accounts_controller.dart';
+import 'package:lifeflow/features/services/services_controller.dart';
+import 'package:lifeflow/features/recurring/recurring_controller.dart';
 import 'package:lifeflow/providers/premium_status_provider.dart';
 import 'package:lifeflow/data/models/task_item.dart';
 import 'package:lifeflow/data/models/transaction.dart';
 import 'package:lifeflow/data/models/bill.dart';
 import 'package:lifeflow/data/models/account.dart';
+import 'package:lifeflow/data/models/asset.dart';
+import 'package:lifeflow/data/models/service_record.dart';
+import 'package:lifeflow/data/models/recurring_transaction.dart';
 import 'package:lifeflow/app/theme/lifeflow_theme.dart';
 
 // ── Fake Controllers (extend real controllers — no DB calls) ───────────────────
@@ -36,6 +43,34 @@ class FakeTasksController extends TasksController {
   Future<void> deleteThisAndFuture(int id) async {}
   @override
   Future<void> updateThisAndFuture(TaskItem task) async {}
+  @override
+  Future<void> deleteEntireSeries(String seriesId) async {}
+}
+
+class FakeManageRecurringTasksController extends ManageRecurringTasksController {
+  FakeManageRecurringTasksController(ManageRecurringTasksState initialState) : super() {
+    state = initialState;
+  }
+
+  @override
+  Future<void> loadData() async {}
+  @override
+  Future<void> togglePaused(TaskItem representative) async {}
+  @override
+  Future<void> deleteSeries(String seriesId) async {}
+  @override
+  Future<List<TaskItem>> findCleanupCandidates() async => [];
+  @override
+  Future<int> cleanupDuplicates() async => 0;
+}
+
+class FakeDashboardController extends DashboardController {
+  FakeDashboardController(DashboardState initialState) : super() {
+    state = initialState;
+  }
+
+  @override
+  Future<void> loadDashboard() async {}
 }
 
 class FakeMoneyController extends MoneyController {
@@ -81,6 +116,36 @@ class FakeAccountsController extends AccountsController {
   Future<bool> deleteIfEmpty(int id) async => true;
 }
 
+class FakeServicesController extends ServicesController {
+  FakeServicesController(ServicesState initialState) : super() {
+    state = initialState;
+  }
+
+  @override
+  Future<void> loadData() async {}
+  @override
+  Future<void> updateService(ServiceRecord service) async {}
+  @override
+  Future<void> deleteAsset(int id) async {}
+  @override
+  Future<void> deleteService(int id) async {}
+}
+
+class FakeRecurringController extends RecurringController {
+  FakeRecurringController(RecurringState initialState) : super() {
+    state = initialState;
+  }
+
+  @override
+  Future<void> loadData() async {}
+  @override
+  Future<void> toggleActive(int id) async {}
+  @override
+  Future<void> deleteRecurring(int id) async {}
+  @override
+  Future<int> generateDueTransactions() async => 0;
+}
+
 class FakePremiumStatusNotifier extends PremiumStatusNotifier {
   final PremiumStatus _status;
   FakePremiumStatusNotifier(this._status);
@@ -108,6 +173,18 @@ Override accountsOverride(AccountsState state) =>
 
 Override premiumOverride(PremiumStatus status) =>
     premiumStatusProvider.overrideWith(() => FakePremiumStatusNotifier(status));
+
+Override manageRecurringTasksOverride(ManageRecurringTasksState state) =>
+    manageRecurringTasksProvider.overrideWith((_) => FakeManageRecurringTasksController(state));
+
+Override dashboardOverride(DashboardState state) =>
+    dashboardProvider.overrideWith((_) => FakeDashboardController(state));
+
+Override servicesOverride(ServicesState state) =>
+    servicesProvider.overrideWith((_) => FakeServicesController(state));
+
+Override recurringOverride(RecurringState state) =>
+    recurringProvider.overrideWith((_) => FakeRecurringController(state));
 
 // ── Wrapped widget builder ────────────────────────────────────────────────────
 
@@ -140,6 +217,9 @@ TaskItem makeTask({
   DateTime? completedAt,
   bool isRecurring = false,
   String? seriesId,
+  bool isSeriesPaused = false,
+  RecurrenceType recurrenceType = RecurrenceType.weekly,
+  int recurrenceInterval = 1,
 }) {
   final now = DateTime.now();
   return TaskItem()
@@ -151,6 +231,9 @@ TaskItem makeTask({
     ..taskType = taskType
     ..dueDate = dueDate
     ..isRecurring = isRecurring
+    ..isSeriesPaused = isSeriesPaused
+    ..recurrenceType = recurrenceType
+    ..recurrenceInterval = recurrenceInterval
     ..seriesId = seriesId
     ..createdAt = now
     ..updatedAt = now;
@@ -195,6 +278,46 @@ Bill makeBill({
     ..updatedAt = DateTime.now();
 }
 
+Asset makeAsset({
+  int id = 1,
+  String name = 'My Car',
+  AssetGroup group = AssetGroup.vehicle,
+}) {
+  return Asset()
+    ..id = id
+    ..uid = 'uid-asset-$id'
+    ..name = name
+    ..group = group
+    ..createdAt = DateTime.now()
+    ..updatedAt = DateTime.now();
+}
+
+ServiceRecord makeService({
+  int id = 1,
+  int assetId = 1,
+  String serviceType = 'Oil Change',
+  DateTime? lastServiceDate,
+  DateTime? nextDueDate,
+  int intervalDays = 0,
+  double? cost,
+  String? currency,
+  String? notes,
+}) {
+  return ServiceRecord()
+    ..id = id
+    ..uid = 'uid-service-$id'
+    ..assetId = assetId
+    ..serviceType = serviceType
+    ..lastServiceDate = lastServiceDate ?? DateTime.now()
+    ..intervalDays = intervalDays
+    ..nextDueDate = nextDueDate
+    ..cost = cost
+    ..currency = currency
+    ..notes = notes
+    ..createdAt = DateTime.now()
+    ..updatedAt = DateTime.now();
+}
+
 Account makeAccount({
   int id = 1,
   AccountType type = AccountType.bankAccount,
@@ -210,4 +333,35 @@ Account makeAccount({
     ..initialBalance = 0
     ..createdAt = DateTime.now()
     ..updatedAt = DateTime.now();
+}
+
+RecurringTransaction makeRecurring({
+  int id = 1,
+  String title = 'Monthly Salary',
+  double amount = 5000,
+  String currency = 'AED',
+  TransactionType type = TransactionType.income,
+  TransactionScope scope = TransactionScope.personal,
+  RecurringFrequency frequency = RecurringFrequency.monthly,
+  bool isActive = true,
+  bool requiresConfirmation = false,
+  DateTime? nextDueDate,
+}) {
+  final now = DateTime.now();
+  return RecurringTransaction()
+    ..id = id
+    ..uid = 'uid-$id'
+    ..title = title
+    ..amount = amount
+    ..currency = currency
+    ..categoryId = 1
+    ..type = type
+    ..scope = scope
+    ..frequency = frequency
+    ..startDate = DateTime(2025, 1, 1)
+    ..nextDueDate = nextDueDate ?? now.add(const Duration(days: 5))
+    ..isActive = isActive
+    ..requiresConfirmation = requiresConfirmation
+    ..createdAt = now
+    ..updatedAt = now;
 }
