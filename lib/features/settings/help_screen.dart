@@ -767,7 +767,7 @@ Search matches the task title and description, and works within whichever view (
               _HelpItem(
                 question: 'What are assets?',
                 answer:
-                    'Assets are items you own that need maintenance: cars, home appliances, office equipment. Create an asset first, then add service records.',
+                    'Assets are items you own that need maintenance: cars, home appliances, office equipment. Create an asset first, then add service records.\n\n⭐ The free plan includes 3 assets. Adding a 4th requires Premium (or an active Founding Access trial).',
               ),
               _HelpItem(
                 question: 'How do service reminders work?',
@@ -800,7 +800,7 @@ Search matches the asset name and the service type (e.g. "oil change"), grouped 
               _HelpItem(
                 question: 'What are recurring transactions?',
                 answer:
-                    'Automatic income or expenses that repeat on a schedule (daily, weekly, monthly, etc.). Perfect for salary, rent, or subscriptions. Go to Money → Recurring tab to create and manage them.',
+                    'Automatic income or expenses that repeat on a schedule (daily, weekly, monthly, etc.). Perfect for salary, rent, or subscriptions. Go to Money → Recurring tab to create and manage them.\n\n⭐ The free plan includes 5 recurring templates. Adding a 6th requires Premium (or an active Founding Access trial).',
               ),
               _HelpItem(
                 question: 'When are recurring transactions created?',
@@ -924,7 +924,9 @@ The type affects the icon and label on your transaction history but does not cha
    • Optional icon and colour
 4. Tap Save
 
-💡 Tip: Set the starting balance accurately — the running balance is calculated from that starting point plus all linked transactions.''',
+💡 Tip: Set the starting balance accurately — the running balance is calculated from that starting point plus all linked transactions.
+
+⭐ The free plan includes 2 accounts. Adding a 3rd requires Premium (or an active Founding Access trial).''',
               ),
               _HelpItem(
                 question: 'How is my account balance calculated?',
@@ -1031,6 +1033,8 @@ Example:
 5. Enter the amount and currency
 6. Add an optional note
 7. Tap Save
+
+⭐ Transfers are a Premium feature. On the free plan or outside your Founding Access trial, tapping the transfer icon takes you to the upgrade screen instead.
 
 ⚠️ Currency mismatch: If the two accounts use different currencies, you'll see a warning. The transfer amount is recorded as-is in each account's currency without automatic conversion — enter the exact amount as it appears in each account.''',
               ),

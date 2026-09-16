@@ -19,7 +19,7 @@
 /// ✓ Premium positioning (not cheap, not expensive)
 /// ✓ Lifetime is anchor that makes yearly look cheap
 /// ✓ Sustainable revenue model
-/// ✓ 7-day free trial converts at 5-10% rate
+/// ✓ 30-day "Founding Access" trial converts at 5-10% rate
 ///
 /// IMPLEMENTATION IN REVENUCAT:
 /// 1. Go to: https://app.revenuecat.com/
@@ -29,7 +29,8 @@
 ///    - lifeflow_premium_lifetime   → AED 199.99 (or 99.99 for launch)
 /// 3. Configure prices for both Android (Google Play) and iOS (App Store)
 /// 4. Set up entitlement "premium" that these products grant
-/// 5. Enable 7-day free trial on subscription products
+/// 5. trialDays below (30) drives the in-app "Founding Access" trial —
+///    it's tracked locally, not via a RevenueCat trial on the product
 ///
 /// PROMO CODE STRATEGY:
 /// • FOUNDER/EARLYBIRD: Lifetime for special users
