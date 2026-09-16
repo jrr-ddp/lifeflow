@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../app/theme/lifeflow_theme.dart';
-import '../../core/config/premium_config.dart';
 import '../../core/text_suggestions/suggestion_providers.dart';
 import '../../core/utils/validators.dart';
 import '../../core/widgets/icon_picker.dart';
@@ -19,7 +17,6 @@ import '../../data/repositories/account_repository.dart';
 import '../../data/repositories/category_repository.dart';
 import '../../data/repositories/task_repository.dart';
 import '../../data/repositories/transaction_repository.dart';
-import '../../providers/premium_status_provider.dart';
 import '../../services/currency_service.dart';
 import '../../services/default_account_service.dart';
 import '../../services/security/biometric_service.dart';
@@ -103,18 +100,6 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
   String _selectedCurrency = 'AED';
   bool _loadingForm = true;
   bool _saving = false;
-
-  bool _hasFullAccess = true;
-  int _transactionCount = 0;
-  int _taskCount = 0;
-
-  bool get _limitReached {
-    if (_hasFullAccess) return false;
-    if (_type == _QuickAddType.task) {
-      return _taskCount >= PremiumConfig.freeTaskLimit;
-    }
-    return _transactionCount >= PremiumConfig.freeTransactionLimit;
-  }
 
   @override
   void initState() {
@@ -201,7 +186,7 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
 
   Future<void> _loadForm() async {
     try {
-      final isar = await IsarService.ensureInitialized();
+      await IsarService.ensureInitialized();
 
       final categories = await CategoryRepository().getByType(
         CategoryType.money,
@@ -217,11 +202,6 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
         accounts,
       );
 
-      final prefs = await SharedPreferences.getInstance();
-      final hasFullAccess = prefs.getBool(cachedHasFullAccessKey) ?? true;
-      final transactionCount = await isar.transactions.count();
-      final taskCount = await isar.taskItems.count();
-
       if (!mounted) return;
       setState(() {
         _categories = categories;
@@ -230,9 +210,6 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
         _selectedAccount = defaultAccount;
         _selectedCurrency =
             defaultAccount?.currency ?? CurrencyService.instance.code;
-        _hasFullAccess = hasFullAccess;
-        _transactionCount = transactionCount;
-        _taskCount = taskCount;
         _loadingForm = false;
       });
     } catch (e) {
@@ -327,12 +304,6 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
     if (selected != null) {
       setState(() => _selectedCategory = selected);
     }
-  }
-
-  void _openFullApp() {
-    // No premium data available in this lightweight engine — just close and
-    // let the user open LifeFlow normally to upgrade.
-    SystemNavigator.pop();
   }
 
   @override
@@ -476,40 +447,9 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
                 setState(() => _type = selection.first),
           ),
           const SizedBox(height: 16),
-          if (_limitReached) _buildLimitReached() else _buildTypeBody(),
+          _buildTypeBody(),
         ],
       ),
-    );
-  }
-
-  Widget _buildLimitReached() {
-    final label = _type == _QuickAddType.task ? 'tasks' : 'transactions';
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(
-          Icons.lock_outline,
-          size: 40,
-          color: Theme.of(context).colorScheme.primary,
-        ),
-        const SizedBox(height: 12),
-        Text(
-          'Free limit reached',
-          style: Theme.of(
-            context,
-          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          'Open LifeFlow to upgrade to Premium for unlimited $label.',
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: 16),
-        FilledButton(
-          onPressed: _openFullApp,
-          child: const Text('Open LifeFlow'),
-        ),
-      ],
     );
   }
 

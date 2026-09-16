@@ -4,40 +4,23 @@ import 'package:lifeflow/providers/premium_status_provider.dart';
 
 void main() {
   group('PremiumConfig free tier limits', () {
-    test('freeTransactionLimit is 50', () {
-      expect(PremiumConfig.freeTransactionLimit, 50);
+    // Transactions, bills and tasks are intentionally uncapped (Sept 2026
+    // relaunch) — the daily logging loop stays free forever. Only
+    // accounts/assets/recurring templates remain count-gated.
+    test('freeAccountLimit is 2', () {
+      expect(PremiumConfig.freeAccountLimit, 2);
     });
 
-    test('freeBillLimit is 5', () {
-      expect(PremiumConfig.freeBillLimit, 5);
+    test('freeAssetLimit is 3', () {
+      expect(PremiumConfig.freeAssetLimit, 3);
     });
 
-    test('freeTaskLimit is 20', () {
-      expect(PremiumConfig.freeTaskLimit, 20);
+    test('freeRecurringLimit is 5', () {
+      expect(PremiumConfig.freeRecurringLimit, 5);
     });
 
-    test('freeAccountLimit is 1', () {
-      expect(PremiumConfig.freeAccountLimit, 1);
-    });
-
-    test('freeAssetLimit is 2', () {
-      expect(PremiumConfig.freeAssetLimit, 2);
-    });
-
-    test('freeRecurringLimit is 3', () {
-      expect(PremiumConfig.freeRecurringLimit, 3);
-    });
-
-    test('freeAllowTransfers is false', () {
-      expect(PremiumConfig.freeAllowTransfers, isFalse);
-    });
-
-    test('freeAllowCustomCategories is false', () {
-      expect(PremiumConfig.freeAllowCustomCategories, isFalse);
-    });
-
-    test('trialDays is 7', () {
-      expect(PremiumConfig.trialDays, 7);
+    test('trialDays is 30 ("Founding Access")', () {
+      expect(PremiumConfig.trialDays, 30);
     });
 
     test('premiumEntitlementId is "premium"', () {

@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lifeflow/features/bills/bills_screen.dart';
 import 'package:lifeflow/features/bills/bills_controller.dart';
@@ -82,6 +83,26 @@ void main() {
       await tester.tap(find.text('Overdue'));
       await tester.pumpAndSettle();
       expect(find.text('Overdue Rent'), findsOneWidget);
+    });
+
+    // Bills became free and unlimited in the Sept 2026 relaunch — the add
+    // FAB no longer has a premium count-gate (previously capped at 5).
+    testWidgets('add FAB stays enabled well past the old 5-bill free cap', (
+      tester,
+    ) async {
+      final manyBills = List.generate(12, (i) => makeBill(name: 'Bill $i'));
+      await tester.pumpWidget(
+        testApp(
+          const BillsScreen(),
+          overrides: [billsOverride(BillsState(bills: manyBills))],
+        ),
+      );
+      await tester.pump();
+
+      final fab = tester.widget<FloatingActionButton>(
+        find.byType(FloatingActionButton),
+      );
+      expect(fab.onPressed, isNotNull);
     });
   });
 }

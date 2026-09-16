@@ -159,5 +159,27 @@ void main() {
       expect(find.text('Recent done'), findsOneWidget);
       expect(find.text('Old done'), findsNothing);
     });
+
+    // Tasks became free and unlimited in the Sept 2026 relaunch — the add
+    // FAB no longer has a premium count-gate (previously capped at 20).
+    testWidgets('add FAB stays enabled well past the old 20-task free cap', (
+      tester,
+    ) async {
+      final manyTasks = List.generate(30, (i) => makeTask(title: 'Task $i'));
+      await tester.pumpWidget(
+        testApp(
+          const TasksScreen(),
+          overrides: [tasksOverride(TasksState(tasks: manyTasks))],
+        ),
+      );
+      await tester.pump();
+
+      final fab = tester.widget<FloatingActionButton>(
+        find.byWidgetPredicate(
+          (w) => w is FloatingActionButton && w.heroTag == 'add_fab',
+        ),
+      );
+      expect(fab.onPressed, isNotNull);
+    });
   });
 }

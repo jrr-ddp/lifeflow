@@ -114,58 +114,58 @@ void main() {
       await tester.pumpWidget(
         testApp(
           PremiumLimitGate(
-            featureName: 'bills',
-            currentCount: 3,
-            freeLimit: PremiumConfig.freeBillLimit,
-            child: const Text('Add Bill'),
+            featureName: 'assets',
+            currentCount: 1,
+            freeLimit: PremiumConfig.freeAssetLimit,
+            child: const Text('Add Asset'),
           ),
           overrides: [premiumOverride(const PremiumStatus.free())],
         ),
       );
       await tester.pump();
-      expect(find.text('Add Bill'), findsOneWidget);
+      expect(find.text('Add Asset'), findsOneWidget);
     });
 
     testWidgets('hides child when count equals free limit (limit reached)', (tester) async {
       await tester.pumpWidget(
         testApp(
           PremiumLimitGate(
-            featureName: 'bills',
-            currentCount: PremiumConfig.freeBillLimit,
-            freeLimit: PremiumConfig.freeBillLimit,
-            child: const Text('Add Bill'),
+            featureName: 'assets',
+            currentCount: PremiumConfig.freeAssetLimit,
+            freeLimit: PremiumConfig.freeAssetLimit,
+            child: const Text('Add Asset'),
           ),
           overrides: [premiumOverride(const PremiumStatus.free())],
         ),
       );
       await tester.pump();
-      expect(find.text('Add Bill'), findsNothing);
+      expect(find.text('Add Asset'), findsNothing);
     });
 
     testWidgets('hides child when count exceeds free limit', (tester) async {
       await tester.pumpWidget(
         testApp(
           PremiumLimitGate(
-            featureName: 'transactions',
-            currentCount: PremiumConfig.freeTransactionLimit + 10,
-            freeLimit: PremiumConfig.freeTransactionLimit,
-            child: const Text('Add Transaction'),
+            featureName: 'recurring transactions',
+            currentCount: PremiumConfig.freeRecurringLimit + 10,
+            freeLimit: PremiumConfig.freeRecurringLimit,
+            child: const Text('Add Recurring'),
           ),
           overrides: [premiumOverride(const PremiumStatus.free())],
         ),
       );
       await tester.pump();
-      expect(find.text('Add Transaction'), findsNothing);
+      expect(find.text('Add Recurring'), findsNothing);
     });
 
     testWidgets('shows child for premium user even when count exceeds free limit', (tester) async {
       await tester.pumpWidget(
         testApp(
           PremiumLimitGate(
-            featureName: 'bills',
+            featureName: 'assets',
             currentCount: 999,
-            freeLimit: PremiumConfig.freeBillLimit,
-            child: const Text('Add Bill'),
+            freeLimit: PremiumConfig.freeAssetLimit,
+            child: const Text('Add Asset'),
           ),
           overrides: [
             premiumOverride(const PremiumStatus(
@@ -174,7 +174,7 @@ void main() {
         ),
       );
       await tester.pump();
-      expect(find.text('Add Bill'), findsOneWidget);
+      expect(find.text('Add Asset'), findsOneWidget);
     });
 
     testWidgets('shows child for trial user even at limit', (tester) async {

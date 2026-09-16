@@ -26,37 +26,11 @@
 // task report for details.
 
 import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lifeflow/app/theme/lifeflow_theme.dart';
 import 'package:lifeflow/data/models/category.dart';
 import 'package:lifeflow/features/categories/categories_screen.dart';
 import 'package:lifeflow/providers/premium_status_provider.dart';
 import 'helpers/test_helpers.dart';
-
-/// Like [testApp], but also registers a `/upgrade` named route, since
-/// CategoriesScreen._addCategory does a `Navigator.pushNamed(context,
-/// '/upgrade')` for free users and `testApp`'s MaterialApp doesn't define
-/// any named routes.
-Widget _appWithUpgradeRoute(Widget child, {List<Override> overrides = const []}) {
-  return ProviderScope(
-    overrides: overrides,
-    child: MaterialApp(
-      theme: LifeFlowTheme.lightTheme,
-      localizationsDelegates: const [
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
-      supportedLocales: const [Locale('en', 'US')],
-      home: child,
-      routes: {
-        '/upgrade': (_) => const Scaffold(body: Text('Upgrade Screen')),
-      },
-    ),
-  );
-}
 
 Category _makeCategory({
   int id = 1,
@@ -124,7 +98,7 @@ void main() {
       'tapping Add navigates to /upgrade for a free (non-premium) user',
       (tester) async {
         await tester.pumpWidget(
-          _appWithUpgradeRoute(
+          testAppWithUpgradeRoute(
             const CategoriesScreen(),
             overrides: [premiumOverride(const PremiumStatus.free())],
           ),

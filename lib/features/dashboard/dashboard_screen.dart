@@ -33,6 +33,7 @@ import '../../app/app.dart';
 import '../settings/settings_screen.dart';
 import '../../core/widgets/currency_symbol.dart';
 import '../../core/widgets/expandable_fab.dart';
+import '../../core/widgets/premium_gate.dart';
 import '../../features/money/widgets/monthly_comparison_bar_chart.dart';
 import '../../features/money/widgets/financial_trend_line_chart.dart';
 import '../money/money_controller.dart';
@@ -183,11 +184,16 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           ),
         ],
       ),
-      body: RefreshIndicator(
-        onRefresh: () => ref.read(dashboardProvider.notifier).loadDashboard(),
-        child: state.isLoading
-            ? const SkeletonDashboardContent()
-            : CustomScrollView(
+      body: Column(
+        children: [
+          const TrialBanner(),
+          Expanded(
+            child: RefreshIndicator(
+              onRefresh: () =>
+                  ref.read(dashboardProvider.notifier).loadDashboard(),
+              child: state.isLoading
+                  ? const SkeletonDashboardContent()
+                  : CustomScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 slivers: [
                   SliverToBoxAdapter(
@@ -276,6 +282,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                   ),
                 ],
               ),
+            ),
+          ),
+        ],
       ),
       floatingActionButton: Padding(
         padding: const EdgeInsets.only(bottom: 8, right: 4),

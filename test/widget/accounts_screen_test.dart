@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lifeflow/features/accounts/accounts_screen.dart';
 import 'package:lifeflow/features/accounts/accounts_controller.dart';
 import 'package:lifeflow/data/models/account.dart';
+import 'package:lifeflow/providers/premium_status_provider.dart';
 import 'helpers/test_helpers.dart';
 
 void main() {
@@ -105,6 +106,60 @@ void main() {
 
       expect(find.text('View History'), findsOneWidget);
       expect(find.text('Edit Account'), findsOneWidget);
+    });
+
+    // Transfers are always premium-only (Sept 2026 relaunch), independent of
+    // how many accounts a free user is allowed — see AccountsScreen._openTransfer.
+    group('Transfer gating', () {
+      final bank = makeAccount(id: 1, name: 'Bank Account');
+      final savings = makeAccount(id: 2, name: 'Savings');
+
+      testWidgets('free user tapping New Transfer is sent to /upgrade', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          testAppWithUpgradeRoute(
+            const AccountsScreen(),
+            overrides: [
+              accountsOverride(AccountsState(accounts: [bank, savings])),
+              premiumOverride(const PremiumStatus.free()),
+            ],
+          ),
+        );
+        await tester.pump();
+
+        await tester.tap(find.byTooltip('New Transfer'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Upgrade Screen'), findsOneWidget);
+        expect(find.text('New Transfer'), findsNothing);
+      });
+
+      testWidgets('premium user tapping New Transfer opens the transfer form', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          testAppWithUpgradeRoute(
+            const AccountsScreen(),
+            overrides: [
+              accountsOverride(AccountsState(accounts: [bank, savings])),
+              premiumOverride(const PremiumStatus(
+                isPremium: true,
+                isInTrial: false,
+                isPromoActive: false,
+                trialDaysLeft: 0,
+              )),
+            ],
+          ),
+        );
+        await tester.pump();
+
+        await tester.tap(find.byTooltip('New Transfer'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Upgrade Screen'), findsNothing);
+        expect(find.widgetWithText(AppBar, 'New Transfer'), findsOneWidget);
+      });
     });
   });
 }

@@ -48,25 +48,22 @@
 class PremiumConfig {
   PremiumConfig._();
 
-  // ── Free Tier Limits (Updated per Pricing Document) ───────────────────────
-  // These limits encourage users to upgrade while still providing value
-  static const int freeTransactionLimit =
-      50; // Document recommends max 50/month
-  static const int freeBillLimit = 5; // Basic bills (no auto-create)
-  static const int freeTaskLimit = 20; // Basic tasks (no recurring)
-  static const int freeRecurringLimit = 3; // Limited recurring transactions
+  // ── Free Tier Limits (Sept 2026 relaunch) ──────────────────────────────────
+  // Transactions, bills and tasks are intentionally uncapped — the daily
+  // logging loop stays free forever so a new user can fully explore the app.
+  // Premium sells access to more accounts/assets/automation and to the
+  // power features below (reports, export, backup, custom categories,
+  // transfers), not to the ability to use the app at all.
+  static const int freeRecurringLimit = 5; // Limited recurring transactions
   static const int freeAccountLimit =
-      1; // Single account only (drive multi-account upgrade)
-  static const int freeAssetLimit = 2; // Basic assets
-
-  // Cumulative limits for demo effect
-  static const bool freeShowMultiCurrencyTease = false; // Tease feature, locked
-  static const bool freeAllowTransfers = false; // Locked until premium
-  static const bool freeAllowAdvancedReports = false; // Locked until premium
-  static const bool freeAllowCustomCategories = false; // Locked until premium
+      2; // e.g. one bank + one credit card; 3+ drives the multi-account upgrade
+  static const int freeAssetLimit = 3; // Basic assets
 
   // ── Trial ──────────────────────────────────────────────────────────────────
-  static const int trialDays = 7;
+  // "Founding Access": every new install gets full Premium for 30 days,
+  // shown clearly in-app (not a silent clock), then falls back to the free
+  // tier above rather than a hard cliff.
+  static const int trialDays = 30;
   static const String trialStartKey = 'premium_trial_start_date';
 
   // ── RevenueCat ─────────────────────────────────────────────────────────────
@@ -138,16 +135,10 @@ class PremiumConfig {
   static const List<PremiumFeature> premiumFeatures = [
     // CORE BENEFITS
     PremiumFeature(
-      icon: '♾️',
-      title: 'Unlimited Everything',
-      description:
-          'Unlimited transactions, bills, tasks, recurring entries & assets',
-      category: 'core',
-    ),
-    PremiumFeature(
       icon: '💰',
-      title: 'Multi-Account & Multi-Currency',
-      description: 'Manage unlimited accounts & track in different currencies',
+      title: 'Unlimited Accounts & Assets',
+      description:
+          'Go beyond 2 accounts and 3 tracked assets, and unlock unlimited recurring transactions',
       category: 'core',
     ),
     PremiumFeature(

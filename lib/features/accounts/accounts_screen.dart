@@ -8,6 +8,7 @@ import 'package:lifeflow/core/widgets/icon_picker.dart';
 import 'package:lifeflow/core/widgets/currency_symbol.dart';
 import 'package:lifeflow/core/widgets/premium_gate.dart';
 import 'package:lifeflow/data/models/account.dart';
+import 'package:lifeflow/providers/premium_status_provider.dart';
 import 'package:lifeflow/services/currency_service.dart';
 import 'account_history_screen.dart';
 import 'accounts_controller.dart';
@@ -583,6 +584,12 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
     BuildContext context, {
     Account? fromAccount,
   }) async {
+    final premiumStatus = ref.read(premiumStatusProvider).valueOrNull;
+    if (premiumStatus != null && !premiumStatus.hasFullAccess) {
+      Navigator.pushNamed(context, '/upgrade');
+      return;
+    }
+
     final result = await Navigator.push<bool>(
       context,
       MaterialPageRoute(

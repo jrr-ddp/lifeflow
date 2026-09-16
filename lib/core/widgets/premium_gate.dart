@@ -89,8 +89,10 @@ class PremiumLimitGate extends ConsumerWidget {
 
 // ── Trial Banner ───────────────────────────────────────────────────────────
 
-/// A subtle banner shown at the top of screens during the trial period.
-/// Disappears automatically when user upgrades or trial ends.
+/// A visible banner shown at the top of the Dashboard during the 30-day
+/// "Founding Access" trial every new install gets automatically. Disappears
+/// on its own once the user upgrades or the trial ends — at which point they
+/// fall back to the (still generous) free tier rather than losing access.
 class TrialBanner extends ConsumerWidget {
   const TrialBanner({super.key});
 
@@ -115,7 +117,7 @@ class TrialBanner extends ConsumerWidget {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Premium Trial: ${status.trialDaysLeft} day${status.trialDaysLeft == 1 ? '' : 's'} remaining',
+                      'Founding Trial: ${status.trialDaysLeft} day${status.trialDaysLeft == 1 ? '' : 's'} of full access left',
                       style: TextStyle(
                         fontSize: 13,
                         color: color,

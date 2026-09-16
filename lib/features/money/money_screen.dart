@@ -5,9 +5,7 @@ import 'package:lifeflow/features/money/recurring_transactions_tab.dart';
 import 'package:lifeflow/features/recurring/add_recurring_screen.dart';
 import 'package:lifeflow/services/currency_service.dart';
 import 'package:lifeflow/data/models/currency_model.dart';
-import '../../core/config/premium_config.dart';
 import '../../core/utils/category_allocations.dart';
-import '../../providers/premium_status_provider.dart';
 import 'money_controller.dart';
 import 'add_transaction_screen.dart';
 import 'widgets/confirm_transaction_sheet.dart';
@@ -251,16 +249,6 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
             if (result == true) {
               // Refresh recurring if needed
             }
-            return;
-          }
-
-          // Enforce transaction limit for free users
-          final premiumStatus = ref.read(premiumStatusProvider).valueOrNull;
-          if (premiumStatus != null &&
-              !premiumStatus.hasFullAccess &&
-              state.transactions.length >= PremiumConfig.freeTransactionLimit) {
-            if (!mounted) return;
-            Navigator.pushNamed(context, '/upgrade');
             return;
           }
 

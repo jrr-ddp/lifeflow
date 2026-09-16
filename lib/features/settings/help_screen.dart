@@ -1425,7 +1425,7 @@ Turning Double Back Tap off and back on in LifeFlow's Settings restarts the serv
       _HelpItem(
         question: 'Does it count toward my free-tier limits?',
         answer:
-            '''Yes — entries added from Quick Add count the same as entries added inside the app. If you're on the free tier and hit your transaction or task limit, Quick Add shows an upgrade prompt instead of the form.''',
+            '''Transactions and tasks are free and unlimited for everyone, so Quick Add never shows an upgrade prompt for those. Entries you add here count the same as entries added inside the app either way.''',
       ),
       _HelpItem(
         question: 'What is the Daily Expense Reminder?',

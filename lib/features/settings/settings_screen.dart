@@ -1171,14 +1171,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           icon = Icons.local_offer_outlined;
                         } else if (status.isInTrial) {
                           cardColor = primary;
-                          label = 'Free Trial';
+                          label = 'Founding Trial';
                           sublabel =
-                              '${status.trialDaysLeft} day${status.trialDaysLeft == 1 ? '' : 's'} remaining — Upgrade anytime';
+                              '${status.trialDaysLeft} day${status.trialDaysLeft == 1 ? '' : 's'} of full access left — Upgrade anytime';
                           icon = Icons.timer_outlined;
                         } else {
                           cardColor = Theme.of(context).colorScheme.error;
                           label = 'Free Plan';
-                          sublabel = 'Upgrade to unlock unlimited access';
+                          sublabel =
+                              'Upgrade for more accounts, reports & backup';
                           icon = Icons.lock_outline;
                         }
                         return GestureDetector(

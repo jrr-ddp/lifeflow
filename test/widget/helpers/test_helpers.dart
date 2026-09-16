@@ -206,6 +206,34 @@ Widget testApp(Widget child, {List<Override> overrides = const []}) {
   );
 }
 
+/// Like [testApp], but also registers a `/upgrade` named route — several
+/// screens do a `Navigator.pushNamed(context, '/upgrade')` for free users
+/// (CategoriesScreen._addCategory, AccountsScreen._openTransfer, Settings'
+/// _requiresPremium) and plain [testApp]'s MaterialApp doesn't define any
+/// named routes.
+Widget testAppWithUpgradeRoute(
+  Widget child, {
+  List<Override> overrides = const [],
+}) {
+  return ProviderScope(
+    overrides: overrides,
+    child: MaterialApp(
+      theme: LifeFlowTheme.lightTheme,
+      darkTheme: LifeFlowTheme.darkTheme,
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      supportedLocales: const [Locale('en', 'US')],
+      home: child,
+      routes: {
+        '/upgrade': (_) => const Scaffold(body: Text('Upgrade Screen')),
+      },
+    ),
+  );
+}
+
 // ── Factory helpers ────────────────────────────────────────────────────────────
 
 TaskItem makeTask({
