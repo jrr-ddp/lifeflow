@@ -69,7 +69,8 @@ class PremiumConfig {
   // ── RevenueCat ─────────────────────────────────────────────────────────────
   // Replace these with your actual keys from app.revenuecat.com
   static const String revenueCatAndroidKey = 'goog_VaEjyIGaVrxsjGvsTXFARLTJANr';
-  static const String revenueCatIosKey = 'YOUR_REVENUECAT_IOS_KEY';
+  // Android-only for now — fill this in once iOS development starts.
+  static const String revenueCatIosKey = '';
 
   // The entitlement identifier you create in RevenueCat dashboard
   static const String premiumEntitlementId = 'premium';
