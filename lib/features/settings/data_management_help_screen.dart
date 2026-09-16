@@ -182,10 +182,11 @@ class DataManagementHelpScreen extends StatelessWidget {
               '✅ Import from Excel/Google Sheets',
               '✅ Supports multiple file formats',
               '✅ Useful for data migration from other apps',
+              '✅ Checks against existing data first, so importing the same file twice will not create duplicates',
+              '✅ Accounts and Transfers included in a ZIP import',
             ],
             limitations: const [
               '❌ Does NOT preserve payment history',
-              '❌ Does NOT preserve completion status',
               '❌ Does NOT preserve favorites',
               '❌ Does NOT preserve personal/business scope',
               '❌ May lose some date/time details',
@@ -268,7 +269,7 @@ class DataManagementHelpScreen extends StatelessWidget {
                 _FAQItem(
                   question: 'What\'s the difference between Merge and Replace?',
                   answer:
-                      'Merge adds backup data to existing data. Replace deletes everything first, then restores.',
+                      'Merge adds backup data on top of what you already have — it checks each record against your existing data first, so restoring the same backup twice will not create duplicates. Replace deletes everything first, then restores from the backup.',
                 ),
               ],
             ),
@@ -626,9 +627,9 @@ class _ComparisonTable extends StatelessWidget {
           ),
           _ComparisonRow(
             isDark: isDark,
-            feature: 'Completion Status',
+            feature: 'Task Completion Status',
             backup: '✅',
-            csv: '❌',
+            csv: '✅',
           ),
           _ComparisonRow(
             isDark: isDark,

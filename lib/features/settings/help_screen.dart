@@ -126,6 +126,18 @@ It all runs offline from the local database.''',
 • Recognition uses the speech engine built into your phone — on-device where the phone supports it, otherwise the phone routes it through its own speech service. LifeFlow only receives the finished text.
 • If the mic button does not appear, your device does not offer speech recognition.''',
               ),
+              _HelpItem(
+                question: 'Can I search my transactions?',
+                answer:
+                    '''Yes. Tap the search icon at the top of the Income or Expense list on the Money tab.
+
+Search matches:
+• The category name (for split transactions, any of its categories)
+• The note
+• The amount, as typed (e.g. "50" matches 50.00 and 150.00)
+
+It works alongside the Account and Category filters, so you can narrow by account/category and search at the same time.''',
+              ),
             ],
           ),
 
@@ -416,7 +428,7 @@ When adding service cost:
 Features:
 ✅ Each service can have different currency
 ✅ Service history shows in original currency
-✅ Mark complete → Creates expense in service's currency
+✅ Mark complete → If the service has a cost, you'll be asked whether to also create an expense in the service's currency (not automatic — you confirm it each time)
 
 Example:
 • Car service: AED 350
@@ -477,6 +489,13 @@ Example: you paid Rent in June and the next payment should land in September. Ju
 💡 If you think in cheques/payments per year: 4 payments a year = Every 3 Months. 3 payments a year = Every 4 Months.
 
 The next due date always advances from the bill's scheduled due date (not from when you actually paid), so paying a little early or late doesn't shift the cadence.''',
+              ),
+              _HelpItem(
+                question: 'Can I search my bills?',
+                answer:
+                    '''Yes. Tap the search icon at the top of the Bills tab.
+
+Search matches the bill name, its category, and the amount, as typed. It works alongside the Account filter.''',
               ),
             ],
           ),
@@ -644,6 +663,21 @@ Limits:
 • Recurrences are capped 2 years into the future to prevent runaway creation''',
               ),
               _HelpItem(
+                question:
+                    'How do I pause, resume, or delete a whole recurring task series — not just one occurrence?',
+                answer:
+                    '''Tap the repeat icon (🔁) in the Tasks tab's app bar to open "Manage Recurring Tasks". It lists every recurring series as one card each, under Active and Paused tabs.
+
+From there, per series:
+• Toggle the switch to Pause (stops creating new occurrences — the current one stays, nothing new is generated) or Resume
+• Tap the delete icon to choose what to remove:
+  1. This occurrence only — the series continues from the next scheduled date
+  2. This and all future occurrences — removes this one and everything upcoming, keeps past history
+  3. Entire series (including history) — permanently removes every past and upcoming task in the series
+
+The screen also has a "Clean up old duplicates" action (top-right) for removing old, finished duplicate series left behind by a past backup-restore issue — it never touches active recurring tasks.''',
+              ),
+              _HelpItem(
                 question: 'What views are available in the Tasks tab?',
                 answer: '''The Tasks tab has 5 filter views:
 
@@ -713,6 +747,13 @@ In the Completed view, skipped tasks show:
 
 ⚠️ Deletion is permanent. Completed tasks can be found in the Completed view before deletion.''',
               ),
+              _HelpItem(
+                question: 'Can I search my tasks?',
+                answer:
+                    '''Yes. Tap the search icon at the top of the Tasks tab.
+
+Search matches the task title and description, and works within whichever view (Today/Upcoming/Overdue/All/Completed) you currently have selected.''',
+              ),
             ],
           ),
 
@@ -738,6 +779,13 @@ In the Completed view, skipped tasks show:
                     'What\'s the difference between one-time and recurring services?',
                 answer:
                     'One-time services (like a repair) are completed once. Recurring services (like oil changes) repeat automatically based on your interval.',
+              ),
+              _HelpItem(
+                question: 'Can I search my assets and services?',
+                answer:
+                    '''Yes. Tap the search icon at the top of the Services tab.
+
+Search matches the asset name and the service type (e.g. "oil change"), grouped by asset category as usual.''',
               ),
             ],
           ),
@@ -1088,7 +1136,7 @@ When you restore:
 Export CSV (.csv file):
 • For Excel analysis and data portability
 • Best for: Data analysis, importing to other apps
-• May not preserve: Payment history, task completion, some date details
+• May not preserve: Bill payment history, category favorites, Personal/Business scope
 
 💡 Recommendation: Use "Create Backup" for device changes. Use CSV for Excel work.''',
               ),
@@ -1108,8 +1156,8 @@ Export CSV (.csv file):
 1. Settings → Data Management → "Restore Backup"
 2. Select your .json backup file
 3. Choose restore mode:
-   • Merge: Add to existing data (keeps everything)
-   • Replace: Delete existing data first (clean slate)
+   • Merge: Adds records from the backup on top of what you already have. LifeFlow checks each record against your existing data first, so restoring the same backup twice (or merging a backup that overlaps with current data) will not create duplicates.
+   • Replace: Delete existing data first (clean slate), then restore everything from the backup
 4. Review what will be restored
 5. Tap "Restore" to complete
 
@@ -1136,7 +1184,7 @@ Setup:
 
 For everything at once:
 1. Settings → "Export All Data (ZIP)"
-2. Get a ZIP file with all CSVs
+2. Get a ZIP file with all CSVs, including Accounts and Transfers
 3. Extract and analyze
 
 💡 Use case: Monthly expense reports, tax preparation, data analysis.''',
@@ -1147,11 +1195,12 @@ For everything at once:
 
 Settings → "Import CSV (Advanced)"
 
+Like Restore Backup, CSV import checks each row against your existing data first, so importing the same CSV/ZIP twice will not create duplicates. Accounts and Transfers round-trip through CSV export/import too — a transaction, bill, service, or recurring item's linked account is preserved if the accounts.csv file is included in the same import.
+
 ⚠️ Warning - CSV import may NOT preserve:
 • Bill payment history
-• Task completion status
 • Category favorites
-• Personal/Business scope
+• Personal/Business scope (all imported transactions are set to Personal)
 • Some date/time details
 
 ✅ Best Practice: For accurate data migration, use "Restore Backup" instead of CSV import.
@@ -1196,6 +1245,13 @@ Recovery:
                 question: 'How do I change my PIN?',
                 answer:
                     'Settings → Security → Change PIN. Enter your current PIN, then set a new one.',
+              ),
+              _HelpItem(
+                question: 'Can I unlock LifeFlow with my fingerprint or face instead of a PIN?',
+                answer:
+                    '''Yes. Settings → Security → toggle "Biometric Authentication". You'll be asked to authenticate once to confirm it works, then the app (and Quick Add, if app lock applies to it) will prompt for your device's fingerprint/face unlock instead of the PIN.
+
+If your device doesn't support biometrics, or none are enrolled, you'll see an error and the toggle stays off. Turning it off falls back to your PIN.''',
               ),
             ],
           ),
