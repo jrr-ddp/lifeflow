@@ -26,6 +26,7 @@ import '../data/models/asset.dart';
 import '../data/models/category.dart';
 import '../data/models/recurring_transaction.dart';
 import '../data/models/transfer.dart';
+import '../core/utils/record_signatures.dart' as sig;
 
 enum RestoreMode { merge, replace }
 
@@ -258,14 +259,14 @@ class BackupService {
       int totalImported = 0;
 
       onProgress?.call('Importing categories...');
-      totalImported += await _importCategories(json['data']['categories']);
+      totalImported += await _importCategories(json['data']['categories'] ?? []);
 
       // RELOAD categories after import
       _categories = await _categoryRepo.getAll();
       debugPrint(' Loaded ${_categories.length} categories (including custom)');
 
       onProgress?.call('Importing assets...');
-      totalImported += await _importAssets(json['data']['assets']);
+      totalImported += await _importAssets(json['data']['assets'] ?? []);
 
       // RELOAD assets after import (for services)
       final assets = await _assetRepo.getAll();
@@ -276,19 +277,19 @@ class BackupService {
       // _accountNameToId is rebuilt inside _importAccounts
 
       onProgress?.call('Importing transactions...');
-      totalImported += await _importTransactions(json['data']['transactions']);
+      totalImported += await _importTransactions(json['data']['transactions'] ?? []);
 
       onProgress?.call('Importing bills...');
-      totalImported += await _importBills(json['data']['bills']);
+      totalImported += await _importBills(json['data']['bills'] ?? []);
 
       onProgress?.call('Importing tasks...');
-      totalImported += await _importTasks(json['data']['tasks']);
+      totalImported += await _importTasks(json['data']['tasks'] ?? []);
 
       onProgress?.call('Importing services...');
-      totalImported += await _importServices(json['data']['services']);
+      totalImported += await _importServices(json['data']['services'] ?? []);
 
       onProgress?.call('Importing recurring transactions...');
-      totalImported += await _importRecurring(json['data']['recurring']);
+      totalImported += await _importRecurring(json['data']['recurring'] ?? []);
 
       onProgress?.call('Importing transfers...');
       totalImported += await _importTransfers(json['data']['transfers'] ?? []);
@@ -366,21 +367,14 @@ class BackupService {
     return count;
   }
 
-  /// Content-based signature so re-running a Merge-mode restore (e.g. the
-  /// same backup imported twice, or restoring an older backup after a
-  /// reinstall already repopulated some data) doesn't duplicate records that
-  /// have no stable cross-device ID to key on. Deliberately ignores
-  /// createdAt/updatedAt, which are always rewritten to DateTime.now() on
-  /// import. See docs/money-category-change-checklist.md if this signature
-  /// needs to grow alongside a new Transaction/category field.
-  String _assetSignature(Asset a) => '${a.name}_${a.group.index}';
-
-  String _transactionSignature(Transaction t) =>
-      '${t.type.index}_${t.date.millisecondsSinceEpoch}_${t.amount}_'
-      '${t.currency}_${t.categoryId}_${t.note ?? ''}';
-
-  String _billSignature(Bill b) =>
-      '${b.name}_${b.amount}_${b.currency}_${b.dueDate.millisecondsSinceEpoch}';
+  // Dedup signatures live in core/utils/record_signatures.dart, shared with
+  // csv_import_service.dart's CSV/ZIP import, so re-running a Merge-mode
+  // restore (e.g. the same backup imported twice, or restoring an older
+  // backup after a reinstall already repopulated some data) doesn't
+  // duplicate records that have no stable cross-device ID to key on.
+  String _assetSignature(Asset a) => sig.assetSignature(a);
+  String _transactionSignature(Transaction t) => sig.transactionSignature(t);
+  String _billSignature(Bill b) => sig.billSignature(b);
 
   Future<int> _importAssets(List<dynamic> data) async {
     int count = 0;
@@ -479,16 +473,9 @@ class BackupService {
     return count;
   }
 
-  String _serviceSignature(ServiceRecord s) =>
-      '${s.assetId}_${s.serviceType}_${s.lastServiceDate.millisecondsSinceEpoch}';
-
-  String _recurringSignature(RecurringTransaction r) =>
-      '${r.title}_${r.amount}_${r.startDate.millisecondsSinceEpoch}_'
-      '${r.frequency.index}';
-
-  String _transferSignature(Transfer t) =>
-      '${t.fromAccountId}_${t.toAccountId}_${t.amount}_'
-      '${t.date.millisecondsSinceEpoch}';
+  String _serviceSignature(ServiceRecord s) => sig.serviceSignature(s);
+  String _recurringSignature(RecurringTransaction r) => sig.recurringSignature(r);
+  String _transferSignature(Transfer t) => sig.transferSignature(t);
 
   Future<int> _importServices(List<dynamic> data) async {
     int count = 0;

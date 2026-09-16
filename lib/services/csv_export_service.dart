@@ -16,6 +16,7 @@ import '../data/repositories/transfer_repository.dart';
 import '../data/models/transaction.dart';
 import '../data/models/bill.dart';
 import '../core/utils/category_splits_csv.dart';
+import '../core/utils/csv_safety.dart';
 
 /// Export Data Types
 enum ExportDataType { transactions, bills, tasks, services }
@@ -80,6 +81,8 @@ class CsvExportService {
 
   final _dateFormat = DateFormat('yyyy-MM-dd');
   final _dateTimeFormat = DateFormat('yyyy-MM-dd HH:mm:ss');
+
+  static String _csvSafe(String value) => csvSafe(value);
 
   /// Export all data (original functionality - unchanged)
   Future<void> exportAllData() async {
@@ -235,14 +238,16 @@ class CsvExportService {
   Future<void> _exportTransactions(String dirPath, ExportConfig config) async {
     final allTransactions = await TransactionRepository().getAll();
     final categories = await CategoryRepository().getAll();
+    final accounts = await AccountRepository().getAll();
 
     // Apply date filter
     final transactions = allTransactions
         .where((t) => config.isDateInRange(t.date))
         .toList();
 
-    // Create category lookup map
+    // Create category/account lookup maps
     final categoryMap = {for (var c in categories) c.id: c.name};
+    final accountMap = {for (var a in accounts) a.id: a.name};
 
     final List<List<dynamic>> rows = [
       // Header with filter info
@@ -260,6 +265,7 @@ class CsvExportService {
         'CategorySplits',
         'Scope',
         'Note',
+        'Account',
         'Created At',
       ],
     ];
@@ -279,7 +285,8 @@ class CsvExportService {
         categoryMap[t.categoryId] ?? 'Unknown',
         categorySplitsStr,
         t.scope.name.toUpperCase(),
-        t.note ?? '',
+        _csvSafe(t.note ?? ''),
+        t.accountId != null ? (accountMap[t.accountId] ?? '') : '',
         _dateTimeFormat.format(t.createdAt),
       ]);
     }
@@ -296,7 +303,9 @@ class CsvExportService {
   Future<void> _exportBills(String dirPath, ExportConfig config) async {
     final allBills = await BillRepository().getAll();
     final categories = await CategoryRepository().getAll();
+    final accounts = await AccountRepository().getAll();
     final categoryMap = {for (var c in categories) c.id: c.name};
+    final accountMap = {for (var a in accounts) a.id: a.name};
 
     // Apply date filter
     final bills = allBills
@@ -321,6 +330,7 @@ class CsvExportService {
         'Category',
         'Last Paid At',
         'Remind At',
+        'Account',
         'Created At',
         'Updated At',
       ],
@@ -329,7 +339,7 @@ class CsvExportService {
     // Data rows
     for (var b in bills) {
       rows.add([
-        b.name,
+        _csvSafe(b.name),
         b.amount.toStringAsFixed(2),
         b.currency,
         _dateFormat.format(b.dueDate),
@@ -339,6 +349,7 @@ class CsvExportService {
         categoryMap[b.categoryId] ?? 'Unknown',
         b.lastPaidAt != null ? _dateTimeFormat.format(b.lastPaidAt!) : '',
         b.remindAt != null ? _dateTimeFormat.format(b.remindAt!) : '',
+        b.accountId != null ? (accountMap[b.accountId] ?? '') : '',
         _dateTimeFormat.format(b.createdAt),
         _dateTimeFormat.format(b.updatedAt),
       ]);
@@ -399,8 +410,8 @@ class CsvExportService {
           .join('|');
 
       rows.add([
-        t.title,
-        t.description ?? '',
+        _csvSafe(t.title),
+        _csvSafe(t.description ?? ''),
         t.dueDate != null ? _dateFormat.format(t.dueDate!) : '',
         t.priority.name.toUpperCase(),
         t.taskType.name.toUpperCase(),
@@ -431,14 +442,16 @@ class CsvExportService {
   Future<void> _exportServices(String dirPath, ExportConfig config) async {
     final allServices = await ServiceRepository().getAll();
     final assets = await AssetRepository().getAll();
+    final accounts = await AccountRepository().getAll();
 
     // Apply date filter
     final services = allServices
         .where((s) => config.isDateInRange(s.lastServiceDate))
         .toList();
 
-    // Create asset lookup map
+    // Create asset/account lookup maps
     final assetMap = {for (var a in assets) a.id: a.name};
+    final accountMap = {for (var a in accounts) a.id: a.name};
 
     final List<List<dynamic>> rows = [
       // Header with filter info
@@ -455,7 +468,9 @@ class CsvExportService {
         'Next Due Date',
         'Remind At',
         'Cost',
+        'Currency',
         'Notes',
+        'Account',
         'Created At',
         'Updated At',
       ],
@@ -465,13 +480,15 @@ class CsvExportService {
     for (var s in services) {
       rows.add([
         assetMap[s.assetId] ?? 'Unknown Asset',
-        s.serviceType,
+        _csvSafe(s.serviceType),
         _dateFormat.format(s.lastServiceDate),
         s.intervalDays.toString(),
         s.nextDueDate != null ? _dateFormat.format(s.nextDueDate!) : '',
         s.remindAt != null ? _dateTimeFormat.format(s.remindAt!) : '',
         s.cost?.toStringAsFixed(2) ?? '',
-        s.notes ?? '',
+        s.currency ?? '',
+        _csvSafe(s.notes ?? ''),
+        s.accountId != null ? (accountMap[s.accountId] ?? '') : '',
         _dateTimeFormat.format(s.createdAt),
         _dateTimeFormat.format(s.updatedAt),
       ]);
@@ -552,7 +569,9 @@ class CsvExportService {
   Future<void> _exportRecurring(String dirPath, ExportConfig config) async {
     final recurring = await RecurringTransactionRepository().getAll();
     final categories = await CategoryRepository().getAll();
+    final accounts = await AccountRepository().getAll();
     final categoryMap = {for (var c in categories) c.id: c.name};
+    final accountMap = {for (var a in accounts) a.id: a.name};
 
     final List<List<dynamic>> rows = [
       // Header with filter info
@@ -572,6 +591,7 @@ class CsvExportService {
         'Is Active',
         'Last Generated',
         'Notes',
+        'Account',
         'Created At',
       ],
     ];
@@ -579,7 +599,7 @@ class CsvExportService {
     // Data rows
     for (var r in recurring) {
       rows.add([
-        r.title,
+        _csvSafe(r.title),
         r.type.name.toUpperCase(),
         r.amount.toStringAsFixed(2),
         r.currency,
@@ -591,7 +611,8 @@ class CsvExportService {
         r.lastGeneratedDate != null
             ? _dateFormat.format(r.lastGeneratedDate!)
             : '',
-        r.note ?? '',
+        _csvSafe(r.note ?? ''),
+        r.accountId != null ? (accountMap[r.accountId] ?? '') : '',
         _dateTimeFormat.format(r.createdAt),
       ]);
     }
@@ -628,14 +649,14 @@ class CsvExportService {
 
     for (var a in accounts) {
       rows.add([
-        a.name,
+        _csvSafe(a.name),
         a.type.name.toUpperCase(),
         a.currency,
         a.initialBalance.toStringAsFixed(2),
         a.creditLimit?.toStringAsFixed(2) ?? '',
         a.statementClosingDay?.toString() ?? '',
         a.paymentDueDay?.toString() ?? '',
-        a.notes ?? '',
+        _csvSafe(a.notes ?? ''),
         a.isArchived ? 'YES' : 'NO',
         _dateTimeFormat.format(a.createdAt),
       ]);
@@ -668,7 +689,7 @@ class CsvExportService {
         t.amount.toStringAsFixed(2),
         t.currency,
         _dateFormat.format(t.date),
-        t.note ?? '',
+        _csvSafe(t.note ?? ''),
         _dateTimeFormat.format(t.createdAt),
       ]);
     }

@@ -10,6 +10,8 @@ import '../data/repositories/service_repository.dart';
 // import '../data/repositories/asset_repository.dart';
 import '../data/repositories/category_repository.dart';
 import '../data/repositories/recurring_transaction_repository.dart';
+import '../data/repositories/account_repository.dart';
+import '../data/repositories/transfer_repository.dart';
 import '../data/models/transaction.dart';
 import '../data/models/bill.dart';
 import '../data/models/task_item.dart';
@@ -17,7 +19,10 @@ import '../data/models/service_record.dart';
 import '../data/models/asset.dart';
 import '../data/models/category.dart';
 import '../data/models/recurring_transaction.dart';
+import '../data/models/account.dart';
+import '../data/models/transfer.dart';
 import '../core/utils/category_splits_csv.dart';
+import '../core/utils/record_signatures.dart' as sig;
 
 /// COMPLETE CSV IMPORT SERVICE
 /// Handles importing all data types including categories, assets, and recurring
@@ -32,6 +37,8 @@ class CsvImportService {
   final _categoryRepo = CategoryRepository();
   final _assetRepo = AssetRepository();
   final _recurringRepo = RecurringTransactionRepository();
+  final _accountRepo = AccountRepository();
+  final _transferRepo = TransferRepository();
 
   /// Import from CSV or ZIP file
   Future<Map<String, int>> importFromCsv({Function(String)? onProgress}) async {
@@ -68,11 +75,13 @@ class CsvImportService {
     final imported = <String, int>{
       'categories': 0,
       'assets': 0,
+      'accounts': 0,
       'transactions': 0,
       'bills': 0,
       'tasks': 0,
       'services': 0,
       'recurring': 0,
+      'transfers': 0,
     };
 
     try {
@@ -110,6 +119,16 @@ class CsvImportService {
         imported['assets'] = await _importCsvContent(
           fileContents['assets']!,
           'assets',
+        );
+      }
+
+      // 2b. Accounts third (needed by transactions/bills/services/recurring
+      // Account column, and by transfers)
+      if (fileContents.containsKey('accounts')) {
+        onProgress?.call('Importing accounts...');
+        imported['accounts'] = await _importCsvContent(
+          fileContents['accounts']!,
+          'accounts',
         );
       }
 
@@ -154,6 +173,15 @@ class CsvImportService {
         );
       }
 
+      // 4. Transfers last (needs both accounts to already exist)
+      if (fileContents.containsKey('transfers')) {
+        onProgress?.call('Importing transfers...');
+        imported['transfers'] = await _importCsvContent(
+          fileContents['transfers']!,
+          'transfers',
+        );
+      }
+
       return imported;
     } catch (e) {
       debugPrint('❌ ZIP Import Error: $e');
@@ -190,6 +218,8 @@ class CsvImportService {
     if (lower.contains('categor')) return 'categories';
     if (lower.contains('asset')) return 'assets';
     if (lower.contains('recurring')) return 'recurring';
+    if (lower.contains('transfer')) return 'transfers';
+    if (lower.contains('account')) return 'accounts';
     return null;
   }
 
@@ -221,6 +251,8 @@ class CsvImportService {
         return await _importCategories(headers, dataRows);
       case 'assets':
         return await _importAssets(headers, dataRows);
+      case 'accounts':
+        return await _importAccounts(headers, dataRows);
       case 'transactions':
         return await _importTransactions(headers, dataRows);
       case 'bills':
@@ -231,6 +263,8 @@ class CsvImportService {
         return await _importServices(headers, dataRows);
       case 'recurring':
         return await _importRecurring(headers, dataRows);
+      case 'transfers':
+        return await _importTransfers(headers, dataRows);
       default:
         return 0;
     }
@@ -241,11 +275,13 @@ class CsvImportService {
     final headerPatterns = {
       'categories': ['name', 'icon', 'type'],
       'assets': ['name', 'group'],
+      'accounts': ['name', 'type', 'currency'],
       'transactions': ['date', 'type', 'amount'],
       'bills': ['name', 'amount', 'due'],
       'tasks': ['title', 'priority'],
       'services': ['asset', 'service', 'last'],
       'recurring': ['title', 'frequency', 'amount'],
+      'transfers': ['from account', 'to account', 'amount'],
     };
 
     final patterns = headerPatterns[type] ?? [];
@@ -361,7 +397,145 @@ class CsvImportService {
     return count;
   }
 
-  /// Import transactions (existing code - no changes)
+  /// Import accounts. Dedupes by name, matching backup_service.dart's JSON
+  /// restore behavior, so accounts round-trip through CSV export/import
+  /// instead of being silently dropped (there was previously no importer for
+  /// the accounts.csv file the exporter already produced).
+  Future<int> _importAccounts(
+    List<String> headers,
+    List<List<dynamic>> rows,
+  ) async {
+    int count = 0;
+
+    final nameIdx = _findColumn(headers, ['name']);
+    final typeIdx = _findColumn(headers, ['type']);
+    final currencyIdx = _findColumn(headers, ['currency']);
+    final initialBalanceIdx = _findColumn(headers, ['initial balance', 'initialbalance']);
+    final creditLimitIdx = _findColumn(headers, ['credit limit', 'creditlimit']);
+    final statementClosingDayIdx =
+        _findColumn(headers, ['statement closing day', 'statementclosingday']);
+    final paymentDueDayIdx = _findColumn(headers, ['payment due day', 'paymentdueday']);
+    final notesIdx = _findColumn(headers, ['notes', 'note']);
+    final isArchivedIdx = _findColumn(headers, ['is archived', 'archived']);
+
+    if (nameIdx == -1) return 0;
+
+    final existing = await _accountRepo.getAllIncludingArchived();
+    final existingNames = existing.map((a) => a.name.toLowerCase()).toSet();
+
+    for (final row in rows) {
+      if (row.length <= nameIdx) continue;
+
+      try {
+        final name = row[nameIdx].toString();
+        if (existingNames.contains(name.toLowerCase())) {
+          debugPrint('⚠️ Account already exists: $name');
+          continue;
+        }
+
+        String cell(int idx) => (idx != -1 && idx < row.length) ? row[idx].toString() : '';
+
+        final account = Account()
+          ..name = name
+          ..type = typeIdx != -1
+              ? _parseAccountType(cell(typeIdx))
+              : AccountType.bankAccount
+          ..currency = currencyIdx != -1 && cell(currencyIdx).isNotEmpty
+              ? cell(currencyIdx)
+              : 'AED'
+          ..initialBalance = double.tryParse(cell(initialBalanceIdx)) ?? 0.0
+          ..creditLimit = double.tryParse(cell(creditLimitIdx))
+          ..statementClosingDay = int.tryParse(cell(statementClosingDayIdx))
+          ..paymentDueDay = int.tryParse(cell(paymentDueDayIdx))
+          ..notes = notesIdx != -1 && cell(notesIdx).isNotEmpty ? cell(notesIdx) : null
+          ..isArchived = cell(isArchivedIdx).toUpperCase() == 'YES'
+          ..createdAt = DateTime.now()
+          ..updatedAt = DateTime.now();
+
+        await _accountRepo.create(account);
+        existingNames.add(name.toLowerCase());
+        count++;
+        debugPrint('✅ Imported account: ${account.name}');
+      } catch (e) {
+        debugPrint('⚠️ Skip account row: $e');
+      }
+    }
+
+    return count;
+  }
+
+  /// Import transfers. Requires both accounts to already exist by name (see
+  /// import ordering in _importFromZip — accounts are imported before
+  /// transfers), and dedupes by the same signature backup_service.dart uses
+  /// for JSON restore.
+  Future<int> _importTransfers(
+    List<String> headers,
+    List<List<dynamic>> rows,
+  ) async {
+    int count = 0;
+
+    final fromIdx = _findColumn(headers, ['from account', 'fromaccount']);
+    final toIdx = _findColumn(headers, ['to account', 'toaccount']);
+    final amountIdx = _findColumn(headers, ['amount']);
+    final currencyIdx = _findColumn(headers, ['currency']);
+    final dateIdx = _findColumn(headers, ['date']);
+    final noteIdx = _findColumn(headers, ['note', 'notes']);
+
+    if (fromIdx == -1 || toIdx == -1 || amountIdx == -1) return 0;
+
+    final accounts = await _accountRepo.getAllIncludingArchived();
+    final accountMap = {for (var a in accounts) a.name.toLowerCase(): a.id};
+
+    final existingTransfers = await _transferRepo.getAll();
+    final seenSignatures = existingTransfers.map(_transferSignature).toSet();
+
+    for (final row in rows) {
+      if (row.length <= amountIdx) continue;
+
+      try {
+        String cell(int idx) => (idx != -1 && idx < row.length) ? row[idx].toString() : '';
+
+        final fromId = accountMap[cell(fromIdx).toLowerCase().trim()];
+        final toId = accountMap[cell(toIdx).toLowerCase().trim()];
+        if (fromId == null || toId == null) {
+          debugPrint('⚠️ Transfer account not found - skipping row');
+          continue;
+        }
+        if (fromId == toId) continue;
+
+        final transfer = Transfer()
+          ..fromAccountId = fromId
+          ..toAccountId = toId
+          ..amount = double.parse(cell(amountIdx))
+          ..currency = currencyIdx != -1 && cell(currencyIdx).isNotEmpty
+              ? cell(currencyIdx)
+              : 'AED'
+          ..date = dateIdx != -1 && cell(dateIdx).isNotEmpty
+              ? DateTime.parse(cell(dateIdx))
+              : DateTime.now()
+          ..note = noteIdx != -1 && cell(noteIdx).isNotEmpty ? cell(noteIdx) : null
+          ..createdAt = DateTime.now();
+
+        final signature = _transferSignature(transfer);
+        if (seenSignatures.contains(signature)) continue;
+
+        await _transferRepo.create(transfer);
+        seenSignatures.add(signature);
+        count++;
+        debugPrint('✅ Imported transfer: ${transfer.fromAccountId} -> ${transfer.toAccountId}');
+      } catch (e) {
+        debugPrint('⚠️ Skip transfer row: $e');
+      }
+    }
+
+    return count;
+  }
+
+  /// Import transactions. Dedupes against existing data by the same
+  /// content-based signature backup_service.dart uses for JSON restore, so
+  /// re-importing the same CSV/ZIP twice no longer duplicates every row (this
+  /// was the CSV counterpart of the JSON merge-duplication bug fixed for
+  /// backup restore).
   Future<int> _importTransactions(
     List<String> headers,
     List<List<dynamic>> rows,
@@ -369,6 +543,8 @@ class CsvImportService {
     int count = 0;
     final categories = await _categoryRepo.getAll();
     final categoryMap = {for (var c in categories) c.name.toLowerCase(): c.id};
+    final accounts = await _accountRepo.getAllIncludingArchived();
+    final accountMap = {for (var a in accounts) a.name.toLowerCase(): a.id};
 
     final dateIdx = _findColumn(headers, ['date']);
     final typeIdx = _findColumn(headers, ['type']);
@@ -377,10 +553,14 @@ class CsvImportService {
     final categoryIdx = _findColumn(headers, ['category']);
     final categorySplitsIdx = _findColumn(headers, ['categorysplits']);
     final noteIdx = _findColumn(headers, ['note', 'notes']);
+    final accountIdx = _findColumn(headers, ['account']);
 
     if (dateIdx == -1 || typeIdx == -1 || amountIdx == -1) {
       throw Exception('Missing required columns: date, type, amount');
     }
+
+    final existing = await _transactionRepo.getAll();
+    final seenSignatures = existing.map(_transactionSignature).toSet();
 
     for (final row in rows) {
       if (row.length <= amountIdx) continue;
@@ -394,6 +574,10 @@ class CsvImportService {
           );
           if (decoded.isNotEmpty) categorySplits = decoded;
         }
+
+        final accountName = accountIdx != -1 && accountIdx < row.length
+            ? row[accountIdx].toString().toLowerCase().trim()
+            : '';
 
         final transaction = Transaction()
           ..date = DateTime.parse(row[dateIdx].toString())
@@ -411,10 +595,15 @@ class CsvImportService {
           ..note = noteIdx != -1 && noteIdx < row.length
               ? row[noteIdx].toString()
               : ''
+          ..accountId = accountName.isNotEmpty ? accountMap[accountName] : null
           ..createdAt = DateTime.now()
           ..updatedAt = DateTime.now();
 
+        final signature = _transactionSignature(transaction);
+        if (seenSignatures.contains(signature)) continue;
+
         await _transactionRepo.create(transaction);
+        seenSignatures.add(signature);
         count++;
       } catch (e) {
         debugPrint('⚠️ Skip transaction: $e');
@@ -424,7 +613,10 @@ class CsvImportService {
     return count;
   }
 
-  /// Import bills (existing code - no changes needed if categories imported first)
+  /// Import bills. Dedupes against existing data (see _importTransactions
+  /// doc comment) and now reads the Currency and Account columns the
+  /// exporter writes, which were previously produced but silently dropped on
+  /// import (currency was hardcoded to AED, account had no column at all).
   Future<int> _importBills(
     List<String> headers,
     List<List<dynamic>> rows,
@@ -432,25 +624,39 @@ class CsvImportService {
     int count = 0;
     final categories = await _categoryRepo.getAll();
     final categoryMap = {for (var c in categories) c.name.toLowerCase(): c.id};
+    final accounts = await _accountRepo.getAllIncludingArchived();
+    final accountMap = {for (var a in accounts) a.name.toLowerCase(): a.id};
 
     final nameIdx = _findColumn(headers, ['name']);
     final amountIdx = _findColumn(headers, ['amount']);
+    final currencyIdx = _findColumn(headers, ['currency']);
     final dueDateIdx = _findColumn(headers, ['due date', 'duedate']);
     final recurrenceIdx = _findColumn(headers, ['recurrence']);
     final categoryIdx = _findColumn(headers, ['category']);
+    final accountIdx = _findColumn(headers, ['account']);
 
     if (nameIdx == -1 || amountIdx == -1 || dueDateIdx == -1) {
       throw Exception('Missing required columns for bills');
     }
 
+    final existing = await _billRepo.getAll();
+    final seenSignatures = existing.map(_billSignature).toSet();
+
     for (final row in rows) {
       if (row.length <= dueDateIdx) continue;
 
       try {
+        final accountName = accountIdx != -1 && accountIdx < row.length
+            ? row[accountIdx].toString().toLowerCase().trim()
+            : '';
+
         final bill = Bill()
           ..name = row[nameIdx].toString()
           ..amount = double.parse(row[amountIdx].toString())
-          ..currency = 'AED'
+          ..currency = currencyIdx != -1 && currencyIdx < row.length &&
+                  row[currencyIdx].toString().isNotEmpty
+              ? row[currencyIdx].toString()
+              : 'AED'
           ..categoryId = categoryIdx != -1 && categoryIdx < row.length
               ? _findCategoryId(row[categoryIdx].toString(), categoryMap)
               : 1
@@ -460,10 +666,15 @@ class CsvImportService {
               ? _parseBillRecurrence(row[recurrenceIdx].toString())
               : BillRecurrence.oneTime
           ..status = BillStatus.pending
+          ..accountId = accountName.isNotEmpty ? accountMap[accountName] : null
           ..createdAt = DateTime.now()
           ..updatedAt = DateTime.now();
 
+        final signature = _billSignature(bill);
+        if (seenSignatures.contains(signature)) continue;
+
         await _billRepo.create(bill, isRestore: true);
+        seenSignatures.add(signature);
         count++;
       } catch (e) {
         debugPrint('⚠️ Skip bill: $e');
@@ -592,7 +803,9 @@ class CsvImportService {
     return count;
   }
 
-  /// Import services (now assets exist!)
+  /// Import services (now assets exist!). Dedupes against existing data (see
+  /// _importTransactions doc comment) and reads the Currency and Account
+  /// columns the exporter writes.
   Future<int> _importServices(
     List<String> headers,
     List<List<dynamic>> rows,
@@ -600,6 +813,8 @@ class CsvImportService {
     int count = 0;
     final assets = await _assetRepo.getAll();
     final assetMap = {for (var a in assets) a.name.toLowerCase(): a.id};
+    final accounts = await _accountRepo.getAllIncludingArchived();
+    final accountMap = {for (var a in accounts) a.name.toLowerCase(): a.id};
 
     final assetIdx = _findColumn(headers, ['asset name', 'asset']);
     final serviceTypeIdx = _findColumn(headers, ['service type', 'type']);
@@ -609,11 +824,16 @@ class CsvImportService {
     ]);
     final intervalIdx = _findColumn(headers, ['interval', 'days']);
     final costIdx = _findColumn(headers, ['cost']);
+    final currencyIdx = _findColumn(headers, ['currency']);
     final notesIdx = _findColumn(headers, ['notes', 'note']);
+    final accountIdx = _findColumn(headers, ['account']);
 
     if (assetIdx == -1 || serviceTypeIdx == -1 || lastServiceIdx == -1) {
       throw Exception('Missing required columns for services');
     }
+
+    final existing = await _serviceRepo.getAll();
+    final seenSignatures = existing.map(_serviceSignature).toSet();
 
     for (final row in rows) {
       if (row.length <= lastServiceIdx) continue;
@@ -626,6 +846,10 @@ class CsvImportService {
           debugPrint('⚠️ Asset not found: "$assetName" - skipping service');
           continue;
         }
+
+        final accountName = accountIdx != -1 && accountIdx < row.length
+            ? row[accountIdx].toString().toLowerCase().trim()
+            : '';
 
         final service = ServiceRecord()
           ..assetId = assetId
@@ -641,13 +865,22 @@ class CsvImportService {
                   row[costIdx].toString().isNotEmpty
               ? double.tryParse(row[costIdx].toString())
               : null
+          ..currency = currencyIdx != -1 && currencyIdx < row.length &&
+                  row[currencyIdx].toString().isNotEmpty
+              ? row[currencyIdx].toString()
+              : null
           ..notes = notesIdx != -1 && notesIdx < row.length
               ? row[notesIdx].toString()
               : ''
+          ..accountId = accountName.isNotEmpty ? accountMap[accountName] : null
           ..createdAt = DateTime.now()
           ..updatedAt = DateTime.now();
 
+        final signature = _serviceSignature(service);
+        if (seenSignatures.contains(signature)) continue;
+
         await _serviceRepo.create(service);
+        seenSignatures.add(signature);
         count++;
       } catch (e) {
         debugPrint('⚠️ Skip service: $e');
@@ -657,7 +890,9 @@ class CsvImportService {
     return count;
   }
 
-  /// Import recurring transactions
+  /// Import recurring transactions. Dedupes against existing data (see
+  /// _importTransactions doc comment) and reads the Currency and Account
+  /// columns the exporter writes.
   Future<int> _importRecurring(
     List<String> headers,
     List<List<dynamic>> rows,
@@ -665,28 +900,42 @@ class CsvImportService {
     int count = 0;
     final categories = await _categoryRepo.getAll();
     final categoryMap = {for (var c in categories) c.name.toLowerCase(): c.id};
+    final accounts = await _accountRepo.getAllIncludingArchived();
+    final accountMap = {for (var a in accounts) a.name.toLowerCase(): a.id};
 
     final titleIdx = _findColumn(headers, ['title']);
     final typeIdx = _findColumn(headers, ['type']);
     final amountIdx = _findColumn(headers, ['amount']);
+    final currencyIdx = _findColumn(headers, ['currency']);
     final categoryIdx = _findColumn(headers, ['category']);
     final frequencyIdx = _findColumn(headers, ['frequency']);
     final startDateIdx = _findColumn(headers, ['start date']);
     final notesIdx = _findColumn(headers, ['notes', 'note']);
+    final accountIdx = _findColumn(headers, ['account']);
 
     if (titleIdx == -1 || typeIdx == -1 || amountIdx == -1) {
       throw Exception('Missing required columns for recurring');
     }
 
+    final existing = await _recurringRepo.getAll();
+    final seenSignatures = existing.map(_recurringSignature).toSet();
+
     for (final row in rows) {
       if (row.length <= amountIdx) continue;
 
       try {
+        final accountName = accountIdx != -1 && accountIdx < row.length
+            ? row[accountIdx].toString().toLowerCase().trim()
+            : '';
+
         final recurring = RecurringTransaction()
           ..title = row[titleIdx].toString()
           ..type = _parseTransactionType(row[typeIdx].toString())
           ..amount = double.parse(row[amountIdx].toString())
-          ..currency = 'AED'
+          ..currency = currencyIdx != -1 && currencyIdx < row.length &&
+                  row[currencyIdx].toString().isNotEmpty
+              ? row[currencyIdx].toString()
+              : 'AED'
           ..categoryId = categoryIdx != -1 && categoryIdx < row.length
               ? _findCategoryId(row[categoryIdx].toString(), categoryMap)
               : 1
@@ -702,10 +951,15 @@ class CsvImportService {
           ..note = notesIdx != -1 && notesIdx < row.length
               ? row[notesIdx].toString()
               : ''
+          ..accountId = accountName.isNotEmpty ? accountMap[accountName] : null
           ..createdAt = DateTime.now()
           ..updatedAt = DateTime.now();
 
+        final signature = _recurringSignature(recurring);
+        if (seenSignatures.contains(signature)) continue;
+
         await _recurringRepo.create(recurring);
+        seenSignatures.add(signature);
         count++;
         debugPrint('✅ Imported recurring: ${recurring.title}');
       } catch (e) {
@@ -715,6 +969,16 @@ class CsvImportService {
 
     return count;
   }
+
+  // Dedup signatures live in core/utils/record_signatures.dart, shared with
+  // backup_service.dart's JSON merge-mode restore, so re-importing the same
+  // CSV/ZIP export twice (or importing after already restoring the same
+  // data another way) doesn't duplicate records.
+  String _transactionSignature(Transaction t) => sig.transactionSignature(t);
+  String _billSignature(Bill b) => sig.billSignature(b);
+  String _serviceSignature(ServiceRecord s) => sig.serviceSignature(s);
+  String _recurringSignature(RecurringTransaction r) => sig.recurringSignature(r);
+  String _transferSignature(Transfer t) => sig.transferSignature(t);
 
   // Helper methods
   int _findColumn(List<String> headers, List<String> possibleNames) {
@@ -774,6 +1038,15 @@ class CsvImportService {
       return RecurrenceType.yearly;
     }
     return RecurrenceType.weekly;
+  }
+
+  AccountType _parseAccountType(String type) {
+    final lower = type.toLowerCase();
+    if (lower.contains('saving')) return AccountType.savings;
+    if (lower.contains('credit')) return AccountType.creditCard;
+    if (lower.contains('cash')) return AccountType.cash;
+    if (lower.contains('wallet')) return AccountType.wallet;
+    return AccountType.bankAccount;
   }
 
   CategoryType _parseCategoryType(String type) {
