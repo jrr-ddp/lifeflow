@@ -18,6 +18,7 @@ import 'package:lifeflow/data/models/asset.dart';
 import 'package:lifeflow/data/models/service_record.dart';
 import 'package:lifeflow/data/models/recurring_transaction.dart';
 import 'package:lifeflow/app/theme/lifeflow_theme.dart';
+import 'package:purchases_flutter/purchases_flutter.dart';
 
 // ── Fake Controllers (extend real controllers — no DB calls) ───────────────────
 // Extending the real type satisfies StateNotifierProvider<T, S>.overrideWith().
@@ -47,8 +48,10 @@ class FakeTasksController extends TasksController {
   Future<void> deleteEntireSeries(String seriesId) async {}
 }
 
-class FakeManageRecurringTasksController extends ManageRecurringTasksController {
-  FakeManageRecurringTasksController(ManageRecurringTasksState initialState) : super() {
+class FakeManageRecurringTasksController
+    extends ManageRecurringTasksController {
+  FakeManageRecurringTasksController(ManageRecurringTasksState initialState)
+    : super() {
     state = initialState;
   }
 
@@ -84,6 +87,7 @@ class FakeMoneyController extends MoneyController {
   void changeMonth(DateTime month) {
     state = state.copyWith(selectedMonth: month);
   }
+
   @override
   Future<void> deleteTransaction(int id) async {}
 }
@@ -154,7 +158,10 @@ class FakePremiumStatusNotifier extends PremiumStatusNotifier {
   Future<PremiumStatus> build() async => _status;
 
   @override
-  Future<void> refresh() async {}
+  Future<void> refresh({
+    CustomerInfo? customerInfo,
+    bool forceRefresh = false,
+  }) async {}
 }
 
 // ── Provider overrides ────────────────────────────────────────────────────────
@@ -175,7 +182,9 @@ Override premiumOverride(PremiumStatus status) =>
     premiumStatusProvider.overrideWith(() => FakePremiumStatusNotifier(status));
 
 Override manageRecurringTasksOverride(ManageRecurringTasksState state) =>
-    manageRecurringTasksProvider.overrideWith((_) => FakeManageRecurringTasksController(state));
+    manageRecurringTasksProvider.overrideWith(
+      (_) => FakeManageRecurringTasksController(state),
+    );
 
 Override dashboardOverride(DashboardState state) =>
     dashboardProvider.overrideWith((_) => FakeDashboardController(state));
@@ -227,9 +236,7 @@ Widget testAppWithUpgradeRoute(
       ],
       supportedLocales: const [Locale('en', 'US')],
       home: child,
-      routes: {
-        '/upgrade': (_) => const Scaffold(body: Text('Upgrade Screen')),
-      },
+      routes: {'/upgrade': (_) => const Scaffold(body: Text('Upgrade Screen'))},
     ),
   );
 }

@@ -9,6 +9,25 @@
       "client_info": {
         "mobilesdk_app_id": "1:252516401338:android:327dfd6f0f18e183844283",
         "android_client_info": {
+          "package_name": "com.WaterMelon.lifeflow"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDOwUVnnUA_LaJka9ImQXwphgSvf4bCahI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:252516401338:android:516e2454e4c093c1844283",
+        "android_client_info": {
           "package_name": "com.watermelon.lifeflow"
         }
       },

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:purchases_flutter/purchases_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../app/theme/lifeflow_theme.dart';
 import '../../core/config/premium_config.dart';
 import '../../providers/premium_status_provider.dart';
@@ -14,18 +15,26 @@ class UpgradeScreen extends ConsumerStatefulWidget {
   ConsumerState<UpgradeScreen> createState() => _UpgradeScreenState();
 }
 
-class _UpgradeScreenState extends ConsumerState<UpgradeScreen> {
+class _UpgradeScreenState extends ConsumerState<UpgradeScreen>
+    with WidgetsBindingObserver {
   List<StoreProduct> _products = [];
   String? _selectedProductId;
   bool _loadingProducts = true;
   bool _purchasing = false;
   bool _restoring = false;
   String? _errorMessage;
+  bool _checkingAccess = true;
+  bool _accessCheckFailed = false;
+  bool _managing = false;
+  bool _purchaseBlocked = false;
+  CustomerInfo? _accessInfo;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _loadProducts();
+    _checkAccess();
   }
 
   Future<void> _loadProducts() async {
@@ -41,7 +50,8 @@ class _UpgradeScreenState extends ConsumerState<UpgradeScreen> {
       PremiumConfig.monthlyProductId,
     ];
     products.sort(
-      (a, b) => order.indexOf(a.identifier).compareTo(order.indexOf(b.identifier)),
+      (a, b) =>
+          order.indexOf(a.identifier).compareTo(order.indexOf(b.identifier)),
     );
     if (mounted) {
       setState(() {
@@ -60,49 +70,212 @@ class _UpgradeScreenState extends ConsumerState<UpgradeScreen> {
     }
   }
 
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed &&
+        !_checkingAccess &&
+        !_purchasing &&
+        !_restoring) {
+      _checkAccess();
+    }
+  }
+
+  Future<void> _checkAccess() async {
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _checkingAccess = true;
+      _accessCheckFailed = false;
+    });
+    try {
+      final service = PurchaseService.instance;
+      final info = await service.getCustomerInfo(forceRefresh: true);
+      if (!mounted) {
+        return;
+      }
+      await ref
+          .read(premiumStatusProvider.notifier)
+          .refresh(customerInfo: info);
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _accessInfo = info;
+        _purchaseBlocked =
+            !service.hasPremium(info) && info.activeSubscriptions.isNotEmpty;
+      });
+    } catch (error) {
+      debugPrint('Purchase eligibility check failed: $error');
+      if (mounted) {
+        setState(() => _accessCheckFailed = true);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _checkingAccess = false);
+      }
+    }
+  }
+
+  Future<void> _manageSubscriptions() async {
+    if (_managing || _purchasing || _restoring) {
+      return;
+    }
+    setState(() => _managing = true);
+    try {
+      // Open the full list so users with existing overlapping subscriptions
+      // can review and cancel each one. Launching never cancels anything.
+      final uri = Uri.parse(
+        'https://play.google.com/store/account/subscriptions',
+      );
+      final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!opened && mounted) {
+        setState(
+          () => _errorMessage =
+              'Open Google Play > Payments & subscriptions > Subscriptions.',
+        );
+      }
+    } catch (error) {
+      debugPrint('Could not open subscription management: $error');
+      if (mounted) {
+        setState(
+          () => _errorMessage =
+              'Open Google Play > Payments & subscriptions > Subscriptions.',
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _managing = false);
+      }
+    }
+  }
+
   Future<void> _purchase() async {
-    if (_selectedProductId == null || _purchasing) return;
-    final product = _products.firstWhere((p) => p.identifier == _selectedProductId);
+    if (_selectedProductId == null ||
+        _purchasing ||
+        _restoring ||
+        _checkingAccess ||
+        _accessCheckFailed ||
+        _managing) {
+      return;
+    }
+    final product = _products.firstWhere(
+      (p) => p.identifier == _selectedProductId,
+    );
     setState(() {
       _purchasing = true;
       _errorMessage = null;
     });
-    final result = await PurchaseService.instance.purchase(product);
-    if (!mounted) return;
-    if (result != null &&
-        result.entitlements.active.containsKey(PremiumConfig.premiumEntitlementId)) {
-      await ref.read(premiumStatusProvider.notifier).refresh();
-      if (mounted) {
-        Navigator.pop(context);
-        _showSuccessSnackbar(context);
+    try {
+      final result = await PurchaseService.instance.purchase(product);
+      if (!mounted) {
+        return;
       }
-    } else {
-      setState(() => _errorMessage = 'Purchase could not be completed. Please try again.');
+      if (result != null && PurchaseService.instance.hasPremium(result)) {
+        await ref
+            .read(premiumStatusProvider.notifier)
+            .refresh(customerInfo: result);
+        if (mounted) {
+          _showSuccessSnackbar(context);
+          Navigator.pop(context);
+        }
+      } else {
+        setState(
+          () => _errorMessage =
+              'Purchase could not be completed. Please try again.',
+        );
+      }
+    } on ActivePremiumPurchaseException catch (error) {
+      if (!mounted) {
+        return;
+      }
+      await ref
+          .read(premiumStatusProvider.notifier)
+          .refresh(customerInfo: error.customerInfo);
+      if (mounted) {
+        setState(() {
+          _accessInfo = error.customerInfo;
+          _purchaseBlocked =
+              !PurchaseService.instance.hasPremium(error.customerInfo) &&
+              error.customerInfo.activeSubscriptions.isNotEmpty;
+          _errorMessage =
+              'You already have an active purchase. '
+              'Manage your existing subscription instead.';
+        });
+      }
+    } catch (error) {
+      debugPrint('Purchase failed: $error');
+      if (mounted) {
+        setState(
+          () => _errorMessage =
+              'Could not verify your purchase status. Please try again.',
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _purchasing = false);
+      }
     }
-    if (mounted) setState(() => _purchasing = false);
   }
 
   Future<void> _restore() async {
-    if (_restoring) return;
+    if (_restoring || _purchasing || _managing) {
+      return;
+    }
     setState(() {
       _restoring = true;
       _errorMessage = null;
     });
-    final restored = await PurchaseService.instance.restorePurchases();
-    if (!mounted) return;
-    if (restored) {
-      await ref.read(premiumStatusProvider.notifier).refresh();
-      if (mounted) {
-        Navigator.pop(context);
-        _showSuccessSnackbar(context, message: 'Premium access restored!');
+    try {
+      final info = await PurchaseService.instance.restorePurchases();
+      if (!mounted) {
+        return;
       }
-    } else {
-      setState(() => _errorMessage = 'No previous purchase found.');
+      setState(() {
+        _accessInfo = info;
+        _purchaseBlocked =
+            !PurchaseService.instance.hasPremium(info) &&
+            info.activeSubscriptions.isNotEmpty;
+      });
+      await ref
+          .read(premiumStatusProvider.notifier)
+          .refresh(customerInfo: info);
+      if (!mounted) {
+        return;
+      }
+      if (PurchaseService.instance.hasPremium(info)) {
+        _showSuccessSnackbar(context, message: 'Premium access restored!');
+        Navigator.pop(context);
+      } else {
+        setState(
+          () => _errorMessage =
+              'No active purchases available to restore. '
+              'Check that you are using the store account that made the purchase.',
+        );
+      }
+    } catch (error, stackTrace) {
+      debugPrint('Restore failed: $error\n$stackTrace');
+      if (mounted) {
+        setState(
+          () => _errorMessage =
+              'Could not restore purchases. Check your connection and try again.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _restoring = false);
     }
-    if (mounted) setState(() => _restoring = false);
   }
 
-  void _showSuccessSnackbar(BuildContext context, {String message = 'Welcome to Premium! 🎉'}) {
+  void _showSuccessSnackbar(
+    BuildContext context, {
+    String message = 'Welcome to Premium! 🎉',
+  }) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
@@ -115,8 +288,18 @@ class _UpgradeScreenState extends ConsumerState<UpgradeScreen> {
   @override
   Widget build(BuildContext context) {
     final premiumAsync = ref.watch(premiumStatusProvider);
+    final hasPaidAccess =
+        premiumAsync.valueOrNull?.isPremium == true || _purchaseBlocked;
+    final lifetimeActive =
+        _accessInfo
+            ?.entitlements
+            .active[PremiumConfig.premiumEntitlementId]
+            ?.productIdentifier ==
+        PremiumConfig.lifetimeProductId;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primaryColor = isDark ? LifeFlowPalette.darkPrimary : LifeFlowPalette.lightPrimary;
+    final primaryColor = isDark
+        ? LifeFlowPalette.darkPrimary
+        : LifeFlowPalette.lightPrimary;
 
     return Scaffold(
       body: CustomScrollView(
@@ -133,10 +316,7 @@ class _UpgradeScreenState extends ConsumerState<UpgradeScreen> {
                   gradient: LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: [
-                      primaryColor,
-                      primaryColor.withValues(alpha: 0.7),
-                    ],
+                    colors: [primaryColor, primaryColor.withValues(alpha: 0.7)],
                   ),
                 ),
                 child: SafeArea(
@@ -150,7 +330,11 @@ class _UpgradeScreenState extends ConsumerState<UpgradeScreen> {
                           color: Colors.white.withValues(alpha: 0.2),
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(Icons.star, size: 40, color: Colors.white),
+                        child: const Icon(
+                          Icons.star,
+                          size: 40,
+                          color: Colors.white,
+                        ),
                       ),
                       const SizedBox(height: 12),
                       const Text(
@@ -226,47 +410,67 @@ class _UpgradeScreenState extends ConsumerState<UpgradeScreen> {
 
                   const SizedBox(height: 28),
 
-                  // ── Pricing Plans ────────────────────────────────────────
-                  Text(
-                    'Choose a plan',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
+                  if (hasPaidAccess) ...[
+                    Text(
+                      lifetimeActive
+                          ? 'Lifetime Premium is active'
+                          : 'Premium is active',
+                      style: Theme.of(context).textTheme.titleMedium,
                     ),
-                  ),
-                  const SizedBox(height: 12),
-
-                  if (_loadingProducts)
-                    const Center(
-                      child: Padding(
-                        padding: EdgeInsets.all(24),
-                        child: CircularProgressIndicator(),
+                    const SizedBox(height: 8),
+                    Text(
+                      lifetimeActive
+                          ? 'No additional purchase is needed. If you previously '
+                                'subscribed monthly or yearly, review those subscriptions '
+                                'in Google Play to prevent further renewals.'
+                          : 'No additional purchase is needed. Manage your '
+                                'subscription in Google Play. To buy another plan, '
+                                'cancel the current subscription and wait until it expires.',
+                    ),
+                  ] else ...[
+                    // ── Pricing Plans ────────────────────────────────────────
+                    Text(
+                      'Choose a plan',
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
                       ),
-                    )
-                  else if (_products.isEmpty)
-                    Center(
-                      child: Column(
-                        children: [
-                          const Text('Unable to load pricing.'),
-                          const SizedBox(height: 8),
-                          TextButton(
-                            onPressed: _loadProducts,
-                            child: const Text('Retry'),
+                    ),
+                    const SizedBox(height: 12),
+
+                    if (_loadingProducts)
+                      const Center(
+                        child: Padding(
+                          padding: EdgeInsets.all(24),
+                          child: CircularProgressIndicator(),
+                        ),
+                      )
+                    else if (_products.isEmpty)
+                      Center(
+                        child: Column(
+                          children: [
+                            const Text('Unable to load pricing.'),
+                            const SizedBox(height: 8),
+                            TextButton(
+                              onPressed: _loadProducts,
+                              child: const Text('Retry'),
+                            ),
+                          ],
+                        ),
+                      )
+                    else
+                      ..._products.map(
+                        (product) => _PlanCard(
+                          product: product,
+                          isSelected: _selectedProductId == product.identifier,
+                          isRecommended:
+                              product.identifier ==
+                              PremiumConfig.yearlyProductId,
+                          onTap: () => setState(
+                            () => _selectedProductId = product.identifier,
                           ),
-                        ],
+                        ),
                       ),
-                    )
-                  else
-                    ..._products.map(
-                      (product) => _PlanCard(
-                        product: product,
-                        isSelected: _selectedProductId == product.identifier,
-                        isRecommended:
-                            product.identifier == PremiumConfig.yearlyProductId,
-                        onTap: () =>
-                            setState(() => _selectedProductId = product.identifier),
-                      ),
-                    ),
-
+                  ],
                   const SizedBox(height: 16),
 
                   // ── Error message ────────────────────────────────────────
@@ -283,41 +487,82 @@ class _UpgradeScreenState extends ConsumerState<UpgradeScreen> {
                       ),
                     ),
 
-                  // ── Purchase button ──────────────────────────────────────
-                  SizedBox(
-                    width: double.infinity,
-                    height: 52,
-                    child: FilledButton(
-                      onPressed:
-                          (_loadingProducts || _purchasing || _products.isEmpty)
-                              ? null
-                              : _purchase,
-                      child: _purchasing
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
+                  if (hasPaidAccess)
+                    FilledButton.icon(
+                      onPressed: (_managing || _purchasing || _restoring)
+                          ? null
+                          : _manageSubscriptions,
+                      icon: const Icon(Icons.open_in_new),
+                      label: Text(
+                        _managing ? 'Opening...' : 'Manage subscriptions',
+                      ),
+                    )
+                  else ...[
+                    // ── Purchase button ──────────────────────────────────────
+                    SizedBox(
+                      width: double.infinity,
+                      height: 52,
+                      child: FilledButton(
+                        onPressed:
+                            (_loadingProducts ||
+                                _purchasing ||
+                                _restoring ||
+                                _checkingAccess ||
+                                _accessCheckFailed ||
+                                _managing ||
+                                _products.isEmpty)
+                            ? null
+                            : _purchase,
+                        child: _purchasing
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Text(
+                                'Continue',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
-                            )
-                          : const Text(
-                              'Continue',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
+                      ),
                     ),
-                  ),
 
+                    if (_checkingAccess)
+                      const Text('Checking purchase status...'),
+                    if (_accessCheckFailed) ...[
+                      const Text(
+                        'Unable to verify purchase status. Check your connection.',
+                      ),
+                      TextButton(
+                        onPressed: _checkAccess,
+                        child: const Text('Retry status check'),
+                      ),
+                    ],
+                  ],
+                  TextButton(
+                    onPressed:
+                        (_checkingAccess ||
+                            _purchasing ||
+                            _restoring ||
+                            _managing)
+                        ? null
+                        : _checkAccess,
+                    child: const Text('Refresh purchase status'),
+                  ),
                   const SizedBox(height: 12),
 
                   // ── Restore button ───────────────────────────────────────
                   SizedBox(
                     width: double.infinity,
                     child: TextButton(
-                      onPressed: _restoring ? null : _restore,
+                      onPressed: (_restoring || _purchasing || _managing)
+                          ? null
+                          : _restore,
                       child: _restoring
                           ? const Text('Restoring...')
                           : const Text('Restore previous purchase'),
@@ -341,11 +586,9 @@ class _UpgradeScreenState extends ConsumerState<UpgradeScreen> {
                     '24 hours before the end of the current period. '
                     'Manage or cancel subscriptions in your account settings.',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context)
-                          .textTheme
-                          .bodySmall
-                          ?.color
-                          ?.withValues(alpha: 0.6),
+                      color: Theme.of(
+                        context,
+                      ).textTheme.bodySmall?.color?.withValues(alpha: 0.6),
                     ),
                     textAlign: TextAlign.center,
                   ),
@@ -367,7 +610,11 @@ class _StatusBanner extends StatelessWidget {
   final IconData icon;
   final Color color;
   final String message;
-  const _StatusBanner({required this.icon, required this.color, required this.message});
+  const _StatusBanner({
+    required this.icon,
+    required this.color,
+    required this.message,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -417,9 +664,9 @@ class _FeatureRow extends StatelessWidget {
               children: [
                 Text(
                   feature.title,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
                 ),
                 Text(
                   feature.description,
@@ -462,7 +709,9 @@ class _PromoCodeSectionState extends State<_PromoCodeSection> {
   Future<void> _loadActivePromo() async {
     final code = await PromoCodeService.instance.activeCode;
     final expiry = await PromoCodeService.instance.expiryDate;
-    if (!mounted) return;
+    if (!mounted) {
+      return;
+    }
     setState(() {
       _activeCode = code;
       _expiryDate = expiry;
@@ -478,7 +727,9 @@ class _PromoCodeSectionState extends State<_PromoCodeSection> {
 
   Future<void> _apply() async {
     final code = _controller.text.trim().toUpperCase();
-    if (code.isEmpty) return;
+    if (code.isEmpty) {
+      return;
+    }
     // Prevent re-entry of an already-active code
     if (_activeCode != null && code == _activeCode) {
       setState(() => _error = 'This code is already active on your account.');
@@ -489,7 +740,9 @@ class _PromoCodeSectionState extends State<_PromoCodeSection> {
       _error = null;
     });
     final result = await PromoCodeService.instance.activate(code);
-    if (!mounted) return;
+    if (!mounted) {
+      return;
+    }
     if (result == PromoActivationResult.success) {
       widget.onActivated();
     } else {
@@ -634,14 +887,20 @@ class _PlanCard extends StatelessWidget {
   });
 
   String get _planLabel {
-    if (product.identifier == PremiumConfig.lifetimeProductId) return 'Lifetime';
+    if (product.identifier == PremiumConfig.lifetimeProductId) {
+      return 'Lifetime';
+    }
     if (product.identifier == PremiumConfig.yearlyProductId) return 'Yearly';
     return 'Monthly';
   }
 
   String get _sublabel {
-    if (product.identifier == PremiumConfig.lifetimeProductId) return 'Pay once, own forever';
-    if (product.identifier == PremiumConfig.yearlyProductId) return 'Best value — save ~45%';
+    if (product.identifier == PremiumConfig.lifetimeProductId) {
+      return 'Pay once, own forever';
+    }
+    if (product.identifier == PremiumConfig.yearlyProductId) {
+      return 'Best value — save ~45%';
+    }
     return 'Billed monthly';
   }
 
@@ -719,10 +978,7 @@ class _PlanCard extends StatelessWidget {
                       ],
                     ],
                   ),
-                  Text(
-                    _sublabel,
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
+                  Text(_sublabel, style: Theme.of(context).textTheme.bodySmall),
                 ],
               ),
             ),

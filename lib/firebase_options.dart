@@ -52,7 +52,7 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions android = FirebaseOptions(
     apiKey: 'AIzaSyDOwUVnnUA_LaJka9ImQXwphgSvf4bCahI',
-    appId: '1:252516401338:android:327dfd6f0f18e183844283',
+    appId: '1:252516401338:android:516e2454e4c093c1844283',
     messagingSenderId: '252516401338',
     projectId: 'lifeflow-wmapp',
     storageBucket: 'lifeflow-wmapp.firebasestorage.app',
@@ -85,5 +85,4 @@ class DefaultFirebaseOptions {
     storageBucket: 'lifeflow-wmapp.firebasestorage.app',
     measurementId: 'G-JMR01BLW1H',
   );
-
 }
