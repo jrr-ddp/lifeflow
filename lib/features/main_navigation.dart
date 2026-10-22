@@ -34,15 +34,15 @@ class _MainNavigationState extends ConsumerState<MainNavigation> {
       bottomNavigationBar: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+          padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(24),
+            borderRadius: BorderRadius.circular(20),
             child: NavigationBar(
-              height: 72,
+              height: 76,
               selectedIndex: currentIndex,
               backgroundColor: theme.navigationBarTheme.backgroundColor,
-              indicatorColor: theme.colorScheme.primary.withValues(alpha: 
-                theme.brightness == Brightness.dark ? 0.18 : 0.14,
+              indicatorColor: theme.colorScheme.primary.withValues(
+                alpha: theme.brightness == Brightness.dark ? 0.18 : 0.14,
               ),
               labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
               onDestinationSelected: (index) {

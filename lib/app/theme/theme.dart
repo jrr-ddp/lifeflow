@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
+import 'lifeflow_theme.dart';
 
-ThemeData buildAppTheme() {
-  return ThemeData(useMaterial3: true);
-}
+ThemeData buildAppTheme() => LifeFlowTheme.lightTheme;

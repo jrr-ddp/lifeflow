@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-/// LifeFlow design system — v2
+/// LifeFlow design system — release refinement
 /// Soft premium light theme + modern dark theme
 /// Uses Inter typeface for a sharp, modern fintech feel.
 ///
@@ -30,38 +30,38 @@ class LifeFlowPalette {
   LifeFlowPalette._();
 
   // ---------- LIGHT THEME ----------
-  static const Color lightScaffold = Color(0xFFEEF1F4);
-  static const Color lightSurface = Color(0xFFF8F7F4);
+  static const Color lightScaffold = Color(0xFFF5F7FB);
+  static const Color lightSurface = Color(0xFFFFFFFF);
   static const Color lightElevated = Color(0xFFFFFFFF);
-  static const Color lightBorder = Color(0xFFD7DDE4);
+  static const Color lightBorder = Color(0xFFE2E8F0);
 
-  static const Color lightTextPrimary = Color(0xFF111827);
-  static const Color lightTextSecondary = Color(0xFF5B6472);
-  static const Color lightTextMuted = Color(0xFF8B95A3);
+  static const Color lightTextPrimary = Color(0xFF172033);
+  static const Color lightTextSecondary = Color(0xFF475569);
+  static const Color lightTextMuted = Color(0xFF64748B);
 
-  static const Color lightPrimary = Color(0xFF4A6FA5);
-  static const Color lightSuccess = Color(0xFF5E8F78);
-  static const Color lightDanger = Color(0xFFB86C6C);
-  static const Color lightWarning = Color(0xFFB59A6A);
-  static const Color lightPurple = Color(0xFF8C82B8);
+  static const Color lightPrimary = Color(0xFF365F9B);
+  static const Color lightSuccess = Color(0xFF237653);
+  static const Color lightDanger = Color(0xFFB64141);
+  static const Color lightWarning = Color(0xFF8A611E);
+  static const Color lightPurple = Color(0xFF7057A3);
 
   // Light screen headers
-  static const Color dashboardHeaderLight = Color(0xFFDDE7EC);
-  static const Color billsHeaderLight = Color(0xFFE7E2D6);
-  static const Color moneyHeaderLight = Color(0xFFDEE8DD);
-  static const Color tasksHeaderLight = Color(0xFFE6E0EC);
-  static const Color servicesHeaderLight = Color(0xFFE8E1D9);
-  static const Color accountsHeaderLight = Color(0xFFDCE8F5);
+  static const Color dashboardHeaderLight = Color(0xFFF5F7FB);
+  static const Color billsHeaderLight = Color(0xFFF5F7FB);
+  static const Color moneyHeaderLight = Color(0xFFF5F7FB);
+  static const Color tasksHeaderLight = Color(0xFFF5F7FB);
+  static const Color servicesHeaderLight = Color(0xFFF5F7FB);
+  static const Color accountsHeaderLight = Color(0xFFF5F7FB);
 
   // Light feature cards
-  static const Color incomeCardLight = Color(0xFFDCEFE3);
-  static const Color expenseCardLight = Color(0xFFF1DFDF);
-  static const Color balanceCardLight = Color(0xFFDCE7F5);
-  static const Color rentCardLight = Color(0xFFE9E2D0);
-  static const Color utilitiesCardLight = Color(0xFFE7E6D8);
-  static const Color internetCardLight = Color(0xFFDEE8F0);
-  static const Color taskCardLight = Color(0xFFE5ECF4);
-  static const Color serviceCardLight = Color(0xFFEEE6DE);
+  static const Color incomeCardLight = Color(0xFFEDF7F1);
+  static const Color expenseCardLight = Color(0xFFFCF0F0);
+  static const Color balanceCardLight = Color(0xFFEDF3FC);
+  static const Color rentCardLight = Color(0xFFFAF5EA);
+  static const Color utilitiesCardLight = Color(0xFFF7F5ED);
+  static const Color internetCardLight = Color(0xFFEFF5FA);
+  static const Color taskCardLight = Color(0xFFF2F0FA);
+  static const Color serviceCardLight = Color(0xFFF8F3EE);
 
   // Light icon backgrounds
   static const Color iconBlueLight = Color(0xFFDCE8F6);
@@ -71,32 +71,32 @@ class LifeFlowPalette {
   static const Color iconPurpleLight = Color(0xFFE8E1F2);
 
   // ---------- DARK THEME ----------
-  static const Color darkScaffold = Color(0xFF0B1220);
-  static const Color darkBackground = Color(0xFF0B1220);
-  static const Color darkHeader = Color(0xFF101A2B);
-  static const Color darkSurface = Color(0xFF162133);
-  static const Color darkElevated = Color(0xFF1D2A3D);
-  static const Color darkBorder = Color(0xFF2C3A4D);
-  static const Color darkCard = Color(0xFF182537);
-  static const Color darkElevatedCard = Color(0xFF223146);
+  static const Color darkScaffold = Color(0xFF0F1726);
+  static const Color darkBackground = Color(0xFF0F1726);
+  static const Color darkHeader = Color(0xFF0F1726);
+  static const Color darkSurface = Color(0xFF182335);
+  static const Color darkElevated = Color(0xFF202E43);
+  static const Color darkBorder = Color(0xFF334155);
+  static const Color darkCard = Color(0xFF182335);
+  static const Color darkElevatedCard = Color(0xFF202E43);
 
-  static const Color darkTextPrimary = Color(0xFFF3F6FA);
-  static const Color darkTextSecondary = Color(0xFFA6B4C6);
-  static const Color darkTextMuted = Color(0xFF7E8EA3);
+  static const Color darkTextPrimary = Color(0xFFF1F5F9);
+  static const Color darkTextSecondary = Color(0xFFB8C5D6);
+  static const Color darkTextMuted = Color(0xFF94A3B8);
 
-  static const Color darkPrimary = Color(0xFF4A8FEB);
-  static const Color darkSuccess = Color(0xFF2DB88D);
-  static const Color darkDanger = Color(0xFFE85555);
-  static const Color darkWarning = Color(0xFFE6B84D);
-  static const Color darkPurple = Color(0xFFA088E8);
-  static const Color darkError = Color(0xFFE85555);
+  static const Color darkPrimary = Color(0xFF94BBFF);
+  static const Color darkSuccess = Color(0xFF6DD4AA);
+  static const Color darkDanger = Color(0xFFFF9C9C);
+  static const Color darkWarning = Color(0xFFEDC777);
+  static const Color darkPurple = Color(0xFFC0ABF0);
+  static const Color darkError = Color(0xFFFF9C9C);
 
   // Dark icon backgrounds
-  static const Color iconBlueDark = Color(0x1F4A8FEB);
-  static const Color iconGreenDark = Color(0x1F2DB88D);
-  static const Color iconRedDark = Color(0x1FE85555);
-  static const Color iconAmberDark = Color(0x1FE6B84D);
-  static const Color iconPurpleDark = Color(0x1FA088E8);
+  static const Color iconBlueDark = Color(0x1F94BBFF);
+  static const Color iconGreenDark = Color(0x1F6DD4AA);
+  static const Color iconRedDark = Color(0x1FFF9C9C);
+  static const Color iconAmberDark = Color(0x1FEDC777);
+  static const Color iconPurpleDark = Color(0x1FC0ABF0);
 
   static const LifeFlowScreenColors dashboardLight = LifeFlowScreenColors(
     header: dashboardHeaderLight,
@@ -151,8 +151,8 @@ class LifeFlowPalette {
 class LifeFlowTheme {
   LifeFlowTheme._();
 
-  static const double radius = 24;
-  static const double buttonRadius = 16;
+  static const double radius = 18;
+  static const double buttonRadius = 14;
   static const double chipRadius = 999;
 
   static String get _fontFamily => GoogleFonts.inter().fontFamily!;
@@ -167,6 +167,8 @@ class LifeFlowTheme {
         primary: LifeFlowPalette.lightPrimary,
         secondary: LifeFlowPalette.lightPurple,
         surface: LifeFlowPalette.lightSurface,
+        outline: LifeFlowPalette.lightTextMuted,
+        outlineVariant: LifeFlowPalette.lightBorder,
         error: LifeFlowPalette.lightDanger,
         onPrimary: Colors.white,
         onSecondary: Colors.white,
@@ -177,10 +179,12 @@ class LifeFlowTheme {
         backgroundColor: LifeFlowPalette.dashboardHeaderLight,
         foregroundColor: LifeFlowPalette.lightTextPrimary,
         elevation: 0,
+        scrolledUnderElevation: 0,
+        surfaceTintColor: Colors.transparent,
         centerTitle: false,
         titleTextStyle: TextStyle(
           fontFamily: _fontFamily,
-          fontSize: 28,
+          fontSize: 22,
           fontWeight: FontWeight.w700,
           color: LifeFlowPalette.lightTextPrimary,
           letterSpacing: -0.4,
@@ -202,26 +206,51 @@ class LifeFlowTheme {
         fillColor: LifeFlowPalette.lightSurface,
         hintStyle: const TextStyle(color: LifeFlowPalette.lightTextMuted),
         labelStyle: const TextStyle(color: LifeFlowPalette.lightTextSecondary),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 16,
+        ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(12),
           borderSide: const BorderSide(color: LifeFlowPalette.lightBorder),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(12),
           borderSide: const BorderSide(color: LifeFlowPalette.lightBorder),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(20),
-          borderSide: const BorderSide(color: LifeFlowPalette.lightPrimary, width: 1.4),
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(
+            color: LifeFlowPalette.lightPrimary,
+            width: 1.4,
+          ),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(12),
           borderSide: const BorderSide(color: LifeFlowPalette.lightDanger),
         ),
         focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(20),
-          borderSide: const BorderSide(color: LifeFlowPalette.lightDanger, width: 1.4),
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(
+            color: LifeFlowPalette.lightDanger,
+            width: 1.4,
+          ),
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: LifeFlowPalette.lightPrimary,
+          foregroundColor: Colors.white,
+          minimumSize: const Size(48, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(buttonRadius),
+          ),
+          textStyle: TextStyle(
+            fontFamily: _fontFamily,
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
@@ -230,7 +259,9 @@ class LifeFlowTheme {
           backgroundColor: LifeFlowPalette.lightPrimary,
           foregroundColor: Colors.white,
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(buttonRadius)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(buttonRadius),
+          ),
           textStyle: TextStyle(
             fontFamily: _fontFamily,
             fontWeight: FontWeight.w600,
@@ -243,7 +274,9 @@ class LifeFlowTheme {
           foregroundColor: LifeFlowPalette.lightTextPrimary,
           side: const BorderSide(color: LifeFlowPalette.lightBorder),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(buttonRadius)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(buttonRadius),
+          ),
           textStyle: TextStyle(
             fontFamily: _fontFamily,
             fontWeight: FontWeight.w600,
@@ -255,7 +288,9 @@ class LifeFlowTheme {
         style: TextButton.styleFrom(
           foregroundColor: LifeFlowPalette.lightPrimary,
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
           textStyle: TextStyle(
             fontFamily: _fontFamily,
             fontWeight: FontWeight.w600,
@@ -274,7 +309,9 @@ class LifeFlowTheme {
       chipTheme: base.chipTheme.copyWith(
         backgroundColor: LifeFlowPalette.lightElevated,
         side: const BorderSide(color: LifeFlowPalette.lightBorder),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(chipRadius)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(chipRadius),
+        ),
         labelStyle: const TextStyle(color: LifeFlowPalette.lightTextPrimary),
       ),
       dividerColor: LifeFlowPalette.lightBorder,
@@ -303,18 +340,24 @@ class LifeFlowTheme {
       ),
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) return Colors.white;
+          if (states.contains(WidgetState.selected)) {
+            return Colors.white;
+          }
           return LifeFlowPalette.lightTextMuted;
         }),
         trackColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) return LifeFlowPalette.lightPrimary;
+          if (states.contains(WidgetState.selected)) {
+            return LifeFlowPalette.lightPrimary;
+          }
           return LifeFlowPalette.lightBorder;
         }),
         trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
       ),
       checkboxTheme: CheckboxThemeData(
         fillColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) return LifeFlowPalette.lightPrimary;
+          if (states.contains(WidgetState.selected)) {
+            return LifeFlowPalette.lightPrimary;
+          }
           return Colors.transparent;
         }),
         checkColor: WidgetStateProperty.all(Colors.white),
@@ -329,7 +372,7 @@ class LifeFlowTheme {
           final selected = states.contains(WidgetState.selected);
           return TextStyle(
             fontFamily: _fontFamily,
-            fontSize: 11,
+            fontSize: 12,
             fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
             color: selected
                 ? LifeFlowPalette.lightPrimary
@@ -350,7 +393,7 @@ class LifeFlowTheme {
         backgroundColor: LifeFlowPalette.lightElevated,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
       ),
       snackBarTheme: SnackBarThemeData(
@@ -405,20 +448,24 @@ class LifeFlowTheme {
         primary: LifeFlowPalette.darkPrimary,
         secondary: LifeFlowPalette.darkPurple,
         surface: LifeFlowPalette.darkSurface,
+        outline: LifeFlowPalette.darkTextMuted,
+        outlineVariant: LifeFlowPalette.darkBorder,
         error: LifeFlowPalette.darkDanger,
-        onPrimary: Colors.white,
-        onSecondary: Colors.white,
+        onPrimary: LifeFlowPalette.darkScaffold,
+        onSecondary: LifeFlowPalette.darkScaffold,
         onSurface: LifeFlowPalette.darkTextPrimary,
-        onError: Colors.white,
+        onError: LifeFlowPalette.darkScaffold,
       ),
       appBarTheme: AppBarTheme(
         backgroundColor: LifeFlowPalette.darkHeader,
         foregroundColor: LifeFlowPalette.darkTextPrimary,
         elevation: 0,
+        scrolledUnderElevation: 0,
+        surfaceTintColor: Colors.transparent,
         centerTitle: false,
         titleTextStyle: TextStyle(
           fontFamily: _fontFamily,
-          fontSize: 28,
+          fontSize: 22,
           fontWeight: FontWeight.w700,
           color: LifeFlowPalette.darkTextPrimary,
           letterSpacing: -0.4,
@@ -440,35 +487,62 @@ class LifeFlowTheme {
         fillColor: LifeFlowPalette.darkSurface,
         hintStyle: const TextStyle(color: LifeFlowPalette.darkTextMuted),
         labelStyle: const TextStyle(color: LifeFlowPalette.darkTextSecondary),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 16,
+        ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(12),
           borderSide: const BorderSide(color: LifeFlowPalette.darkBorder),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(12),
           borderSide: const BorderSide(color: LifeFlowPalette.darkBorder),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(20),
-          borderSide: const BorderSide(color: LifeFlowPalette.darkPrimary, width: 1.4),
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(
+            color: LifeFlowPalette.darkPrimary,
+            width: 1.4,
+          ),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(12),
           borderSide: const BorderSide(color: LifeFlowPalette.darkDanger),
         ),
         focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(20),
-          borderSide: const BorderSide(color: LifeFlowPalette.darkDanger, width: 1.4),
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(
+            color: LifeFlowPalette.darkDanger,
+            width: 1.4,
+          ),
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: LifeFlowPalette.darkPrimary,
+          foregroundColor: LifeFlowPalette.darkScaffold,
+          minimumSize: const Size(48, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(buttonRadius),
+          ),
+          textStyle: TextStyle(
+            fontFamily: _fontFamily,
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           elevation: 0,
           backgroundColor: LifeFlowPalette.darkPrimary,
-          foregroundColor: Colors.white,
+          foregroundColor: LifeFlowPalette.darkScaffold,
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(buttonRadius)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(buttonRadius),
+          ),
           textStyle: TextStyle(
             fontFamily: _fontFamily,
             fontWeight: FontWeight.w600,
@@ -481,7 +555,9 @@ class LifeFlowTheme {
           foregroundColor: LifeFlowPalette.darkTextPrimary,
           side: const BorderSide(color: LifeFlowPalette.darkBorder),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(buttonRadius)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(buttonRadius),
+          ),
           textStyle: TextStyle(
             fontFamily: _fontFamily,
             fontWeight: FontWeight.w600,
@@ -493,7 +569,9 @@ class LifeFlowTheme {
         style: TextButton.styleFrom(
           foregroundColor: LifeFlowPalette.darkPrimary,
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
           textStyle: TextStyle(
             fontFamily: _fontFamily,
             fontWeight: FontWeight.w600,
@@ -503,7 +581,7 @@ class LifeFlowTheme {
       ),
       floatingActionButtonTheme: const FloatingActionButtonThemeData(
         backgroundColor: LifeFlowPalette.darkPrimary,
-        foregroundColor: Colors.white,
+        foregroundColor: LifeFlowPalette.darkScaffold,
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.all(Radius.circular(22)),
@@ -512,7 +590,9 @@ class LifeFlowTheme {
       chipTheme: base.chipTheme.copyWith(
         backgroundColor: LifeFlowPalette.darkElevated,
         side: const BorderSide(color: LifeFlowPalette.darkBorder),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(chipRadius)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(chipRadius),
+        ),
         labelStyle: const TextStyle(color: LifeFlowPalette.darkTextPrimary),
       ),
       dividerColor: LifeFlowPalette.darkBorder,
@@ -541,21 +621,27 @@ class LifeFlowTheme {
       ),
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) return Colors.white;
+          if (states.contains(WidgetState.selected)) {
+            return Colors.white;
+          }
           return LifeFlowPalette.darkTextMuted;
         }),
         trackColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) return LifeFlowPalette.darkPrimary;
+          if (states.contains(WidgetState.selected)) {
+            return LifeFlowPalette.darkPrimary;
+          }
           return LifeFlowPalette.darkBorder;
         }),
         trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
       ),
       checkboxTheme: CheckboxThemeData(
         fillColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) return LifeFlowPalette.darkPrimary;
+          if (states.contains(WidgetState.selected)) {
+            return LifeFlowPalette.darkPrimary;
+          }
           return Colors.transparent;
         }),
-        checkColor: WidgetStateProperty.all(Colors.white),
+        checkColor: WidgetStateProperty.all(LifeFlowPalette.darkScaffold),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
         side: const BorderSide(color: LifeFlowPalette.darkBorder, width: 1.5),
       ),
@@ -567,7 +653,7 @@ class LifeFlowTheme {
           final selected = states.contains(WidgetState.selected);
           return TextStyle(
             fontFamily: _fontFamily,
-            fontSize: 11,
+            fontSize: 12,
             fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
             color: selected
                 ? LifeFlowPalette.darkPrimary
@@ -588,7 +674,7 @@ class LifeFlowTheme {
         backgroundColor: LifeFlowPalette.darkElevated,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
       ),
       snackBarTheme: SnackBarThemeData(
@@ -700,7 +786,7 @@ class LifeFlowTheme {
       color: LifeFlowPalette.lightTextSecondary,
     ),
     labelSmall: TextStyle(
-      fontSize: 11,
+      fontSize: 12,
       fontWeight: FontWeight.w500,
       color: LifeFlowPalette.lightTextMuted,
       letterSpacing: 0.2,
@@ -774,7 +860,7 @@ class LifeFlowTheme {
       color: LifeFlowPalette.darkTextSecondary,
     ),
     labelSmall: TextStyle(
-      fontSize: 11,
+      fontSize: 12,
       fontWeight: FontWeight.w500,
       color: LifeFlowPalette.darkTextMuted,
       letterSpacing: 0.2,

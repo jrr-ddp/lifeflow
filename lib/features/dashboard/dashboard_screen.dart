@@ -165,7 +165,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             },
           ),
           IconButton(
-            icon: const Icon(Icons.settings),
+            icon: const Icon(Icons.settings_outlined),
+            tooltip: 'Settings',
             onPressed: () {
               HapticFeedback.lightImpact();
               Navigator.push(
@@ -176,7 +177,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           ),
           IconButton(
             icon: const Icon(Icons.logout),
-            color: LifeFlowPalette.darkError,
+            tooltip: 'Logout',
+            color: Theme.of(context).colorScheme.error,
             onPressed: () {
               HapticFeedback.mediumImpact();
               _logout(context);
@@ -194,94 +196,102 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
               child: state.isLoading
                   ? const SkeletonDashboardContent()
                   : CustomScrollView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                slivers: [
-                  SliverToBoxAdapter(
-                    child: Container(
-                      color: colors.header,
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
-                        child: _buildHelpCard(colors),
-                      ),
-                    ),
-                  ),
-                  SliverToBoxAdapter(
-                    child: Container(
-                      color: colors.body,
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            _buildMonthHeader(),
-                            const SizedBox(height: 16),
-
-                            _buildSummaryCards(state, colors),
-                            const SizedBox(height: 16),
-
-                            _buildNetWorthWidget(context),
-                            const SizedBox(height: 24),
-
-                            _buildMonthlyComparisonSection(context, ref),
-                            const SizedBox(height: 24),
-
-                            _buildTrendSection(context, ref),
-                            const SizedBox(height: 24),
-
-                            _buildSectionHeader('Upcoming Bills (Next 7 Days)'),
-                            const SizedBox(height: 8),
-                            if (state.upcomingBills.isEmpty)
-                              _buildEmptyCard(
-                                colors,
-                                Icons.receipt_long,
-                                'No upcoming bills',
-                                'Bills due in the next 7 days will appear here',
-                              )
-                            else
-                              ...state.upcomingBills.map(
-                                (bill) => _buildBillCard(bill, colors),
-                              ),
-
-                            const SizedBox(height: 24),
-
-                            _buildSectionHeader('Today\'s Tasks'),
-                            const SizedBox(height: 8),
-                            if (state.todayTasks.isEmpty)
-                              _buildEmptyCard(
-                                colors,
-                                Icons.check_circle_outline,
-                                'No tasks for today',
-                                'Tasks due today will appear here',
-                              )
-                            else
-                              ...state.todayTasks.map(
-                                (task) => _buildTaskCard(task, colors),
-                              ),
-
-                            const SizedBox(height: 24),
-
-                            _buildSectionHeader(
-                              'Service Reminders (Next 30 Days)',
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      slivers: [
+                        SliverToBoxAdapter(
+                          child: Container(
+                            color: colors.header,
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
+                              child: _buildHelpCard(colors),
                             ),
-                            const SizedBox(height: 8),
-                            if (state.upcomingServices.isEmpty)
-                              _buildEmptyCard(
-                                colors,
-                                Icons.build_circle_outlined,
-                                'No services due soon',
-                                'Services due in the next 30 days will appear here',
-                              )
-                            else
-                              ...state.upcomingServices.map(
-                                (service) => _buildServiceCard(service, colors),
-                              ),
-                          ],
+                          ),
                         ),
-                      ),
+                        SliverToBoxAdapter(
+                          child: Container(
+                            color: colors.body,
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(
+                                16,
+                                20,
+                                16,
+                                24,
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  _buildMonthHeader(),
+                                  const SizedBox(height: 16),
+
+                                  _buildSummaryCards(state, colors),
+                                  const SizedBox(height: 16),
+
+                                  _buildNetWorthWidget(context),
+                                  const SizedBox(height: 24),
+
+                                  _buildMonthlyComparisonSection(context, ref),
+                                  const SizedBox(height: 24),
+
+                                  _buildTrendSection(context, ref),
+                                  const SizedBox(height: 24),
+
+                                  _buildSectionHeader(
+                                    'Upcoming Bills (Next 7 Days)',
+                                  ),
+                                  const SizedBox(height: 8),
+                                  if (state.upcomingBills.isEmpty)
+                                    _buildEmptyCard(
+                                      colors,
+                                      Icons.receipt_long,
+                                      'No upcoming bills',
+                                      'Bills due in the next 7 days will appear here',
+                                    )
+                                  else
+                                    ...state.upcomingBills.map(
+                                      (bill) => _buildBillCard(bill, colors),
+                                    ),
+
+                                  const SizedBox(height: 24),
+
+                                  _buildSectionHeader('Today\'s Tasks'),
+                                  const SizedBox(height: 8),
+                                  if (state.todayTasks.isEmpty)
+                                    _buildEmptyCard(
+                                      colors,
+                                      Icons.check_circle_outline,
+                                      'No tasks for today',
+                                      'Tasks due today will appear here',
+                                    )
+                                  else
+                                    ...state.todayTasks.map(
+                                      (task) => _buildTaskCard(task, colors),
+                                    ),
+
+                                  const SizedBox(height: 24),
+
+                                  _buildSectionHeader(
+                                    'Service Reminders (Next 30 Days)',
+                                  ),
+                                  const SizedBox(height: 8),
+                                  if (state.upcomingServices.isEmpty)
+                                    _buildEmptyCard(
+                                      colors,
+                                      Icons.build_circle_outlined,
+                                      'No services due soon',
+                                      'Services due in the next 30 days will appear here',
+                                    )
+                                  else
+                                    ...state.upcomingServices.map(
+                                      (service) =>
+                                          _buildServiceCard(service, colors),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                ],
-              ),
             ),
           ),
         ],
@@ -438,24 +448,14 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   }
 
   Widget _buildHelpCard(LifeFlowScreenColors colors) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primaryColor = isDark
-        ? LifeFlowPalette.darkPrimary
-        : LifeFlowPalette.lightPrimary;
-
-    return Container(
-      decoration: BoxDecoration(
-        color: colors.card,
+    final theme = Theme.of(context);
+    return Material(
+      color: colors.card,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
-        border: Border.all(color: Theme.of(context).dividerColor, width: 1),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.20 : 0.06),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
-          ),
-        ],
+        side: BorderSide(color: theme.dividerColor),
       ),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () {
           HapticFeedback.lightImpact();
@@ -464,58 +464,45 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             MaterialPageRoute(builder: (context) => const HelpScreen()),
           );
         },
-        borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Row(
             children: [
               Container(
-                width: 52,
-                height: 52,
+                width: 40,
+                height: 40,
                 decoration: BoxDecoration(
-                  color: primaryColor.withValues(alpha: isDark ? 0.18 : 0.15),
-                  borderRadius: BorderRadius.circular(16),
-                  boxShadow: [
-                    BoxShadow(
-                      color: primaryColor.withValues(alpha: 0.25),
-                      blurRadius: 12,
-                      spreadRadius: -3,
-                    ),
-                  ],
+                  color: theme.colorScheme.primary.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(Icons.help_outline, color: primaryColor, size: 28),
+                child: Icon(
+                  Icons.help_outline_rounded,
+                  color: theme.colorScheme.primary,
+                  size: 22,
+                ),
               ),
-              const SizedBox(width: 16),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Need Help?',
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        color: primaryColor,
-                        fontWeight: FontWeight.w700,
-                      ),
+                      'Make the most of LifeFlow',
+                      style: theme.textTheme.titleSmall,
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 3),
                     Text(
-                      'Learn how to use LifeFlow effectively',
-                      style: Theme.of(context).textTheme.bodyMedium,
+                      'Explore your everyday tools',
+                      style: theme.textTheme.bodySmall,
                     ),
                   ],
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: primaryColor.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(
-                  Icons.arrow_forward_ios,
-                  size: 16,
-                  color: primaryColor,
-                ),
+              const SizedBox(width: 8),
+              Icon(
+                Icons.chevron_right_rounded,
+                color: theme.colorScheme.primary,
+                size: 22,
               ),
             ],
           ),
@@ -1118,11 +1105,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final curr = Currencies.fromCode(currency);
 
-    // Dark-theme card colors are already low-alpha tints meant to glass over
-    // the scaffold; light-theme ones are flat opaque pastels — thin those to
-    // the same translucent-glass language instead of a solid fill.
-    final glassBg = isDark ? bgColor : bgColor.withValues(alpha: 0.62);
-
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap == null
@@ -1135,40 +1117,15 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         child: Container(
           padding: const EdgeInsets.fromLTRB(16, 16, 14, 14),
           decoration: BoxDecoration(
-            // The sheen is baked into the fill (lighter top fading into
-            // `glassBg`) instead of a `foregroundDecoration` — that paints
-            // in FRONT of the card's text/icons and was washing them out,
-            // most visibly in light theme where the highlight alpha is
-            // higher.
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              stops: const [0.0, 0.65],
-              colors: [
-                Color.alphaBlend(
-                  Colors.white.withValues(alpha: isDark ? 0.05 : 0.24),
-                  glassBg,
-                ),
-                glassBg,
-              ],
+            color: Color.alphaBlend(
+              bgColor.withValues(alpha: isDark ? 0.10 : 0.28),
+              Theme.of(context).colorScheme.surface,
             ),
             borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
             border: Border.all(
               color: iconColor.withValues(alpha: isDark ? 0.28 : 0.18),
               width: 1,
             ),
-            boxShadow: [
-              BoxShadow(
-                color: iconColor.withValues(alpha: isDark ? 0.16 : 0.12),
-                blurRadius: 20,
-                offset: const Offset(0, 10),
-              ),
-              BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.22 : 0.04),
-                blurRadius: 8,
-                offset: const Offset(0, 2),
-              ),
-            ],
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1179,13 +1136,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: iconColor.withValues(alpha: isDark ? 0.24 : 0.20),
-                  boxShadow: [
-                    BoxShadow(
-                      color: iconColor.withValues(alpha: isDark ? 0.30 : 0.22),
-                      blurRadius: 12,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
                 ),
                 child: Icon(icon, color: iconColor, size: 20),
               ),
@@ -1195,7 +1145,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   fontWeight: FontWeight.w700,
                   letterSpacing: 0.6,
-                  fontSize: 11,
+                  fontSize: 12,
                 ),
               ),
               const SizedBox(height: 6),

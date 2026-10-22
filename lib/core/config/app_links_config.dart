@@ -45,7 +45,8 @@ class AppLinksConfig {
   // WEB
   // ═════════════════════════════════════════════════════════════════════════
 
-  static const String websiteUrl = 'https://watermelon.team/';
+  static const String websiteUrl =
+      'https://play.google.com/store/apps/details?id=com.watermelon.lifeflow';
   static const String privacyPolicyUrl =
       'https://watermelon.team/lifeflow/privacy';
   static const String termsOfServiceUrl =
@@ -70,7 +71,7 @@ Track expenses, bills, tasks, services all in one app. Stay organized and never 
 
 Download now:
 Android: $playStoreUrl
-iOS: $appStoreUrl
+// iOS: $appStoreUrl
 
 #LifeFlow #PersonalFinance #Productivity''';
   }
