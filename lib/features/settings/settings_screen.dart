@@ -1,3 +1,4 @@
+import '../../core/branding/app_brand.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -346,7 +347,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     try {
       await Share.share(
         AppLinksConfig.getShareMessage(),
-        subject: 'LifeFlow - Your Personal Life Manager',
+        subject: AppBrand.fullName,
       );
     } catch (e) {
       if (!mounted) return;

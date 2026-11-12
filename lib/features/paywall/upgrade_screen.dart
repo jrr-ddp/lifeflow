@@ -38,36 +38,67 @@ class _UpgradeScreenState extends ConsumerState<UpgradeScreen>
   }
 
   Future<void> _loadProducts() async {
+    if (!mounted) {
+      return;
+    }
+    final previousSelection = _selectedProductId;
     setState(() {
       _loadingProducts = true;
       _errorMessage = null;
     });
-    final products = await PurchaseService.instance.getProducts();
-    // Sort: lifetime → yearly → monthly
-    final order = [
-      PremiumConfig.lifetimeProductId,
-      PremiumConfig.yearlyProductId,
-      PremiumConfig.monthlyProductId,
-    ];
-    products.sort(
-      (a, b) =>
-          order.indexOf(a.identifier).compareTo(order.indexOf(b.identifier)),
-    );
-    if (mounted) {
+    try {
+      final products = await PurchaseService.instance.getProducts();
+      final order = [
+        PremiumConfig.lifetimeProductId,
+        PremiumConfig.yearlyProductId,
+        PremiumConfig.monthlyProductId,
+      ];
+      products.sort(
+        (a, b) =>
+            order.indexOf(a.identifier).compareTo(order.indexOf(b.identifier)),
+      );
+      if (!mounted) {
+        return;
+      }
       setState(() {
         _products = products;
-        // Pre-select yearly as the recommended plan (fallback to first available)
-        if (products.isNotEmpty) {
-          _selectedProductId = products
-              .firstWhere(
-                (p) => p.identifier == PremiumConfig.yearlyProductId,
-                orElse: () => products.first,
-              )
-              .identifier;
-        }
-        _loadingProducts = false;
+        _selectedProductId = products.isEmpty
+            ? null
+            : products
+                  .firstWhere(
+                    (p) => p.identifier == previousSelection,
+                    orElse: () => products.firstWhere(
+                      (p) => p.identifier == PremiumConfig.yearlyProductId,
+                      orElse: () => products.first,
+                    ),
+                  )
+                  .identifier;
       });
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _products = [];
+          _selectedProductId = null;
+          _errorMessage = PurchaseService.messageForError(error);
+        });
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _loadingProducts = false);
+      }
     }
+  }
+
+  /// Only reload status/catalog. Retrying never starts a purchase itself.
+  Future<void> _retryBilling() async {
+    if (_purchasing ||
+        _restoring ||
+        _managing ||
+        _loadingProducts ||
+        _checkingAccess) {
+      return;
+    }
+    await Future.wait([_loadProducts(), _checkAccess()]);
   }
 
   @override
@@ -81,7 +112,8 @@ class _UpgradeScreenState extends ConsumerState<UpgradeScreen>
     if (state == AppLifecycleState.resumed &&
         !_checkingAccess &&
         !_purchasing &&
-        !_restoring) {
+        !_restoring &&
+        !_loadingProducts) {
       _checkAccess();
     }
   }
@@ -110,11 +142,17 @@ class _UpgradeScreenState extends ConsumerState<UpgradeScreen>
         _accessInfo = info;
         _purchaseBlocked =
             !service.hasPremium(info) && info.activeSubscriptions.isNotEmpty;
+        if (_products.isNotEmpty && !_loadingProducts) {
+          _errorMessage = null;
+        }
       });
     } catch (error) {
       debugPrint('Purchase eligibility check failed: $error');
       if (mounted) {
-        setState(() => _accessCheckFailed = true);
+        setState(() {
+          _accessCheckFailed = true;
+          _errorMessage = PurchaseService.messageForError(error);
+        });
       }
     } finally {
       if (mounted) {
@@ -162,7 +200,8 @@ class _UpgradeScreenState extends ConsumerState<UpgradeScreen>
         _restoring ||
         _checkingAccess ||
         _accessCheckFailed ||
-        _managing) {
+        _managing ||
+        _loadingProducts) {
       return;
     }
     final product = _products.firstWhere(
@@ -177,7 +216,11 @@ class _UpgradeScreenState extends ConsumerState<UpgradeScreen>
       if (!mounted) {
         return;
       }
-      if (result != null && PurchaseService.instance.hasPremium(result)) {
+      if (result == null) {
+        // User cancelled checkout. Keep the paywall ready for another choice.
+        return;
+      }
+      if (PurchaseService.instance.hasPremium(result)) {
         await ref
             .read(premiumStatusProvider.notifier)
             .refresh(customerInfo: result);
@@ -188,7 +231,8 @@ class _UpgradeScreenState extends ConsumerState<UpgradeScreen>
       } else {
         setState(
           () => _errorMessage =
-              'Purchase could not be completed. Please try again.',
+              'Your purchase was returned, but Premium is not active yet. '
+              'Refresh purchase status or use Restore previous purchase.',
         );
       }
     } on ActivePremiumPurchaseException catch (error) {
@@ -212,10 +256,7 @@ class _UpgradeScreenState extends ConsumerState<UpgradeScreen>
     } catch (error) {
       debugPrint('Purchase failed: $error');
       if (mounted) {
-        setState(
-          () => _errorMessage =
-              'Could not verify your purchase status. Please try again.',
-        );
+        setState(() => _errorMessage = PurchaseService.messageForError(error));
       }
     } finally {
       if (mounted) {
@@ -225,7 +266,11 @@ class _UpgradeScreenState extends ConsumerState<UpgradeScreen>
   }
 
   Future<void> _restore() async {
-    if (_restoring || _purchasing || _managing) {
+    if (_restoring ||
+        _purchasing ||
+        _managing ||
+        _loadingProducts ||
+        _checkingAccess) {
       return;
     }
     setState(() {
@@ -262,13 +307,12 @@ class _UpgradeScreenState extends ConsumerState<UpgradeScreen>
     } catch (error, stackTrace) {
       debugPrint('Restore failed: $error\n$stackTrace');
       if (mounted) {
-        setState(
-          () => _errorMessage =
-              'Could not restore purchases. Check your connection and try again.',
-        );
+        setState(() => _errorMessage = PurchaseService.messageForError(error));
       }
     } finally {
-      if (mounted) setState(() => _restoring = false);
+      if (mounted) {
+        setState(() => _restoring = false);
+      }
     }
   }
 
@@ -451,7 +495,13 @@ class _UpgradeScreenState extends ConsumerState<UpgradeScreen>
                             const Text('Unable to load pricing.'),
                             const SizedBox(height: 8),
                             TextButton(
-                              onPressed: _loadProducts,
+                              onPressed:
+                                  (_purchasing ||
+                                      _restoring ||
+                                      _checkingAccess ||
+                                      _managing)
+                                  ? null
+                                  : _retryBilling,
                               child: const Text('Retry'),
                             ),
                           ],
@@ -465,9 +515,18 @@ class _UpgradeScreenState extends ConsumerState<UpgradeScreen>
                           isRecommended:
                               product.identifier ==
                               PremiumConfig.yearlyProductId,
-                          onTap: () => setState(
-                            () => _selectedProductId = product.identifier,
-                          ),
+                          onTap: () {
+                            if (_purchasing ||
+                                _restoring ||
+                                _checkingAccess ||
+                                _loadingProducts ||
+                                _managing) {
+                              return;
+                            }
+                            setState(
+                              () => _selectedProductId = product.identifier,
+                            );
+                          },
                         ),
                       ),
                   ],
@@ -487,6 +546,18 @@ class _UpgradeScreenState extends ConsumerState<UpgradeScreen>
                       ),
                     ),
 
+                  if (_errorMessage != null && !hasPaidAccess)
+                    TextButton(
+                      onPressed:
+                          (_purchasing ||
+                              _restoring ||
+                              _checkingAccess ||
+                              _loadingProducts ||
+                              _managing)
+                          ? null
+                          : _retryBilling,
+                      child: const Text('Refresh plans and status'),
+                    ),
                   if (hasPaidAccess)
                     FilledButton.icon(
                       onPressed: (_managing || _purchasing || _restoring)
@@ -539,7 +610,13 @@ class _UpgradeScreenState extends ConsumerState<UpgradeScreen>
                         'Unable to verify purchase status. Check your connection.',
                       ),
                       TextButton(
-                        onPressed: _checkAccess,
+                        onPressed:
+                            (_purchasing ||
+                                _restoring ||
+                                _loadingProducts ||
+                                _managing)
+                            ? null
+                            : _retryBilling,
                         child: const Text('Retry status check'),
                       ),
                     ],
@@ -547,6 +624,7 @@ class _UpgradeScreenState extends ConsumerState<UpgradeScreen>
                   TextButton(
                     onPressed:
                         (_checkingAccess ||
+                            _loadingProducts ||
                             _purchasing ||
                             _restoring ||
                             _managing)
@@ -560,7 +638,12 @@ class _UpgradeScreenState extends ConsumerState<UpgradeScreen>
                   SizedBox(
                     width: double.infinity,
                     child: TextButton(
-                      onPressed: (_restoring || _purchasing || _managing)
+                      onPressed:
+                          (_restoring ||
+                              _purchasing ||
+                              _managing ||
+                              _loadingProducts ||
+                              _checkingAccess)
                           ? null
                           : _restore,
                       child: _restoring
@@ -757,7 +840,9 @@ class _PromoCodeSectionState extends State<_PromoCodeSection> {
   Widget build(BuildContext context) {
     final primary = Theme.of(context).colorScheme.primary;
 
-    if (_loadingStatus) return const SizedBox.shrink();
+    if (_loadingStatus) {
+      return const SizedBox.shrink();
+    }
 
     // Already has an active promo — show its status, no input needed
     if (_activeCode != null) {
@@ -890,7 +975,9 @@ class _PlanCard extends StatelessWidget {
     if (product.identifier == PremiumConfig.lifetimeProductId) {
       return 'Lifetime';
     }
-    if (product.identifier == PremiumConfig.yearlyProductId) return 'Yearly';
+    if (product.identifier == PremiumConfig.yearlyProductId) {
+      return 'Yearly';
+    }
     return 'Monthly';
   }
 

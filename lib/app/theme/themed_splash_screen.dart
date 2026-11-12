@@ -1,3 +1,4 @@
+import '../../core/branding/app_brand.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -106,53 +107,17 @@ class _ThemedSplashScreenState extends ConsumerState<ThemedSplashScreen>
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    // YOUR APP ICON
-                    Container(
-                      width: 120,
-                      height: 120,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(32),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 
-                              isDark ? 0.4 : 0.12,
-                            ),
-                            blurRadius: 32,
-                            offset: const Offset(0, 12),
-                          ),
-                        ],
-                      ),
-
-                      // In themed_splash_screen.dart, replace the Container with Icon part with:
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(28),
-                        child: Image.asset(
-                          'assets/icon/app_icon.png',
-                          width: 120,
-                          height: 120,
-                          fit: BoxFit.contain,
-                        ),
-                      ),
+                    LifeFlowBrand(
+                      logoSize: 152,
+                      nameSize: 36,
+                      foregroundColor: textColor,
                     ),
-
-                    const SizedBox(height: 32),
-
-                    // APP NAME
-                    Text(
-                      'LifeFlow',
-                      style: TextStyle(
-                        fontSize: 36,
-                        fontWeight: FontWeight.w700,
-                        color: textColor,
-                        letterSpacing: -0.5,
-                      ),
-                    ),
-
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 12),
 
                     // TAGLINE
                     Text(
                       'One app for money, tasks & life',
+                      textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w400,

@@ -1,0 +1,65 @@
+import 'package:flutter/material.dart';
+
+/// Display branding only. Package, billing and Firebase IDs stay separate.
+class AppBrand {
+  AppBrand._();
+
+  static const name = 'LifeFlow';
+  static const byline = 'by WaterMelon';
+  static const fullName = 'LifeFlow by WaterMelon';
+  static const logoAsset = 'assets/icon/app_icon.png';
+}
+
+/// Shared logo and wordmark for splash, welcome and About screens.
+class LifeFlowBrand extends StatelessWidget {
+  final double logoSize;
+  final double nameSize;
+  final Color? foregroundColor;
+
+  const LifeFlowBrand({
+    super.key,
+    this.logoSize = 112,
+    this.nameSize = 32,
+    this.foregroundColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final foreground = foregroundColor ??
+        Theme.of(context).colorScheme.onSurface;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Image.asset(
+          AppBrand.logoAsset,
+          width: logoSize,
+          height: logoSize,
+          fit: BoxFit.contain,
+          excludeFromSemantics: true,
+        ),
+        const SizedBox(height: 16),
+        Text(
+          AppBrand.name,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: nameSize,
+            fontWeight: FontWeight.w700,
+            color: foreground,
+            letterSpacing: -0.5,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          AppBrand.byline,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w500,
+            color: foreground.withValues(alpha: 0.75),
+          ),
+        ),
+      ],
+    );
+  }
+}

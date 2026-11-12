@@ -1,3 +1,5 @@
+import '../../core/branding/app_brand.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:lifeflow/app/theme/lifeflow_theme.dart';
 import 'privacy_policy_screen.dart';
@@ -6,11 +8,12 @@ import 'terms_of_service_screen.dart';
 class AboutScreen extends StatelessWidget {
   const AboutScreen({super.key});
 
+  static final Future<PackageInfo> _packageInfo = PackageInfo.fromPlatform();
+
   @override
   Widget build(BuildContext context) {
     final colors = LifeFlowScreenTheme.services(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primary = Theme.of(context).colorScheme.primary;
 
     return Scaffold(
       backgroundColor: colors.body,
@@ -45,29 +48,21 @@ class AboutScreen extends StatelessWidget {
                 padding: const EdgeInsets.all(24),
                 child: Column(
                   children: [
-                    Container(
-                      width: 110,
-                      height: 110,
-                      decoration: BoxDecoration(
-                        color: primary.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(28),
-                      ),
-                      child: Icon(
-                        Icons.account_balance_wallet,
-                        size: 58,
-                        color: primary,
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    Text(
-                      'LifeFlow',
-                      style: Theme.of(context).textTheme.headlineSmall
-                          ?.copyWith(fontWeight: FontWeight.w700),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Version 1.0.0',
-                      style: Theme.of(context).textTheme.bodyMedium,
+                    const LifeFlowBrand(logoSize: 128, nameSize: 28),
+                    const SizedBox(height: 12),
+                    FutureBuilder<PackageInfo>(
+                      future: _packageInfo,
+                      builder: (context, snapshot) {
+                        final package = snapshot.data;
+                        return Text(
+                          package == null
+                              ? (snapshot.hasError
+                                  ? 'Version unavailable'
+                                  : 'Loading version...')
+                              : 'Version ${package.version} (${package.buildNumber})',
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        );
+                      },
                     ),
                     const SizedBox(height: 4),
                     Text(
@@ -87,7 +82,7 @@ class AboutScreen extends StatelessWidget {
               colors: colors,
               isDark: isDark,
               child: Text(
-                'LifeFlow is your all-in-one personal finance and productivity companion. Track expenses, manage bills, organize tasks, and monitor asset maintenance — all in one privacy-focused app.',
+                'LifeFlow by WaterMelon is your all-in-one personal finance and productivity companion. Track expenses, manage bills, organize tasks, and monitor asset maintenance — all in one privacy-focused app.',
                 style: Theme.of(
                   context,
                 ).textTheme.bodyMedium?.copyWith(height: 1.6),

@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:purchases_flutter/purchases_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/config/premium_config.dart';
@@ -11,6 +13,15 @@ class ActivePremiumPurchaseException implements Exception {
   @override
   String toString() =>
       'Premium is already active. Manage your existing subscription.';
+}
+
+/// Safe customer-facing error; technical details stay in diagnostic logs.
+class CheckoutException implements Exception {
+  final String message;
+  const CheckoutException(this.message);
+
+  @override
+  String toString() => message;
 }
 
 /// Wraps RevenueCat SDK. Call [init] once in bootstrap.
@@ -26,9 +37,13 @@ class PurchaseService {
   // ── Init ───────────────────────────────────────────────────────────────────
 
   Future<void> init() async {
-    if (_initialized) return;
+    if (_initialized) {
+      return;
+    }
     final pending = _initializing;
-    if (pending != null) return pending;
+    if (pending != null) {
+      return pending;
+    }
     final operation = _initialize();
     _initializing = operation;
     try {
@@ -100,7 +115,7 @@ class PurchaseService {
     if (forceRefresh) {
       await Purchases.invalidateCustomerInfoCache();
     }
-    return Purchases.getCustomerInfo();
+    return Purchases.getCustomerInfo().timeout(const Duration(seconds: 25));
   }
 
   Future<bool> get isPremium async {
@@ -108,10 +123,14 @@ class PurchaseService {
   }
 
   Future<bool> get isInTrial async {
-    if (await isPremium) return false;
+    if (await isPremium) {
+      return false;
+    }
     final prefs = await SharedPreferences.getInstance();
     final startStr = prefs.getString(PremiumConfig.trialStartKey);
-    if (startStr == null) return false;
+    if (startStr == null) {
+      return false;
+    }
     final elapsed = DateTime.now().difference(DateTime.parse(startStr)).inDays;
     return elapsed < PremiumConfig.trialDays;
   }
@@ -119,7 +138,9 @@ class PurchaseService {
   Future<int> get trialDaysLeft async {
     final prefs = await SharedPreferences.getInstance();
     final startStr = prefs.getString(PremiumConfig.trialStartKey);
-    if (startStr == null) return 0;
+    if (startStr == null) {
+      return 0;
+    }
     final elapsed = DateTime.now().difference(DateTime.parse(startStr)).inDays;
     return (PremiumConfig.trialDays - elapsed).clamp(
       0,
@@ -132,33 +153,68 @@ class PurchaseService {
   Future<List<StoreProduct>> getProducts() async {
     try {
       await _ensureInitialized();
-      // Try Offerings first (RevenueCat recommended — handles base plan IDs automatically)
-      final offerings = await Purchases.getOfferings();
-      final current = offerings.current;
-      if (current != null && current.availablePackages.isNotEmpty) {
-        debugPrint(
-          '✅ Loaded ${current.availablePackages.length} packages from offering',
-        );
-        return current.availablePackages.map((p) => p.storeProduct).toList();
-      }
-      debugPrint(
-        '⚠️ No packages in current offering, falling back to getProducts()',
+      final offerings = await Purchases.getOfferings().timeout(
+        const Duration(seconds: 25),
       );
-      // Fallback: fetch by subscription ID (without base plan suffix)
-      return await Purchases.getProducts([
-        PremiumConfig.lifetimeProductId, // one-time purchase
-        'lifeflow_premium_yearly', // subscription ID only
-        'lifeflow_premium_monthly', // subscription ID only
-      ]);
-    } catch (e) {
-      debugPrint('⚠️ getProducts failed: $e');
-      return [];
+      final current = offerings.current;
+      if (current == null || current.availablePackages.isEmpty) {
+        throw const CheckoutException(
+          'Plans are unavailable right now. Please try again later.',
+        );
+      }
+      // Keep the base plan selected in RevenueCat. A bare subscription-ID
+      // fallback can resolve to a different, inactive legacy base plan.
+      return current.availablePackages.map((p) => p.storeProduct).toList();
+    } catch (error) {
+      debugPrint('Billing product lookup failed: $error');
+      throw CheckoutException(messageForError(error));
+    }
+  }
+
+  /// RevenueCat's Flutter methods throw PlatformException, not PurchasesError.
+  /// Preserve the code in logs, but never expose raw store diagnostics in UI.
+  static String messageForError(Object error) {
+    if (error is CheckoutException) {
+      return error.message;
+    }
+    if (error is TimeoutException) {
+      return 'The store is taking too long to respond. Check your connection '
+          'and try again.';
+    }
+    PurchasesErrorCode? code;
+    if (error is PlatformException) {
+      try {
+        code = PurchasesErrorHelper.getErrorCode(error);
+      } catch (_) {
+        // Non-RevenueCat platform exceptions can have non-numeric codes.
+      }
+    } else if (error is PurchasesError) {
+      code = error.code;
+    }
+    switch (code) {
+      case PurchasesErrorCode.networkError:
+      case PurchasesErrorCode.offlineConnectionError:
+        return 'Could not connect to the store. Check your internet connection '
+            'and try again.';
+      case PurchasesErrorCode.productNotAvailableForPurchaseError:
+        return 'This plan is unavailable for your Google Play account right '
+            'now. Refresh plans and try again later.';
+      case PurchasesErrorCode.paymentPendingError:
+        return 'Your payment is pending. Complete it in Google Play, then '
+            'refresh purchase status. Do not start another purchase.';
+      case PurchasesErrorCode.productAlreadyPurchasedError:
+        return 'This purchase is already owned. Use Restore previous purchase '
+            'to refresh your access.';
+      default:
+        return 'Could not complete the store request. Please try again. '
+            'If payment was taken, use Restore previous purchase.';
     }
   }
 
   // ── Purchase ───────────────────────────────────────────────────────────────
 
-  /// Returns updated [CustomerInfo] on success, null on failure/cancellation.
+  /// Returns CustomerInfo on success, null on cancellation or duplicate tap.
+  /// Other failures propagate as CheckoutException so the UI can explain them.
   Future<CustomerInfo?> purchase(StoreProduct product) async {
     if (_purchaseInProgress) {
       return null;
@@ -172,14 +228,25 @@ class PurchaseService {
       return result.customerInfo;
     } on ActivePremiumPurchaseException {
       rethrow;
-    } on PurchasesError catch (e) {
-      if (e.code != PurchasesErrorCode.purchaseCancelledError) {
-        debugPrint('⚠️ Purchase error: ${e.message}');
+    } on PlatformException catch (error) {
+      debugPrint(
+        'Billing checkout failed: code=${error.code}; '
+        'message=${error.message}',
+      );
+      if (error.code == '1') {
+        // RevenueCat purchaseCancelledError. Never show an error for cancel.
+        return null;
       }
-      return null;
-    } catch (e) {
-      debugPrint('⚠️ Purchase error: $e');
-      return null;
+      throw CheckoutException(messageForError(error));
+    } on PurchasesError catch (error) {
+      if (error.code == PurchasesErrorCode.purchaseCancelledError) {
+        return null;
+      }
+      debugPrint('Billing checkout failed: ${error.code}; ${error.message}');
+      throw CheckoutException(messageForError(error));
+    } catch (error) {
+      debugPrint('Billing checkout failed before completion: $error');
+      throw CheckoutException(messageForError(error));
     } finally {
       _purchaseInProgress = false;
     }

@@ -117,7 +117,12 @@ void main() {
 
   test('failed ownership check never opens checkout', () async {
     failStatus = true;
-    expect(await PurchaseService.instance.purchase(product), isNull);
+
+    await expectLater(
+      PurchaseService.instance.purchase(product),
+      throwsA(isA<CheckoutException>()),
+    );
+
     expect(checkoutOpened(), isFalse);
   });
 

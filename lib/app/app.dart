@@ -1,3 +1,4 @@
+import '../core/branding/app_brand.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lifeflow/app/theme/themed_splash_screen.dart';
@@ -28,7 +29,7 @@ class LifeFlowApp extends ConsumerWidget {
 
     return MaterialApp(
       navigatorKey: rootNavigatorKey,
-      title: 'LifeFlow',
+      title: AppBrand.fullName,
       debugShowCheckedModeBanner: false,
 
       // Theme configuration
