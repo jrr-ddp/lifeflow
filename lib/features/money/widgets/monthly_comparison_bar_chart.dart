@@ -1,3 +1,4 @@
+import 'package:lifeflow/core/widgets/motion.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
@@ -221,172 +222,176 @@ class _EnhancedMonthlyComparisonChartState
             padding: const EdgeInsets.only(left: 6, right: 12),
             child: SizedBox(
               height: 230,
-              child: BarChart(
-                BarChartData(
-                  alignment: BarChartAlignment.spaceAround,
-                  maxY: maxY,
-                  minY: 0,
-                  barTouchData: BarTouchData(
-                    enabled: true,
-                    touchCallback: (event, response) {
-                      setState(() {
-                        if (!event.isInterestedForInteractions ||
-                            response?.spot == null) {
-                          touchedGroupIndex = -1;
-                          return;
-                        }
-                        touchedGroupIndex =
-                            response!.spot!.touchedBarGroupIndex;
-                        if (event is FlTapUpEvent &&
-                            touchedGroupIndex < filteredData.length) {
-                          widget.onBarTap?.call(
-                            filteredData[touchedGroupIndex],
-                          );
-                        }
-                      });
-                    },
-                    touchTooltipData: BarTouchTooltipData(
-                      getTooltipColor: (_) => cardBg,
-                      tooltipRoundedRadius: 8,
-                      tooltipPadding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 6,
-                      ),
-                      tooltipMargin: 6,
-                      getTooltipItem: (group, gi, rod, ri) {
-                        if (gi >= filteredData.length) return null;
-                        final d = filteredData[gi];
-                        final isInc = ri == 0 && dataFilter != 'Expense';
-                        final val = isInc ? d.income : d.expense;
-                        return BarTooltipItem(
-                          '${d.monthShort}  ${isInc ? 'Income' : 'Expense'}\n',
-                          TextStyle(
-                            color: textColor.withValues(alpha: 0.65),
-                            fontSize: 11,
-                            fontWeight: FontWeight.w500,
-                          ),
-                          children: [
-                            TextSpan(
-                              text: _fmtTooltip(val),
-                              style: TextStyle(
-                                color: isInc ? incomeColor : expenseColor,
-                                fontSize: 14,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ],
-                        );
-                      },
-                    ),
-                  ),
-                  titlesData: FlTitlesData(
-                    bottomTitles: AxisTitles(
-                      sideTitles: SideTitles(
-                        showTitles: true,
-                        reservedSize: 26,
-                        getTitlesWidget: (v, _) {
-                          final i = v.toInt();
-                          if (i < 0 || i >= filteredData.length) {
-                            return const SizedBox();
+              // Bars grow up from zero the first time; later changes (filters,
+              // year, new data) animate from the old heights.
+              child: GrowIn(
+                builder: (context, grow) => BarChart(
+                  BarChartData(
+                    alignment: BarChartAlignment.spaceAround,
+                    maxY: maxY,
+                    minY: 0,
+                    barTouchData: BarTouchData(
+                      enabled: true,
+                      touchCallback: (event, response) {
+                        setState(() {
+                          if (!event.isInterestedForInteractions ||
+                              response?.spot == null) {
+                            touchedGroupIndex = -1;
+                            return;
                           }
-                          final isCurrent =
-                              filteredData[i].month.month ==
-                                  widget.selectedMonth.month &&
-                              filteredData[i].month.year ==
-                                  widget.selectedMonth.year;
-                          return Padding(
-                            padding: const EdgeInsets.only(top: 5),
-                            child: Text(
-                              filteredData[i].monthShort,
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: isCurrent
-                                    ? FontWeight.w700
-                                    : FontWeight.w400,
-                                color: isCurrent
-                                    ? Theme.of(context).colorScheme.primary
-                                    : textColor.withValues(alpha: 0.5),
-                              ),
+                          touchedGroupIndex =
+                              response!.spot!.touchedBarGroupIndex;
+                          if (event is FlTapUpEvent &&
+                              touchedGroupIndex < filteredData.length) {
+                            widget.onBarTap?.call(
+                              filteredData[touchedGroupIndex],
+                            );
+                          }
+                        });
+                      },
+                      touchTooltipData: BarTouchTooltipData(
+                        getTooltipColor: (_) => cardBg,
+                        tooltipRoundedRadius: 8,
+                        tooltipPadding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        tooltipMargin: 6,
+                        getTooltipItem: (group, gi, rod, ri) {
+                          if (gi >= filteredData.length) return null;
+                          final d = filteredData[gi];
+                          final isInc = ri == 0 && dataFilter != 'Expense';
+                          final val = isInc ? d.income : d.expense;
+                          return BarTooltipItem(
+                            '${d.monthShort}  ${isInc ? 'Income' : 'Expense'}\n',
+                            TextStyle(
+                              color: textColor.withValues(alpha: 0.65),
+                              fontSize: 11,
+                              fontWeight: FontWeight.w500,
                             ),
+                            children: [
+                              TextSpan(
+                                text: _fmtTooltip(val),
+                                style: TextStyle(
+                                  color: isInc ? incomeColor : expenseColor,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
                           );
                         },
                       ),
                     ),
-                    leftTitles: AxisTitles(
-                      sideTitles: SideTitles(
-                        showTitles: true,
-                        reservedSize: 46,
-                        interval: yInterval,
-                        getTitlesWidget: (v, _) => Text(
-                          _fmtAxis(v),
-                          style: TextStyle(
-                            fontSize: 10,
-                            color: textColor.withValues(alpha: 0.45),
+                    titlesData: FlTitlesData(
+                      bottomTitles: AxisTitles(
+                        sideTitles: SideTitles(
+                          showTitles: true,
+                          reservedSize: 26,
+                          getTitlesWidget: (v, _) {
+                            final i = v.toInt();
+                            if (i < 0 || i >= filteredData.length) {
+                              return const SizedBox();
+                            }
+                            final isCurrent =
+                                filteredData[i].month.month ==
+                                    widget.selectedMonth.month &&
+                                filteredData[i].month.year ==
+                                    widget.selectedMonth.year;
+                            return Padding(
+                              padding: const EdgeInsets.only(top: 5),
+                              child: Text(
+                                filteredData[i].monthShort,
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: isCurrent
+                                      ? FontWeight.w700
+                                      : FontWeight.w400,
+                                  color: isCurrent
+                                      ? Theme.of(context).colorScheme.primary
+                                      : textColor.withValues(alpha: 0.5),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                      leftTitles: AxisTitles(
+                        sideTitles: SideTitles(
+                          showTitles: true,
+                          reservedSize: 46,
+                          interval: yInterval,
+                          getTitlesWidget: (v, _) => Text(
+                            _fmtAxis(v),
+                            style: TextStyle(
+                              fontSize: 10,
+                              color: textColor.withValues(alpha: 0.45),
+                            ),
                           ),
                         ),
                       ),
+                      topTitles: const AxisTitles(
+                        sideTitles: SideTitles(showTitles: false),
+                      ),
+                      rightTitles: const AxisTitles(
+                        sideTitles: SideTitles(showTitles: false),
+                      ),
                     ),
-                    topTitles: const AxisTitles(
-                      sideTitles: SideTitles(showTitles: false),
+                    gridData: FlGridData(
+                      show: true,
+                      drawVerticalLine: false,
+                      horizontalInterval: yInterval,
+                      getDrawingHorizontalLine: (_) => FlLine(
+                        color: gridColor,
+                        strokeWidth: 0.7,
+                        dashArray: [4, 4],
+                      ),
                     ),
-                    rightTitles: const AxisTitles(
-                      sideTitles: SideTitles(showTitles: false),
+                    borderData: FlBorderData(
+                      show: true,
+                      border: Border(
+                        bottom: BorderSide(color: gridColor),
+                        left: BorderSide(color: gridColor),
+                      ),
                     ),
+                    barGroups: filteredData.asMap().entries.map((e) {
+                      final i = e.key;
+                      final d = e.value;
+                      final touched = i == touchedGroupIndex;
+                      final w = touched ? barW + 2 : barW;
+                      return BarChartGroupData(
+                        x: i,
+                        barsSpace: 3,
+                        barRods: [
+                          if (dataFilter != 'Expense')
+                            BarChartRodData(
+                              toY: d.income * grow,
+                              color: incomeColor.withValues(
+                                alpha: touched ? 1.0 : 0.85,
+                              ),
+                              width: w,
+                              borderRadius: const BorderRadius.vertical(
+                                top: Radius.circular(4),
+                              ),
+                            ),
+                          if (dataFilter != 'Income')
+                            BarChartRodData(
+                              toY: d.expense * grow,
+                              color: expenseColor.withValues(
+                                alpha: touched ? 1.0 : 0.85,
+                              ),
+                              width: w,
+                              borderRadius: const BorderRadius.vertical(
+                                top: Radius.circular(4),
+                              ),
+                            ),
+                        ],
+                      );
+                    }).toList(),
                   ),
-                  gridData: FlGridData(
-                    show: true,
-                    drawVerticalLine: false,
-                    horizontalInterval: yInterval,
-                    getDrawingHorizontalLine: (_) => FlLine(
-                      color: gridColor,
-                      strokeWidth: 0.7,
-                      dashArray: [4, 4],
-                    ),
-                  ),
-                  borderData: FlBorderData(
-                    show: true,
-                    border: Border(
-                      bottom: BorderSide(color: gridColor),
-                      left: BorderSide(color: gridColor),
-                    ),
-                  ),
-                  barGroups: filteredData.asMap().entries.map((e) {
-                    final i = e.key;
-                    final d = e.value;
-                    final touched = i == touchedGroupIndex;
-                    final w = touched ? barW + 2 : barW;
-                    return BarChartGroupData(
-                      x: i,
-                      barsSpace: 3,
-                      barRods: [
-                        if (dataFilter != 'Expense')
-                          BarChartRodData(
-                            toY: d.income,
-                            color: incomeColor.withValues(alpha: 
-                              touched ? 1.0 : 0.85,
-                            ),
-                            width: w,
-                            borderRadius: const BorderRadius.vertical(
-                              top: Radius.circular(4),
-                            ),
-                          ),
-                        if (dataFilter != 'Income')
-                          BarChartRodData(
-                            toY: d.expense,
-                            color: expenseColor.withValues(alpha: 
-                              touched ? 1.0 : 0.85,
-                            ),
-                            width: w,
-                            borderRadius: const BorderRadius.vertical(
-                              top: Radius.circular(4),
-                            ),
-                          ),
-                      ],
-                    );
-                  }).toList(),
+                  duration: LifeFlowMotion.chartDuration,
+                  curve: LifeFlowMotion.curve,
                 ),
-                duration: const Duration(milliseconds: 280),
-                curve: Curves.easeInOut,
               ),
             ),
           ),
@@ -591,7 +596,9 @@ class _EnhancedMonthlyComparisonChartState
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
             decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),
+              color: Theme.of(
+                context,
+              ).colorScheme.primary.withValues(alpha: 0.2),
               borderRadius: BorderRadius.circular(3),
             ),
             child: Text(
@@ -640,7 +647,11 @@ class _EnhancedMonthlyComparisonChartState
               ),
             ),
           if (dataFilter != 'Expense' && dataFilter != 'Income')
-            Container(width: 1, height: 28, color: textColor.withValues(alpha: 0.1)),
+            Container(
+              width: 1,
+              height: 28,
+              color: textColor.withValues(alpha: 0.1),
+            ),
           if (dataFilter != 'Income')
             Expanded(
               child: _summaryCol(
@@ -651,7 +662,11 @@ class _EnhancedMonthlyComparisonChartState
               ),
             ),
           if (dataFilter == 'Both') ...[
-            Container(width: 1, height: 28, color: textColor.withValues(alpha: 0.1)),
+            Container(
+              width: 1,
+              height: 28,
+              color: textColor.withValues(alpha: 0.1),
+            ),
             Expanded(
               child: _summaryCol(
                 'Net',
@@ -676,7 +691,10 @@ class _EnhancedMonthlyComparisonChartState
     children: [
       Text(
         label,
-        style: TextStyle(fontSize: 11, color: textColor.withValues(alpha: 0.48)),
+        style: TextStyle(
+          fontSize: 11,
+          color: textColor.withValues(alpha: 0.48),
+        ),
       ),
       const SizedBox(height: 3),
       FittedBox(

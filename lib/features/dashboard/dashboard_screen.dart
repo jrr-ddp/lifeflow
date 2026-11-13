@@ -33,6 +33,7 @@ import '../auth/login_screen.dart';
 import '../../app/app.dart';
 import '../settings/settings_screen.dart';
 import '../../core/utils/task_skip_label.dart';
+import '../../core/widgets/motion.dart';
 import '../../core/widgets/currency_symbol.dart';
 import '../../core/widgets/expandable_fab.dart';
 import '../../core/widgets/premium_gate.dart';
@@ -234,7 +235,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
                                   // Cards in the user's order, hidden ones
                                   // skipped (Settings → Dashboard cards).
-                                  for (final section in layout.visibleOrder)
+                                  for (final (i, section)
+                                      in layout.visibleOrder.indexed)
                                     Padding(
                                       padding: EdgeInsets.only(
                                         bottom:
@@ -242,10 +244,16 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                                             ? 16
                                             : 24,
                                       ),
-                                      child: _buildDashboardSection(
-                                        section,
-                                        state,
-                                        colors,
+                                      // Cards arrive one after another.
+                                      child: EntranceMotion(
+                                        key: ValueKey(section),
+                                        index: i.clamp(0, 3),
+                                        style: _entranceStyle(section),
+                                        child: _buildDashboardSection(
+                                          section,
+                                          state,
+                                          colors,
+                                        ),
                                       ),
                                     ),
                                   if (layout.visibleOrder.isEmpty)
@@ -488,9 +496,31 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     }
   }
 
+  /// Each dashboard card comes in its own way, so the page feels alive.
+  EntranceStyle _entranceStyle(DashboardSection s) => switch (s) {
+    DashboardSection.helpCard => EntranceStyle.rise,
+    DashboardSection.summary => EntranceStyle.rise,
+    DashboardSection.netWorth => EntranceStyle.flip,
+    DashboardSection.monthlyComparison => EntranceStyle.fromLeft,
+    DashboardSection.trend => EntranceStyle.fromRight,
+    DashboardSection.bills ||
+    DashboardSection.tasks ||
+    DashboardSection.services => EntranceStyle.rise,
+  };
+
+  /// Section title + its rows; rows slide in one after another.
   Widget _sectionWithList(String title, List<Widget> items) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
-    children: [_buildSectionHeader(title), const SizedBox(height: 8), ...items],
+    children: [
+      _buildSectionHeader(title),
+      const SizedBox(height: 8),
+      for (final (j, item) in items.indexed)
+        EntranceMotion(
+          index: j + 1,
+          style: EntranceStyle.fromRight,
+          child: item,
+        ),
+    ],
   );
 
   Widget _buildHelpCard(LifeFlowScreenColors colors) {
@@ -867,6 +897,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           children: [
             Expanded(
               child: _buildSummaryCard(
+                index: 0,
                 label: 'Income',
                 amount: defaultIncome,
                 currency: defaultCurrency,
@@ -882,6 +913,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             const SizedBox(width: 12),
             Expanded(
               child: _buildSummaryCard(
+                index: 1,
                 label: 'Expense',
                 amount: defaultExpense,
                 currency: defaultCurrency,
@@ -897,6 +929,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             const SizedBox(width: 12),
             Expanded(
               child: _buildSummaryCard(
+                index: 2,
                 label: 'Balance',
                 amount: defaultBalance,
                 currency: defaultCurrency,
@@ -1146,6 +1179,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
   //UPDATE: Single currency summary card
   Widget _buildSummaryCard({
+    int index = 0,
     required String label,
     required double amount,
     required String currency,
@@ -1166,7 +1200,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
               HapticFeedback.lightImpact();
               onTap();
             },
-      child: AnimatedCard(
+      child: EntranceMotion(
+        index: index,
+        style: EntranceStyle.pop,
         child: Container(
           padding: const EdgeInsets.fromLTRB(16, 16, 14, 14),
           decoration: BoxDecoration(
@@ -1227,13 +1263,19 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
                       alignment: Alignment.centerLeft,
-                      child: Text(
-                        curr.format(amount, showSymbol: false),
-                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          color: iconColor,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 21,
-                          fontFeatures: const [FontFeature.tabularFigures()],
+                      child: CountUp(
+                        value: amount,
+                        builder: (context, v) => Text(
+                          curr.format(v, showSymbol: false),
+                          style: Theme.of(context).textTheme.titleLarge
+                              ?.copyWith(
+                                color: iconColor,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 21,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
                         ),
                       ),
                     ),
@@ -2764,6 +2806,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
               ),
               const SizedBox(height: 2),
               MoneyText(
+                animate: true,
                 currencyCode,
                 netWorth.abs(),
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(
@@ -2786,6 +2829,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 ),
                 const SizedBox(width: 2),
                 MoneyText(
+                  animate: true,
                   currencyCode,
                   totalAssets,
                   gap: 2,
@@ -2806,6 +2850,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 ),
                 const SizedBox(width: 2),
                 MoneyText(
+                  animate: true,
                   currencyCode,
                   totalDebt,
                   gap: 2,

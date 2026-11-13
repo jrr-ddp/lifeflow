@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'motion.dart';
 import '../../data/models/currency_model.dart';
 
 /// The currency's glyph — the tinted PNG mark when the currency ships one
@@ -66,6 +67,7 @@ class MoneyText extends StatelessWidget {
     this.signed = false,
     this.decimals,
     this.gap = 3,
+    this.animate = false,
   });
 
   final String code;
@@ -79,8 +81,17 @@ class MoneyText extends StatelessWidget {
   final int? decimals;
   final double gap;
 
+  /// Count up / roll to the amount (see [CountUp]) instead of showing it
+  /// straight away.
+  final bool animate;
+
   @override
   Widget build(BuildContext context) {
+    if (!animate) return _build(context, amount);
+    return CountUp(value: amount, builder: _build);
+  }
+
+  Widget _build(BuildContext context, double amount) {
     final currency = Currencies.fromCode(code);
     final effective = (style ?? DefaultTextStyle.of(context).style).copyWith(
       color: color ?? style?.color,

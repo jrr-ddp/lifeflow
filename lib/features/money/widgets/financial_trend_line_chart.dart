@@ -1,3 +1,4 @@
+import 'package:lifeflow/core/widgets/motion.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
@@ -35,14 +36,15 @@ class _FinancialTrendLineChartState extends State<FinancialTrendLineChart> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final balanceColor =
-        isDark ? const Color(0xFF4FC3F7) : const Color(0xFF1E88E5);
-    final cashFlowColor =
-        isDark ? const Color(0xFFFFB74D) : const Color(0xFFF57C00);
+    final balanceColor = isDark
+        ? const Color(0xFF4FC3F7)
+        : const Color(0xFF1E88E5);
+    final cashFlowColor = isDark
+        ? const Color(0xFFFFB74D)
+        : const Color(0xFFF57C00);
     final textColor = isDark ? Colors.white : Colors.black87;
     final gridColor = isDark ? Colors.white24 : Colors.black12;
-    final cardBg =
-        isDark ? const Color(0xFF182537) : const Color(0xFFF8F7F4);
+    final cardBg = isDark ? const Color(0xFF182537) : const Color(0xFFF8F7F4);
     // The summary strip sits inside the dashboard's translucent glass card
     // now, so it can't use a flat opaque fill like cardBg (that painted as
     // a mismatched solid box on top of the glass tint) — give it the same
@@ -51,7 +53,8 @@ class _FinancialTrendLineChartState extends State<FinancialTrendLineChart> {
     final stripBorder = _chipAccent.withValues(alpha: isDark ? 0.22 : 0.14);
 
     final chartPoints = _getChartData();
-    final hasData = chartPoints.isNotEmpty &&
+    final hasData =
+        chartPoints.isNotEmpty &&
         chartPoints.any((p) => p.balance != 0 || p.cashFlow != 0);
 
     final currencies =
@@ -153,14 +156,20 @@ class _FinancialTrendLineChartState extends State<FinancialTrendLineChart> {
             padding: const EdgeInsets.only(left: 6, right: 12),
             child: SizedBox(
               height: 230,
-              child: LineChart(
-                _buildChartData(
-                  chartPoints,
-                  balanceColor,
-                  cashFlowColor,
-                  textColor,
-                  gridColor,
-                  cardBg,
+              // Lines rise from zero the first time; later changes animate.
+              child: GrowIn(
+                builder: (context, grow) => LineChart(
+                  _buildChartData(
+                    chartPoints,
+                    balanceColor,
+                    cashFlowColor,
+                    textColor,
+                    gridColor,
+                    cardBg,
+                    grow,
+                  ),
+                  duration: LifeFlowMotion.chartDuration,
+                  curve: LifeFlowMotion.curve,
                 ),
               ),
             ),
@@ -191,6 +200,7 @@ class _FinancialTrendLineChartState extends State<FinancialTrendLineChart> {
     Color textColor,
     Color gridColor,
     Color cardBg,
+    double grow,
   ) {
     final n = pts.length;
     final showBalance = _dataFilter != 'Cash Flow';
@@ -223,7 +233,7 @@ class _FinancialTrendLineChartState extends State<FinancialTrendLineChart> {
         LineChartBarData(
           spots: List.generate(
             n,
-            (i) => FlSpot(i.toDouble(), pts[i].balance),
+            (i) => FlSpot(i.toDouble(), pts[i].balance * grow),
           ),
           isCurved: true,
           curveSmoothness: 0.3,
@@ -258,7 +268,7 @@ class _FinancialTrendLineChartState extends State<FinancialTrendLineChart> {
         LineChartBarData(
           spots: List.generate(
             n,
-            (i) => FlSpot(i.toDouble(), pts[i].cashFlow),
+            (i) => FlSpot(i.toDouble(), pts[i].cashFlow * grow),
           ),
           isCurved: true,
           curveSmoothness: 0.35,
@@ -308,8 +318,10 @@ class _FinancialTrendLineChartState extends State<FinancialTrendLineChart> {
         touchTooltipData: LineTouchTooltipData(
           getTooltipColor: (_) => cardBg,
           tooltipRoundedRadius: 10,
-          tooltipPadding:
-              const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          tooltipPadding: const EdgeInsets.symmetric(
+            horizontal: 12,
+            vertical: 8,
+          ),
           tooltipMargin: 8,
           getTooltipItems: (spots) {
             return List.generate(spots.length, (listIdx) {
@@ -322,22 +334,22 @@ class _FinancialTrendLineChartState extends State<FinancialTrendLineChart> {
               // barIndex 0 = first bar added (balance when both, or the only visible)
               final isBalance =
                   (_dataFilter == 'Both' && spot.barIndex == 0) ||
-                      _dataFilter == 'Balance';
+                  _dataFilter == 'Balance';
               final label = isBalance ? 'Balance' : 'Cash Flow';
               final val = isBalance ? p.balance : p.cashFlow;
               final prevVal = prev != null
                   ? (isBalance ? prev.balance : prev.cashFlow)
                   : null;
-              final pctChange =
-                  (prevVal != null && prevVal != 0)
-                      ? ((val - prevVal) / prevVal.abs() * 100)
-                      : null;
+              final pctChange = (prevVal != null && prevVal != 0)
+                  ? ((val - prevVal) / prevVal.abs() * 100)
+                  : null;
               final pctStr = pctChange != null
                   ? '\n${pctChange >= 0 ? '▲' : '▼'} ${pctChange.abs().toStringAsFixed(1)}% from prev'
                   : '';
               final color = isBalance ? balanceColor : cashFlowColor;
-              final header =
-                  listIdx == 0 ? '${DateFormat('MMM yyyy').format(p.month)}\n' : '';
+              final header = listIdx == 0
+                  ? '${DateFormat('MMM yyyy').format(p.month)}\n'
+                  : '';
 
               return LineTooltipItem(
                 header,
@@ -377,8 +389,7 @@ class _FinancialTrendLineChartState extends State<FinancialTrendLineChart> {
                   pts[i].monthShort,
                   style: TextStyle(
                     fontSize: 10,
-                    fontWeight:
-                        isLast ? FontWeight.w700 : FontWeight.w400,
+                    fontWeight: isLast ? FontWeight.w700 : FontWeight.w400,
                     color: isLast
                         ? Theme.of(context).colorScheme.primary
                         : textColor.withValues(alpha: 0.5),
@@ -405,17 +416,13 @@ class _FinancialTrendLineChartState extends State<FinancialTrendLineChart> {
         rightTitles: const AxisTitles(
           sideTitles: SideTitles(showTitles: false),
         ),
-        topTitles: const AxisTitles(
-          sideTitles: SideTitles(showTitles: false),
-        ),
+        topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
       ),
       gridData: FlGridData(
         show: true,
         drawVerticalLine: false,
-        getDrawingHorizontalLine: (_) => FlLine(
-          color: gridColor,
-          strokeWidth: 0.8,
-        ),
+        getDrawingHorizontalLine: (_) =>
+            FlLine(color: gridColor, strokeWidth: 0.8),
       ),
       borderData: FlBorderData(show: false),
       extraLinesData: minY < 0
@@ -663,29 +670,29 @@ class _FinancialTrendLineChartState extends State<FinancialTrendLineChart> {
   // ── Sub-widgets ──────────────────────────────────────────────────────────────
 
   Widget _legendLine(String label, Color color) => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 16,
-            height: 2.5,
-            decoration: BoxDecoration(
-              color: color,
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-          const SizedBox(width: 4),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w500,
-              color: Theme.of(context).brightness == Brightness.dark
-                  ? Colors.white60
-                  : Colors.black54,
-            ),
-          ),
-        ],
-      );
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Container(
+        width: 16,
+        height: 2.5,
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: BorderRadius.circular(2),
+        ),
+      ),
+      const SizedBox(width: 4),
+      Text(
+        label,
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w500,
+          color: Theme.of(context).brightness == Brightness.dark
+              ? Colors.white60
+              : Colors.black54,
+        ),
+      ),
+    ],
+  );
 
   // Brand accent (same blue as the Quick Add badge/FAB gradient) used to
   // tint these chips as translucent glass pills instead of flat rectangles.
@@ -696,42 +703,41 @@ class _FinancialTrendLineChartState extends State<FinancialTrendLineChart> {
     required List<String> items,
     required ValueChanged<String?> onChanged,
     required bool isDark,
-  }) =>
-      Container(
-        height: 32,
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-        decoration: BoxDecoration(
-          color: Color.alphaBlend(
-            _chipAccent.withValues(alpha: isDark ? 0.16 : 0.08),
-            isDark ? const Color(0xFF1B2636) : Colors.white,
-          ),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: _chipAccent.withValues(alpha: isDark ? 0.30 : 0.20),
-          ),
+  }) => Container(
+    height: 32,
+    padding: const EdgeInsets.symmetric(horizontal: 10),
+    decoration: BoxDecoration(
+      color: Color.alphaBlend(
+        _chipAccent.withValues(alpha: isDark ? 0.16 : 0.08),
+        isDark ? const Color(0xFF1B2636) : Colors.white,
+      ),
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(
+        color: _chipAccent.withValues(alpha: isDark ? 0.30 : 0.20),
+      ),
+    ),
+    child: DropdownButtonHideUnderline(
+      child: DropdownButton<String>(
+        value: value,
+        isDense: true,
+        style: TextStyle(
+          fontSize: 12,
+          color: isDark ? Colors.white : Colors.black87,
+          fontWeight: FontWeight.w500,
         ),
-        child: DropdownButtonHideUnderline(
-          child: DropdownButton<String>(
-            value: value,
-            isDense: true,
-            style: TextStyle(
-              fontSize: 12,
-              color: isDark ? Colors.white : Colors.black87,
-              fontWeight: FontWeight.w500,
-            ),
-            icon: Icon(
-              Icons.arrow_drop_down,
-              size: 16,
-              color: isDark ? Colors.white38 : Colors.black38,
-            ),
-            dropdownColor: isDark ? const Color(0xFF182537) : Colors.white,
-            items: items
-                .map((s) => DropdownMenuItem(value: s, child: Text(s)))
-                .toList(),
-            onChanged: onChanged,
-          ),
+        icon: Icon(
+          Icons.arrow_drop_down,
+          size: 16,
+          color: isDark ? Colors.white38 : Colors.black38,
         ),
-      );
+        dropdownColor: isDark ? const Color(0xFF182537) : Colors.white,
+        items: items
+            .map((s) => DropdownMenuItem(value: s, child: Text(s)))
+            .toList(),
+        onChanged: onChanged,
+      ),
+    ),
+  );
 
   Widget _currencyChip({
     required List<String> currencies,
@@ -874,10 +880,9 @@ class _FinancialTrendLineChartState extends State<FinancialTrendLineChart> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
             decoration: BoxDecoration(
-              color: Theme.of(context)
-                  .colorScheme
-                  .primary
-                  .withValues(alpha: 0.2),
+              color: Theme.of(
+                context,
+              ).colorScheme.primary.withValues(alpha: 0.2),
               borderRadius: BorderRadius.circular(3),
             ),
             child: Text(
