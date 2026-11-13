@@ -11,6 +11,7 @@ import '../../core/utils/error_handler.dart';
 import '../../core/utils/validators.dart';
 import '../../data/models/account.dart';
 import '../../data/repositories/account_repository.dart';
+import 'widgets/account_card.dart';
 
 class AddEditAccountScreen extends ConsumerStatefulWidget {
   final Account? account;
@@ -30,6 +31,7 @@ class _AddEditAccountScreenState extends ConsumerState<AddEditAccountScreen> {
   final _closingDayController = TextEditingController();
   final _dueDayController = TextEditingController();
   final _notesController = TextEditingController();
+  final _digitsController = TextEditingController();
 
   AccountType _type = AccountType.bankAccount;
   late String _currency;
@@ -90,6 +92,7 @@ class _AddEditAccountScreenState extends ConsumerState<AddEditAccountScreen> {
         _dueDayController.text = account.paymentDueDay.toString();
       }
       _notesController.text = account.notes ?? '';
+      _digitsController.text = account.lastDigits ?? '';
     } else {
       _currency = CurrencyService.instance.code;
     }
@@ -103,6 +106,7 @@ class _AddEditAccountScreenState extends ConsumerState<AddEditAccountScreen> {
     _closingDayController.dispose();
     _dueDayController.dispose();
     _notesController.dispose();
+    _digitsController.dispose();
     super.dispose();
   }
 
@@ -132,6 +136,10 @@ class _AddEditAccountScreenState extends ConsumerState<AddEditAccountScreen> {
         ..notes = _notesController.text.trim().isEmpty
             ? null
             : _notesController.text.trim()
+        ..lastDigits =
+            _type == AccountType.cash || _digitsController.text.trim().isEmpty
+            ? null
+            : _digitsController.text.trim()
         ..updatedAt = DateTime.now();
 
       if (_type != AccountType.creditCard) {
@@ -182,7 +190,6 @@ class _AddEditAccountScreenState extends ConsumerState<AddEditAccountScreen> {
     final accentColor = Color(_color);
     final colors = LifeFlowScreenTheme.accounts(context);
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
 
     return Scaffold(
       backgroundColor: colors.body,
@@ -206,78 +213,24 @@ class _AddEditAccountScreenState extends ConsumerState<AddEditAccountScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // ── Live preview ─────────────────────────────────────────────
-              Container(
-                margin: const EdgeInsets.only(bottom: 14),
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      accentColor.withValues(alpha: isDark ? 0.30 : 0.18),
-                      accentColor.withValues(alpha: isDark ? 0.12 : 0.06),
-                    ],
+              // ── Live card preview ────────────────────────────────────────
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+                child: AnimatedBuilder(
+                  animation: Listenable.merge([
+                    _nameController,
+                    _digitsController,
+                  ]),
+                  builder: (context, _) => AccountCardFace(
+                    name: _nameController.text.trim(),
+                    type: _type,
+                    iconKey: _iconKey,
+                    color: _color,
+                    currency: _currency,
+                    lastDigits: _type == AccountType.cash
+                        ? null
+                        : _digitsController.text,
                   ),
-                  border: Border.all(
-                    color: accentColor.withValues(alpha: 0.35),
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    InkWell(
-                      onTap: _pickIcon,
-                      borderRadius: BorderRadius.circular(18),
-                      child: Container(
-                        width: 60,
-                        height: 60,
-                        decoration: BoxDecoration(
-                          color: accentColor.withValues(alpha: 0.18),
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(
-                            color: accentColor.withValues(alpha: 0.45),
-                            width: 1.5,
-                          ),
-                        ),
-                        child: Icon(
-                          IconPicker.getIcon(_iconKey),
-                          color: accentColor,
-                          size: 28,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: ValueListenableBuilder<TextEditingValue>(
-                        valueListenable: _nameController,
-                        builder: (context, value, _) {
-                          final name = value.text.trim();
-                          return Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                name.isEmpty ? 'Account name' : name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                  color: name.isEmpty
-                                      ? theme.textTheme.bodySmall?.color
-                                      : null,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                '${_typeLabel(_type)} · $_currency',
-                                style: theme.textTheme.bodySmall,
-                              ),
-                            ],
-                          );
-                        },
-                      ),
-                    ),
-                  ],
                 ),
               ),
 
@@ -330,6 +283,33 @@ class _AddEditAccountScreenState extends ConsumerState<AddEditAccountScreen> {
                   ),
                   const SizedBox(height: 16),
                   _buildCurrencyField(context),
+                  if (_type != AccountType.cash) ...[
+                    const SizedBox(height: 16),
+                    TextFormField(
+                      controller: _digitsController,
+                      decoration: InputDecoration(
+                        labelText: 'Last 4 digits (optional)',
+                        hintText: '4821',
+                        helperText: isCreditCard
+                            ? 'Shown as •••• 4821 on the card. Never enter the full card number.'
+                            : 'Shown as •••• 4821 on the card. Never enter the full account number.',
+                        helperMaxLines: 2,
+                        prefixIcon: const Icon(Icons.pin_outlined),
+                        counterText: '',
+                      ),
+                      keyboardType: TextInputType.number,
+                      maxLength: 4,
+                      inputFormatters: [
+                        FilteringTextInputFormatter.digitsOnly,
+                        LengthLimitingTextInputFormatter(4),
+                      ],
+                      validator: (v) {
+                        final d = v?.trim() ?? '';
+                        if (d.isEmpty || d.length == 4) return null;
+                        return 'Enter exactly 4 digits';
+                      },
+                    ),
+                  ],
                 ],
               ),
 

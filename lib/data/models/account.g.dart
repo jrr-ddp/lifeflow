@@ -25,18 +25,19 @@ const AccountSchema = CollectionSchema(
     r'cur': PropertySchema(id: 5, name: r'cur', type: IsarType.string),
     r'ib': PropertySchema(id: 6, name: r'ib', type: IsarType.double),
     r'ik': PropertySchema(id: 7, name: r'ik', type: IsarType.string),
-    r'n': PropertySchema(id: 8, name: r'n', type: IsarType.string),
-    r'no': PropertySchema(id: 9, name: r'no', type: IsarType.string),
-    r'pdd': PropertySchema(id: 10, name: r'pdd', type: IsarType.long),
-    r'scd': PropertySchema(id: 11, name: r'scd', type: IsarType.long),
+    r'l4': PropertySchema(id: 8, name: r'l4', type: IsarType.string),
+    r'n': PropertySchema(id: 9, name: r'n', type: IsarType.string),
+    r'no': PropertySchema(id: 10, name: r'no', type: IsarType.string),
+    r'pdd': PropertySchema(id: 11, name: r'pdd', type: IsarType.long),
+    r'scd': PropertySchema(id: 12, name: r'scd', type: IsarType.long),
     r't': PropertySchema(
-      id: 12,
+      id: 13,
       name: r't',
       type: IsarType.byte,
       enumMap: _AccounttypeEnumValueMap,
     ),
-    r'u': PropertySchema(id: 13, name: r'u', type: IsarType.string),
-    r'ua': PropertySchema(id: 14, name: r'ua', type: IsarType.dateTime),
+    r'u': PropertySchema(id: 14, name: r'u', type: IsarType.string),
+    r'ua': PropertySchema(id: 15, name: r'ua', type: IsarType.dateTime),
   },
 
   estimateSize: _accountEstimateSize,
@@ -102,6 +103,12 @@ int _accountEstimateSize(
   var bytesCount = offsets.last;
   bytesCount += 3 + object.currency.length * 3;
   bytesCount += 3 + object.iconKey.length * 3;
+  {
+    final value = object.lastDigits;
+    if (value != null) {
+      bytesCount += 3 + value.length * 3;
+    }
+  }
   bytesCount += 3 + object.name.length * 3;
   {
     final value = object.notes;
@@ -127,13 +134,14 @@ void _accountSerialize(
   writer.writeString(offsets[5], object.currency);
   writer.writeDouble(offsets[6], object.initialBalance);
   writer.writeString(offsets[7], object.iconKey);
-  writer.writeString(offsets[8], object.name);
-  writer.writeString(offsets[9], object.notes);
-  writer.writeLong(offsets[10], object.paymentDueDay);
-  writer.writeLong(offsets[11], object.statementClosingDay);
-  writer.writeByte(offsets[12], object.type.index);
-  writer.writeString(offsets[13], object.uid);
-  writer.writeDateTime(offsets[14], object.updatedAt);
+  writer.writeString(offsets[8], object.lastDigits);
+  writer.writeString(offsets[9], object.name);
+  writer.writeString(offsets[10], object.notes);
+  writer.writeLong(offsets[11], object.paymentDueDay);
+  writer.writeLong(offsets[12], object.statementClosingDay);
+  writer.writeByte(offsets[13], object.type.index);
+  writer.writeString(offsets[14], object.uid);
+  writer.writeDateTime(offsets[15], object.updatedAt);
 }
 
 Account _accountDeserialize(
@@ -152,15 +160,16 @@ Account _accountDeserialize(
   object.initialBalance = reader.readDouble(offsets[6]);
   object.id = id;
   object.iconKey = reader.readString(offsets[7]);
-  object.name = reader.readString(offsets[8]);
-  object.notes = reader.readStringOrNull(offsets[9]);
-  object.paymentDueDay = reader.readLongOrNull(offsets[10]);
-  object.statementClosingDay = reader.readLongOrNull(offsets[11]);
+  object.lastDigits = reader.readStringOrNull(offsets[8]);
+  object.name = reader.readString(offsets[9]);
+  object.notes = reader.readStringOrNull(offsets[10]);
+  object.paymentDueDay = reader.readLongOrNull(offsets[11]);
+  object.statementClosingDay = reader.readLongOrNull(offsets[12]);
   object.type =
-      _AccounttypeValueEnumMap[reader.readByteOrNull(offsets[12])] ??
+      _AccounttypeValueEnumMap[reader.readByteOrNull(offsets[13])] ??
       AccountType.bankAccount;
-  object.uid = reader.readString(offsets[13]);
-  object.updatedAt = reader.readDateTime(offsets[14]);
+  object.uid = reader.readString(offsets[14]);
+  object.updatedAt = reader.readDateTime(offsets[15]);
   return object;
 }
 
@@ -188,20 +197,22 @@ P _accountDeserializeProp<P>(
     case 7:
       return (reader.readString(offset)) as P;
     case 8:
-      return (reader.readString(offset)) as P;
-    case 9:
       return (reader.readStringOrNull(offset)) as P;
+    case 9:
+      return (reader.readString(offset)) as P;
     case 10:
-      return (reader.readLongOrNull(offset)) as P;
+      return (reader.readStringOrNull(offset)) as P;
     case 11:
       return (reader.readLongOrNull(offset)) as P;
     case 12:
+      return (reader.readLongOrNull(offset)) as P;
+    case 13:
       return (_AccounttypeValueEnumMap[reader.readByteOrNull(offset)] ??
               AccountType.bankAccount)
           as P;
-    case 13:
-      return (reader.readString(offset)) as P;
     case 14:
+      return (reader.readString(offset)) as P;
+    case 15:
       return (reader.readDateTime(offset)) as P;
     default:
       throw IsarError('Unknown property with id $propertyId');
@@ -1299,6 +1310,168 @@ extension AccountQueryFilter
     });
   }
 
+  QueryBuilder<Account, Account, QAfterFilterCondition> lastDigitsIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNull(property: r'l4'),
+      );
+    });
+  }
+
+  QueryBuilder<Account, Account, QAfterFilterCondition> lastDigitsIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNotNull(property: r'l4'),
+      );
+    });
+  }
+
+  QueryBuilder<Account, Account, QAfterFilterCondition> lastDigitsEqualTo(
+    String? value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(
+          property: r'l4',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<Account, Account, QAfterFilterCondition> lastDigitsGreaterThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'l4',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<Account, Account, QAfterFilterCondition> lastDigitsLessThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'l4',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<Account, Account, QAfterFilterCondition> lastDigitsBetween(
+    String? lower,
+    String? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'l4',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<Account, Account, QAfterFilterCondition> lastDigitsStartsWith(
+    String value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.startsWith(
+          property: r'l4',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<Account, Account, QAfterFilterCondition> lastDigitsEndsWith(
+    String value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.endsWith(
+          property: r'l4',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<Account, Account, QAfterFilterCondition> lastDigitsContains(
+    String value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.contains(
+          property: r'l4',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<Account, Account, QAfterFilterCondition> lastDigitsMatches(
+    String pattern, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.matches(
+          property: r'l4',
+          wildcard: pattern,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<Account, Account, QAfterFilterCondition> lastDigitsIsEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'l4', value: ''),
+      );
+    });
+  }
+
+  QueryBuilder<Account, Account, QAfterFilterCondition> lastDigitsIsNotEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(property: r'l4', value: ''),
+      );
+    });
+  }
+
   QueryBuilder<Account, Account, QAfterFilterCondition> nameEqualTo(
     String value, {
     bool caseSensitive = true,
@@ -2122,6 +2295,18 @@ extension AccountQuerySortBy on QueryBuilder<Account, Account, QSortBy> {
     });
   }
 
+  QueryBuilder<Account, Account, QAfterSortBy> sortByLastDigits() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'l4', Sort.asc);
+    });
+  }
+
+  QueryBuilder<Account, Account, QAfterSortBy> sortByLastDigitsDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'l4', Sort.desc);
+    });
+  }
+
   QueryBuilder<Account, Account, QAfterSortBy> sortByName() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'n', Sort.asc);
@@ -2317,6 +2502,18 @@ extension AccountQuerySortThenBy
     });
   }
 
+  QueryBuilder<Account, Account, QAfterSortBy> thenByLastDigits() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'l4', Sort.asc);
+    });
+  }
+
+  QueryBuilder<Account, Account, QAfterSortBy> thenByLastDigitsDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'l4', Sort.desc);
+    });
+  }
+
   QueryBuilder<Account, Account, QAfterSortBy> thenByName() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'n', Sort.asc);
@@ -2456,6 +2653,14 @@ extension AccountQueryWhereDistinct
     });
   }
 
+  QueryBuilder<Account, Account, QDistinct> distinctByLastDigits({
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'l4', caseSensitive: caseSensitive);
+    });
+  }
+
   QueryBuilder<Account, Account, QDistinct> distinctByName({
     bool caseSensitive = true,
   }) {
@@ -2558,6 +2763,12 @@ extension AccountQueryProperty
   QueryBuilder<Account, String, QQueryOperations> iconKeyProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'ik');
+    });
+  }
+
+  QueryBuilder<Account, String?, QQueryOperations> lastDigitsProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'l4');
     });
   }
 

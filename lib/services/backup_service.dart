@@ -798,6 +798,7 @@ class BackupService {
     'color': a.color,
     'iconKey': a.iconKey,
     'notes': a.notes,
+    'lastDigits': a.lastDigits,
     'isArchived': a.isArchived,
   };
 
@@ -1114,6 +1115,7 @@ class BackupService {
       ..color = json['color'] as int? ?? 0xFF2196F3
       ..iconKey = json['iconKey'] ?? 'bank'
       ..notes = json['notes'] as String?
+      ..lastDigits = json['lastDigits'] as String?
       ..isArchived = json['isArchived'] as bool? ?? false
       ..createdAt = DateTime.now()
       ..updatedAt = DateTime.now();

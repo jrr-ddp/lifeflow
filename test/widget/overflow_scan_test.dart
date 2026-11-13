@@ -3,11 +3,13 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lifeflow/data/models/account.dart';
 import 'package:lifeflow/app/theme/lifeflow_theme.dart';
 import 'package:lifeflow/core/widgets/form_section.dart';
 import 'package:lifeflow/core/widgets/lifeflow_fab.dart';
 import 'package:lifeflow/features/accounts/accounts_controller.dart';
 import 'package:lifeflow/features/accounts/accounts_screen.dart';
+import 'package:lifeflow/features/accounts/add_edit_account_screen.dart';
 import 'package:lifeflow/features/dashboard/dashboard_conroller.dart';
 import 'package:lifeflow/features/dashboard/dashboard_screen.dart';
 import 'package:lifeflow/features/bills/bills_controller.dart';
@@ -214,12 +216,33 @@ void main() {
           accountsOverride(
             AccountsState(
               accounts: [
+                makeAccount(
+                    id: 3,
+                    name: 'Emirates NBD Visa Infinite credit card',
+                    type: AccountType.creditCard,
+                  )
+                  ..lastDigits = '4821'
+                  ..creditLimit = 250000,
                 makeAccount(name: 'Emirates NBD current account'),
                 makeAccount(id: 2, name: 'Cash'),
               ],
+              balances: const {3: 182345.67, 1: 1234567.89},
+              committedAmounts: const {1: 12500},
             ),
           ),
         ],
+      ),
+      'Edit account (card preview)': () => testApp(
+        AddEditAccountScreen(
+          account:
+              makeAccount(
+                  id: 3,
+                  name: 'Emirates NBD Visa Infinite credit card',
+                  type: AccountType.creditCard,
+                )
+                ..lastDigits = '4821'
+                ..creditLimit = 250000,
+        ),
       ),
       'Recurring': () => testApp(
         const RecurringScreen(),

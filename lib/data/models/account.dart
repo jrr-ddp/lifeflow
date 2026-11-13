@@ -58,6 +58,12 @@ class Account {
   @Name('no')
   String? notes;
 
+  /// Optional last 4 digits of the card / account number, shown masked on
+  /// the account card (•••• 4821). Only these digits are ever stored —
+  /// never the full number.
+  @Name('l4')
+  String? lastDigits;
+
   @Name('ca')
   late DateTime createdAt;
 
