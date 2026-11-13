@@ -418,12 +418,16 @@ class NetWorthCardFace extends StatelessWidget {
   final Map<String, double> debt;
   final int accountCount;
 
+  /// Shows a small arrow (top-right) when the card opens another screen.
+  final bool showOpenArrow;
+
   const NetWorthCardFace({
     super.key,
     required this.netWorth,
     required this.assets,
     required this.debt,
     required this.accountCount,
+    this.showOpenArrow = false,
   });
 
   @override
@@ -474,6 +478,14 @@ class NetWorthCardFace extends StatelessWidget {
                     ),
                   ),
                 ),
+                if (showOpenArrow) ...[
+                  const SizedBox(width: 6),
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    color: Colors.white,
+                    size: 20,
+                  ),
+                ],
               ],
             ),
             const SizedBox(height: 10),

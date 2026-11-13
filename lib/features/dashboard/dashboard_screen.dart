@@ -43,6 +43,7 @@ import '../../features/money/widgets/financial_trend_line_chart.dart';
 import '../money/money_controller.dart';
 import '../accounts/accounts_controller.dart';
 import '../accounts/accounts_screen.dart';
+import '../accounts/widgets/account_card.dart';
 import '../navigation_intent.dart';
 import 'dashboard_breakdown.dart';
 
@@ -2698,250 +2699,26 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final accountsState = ref.watch(accountsProvider);
     if (accountsState.accounts.isEmpty) return const SizedBox.shrink();
 
-    final colorScheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return GestureDetector(
-      onTap: () => Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => const AccountsScreen()),
+    // Same card as the top of the Accounts page; tapping opens it.
+    return Semantics(
+      button: true,
+      label: 'Net worth. Opens your accounts.',
+      child: GestureDetector(
+        onTap: () {
+          HapticFeedback.selectionClick();
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const AccountsScreen()),
+          );
+        },
+        child: NetWorthCardFace(
+          netWorth: accountsState.netWorthByCurrency,
+          assets: accountsState.totalAssetsByCurrency,
+          debt: accountsState.totalDebtByCurrency,
+          accountCount: accountsState.accounts.length,
+          showOpenArrow: true,
+        ),
       ),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        decoration: BoxDecoration(
-          // A faint primary-tinted glass instead of a flat surface fill —
-          // same translucent language as the summary cards and FAB above.
-          // The sheen is baked into this gradient fill (behind the content)
-          // rather than a `foregroundDecoration`, which paints in FRONT of
-          // the row's text/icons and was washing them out in light theme.
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            stops: const [0.0, 0.7],
-            colors: [
-              Color.alphaBlend(
-                Colors.white.withValues(alpha: isDark ? 0.04 : 0.16),
-                Color.alphaBlend(
-                  colorScheme.primary.withValues(alpha: isDark ? 0.10 : 0.06),
-                  colorScheme.surface,
-                ),
-              ),
-              Color.alphaBlend(
-                colorScheme.primary.withValues(alpha: isDark ? 0.10 : 0.06),
-                colorScheme.surface,
-              ),
-            ],
-          ),
-          borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
-          border: Border.all(
-            color: colorScheme.primary.withValues(alpha: isDark ? 0.22 : 0.14),
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: colorScheme.primary.withValues(
-                alpha: isDark ? 0.14 : 0.08,
-              ),
-              blurRadius: 18,
-              offset: const Offset(0, 8),
-            ),
-            BoxShadow(
-              color: Colors.black.withValues(alpha: isDark ? 0.20 : 0.03),
-              blurRadius: 6,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
-        child: accountsState.isMultiCurrency
-            ? _buildMultiCurrencyNetWorthRow(context, accountsState)
-            : _buildSingleCurrencyNetWorthRow(context, accountsState),
-      ),
-    );
-  }
-
-  Widget _buildSingleCurrencyNetWorthRow(
-    BuildContext context,
-    AccountsState accountsState,
-  ) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final currencyCode = CurrencyService.instance.code;
-    final netWorth = accountsState.netWorth;
-    final totalAssets = accountsState.totalAssets;
-    final totalDebt = accountsState.totalDebt;
-    final isPositive = netWorth >= 0;
-
-    return Row(
-      children: [
-        Container(
-          width: 42,
-          height: 42,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: (isPositive ? Colors.green : Colors.red).withValues(
-              alpha: 0.16,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: (isPositive ? Colors.green : Colors.red).withValues(
-                  alpha: 0.22,
-                ),
-                blurRadius: 12,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Icon(
-            Icons.account_balance_wallet_outlined,
-            color: isPositive ? Colors.green : Colors.red,
-            size: 22,
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Net Worth',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(height: 2),
-              MoneyText(
-                animate: true,
-                currencyCode,
-                netWorth.abs(),
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: isPositive ? Colors.green : Colors.red,
-                ),
-              ),
-            ],
-          ),
-        ),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Row(
-              children: [
-                Icon(
-                  Icons.arrow_upward,
-                  size: 12,
-                  color: Colors.green.shade600,
-                ),
-                const SizedBox(width: 2),
-                MoneyText(
-                  animate: true,
-                  currencyCode,
-                  totalAssets,
-                  gap: 2,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Colors.green.shade600,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            Row(
-              children: [
-                Icon(
-                  Icons.arrow_downward,
-                  size: 12,
-                  color: Colors.red.shade400,
-                ),
-                const SizedBox(width: 2),
-                MoneyText(
-                  animate: true,
-                  currencyCode,
-                  totalDebt,
-                  gap: 2,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Colors.red.shade400,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-        const SizedBox(width: 8),
-        Icon(
-          Icons.chevron_right,
-          color: colorScheme.onSurfaceVariant,
-          size: 18,
-        ),
-      ],
-    );
-  }
-
-  Widget _buildMultiCurrencyNetWorthRow(
-    BuildContext context,
-    AccountsState accountsState,
-  ) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final netWorthByCur = accountsState.netWorthByCurrency;
-
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        Container(
-          width: 42,
-          height: 42,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: colorScheme.primary.withValues(alpha: 0.16),
-            boxShadow: [
-              BoxShadow(
-                color: colorScheme.primary.withValues(alpha: 0.22),
-                blurRadius: 12,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Icon(
-            Icons.account_balance_wallet_outlined,
-            color: colorScheme.primary,
-            size: 22,
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Net Worth',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Wrap(
-                spacing: 12,
-                runSpacing: 2,
-                children: netWorthByCur.entries.map((e) {
-                  final isPos = e.value >= 0;
-                  return MoneyText(
-                    e.key,
-                    e.value.abs(),
-                    gap: 2,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: isPos ? Colors.green : Colors.red,
-                    ),
-                  );
-                }).toList(),
-              ),
-            ],
-          ),
-        ),
-        Icon(
-          Icons.chevron_right,
-          color: colorScheme.onSurfaceVariant,
-          size: 18,
-        ),
-      ],
     );
   }
 }
