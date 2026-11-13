@@ -656,7 +656,7 @@ class _RecurringScreenState extends ConsumerState<RecurringScreen>
           children: [
             Icon(Icons.repeat, color: Theme.of(context).colorScheme.primary),
             SizedBox(width: 12),
-            Text('Auto Transactions'),
+            Expanded(child: Text('Auto Transactions')),
           ],
         ),
         content: Column(

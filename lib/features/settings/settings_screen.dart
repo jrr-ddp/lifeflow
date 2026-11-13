@@ -25,6 +25,7 @@ import 'package:lifeflow/features/settings/help_screen.dart';
 import 'package:lifeflow/features/settings/privacy_policy_screen.dart';
 import 'package:lifeflow/features/settings/terms_of_service_screen.dart';
 import 'package:lifeflow/features/settings/data_management_help_screen.dart';
+import 'package:lifeflow/features/settings/dashboard_cards_screen.dart';
 import 'package:lifeflow/features/settings/find_duplicates_screen.dart';
 import 'package:lifeflow/features/onboarding/daily_reminder_prompt.dart';
 import 'package:lifeflow/services/notifications/notification_service.dart';
@@ -1303,6 +1304,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     const SizedBox(height: 12),
                     _buildThemeSelector(themeMode),
                     const SizedBox(height: 24),
+                    _SettingsTile(
+                      icon: Icons.dashboard_customize_outlined,
+                      title: 'Dashboard cards',
+                      subtitle: 'Show, hide and reorder dashboard cards',
+                      onTap: () {
+                        HapticFeedback.lightImpact();
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const DashboardCardsScreen(),
+                          ),
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 8),
                     _SettingsTile(
                       icon: Icons.language,
                       title: 'Language',

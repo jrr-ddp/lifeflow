@@ -16,6 +16,7 @@ import 'package:lifeflow/services/currency_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:intl/intl.dart';
 import 'dashboard_conroller.dart';
+import 'dashboard_layout.dart';
 import '../tasks/tasks_controller.dart';
 import '../money/add_transaction_screen.dart';
 import '../bills/add_edit_bill_screen.dart';
@@ -138,6 +139,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(dashboardProvider);
+    final layout = ref.watch(dashboardLayoutProvider);
     final colors = LifeFlowScreenTheme.dashboard(context);
     // Shared by both the dashboard's inline "Quick Actions" grid and the
     // FAB's pop-up sheet, so the two never drift into duplicated (and
@@ -199,15 +201,21 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                   : CustomScrollView(
                       physics: const AlwaysScrollableScrollPhysics(),
                       slivers: [
-                        SliverToBoxAdapter(
-                          child: Container(
-                            color: colors.header,
-                            child: Padding(
-                              padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
-                              child: _buildHelpCard(colors),
+                        if (layout.isVisible(DashboardSection.helpCard))
+                          SliverToBoxAdapter(
+                            child: Container(
+                              color: colors.header,
+                              child: Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  16,
+                                  8,
+                                  16,
+                                  20,
+                                ),
+                                child: _buildHelpCard(colors),
+                              ),
                             ),
                           ),
-                        ),
                         SliverToBoxAdapter(
                           child: Container(
                             color: colors.body,
@@ -224,67 +232,29 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                                   _buildMonthHeader(),
                                   const SizedBox(height: 16),
 
-                                  _buildSummaryCards(state, colors),
-                                  const SizedBox(height: 16),
-
-                                  _buildNetWorthWidget(context),
-                                  const SizedBox(height: 24),
-
-                                  _buildMonthlyComparisonSection(context, ref),
-                                  const SizedBox(height: 24),
-
-                                  _buildTrendSection(context, ref),
-                                  const SizedBox(height: 24),
-
-                                  _buildSectionHeader(
-                                    'Upcoming Bills (Next 7 Days)',
-                                  ),
-                                  const SizedBox(height: 8),
-                                  if (state.upcomingBills.isEmpty)
-                                    _buildEmptyCard(
-                                      colors,
-                                      Icons.receipt_long,
-                                      'No upcoming bills',
-                                      'Bills due in the next 7 days will appear here',
-                                    )
-                                  else
-                                    ...state.upcomingBills.map(
-                                      (bill) => _buildBillCard(bill, colors),
+                                  // Cards in the user's order, hidden ones
+                                  // skipped (Settings → Dashboard cards).
+                                  for (final section in layout.visibleOrder)
+                                    Padding(
+                                      padding: EdgeInsets.only(
+                                        bottom:
+                                            section == DashboardSection.summary
+                                            ? 16
+                                            : 24,
+                                      ),
+                                      child: _buildDashboardSection(
+                                        section,
+                                        state,
+                                        colors,
+                                      ),
                                     ),
-
-                                  const SizedBox(height: 24),
-
-                                  _buildSectionHeader('Today\'s Tasks'),
-                                  const SizedBox(height: 8),
-                                  if (state.todayTasks.isEmpty)
+                                  if (layout.visibleOrder.isEmpty)
                                     _buildEmptyCard(
                                       colors,
-                                      Icons.check_circle_outline,
-                                      'No tasks for today',
-                                      'Tasks due today will appear here',
-                                    )
-                                  else
-                                    ...state.todayTasks.map(
-                                      (task) => _buildTaskCard(task, colors),
-                                    ),
-
-                                  const SizedBox(height: 24),
-
-                                  _buildSectionHeader(
-                                    'Service Reminders (Next 30 Days)',
-                                  ),
-                                  const SizedBox(height: 8),
-                                  if (state.upcomingServices.isEmpty)
-                                    _buildEmptyCard(
-                                      colors,
-                                      Icons.build_circle_outlined,
-                                      'No services due soon',
-                                      'Services due in the next 30 days will appear here',
-                                    )
-                                  else
-                                    ...state.upcomingServices.map(
-                                      (service) =>
-                                          _buildServiceCard(service, colors),
+                                      Icons.dashboard_customize_outlined,
+                                      'All dashboard cards are hidden',
+                                      'Turn them back on in Settings → '
+                                          'Dashboard cards',
                                     ),
                                 ],
                               ),
@@ -447,6 +417,81 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       ),
     ];
   }
+
+  Widget _buildDashboardSection(
+    DashboardSection section,
+    DashboardState state,
+    LifeFlowScreenColors colors,
+  ) {
+    switch (section) {
+      case DashboardSection.helpCard:
+        return _buildHelpCard(colors);
+      case DashboardSection.summary:
+        return _buildSummaryCards(state, colors);
+      case DashboardSection.netWorth:
+        return _buildNetWorthWidget(context);
+      case DashboardSection.monthlyComparison:
+        return _buildMonthlyComparisonSection(context, ref);
+      case DashboardSection.trend:
+        return _buildTrendSection(context, ref);
+      case DashboardSection.bills:
+        return _sectionWithList(
+          'Upcoming Bills (Next 7 Days)',
+          state.upcomingBills.isEmpty
+              ? [
+                  _buildEmptyCard(
+                    colors,
+                    Icons.receipt_long,
+                    'No upcoming bills',
+                    'Bills due in the next 7 days will appear here',
+                  ),
+                ]
+              : [
+                  for (final bill in state.upcomingBills)
+                    _buildBillCard(bill, colors),
+                ],
+        );
+      case DashboardSection.tasks:
+        return _sectionWithList(
+          'Today\'s Tasks',
+          state.todayTasks.isEmpty
+              ? [
+                  _buildEmptyCard(
+                    colors,
+                    Icons.check_circle_outline,
+                    'No tasks for today',
+                    'Tasks due today will appear here',
+                  ),
+                ]
+              : [
+                  for (final task in state.todayTasks)
+                    _buildTaskCard(task, colors),
+                ],
+        );
+      case DashboardSection.services:
+        return _sectionWithList(
+          'Service Reminders (Next 30 Days)',
+          state.upcomingServices.isEmpty
+              ? [
+                  _buildEmptyCard(
+                    colors,
+                    Icons.build_circle_outlined,
+                    'No services due soon',
+                    'Services due in the next 30 days will appear here',
+                  ),
+                ]
+              : [
+                  for (final service in state.upcomingServices)
+                    _buildServiceCard(service, colors),
+                ],
+        );
+    }
+  }
+
+  Widget _sectionWithList(String title, List<Widget> items) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [_buildSectionHeader(title), const SizedBox(height: 8), ...items],
+  );
 
   Widget _buildHelpCard(LifeFlowScreenColors colors) {
     final theme = Theme.of(context);
@@ -1875,7 +1920,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                           Theme.of(context).colorScheme.tertiary,
                         ),
                       if (task.isSkipped)
-                        _taskBadge(Icons.skip_next, task.skippedBadge, Colors.orange),
+                        _taskBadge(
+                          Icons.skip_next,
+                          task.skippedBadge,
+                          Colors.orange,
+                        ),
                     ],
                   ),
 

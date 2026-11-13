@@ -12,6 +12,8 @@ import 'package:lifeflow/features/dashboard/dashboard_conroller.dart';
 import 'package:lifeflow/features/dashboard/dashboard_screen.dart';
 import 'package:lifeflow/features/bills/bills_controller.dart';
 import 'package:lifeflow/features/bills/bills_screen.dart';
+import 'package:lifeflow/features/settings/dashboard_cards_screen.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:lifeflow/features/recurring/recurring_controller.dart';
 import 'package:lifeflow/features/recurring/recurring_screen.dart';
 import 'package:lifeflow/features/tasks/manage_recurring_tasks_controller.dart';
@@ -99,6 +101,7 @@ void main() {
   final colors = LifeFlowPalette.tasksLight;
 
   setUpAll(_loadRealisticFont);
+  setUp(() => SharedPreferences.setMockInitialValues({}));
 
   testWidgets('form building blocks do not overflow', (tester) async {
     final found = await _overflows(
@@ -253,6 +256,7 @@ void main() {
   testWidgets('dashboard screen does not overflow', (tester) async {
     final now = DateTime.now();
     final screens = <String, Widget Function()>{
+      'Dashboard cards settings': () => testApp(const DashboardCardsScreen()),
       'Dashboard': () => testApp(
         const DashboardScreen(),
         overrides: [
