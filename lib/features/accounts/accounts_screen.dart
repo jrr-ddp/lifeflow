@@ -305,9 +305,13 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
             children: [
               Icon(icon, size: 14, color: Colors.white60),
               const SizedBox(width: 4),
-              Text(
-                label,
-                style: const TextStyle(color: Colors.white60, fontSize: 11),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white60, fontSize: 11),
+                ),
               ),
             ],
           ),

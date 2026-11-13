@@ -93,7 +93,9 @@ class _FinancialTrendLineChartState extends State<FinancialTrendLineChart> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
                 children: [
                   _filterChip(
                     value: _range,
@@ -101,7 +103,6 @@ class _FinancialTrendLineChartState extends State<FinancialTrendLineChart> {
                     onChanged: (v) => setState(() => _range = v!),
                     isDark: isDark,
                   ),
-                  const SizedBox(width: 6),
                   _filterChip(
                     value: _dataFilter,
                     items: ['Both', 'Balance', 'Cash Flow'],

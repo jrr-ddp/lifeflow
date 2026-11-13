@@ -137,7 +137,9 @@ class _EnhancedMonthlyComparisonChartState
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // Row 1
-              Row(
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
                 children: [
                   _filterChip(
                     value: selectedYear.toString(),
@@ -146,7 +148,6 @@ class _EnhancedMonthlyComparisonChartState
                         setState(() => selectedYear = int.parse(v!)),
                     isDark: isDark,
                   ),
-                  const SizedBox(width: 6),
                   _filterChip(
                     value: '$monthRange month${monthRange > 1 ? 's' : ''}',
                     items: ['1 month', '3 months', '6 months', '12 months'],
@@ -155,7 +156,6 @@ class _EnhancedMonthlyComparisonChartState
                     ),
                     isDark: isDark,
                   ),
-                  const SizedBox(width: 6),
                   _filterChip(
                     value: typeFilter,
                     items: ['All', 'Personal', 'Business'],

@@ -133,49 +133,69 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
           indicatorColor: Theme.of(context).colorScheme.primary,
           tabs: [
             Tab(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Badge(
-                    label: Text('${state.expenses.length}'),
-                    child: const Icon(Icons.remove_circle_outline),
-                  ),
-                  const SizedBox(height: 4),
-                  const Text('Expenses', style: TextStyle(fontSize: 11)),
-                ],
+              height: 56,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Badge(
+                      label: Text('${state.expenses.length}'),
+                      child: const Icon(Icons.remove_circle_outline),
+                    ),
+                    const SizedBox(height: 4),
+                    const Text('Expenses', style: TextStyle(fontSize: 11)),
+                  ],
+                ),
               ),
             ),
             Tab(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Badge(
-                    label: Text('${state.incomes.length}'),
-                    child: const Icon(Icons.add_circle_outline),
-                  ),
-                  const SizedBox(height: 4),
-                  const Text('Income', style: TextStyle(fontSize: 11)),
-                ],
+              height: 56,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Badge(
+                      label: Text('${state.incomes.length}'),
+                      child: const Icon(Icons.add_circle_outline),
+                    ),
+                    const SizedBox(height: 4),
+                    const Text('Income', style: TextStyle(fontSize: 11)),
+                  ],
+                ),
               ),
             ),
             const Tab(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.bar_chart),
-                  SizedBox(height: 4),
-                  Text('Reports', style: TextStyle(fontSize: 11)),
-                ],
+              height: 56,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.bar_chart),
+                    SizedBox(height: 4),
+                    Text('Reports', style: TextStyle(fontSize: 11)),
+                  ],
+                ),
               ),
             ),
             const Tab(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.repeat),
-                  SizedBox(height: 4),
-                  Text('Recurring', style: TextStyle(fontSize: 11)),
-                ],
+              height: 56,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.repeat),
+                    SizedBox(height: 4),
+                    Text('Recurring', style: TextStyle(fontSize: 11)),
+                  ],
+                ),
               ),
             ),
           ],
@@ -1768,11 +1788,15 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
               children: [
                 Icon(Icons.bolt, size: 18, color: accentColor),
                 const SizedBox(width: 8),
-                Text(
-                  isIncome ? 'Quick Add Income' : 'Quick Add Expense',
-                  style: Theme.of(context).textTheme.labelLarge,
+                Expanded(
+                  child: Text(
+                    isIncome ? 'Quick Add Income' : 'Quick Add Expense',
+                    style: Theme.of(context).textTheme.labelLarge,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
-                const Spacer(),
+                const SizedBox(width: 8),
                 Text(
                   'Tap + to repeat',
                   style: Theme.of(context).textTheme.bodySmall,
@@ -1781,7 +1805,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
             ),
             const SizedBox(height: 10),
             SizedBox(
-              height: 78,
+              height: 90,
               child: ListView.builder(
                 scrollDirection: Axis.horizontal,
                 itemCount: recentTransactions.length,

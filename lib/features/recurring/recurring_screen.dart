@@ -278,8 +278,11 @@ class _RecurringScreenState extends ConsumerState<RecurringScreen>
                       ),
                     const SizedBox(height: 4),
 
-                    // Frequency & Next Due
-                    Row(
+                    // Frequency & Next Due (wraps on narrow screens)
+                    Wrap(
+                      spacing: 0,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Container(
                           padding: const EdgeInsets.symmetric(

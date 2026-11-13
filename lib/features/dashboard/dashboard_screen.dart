@@ -520,7 +520,14 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(monthYear, style: Theme.of(context).textTheme.titleLarge),
+        Flexible(
+          child: Text(
+            monthYear,
+            style: Theme.of(context).textTheme.titleLarge,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
