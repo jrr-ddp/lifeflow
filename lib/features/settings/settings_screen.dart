@@ -100,7 +100,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   static const _quickAddNotificationKey = 'settings_quick_add_notification';
   static const _backTapKey = 'settings_back_tap_enabled';
 
-  static const _settingsChannel = MethodChannel('com.watermelon.lifeflow/settings');
+  static const _settingsChannel = MethodChannel(
+    'com.watermelon.lifeflow/settings',
+  );
 
   @override
   void initState() {
@@ -1445,7 +1447,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 const SizedBox(height: 12),
 
                 _SettingsSectionCard(
-                  title: '',
+                  title: 'Backup & Data',
                   colors: colors,
                   isDark: isDark,
                   children: [
@@ -1635,8 +1637,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     _SettingsTile(
                       icon: Icons.lock_clock_outlined,
                       title: 'Auto-lock',
-                      subtitle:
-                          AppLockService.labelFor(_autoLockSeconds),
+                      subtitle: AppLockService.labelFor(_autoLockSeconds),
                       onTap: () {
                         HapticFeedback.lightImpact();
                         _chooseAutoLock();
@@ -1911,8 +1912,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     _SettingsSwitchTile(
                       icon: Icons.event_repeat_outlined,
                       title: 'Daily Expense Reminder',
-                      subtitle:
-                          'A daily nudge to log your expenses and income',
+                      subtitle: 'A daily nudge to log your expenses and income',
                       value: _dailyReminderEnabled,
                       onChanged: _toggleDailyReminder,
                     ),
@@ -1921,7 +1921,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       _SettingsTile(
                         icon: Icons.access_time,
                         title: 'Reminder Time',
-                        subtitle: 'Daily at ${_dailyReminderTime.format(context)}',
+                        subtitle:
+                            'Daily at ${_dailyReminderTime.format(context)}',
                         trailing: TextButton(
                           onPressed: _pickDailyReminderTime,
                           child: const Text('Change'),
@@ -2125,7 +2126,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 // WIDGET COMPONENTS
 // ══════════════════════════════════════════════════════════════════════════
 
-class _SettingsSectionCard extends StatelessWidget {
+/// A Settings group. With a [title] it is collapsible: tap the header to
+/// open / close it (like Quick Add on the Money tab). Closed by default;
+/// the choice is remembered per section.
+class _SettingsSectionCard extends StatefulWidget {
   final String title;
   final List<Widget> children;
   final LifeFlowScreenColors colors;
@@ -2138,33 +2142,138 @@ class _SettingsSectionCard extends StatelessWidget {
     required this.isDark,
   });
 
+  static const _icons = <String, IconData>{
+    'Appearance': Icons.palette_outlined,
+    'App Settings': Icons.tune_rounded,
+    'Backup & Data': Icons.storage_rounded,
+    'Security': Icons.lock_outline_rounded,
+    'Data & Privacy': Icons.privacy_tip_outlined,
+    'Notifications': Icons.notifications_none_rounded,
+    'Share LifeFlow': Icons.share_outlined,
+    'Support & About': Icons.help_outline_rounded,
+  };
+
+  @override
+  State<_SettingsSectionCard> createState() => _SettingsSectionCardState();
+}
+
+class _SettingsSectionCardState extends State<_SettingsSectionCard> {
+  bool _open = false;
+
+  String get _key => 'settings_section_open_${widget.title}';
+  bool get _collapsible => widget.title.isNotEmpty;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_collapsible) _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final open = prefs.getBool(_key);
+      if (open != null && mounted) setState(() => _open = open);
+    } catch (_) {}
+  }
+
+  Future<void> _toggle() async {
+    HapticFeedback.selectionClick();
+    setState(() => _open = !_open);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_key, _open);
+    } catch (_) {}
+  }
+
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final icon = _SettingsSectionCard._icons[widget.title] ?? Icons.settings;
+
     return Container(
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: colors.card,
+        color: widget.colors.card,
         borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
-        border: Border.all(color: Theme.of(context).dividerColor, width: 1),
+        border: Border.all(color: theme.dividerColor, width: 1),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.12 : 0.03),
+            color: Colors.black.withValues(alpha: widget.isDark ? 0.12 : 0.03),
             blurRadius: 14,
             offset: const Offset(0, 6),
           ),
         ],
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (title.isNotEmpty) ...[
-              Text(title, style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: 12),
-            ],
-            ...children,
-          ],
-        ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_collapsible)
+            Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: _toggle,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 32,
+                        height: 32,
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.primary.withValues(
+                            alpha: 0.12,
+                          ),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Icon(
+                          icon,
+                          size: 18,
+                          color: theme.colorScheme.primary,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          widget.title,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      AnimatedRotation(
+                        turns: _open ? 0.5 : 0,
+                        duration: const Duration(milliseconds: 200),
+                        child: Icon(
+                          Icons.keyboard_arrow_down_rounded,
+                          color: theme.textTheme.bodySmall?.color,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOut,
+            alignment: Alignment.topCenter,
+            child: _collapsible && !_open
+                ? const SizedBox(width: double.infinity)
+                : Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      16,
+                      _collapsible ? 0 : 16,
+                      16,
+                      16,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: widget.children,
+                    ),
+                  ),
+          ),
+        ],
       ),
     );
   }
