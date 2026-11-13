@@ -12,6 +12,7 @@ import '../../data/models/asset.dart';
 import '../../data/models/account.dart';
 import '../../data/models/service_record.dart';
 import '../../data/repositories/account_repository.dart';
+import '../../core/widgets/floating_nav_bar.dart';
 import '../../core/widgets/icon_picker.dart';
 import '../dashboard/dashboard_conroller.dart';
 import '../../services/automation/service_to_money_automation.dart';
@@ -134,7 +135,12 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
                     onRefresh: () =>
                         ref.read(servicesProvider.notifier).loadData(),
                     child: ListView(
-                      padding: const EdgeInsets.all(16),
+                      padding: EdgeInsets.fromLTRB(
+                        16,
+                        16,
+                        16,
+                        16 + navListBottomSpace(context),
+                      ),
                       children: [
                         // Upcoming services summary
                         if (!_searchActive &&

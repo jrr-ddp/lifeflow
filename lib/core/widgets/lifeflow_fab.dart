@@ -2,6 +2,8 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 
+import '../../app/theme/lifeflow_theme.dart';
+
 /// The app's floating action button: frosted glass tinted with the brand
 /// blue-to-purple gradient — the same look as the dashboard's "Quick Add"
 /// button, so every screen's add button reads as one visual language.
@@ -24,16 +26,16 @@ class LifeFlowFab extends StatelessWidget {
     this.small = false,
   });
 
-  static const gradientStart = Color(0xFF2E9DF7);
-  static const gradientEnd = Color(0xFF8E2DE2);
-
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final gradientStart = LifeFlowPalette.brandStartOf(context);
+    final gradientEnd = LifeFlowPalette.brandEndOf(context);
     final enabled = onPressed != null;
     final radius = small ? 20.0 : 28.0;
     final size = small ? 44.0 : 56.0;
-    final alpha = enabled ? (isDark ? 0.55 : 0.68) : 0.30;
+    // Solid brand gradient (reads as one clean colour on light and dark).
+    final alpha = enabled ? 1.0 : 0.35;
 
     final Widget content = label == null
         ? SizedBox(
@@ -68,7 +70,7 @@ class LifeFlowFab extends StatelessWidget {
         boxShadow: [
           if (enabled)
             BoxShadow(
-              color: gradientEnd.withValues(alpha: isDark ? 0.35 : 0.28),
+              color: gradientStart.withValues(alpha: isDark ? 0.45 : 0.30),
               blurRadius: small ? 16 : 26,
               offset: Offset(0, small ? 6 : 12),
             ),

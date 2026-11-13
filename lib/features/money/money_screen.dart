@@ -8,6 +8,7 @@ import 'package:lifeflow/features/money/recurring_transactions_tab.dart';
 import 'package:lifeflow/features/recurring/add_recurring_screen.dart';
 import 'package:lifeflow/services/currency_service.dart';
 import 'package:lifeflow/data/models/currency_model.dart';
+import '../../core/widgets/floating_nav_bar.dart';
 import '../../core/widgets/lifeflow_fab.dart';
 import '../../core/utils/category_allocations.dart';
 import 'money_controller.dart';
@@ -279,6 +280,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                 ),
               ],
             ),
+      floatingActionButtonLocation: NavBarInset.fabLocation(context),
       floatingActionButton: AnimatedBuilder(
         animation: _tabController,
         builder: (context, _) => LifeFlowFab(
@@ -1129,7 +1131,9 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
             )
           else
             SliverPadding(
-              padding: const EdgeInsets.only(bottom: 96),
+              padding: EdgeInsets.only(
+                bottom: 24 + navListBottomSpace(context),
+              ),
               sliver: SliverList.builder(
                 itemCount: filtered.length,
                 itemBuilder: (context, index) {

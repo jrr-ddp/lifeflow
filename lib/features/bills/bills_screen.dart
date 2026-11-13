@@ -5,6 +5,7 @@ import 'package:lifeflow/data/models/currency_model.dart';
 import 'package:lifeflow/services/currency_service.dart';
 import 'bills_controller.dart';
 import 'add_edit_bill_screen.dart';
+import '../../core/widgets/floating_nav_bar.dart';
 import '../../core/widgets/lifeflow_fab.dart';
 import '../../data/models/bill.dart';
 import '../dashboard/dashboard_conroller.dart';
@@ -221,6 +222,7 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
                 ),
               ],
             ),
+      floatingActionButtonLocation: NavBarInset.fabLocation(context),
       floatingActionButton: LifeFlowFab(
         icon: Icons.add,
         label: 'Add Bill',
@@ -531,7 +533,7 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
     return RefreshIndicator(
       onRefresh: () => ref.read(billsProvider.notifier).loadData(),
       child: ListView.builder(
-        padding: const EdgeInsets.all(8),
+        padding: EdgeInsets.fromLTRB(8, 8, 8, 8 + navListBottomSpace(context)),
         physics: const AlwaysScrollableScrollPhysics(),
         itemCount: bills.length,
         itemBuilder: (context, index) {
@@ -586,7 +588,7 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
     return RefreshIndicator(
       onRefresh: () => ref.read(billsProvider.notifier).loadData(),
       child: ListView.builder(
-        padding: const EdgeInsets.all(8),
+        padding: EdgeInsets.fromLTRB(8, 8, 8, 8 + navListBottomSpace(context)),
         itemCount: paidBills.length,
         itemBuilder: (context, index) {
           final bill = paidBills[index];

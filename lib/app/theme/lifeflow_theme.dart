@@ -29,6 +29,37 @@ class LifeFlowScreenColors {
 class LifeFlowPalette {
   LifeFlowPalette._();
 
+  // ---------- BRAND ACCENT ----------
+  // Used for the add buttons, the selected nav-bar tab, Quick Add and other
+  // highlight accents (and the home-screen widget badge in
+  // res/drawable[-night]/widget_add_badge_background.xml).
+  //
+  // Light: "Slate Blue" — calm slate to bright blue on pale backgrounds.
+  // Dark: "Deep Ocean" — the slate start sinks into dark surfaces, so dark mode
+  // starts from navy and ends on sky blue to stay vivid.
+  static const Color brandStart = Color(0xFF334155);
+  static const Color brandEnd = Color(0xFF3B82F6);
+  static const Color brandStartDark = Color(0xFF1E3A8A);
+  static const Color brandEndDark = Color(0xFF0EA5E9);
+
+  static bool _dark(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark;
+
+  /// Brand gradient start for the current theme.
+  static Color brandStartOf(BuildContext context) =>
+      _dark(context) ? brandStartDark : brandStart;
+
+  /// Brand gradient end for the current theme.
+  static Color brandEndOf(BuildContext context) =>
+      _dark(context) ? brandEndDark : brandEnd;
+
+  /// Brand gradient (top-left to bottom-right) for the current theme.
+  static LinearGradient brandGradientOf(BuildContext context) => LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [brandStartOf(context), brandEndOf(context)],
+  );
+
   // ---------- LIGHT THEME ----------
   static const Color lightScaffold = Color(0xFFF5F7FB);
   static const Color lightSurface = Color(0xFFFFFFFF);

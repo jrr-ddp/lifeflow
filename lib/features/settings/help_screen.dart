@@ -1343,14 +1343,7 @@ If your phone has no screen lock, LifeFlow can't confirm you are the owner. Eith
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [
-            Color(0xFF2E9DF7),
-            Color(0xFF8E2DE2),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+        gradient: LifeFlowPalette.brandGradientOf(context),
         borderRadius: BorderRadius.circular(16),
       ),
       child: Column(

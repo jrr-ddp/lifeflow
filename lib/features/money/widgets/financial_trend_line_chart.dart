@@ -1,6 +1,7 @@
 import 'package:lifeflow/core/widgets/motion.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:lifeflow/app/theme/lifeflow_theme.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:intl/intl.dart';
 import 'package:lifeflow/services/currency_service.dart';
@@ -696,7 +697,7 @@ class _FinancialTrendLineChartState extends State<FinancialTrendLineChart> {
 
   // Brand accent (same blue as the Quick Add badge/FAB gradient) used to
   // tint these chips as translucent glass pills instead of flat rectangles.
-  static const _chipAccent = Color(0xFF2E9DF7);
+  static const _chipAccent = LifeFlowPalette.brandEnd;
 
   Widget _filterChip({
     required String value,

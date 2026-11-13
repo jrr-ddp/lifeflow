@@ -6,7 +6,6 @@ import '../../core/text_suggestions/suggestion_providers.dart';
 import '../../core/utils/validators.dart';
 import '../../core/widgets/form_section.dart';
 import '../../core/widgets/icon_picker.dart';
-import '../../core/widgets/lifeflow_fab.dart';
 import '../../core/widgets/smart_text_field.dart';
 import '../../data/local/isar_service.dart';
 import '../../data/models/account.dart';
@@ -420,14 +419,7 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
                 height: 36,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(12),
-                  gradient: const LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      LifeFlowFab.gradientStart,
-                      LifeFlowFab.gradientEnd,
-                    ],
-                  ),
+                  gradient: LifeFlowPalette.brandGradientOf(context),
                 ),
                 child: const Icon(Icons.add, color: Colors.white, size: 22),
               ),

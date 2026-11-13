@@ -32,6 +32,7 @@ import '../../data/repositories/auth_repository.dart';
 import '../auth/login_screen.dart';
 import '../../app/app.dart';
 import '../settings/settings_screen.dart';
+import '../../core/widgets/floating_nav_bar.dart';
 import '../../core/utils/task_skip_label.dart';
 import '../../core/widgets/motion.dart';
 import '../../core/widgets/currency_symbol.dart';
@@ -221,11 +222,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                           child: Container(
                             color: colors.body,
                             child: Padding(
-                              padding: const EdgeInsets.fromLTRB(
+                              padding: EdgeInsets.fromLTRB(
                                 16,
                                 20,
                                 16,
-                                24,
+                                24 + navListBottomSpace(context),
                               ),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -275,6 +276,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           ),
         ],
       ),
+      floatingActionButtonLocation: NavBarInset.fabLocation(context),
       floatingActionButton: Padding(
         padding: const EdgeInsets.only(bottom: 8, right: 4),
         child: ExpandableFAB(items: quickActions),

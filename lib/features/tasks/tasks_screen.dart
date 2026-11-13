@@ -9,6 +9,7 @@ import 'package:lifeflow/features/tasks/task_templates_data.dart';
 import 'package:lifeflow/features/tasks/recurring_task_delete_sheet.dart';
 import 'package:lifeflow/features/tasks/manage_recurring_tasks_screen.dart';
 
+import '../../core/widgets/floating_nav_bar.dart';
 import '../../core/utils/task_skip_label.dart';
 import '../../core/widgets/lifeflow_fab.dart';
 import '../../core/widgets/swipeable_widgets.dart';
@@ -176,6 +177,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
                 ),
               ],
             ),
+      floatingActionButtonLocation: NavBarInset.fabLocation(context),
       floatingActionButton: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.end,
@@ -779,7 +781,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
     return RefreshIndicator(
       onRefresh: () => ref.read(tasksProvider.notifier).loadData(),
       child: ListView.builder(
-        padding: const EdgeInsets.all(8),
+        padding: EdgeInsets.fromLTRB(8, 8, 8, 8 + navListBottomSpace(context)),
         physics: const AlwaysScrollableScrollPhysics(),
         itemCount: tasks.length,
         itemBuilder: (_, i) {

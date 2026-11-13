@@ -3,6 +3,8 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../app/theme/lifeflow_theme.dart';
+
 import 'lifeflow_fab.dart';
 
 /// Floating "Quick Add" button. Tapping it opens a compact grid of actions
@@ -73,8 +75,8 @@ class _QuickAddSheet extends StatelessWidget {
             // a light-theme dashboard — a plain black shadow alone reads
             // as flat when both the sheet and the page behind it are pale.
             BoxShadow(
-              color: const Color(
-                0xFF2E9DF7,
+              color: LifeFlowPalette.brandEndOf(
+                context,
               ).withValues(alpha: isDark ? 0.20 : 0.16),
               blurRadius: 40,
               offset: const Offset(0, -6),
@@ -106,16 +108,16 @@ class _QuickAddSheet extends StatelessWidget {
                   end: Alignment.bottomRight,
                   colors: [
                     Color.alphaBlend(
-                      const Color(
-                        0xFF2E9DF7,
+                      LifeFlowPalette.brandEndOf(
+                        context,
                       ).withValues(alpha: isDark ? 0.22 : 0.20),
                       theme.colorScheme.surface.withValues(
                         alpha: isDark ? 0.55 : 0.72,
                       ),
                     ),
                     Color.alphaBlend(
-                      const Color(
-                        0xFF8E2DE2,
+                      LifeFlowPalette.brandStartOf(
+                        context,
                       ).withValues(alpha: isDark ? 0.20 : 0.16),
                       theme.colorScheme.surface.withValues(
                         alpha: isDark ? 0.55 : 0.72,
@@ -126,7 +128,9 @@ class _QuickAddSheet extends StatelessWidget {
                 border: Border.all(
                   color: isDark
                       ? Colors.white.withValues(alpha: 0.18)
-                      : const Color(0xFF2E9DF7).withValues(alpha: 0.32),
+                      : LifeFlowPalette.brandEndOf(
+                          context,
+                        ).withValues(alpha: 0.32),
                   width: 1.4,
                 ),
               ),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../core/widgets/floating_nav_bar.dart';
 import 'dashboard/dashboard_screen.dart';
 import 'money/money_screen.dart';
 import 'bills/bills_screen.dart';
@@ -23,59 +24,61 @@ class _MainNavigationState extends ConsumerState<MainNavigation> {
     ServicesScreen(),
   ];
 
+  static const _items = [
+    FloatingNavItem(
+      icon: Icons.dashboard_outlined,
+      selectedIcon: Icons.dashboard_rounded,
+      label: 'Dashboard',
+    ),
+    FloatingNavItem(
+      icon: Icons.account_balance_wallet_outlined,
+      selectedIcon: Icons.account_balance_wallet_rounded,
+      label: 'Money',
+    ),
+    FloatingNavItem(
+      icon: Icons.receipt_long_outlined,
+      selectedIcon: Icons.receipt_long_rounded,
+      label: 'Bills',
+    ),
+    FloatingNavItem(
+      icon: Icons.check_circle_outline_rounded,
+      selectedIcon: Icons.check_circle_rounded,
+      label: 'Tasks',
+    ),
+    FloatingNavItem(
+      icon: Icons.build_circle_outlined,
+      selectedIcon: Icons.build_circle_rounded,
+      label: 'Services',
+    ),
+  ];
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final currentIndex = ref.watch(navIndexProvider);
+    // The bar floats over the screens (no strip behind it). Screens draw
+    // to the bottom and lift their add button above the bar.
+    final safeBottom = MediaQuery.paddingOf(context).bottom;
+    const barBottomGap = 6.0;
+    final inset = FloatingNavBar.height + barBottomGap + safeBottom;
 
     return Scaffold(
       resizeToAvoidBottomInset: false,
-      body: IndexedStack(index: currentIndex, children: _screens),
+      extendBody: true,
+      backgroundColor: Colors.transparent,
+      body: NavBarInset(
+        height: inset,
+        child: IndexedStack(index: currentIndex, children: _screens),
+      ),
       bottomNavigationBar: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(20),
-            child: NavigationBar(
-              height: 76,
-              selectedIndex: currentIndex,
-              backgroundColor: theme.navigationBarTheme.backgroundColor,
-              indicatorColor: theme.colorScheme.primary.withValues(
-                alpha: theme.brightness == Brightness.dark ? 0.18 : 0.14,
-              ),
-              labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-              onDestinationSelected: (index) {
-                ref.read(navIndexProvider.notifier).state = index;
-              },
-              destinations: const [
-                NavigationDestination(
-                  icon: Icon(Icons.dashboard_outlined),
-                  selectedIcon: Icon(Icons.dashboard),
-                  label: 'Dashboard',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.account_balance_wallet_outlined),
-                  selectedIcon: Icon(Icons.account_balance_wallet),
-                  label: 'Money',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.receipt_long_outlined),
-                  selectedIcon: Icon(Icons.receipt_long),
-                  label: 'Bills',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.check_circle_outline),
-                  selectedIcon: Icon(Icons.check_circle),
-                  label: 'Tasks',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.build_circle_outlined),
-                  selectedIcon: Icon(Icons.build_circle),
-                  label: 'Services',
-                ),
-              ],
-            ),
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, barBottomGap),
+          child: FloatingNavBar(
+            items: _items,
+            selectedIndex: currentIndex,
+            onSelected: (index) {
+              ref.read(navIndexProvider.notifier).state = index;
+            },
           ),
         ),
       ),
