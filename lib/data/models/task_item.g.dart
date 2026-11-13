@@ -53,23 +53,25 @@ const TaskItemSchema = CollectionSchema(
     r'rts': PropertySchema(id: 18, name: r'rts', type: IsarType.dateTimeList),
     r'sid': PropertySchema(id: 19, name: r'sid', type: IsarType.string),
     r'sk': PropertySchema(id: 20, name: r'sk', type: IsarType.bool),
-    r'sp': PropertySchema(id: 21, name: r'sp', type: IsarType.bool),
+    r'skn': PropertySchema(id: 21, name: r'skn', type: IsarType.long),
+    r'skt': PropertySchema(id: 22, name: r'skt', type: IsarType.dateTime),
+    r'sp': PropertySchema(id: 23, name: r'sp', type: IsarType.bool),
     r'st': PropertySchema(
-      id: 22,
+      id: 24,
       name: r'st',
       type: IsarType.objectList,
 
       target: r'SubTask',
     ),
-    r't': PropertySchema(id: 23, name: r't', type: IsarType.string),
+    r't': PropertySchema(id: 25, name: r't', type: IsarType.string),
     r'typ': PropertySchema(
-      id: 24,
+      id: 26,
       name: r'typ',
       type: IsarType.byte,
       enumMap: _TaskItemtaskTypeEnumValueMap,
     ),
-    r'u': PropertySchema(id: 25, name: r'u', type: IsarType.string),
-    r'ua': PropertySchema(id: 26, name: r'ua', type: IsarType.dateTime),
+    r'u': PropertySchema(id: 27, name: r'u', type: IsarType.string),
+    r'ua': PropertySchema(id: 28, name: r'ua', type: IsarType.dateTime),
   },
 
   estimateSize: _taskItemEstimateSize,
@@ -265,17 +267,19 @@ void _taskItemSerialize(
   writer.writeDateTimeList(offsets[18], object.reminderTimes);
   writer.writeString(offsets[19], object.seriesId);
   writer.writeBool(offsets[20], object.isSkipped);
-  writer.writeBool(offsets[21], object.isSeriesPaused);
+  writer.writeLong(offsets[21], object.skippedCount);
+  writer.writeDateTime(offsets[22], object.skippedThrough);
+  writer.writeBool(offsets[23], object.isSeriesPaused);
   writer.writeObjectList<SubTask>(
-    offsets[22],
+    offsets[24],
     allOffsets,
     SubTaskSchema.serialize,
     object.subTasks,
   );
-  writer.writeString(offsets[23], object.title);
-  writer.writeByte(offsets[24], object.taskType.index);
-  writer.writeString(offsets[25], object.uid);
-  writer.writeDateTime(offsets[26], object.updatedAt);
+  writer.writeString(offsets[25], object.title);
+  writer.writeByte(offsets[26], object.taskType.index);
+  writer.writeString(offsets[27], object.uid);
+  writer.writeDateTime(offsets[28], object.updatedAt);
 }
 
 TaskItem _taskItemDeserialize(
@@ -315,21 +319,23 @@ TaskItem _taskItemDeserialize(
   object.reminderTimes = reader.readDateTimeList(offsets[18]) ?? [];
   object.seriesId = reader.readStringOrNull(offsets[19]);
   object.isSkipped = reader.readBool(offsets[20]);
-  object.isSeriesPaused = reader.readBool(offsets[21]);
+  object.skippedCount = reader.readLongOrNull(offsets[21]);
+  object.skippedThrough = reader.readDateTimeOrNull(offsets[22]);
+  object.isSeriesPaused = reader.readBool(offsets[23]);
   object.subTasks =
       reader.readObjectList<SubTask>(
-        offsets[22],
+        offsets[24],
         SubTaskSchema.deserialize,
         allOffsets,
         SubTask(),
       ) ??
       [];
-  object.title = reader.readString(offsets[23]);
+  object.title = reader.readString(offsets[25]);
   object.taskType =
-      _TaskItemtaskTypeValueEnumMap[reader.readByteOrNull(offsets[24])] ??
+      _TaskItemtaskTypeValueEnumMap[reader.readByteOrNull(offsets[26])] ??
       TaskType.personal;
-  object.uid = reader.readString(offsets[25]);
-  object.updatedAt = reader.readDateTime(offsets[26]);
+  object.uid = reader.readString(offsets[27]);
+  object.updatedAt = reader.readDateTime(offsets[28]);
   return object;
 }
 
@@ -393,8 +399,12 @@ P _taskItemDeserializeProp<P>(
     case 20:
       return (reader.readBool(offset)) as P;
     case 21:
-      return (reader.readBool(offset)) as P;
+      return (reader.readLongOrNull(offset)) as P;
     case 22:
+      return (reader.readDateTimeOrNull(offset)) as P;
+    case 23:
+      return (reader.readBool(offset)) as P;
+    case 24:
       return (reader.readObjectList<SubTask>(
                 offset,
                 SubTaskSchema.deserialize,
@@ -403,15 +413,15 @@ P _taskItemDeserializeProp<P>(
               ) ??
               [])
           as P;
-    case 23:
-      return (reader.readString(offset)) as P;
-    case 24:
-      return (_TaskItemtaskTypeValueEnumMap[reader.readByteOrNull(offset)] ??
-              TaskType.personal)
-          as P;
     case 25:
       return (reader.readString(offset)) as P;
     case 26:
+      return (_TaskItemtaskTypeValueEnumMap[reader.readByteOrNull(offset)] ??
+              TaskType.personal)
+          as P;
+    case 27:
+      return (reader.readString(offset)) as P;
+    case 28:
       return (reader.readDateTime(offset)) as P;
     default:
       throw IsarError('Unknown property with id $propertyId');
@@ -3026,6 +3036,153 @@ extension TaskItemQueryFilter
     });
   }
 
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition> skippedCountIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNull(property: r'skn'),
+      );
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition>
+  skippedCountIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNotNull(property: r'skn'),
+      );
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition> skippedCountEqualTo(
+    int? value,
+  ) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'skn', value: value),
+      );
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition>
+  skippedCountGreaterThan(int? value, {bool include = false}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'skn',
+          value: value,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition> skippedCountLessThan(
+    int? value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'skn',
+          value: value,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition> skippedCountBetween(
+    int? lower,
+    int? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'skn',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition>
+  skippedThroughIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNull(property: r'skt'),
+      );
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition>
+  skippedThroughIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNotNull(property: r'skt'),
+      );
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition> skippedThroughEqualTo(
+    DateTime? value,
+  ) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'skt', value: value),
+      );
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition>
+  skippedThroughGreaterThan(DateTime? value, {bool include = false}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'skt',
+          value: value,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition>
+  skippedThroughLessThan(DateTime? value, {bool include = false}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'skt',
+          value: value,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition> skippedThroughBetween(
+    DateTime? lower,
+    DateTime? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'skt',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+        ),
+      );
+    });
+  }
+
   QueryBuilder<TaskItem, TaskItem, QAfterFilterCondition> isSeriesPausedEqualTo(
     bool value,
   ) {
@@ -3740,6 +3897,30 @@ extension TaskItemQuerySortBy on QueryBuilder<TaskItem, TaskItem, QSortBy> {
     });
   }
 
+  QueryBuilder<TaskItem, TaskItem, QAfterSortBy> sortBySkippedCount() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'skn', Sort.asc);
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterSortBy> sortBySkippedCountDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'skn', Sort.desc);
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterSortBy> sortBySkippedThrough() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'skt', Sort.asc);
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterSortBy> sortBySkippedThroughDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'skt', Sort.desc);
+    });
+  }
+
   QueryBuilder<TaskItem, TaskItem, QAfterSortBy> sortByIsSeriesPaused() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'sp', Sort.asc);
@@ -4048,6 +4229,30 @@ extension TaskItemQuerySortThenBy
     });
   }
 
+  QueryBuilder<TaskItem, TaskItem, QAfterSortBy> thenBySkippedCount() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'skn', Sort.asc);
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterSortBy> thenBySkippedCountDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'skn', Sort.desc);
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterSortBy> thenBySkippedThrough() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'skt', Sort.asc);
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QAfterSortBy> thenBySkippedThroughDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'skt', Sort.desc);
+    });
+  }
+
   QueryBuilder<TaskItem, TaskItem, QAfterSortBy> thenByIsSeriesPaused() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'sp', Sort.asc);
@@ -4243,6 +4448,18 @@ extension TaskItemQueryWhereDistinct
     });
   }
 
+  QueryBuilder<TaskItem, TaskItem, QDistinct> distinctBySkippedCount() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'skn');
+    });
+  }
+
+  QueryBuilder<TaskItem, TaskItem, QDistinct> distinctBySkippedThrough() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'skt');
+    });
+  }
+
   QueryBuilder<TaskItem, TaskItem, QDistinct> distinctByIsSeriesPaused() {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'sp');
@@ -4414,6 +4631,18 @@ extension TaskItemQueryProperty
   QueryBuilder<TaskItem, bool, QQueryOperations> isSkippedProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'sk');
+    });
+  }
+
+  QueryBuilder<TaskItem, int?, QQueryOperations> skippedCountProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'skn');
+    });
+  }
+
+  QueryBuilder<TaskItem, DateTime?, QQueryOperations> skippedThroughProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'skt');
     });
   }
 

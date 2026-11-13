@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:isar_community/isar.dart';
 import 'package:uuid/uuid.dart';
 import '../local/isar_service.dart';
@@ -138,7 +139,12 @@ class TaskRepository {
     final wasCompleted = task.isCompleted;
     task.isCompleted = !task.isCompleted;
     task.completedAt = task.isCompleted ? DateTime.now() : null;
-    if (!task.isCompleted) task.isSkipped = false;
+    if (!task.isCompleted) {
+      task
+        ..isSkipped = false
+        ..skippedThrough = null
+        ..skippedCount = null;
+    }
     task.updatedAt = DateTime.now();
 
     final isar = IsarService.db;
@@ -210,6 +216,66 @@ class TaskRepository {
     await NotificationService.instance.cancelTaskNotifications(id);
 
     if (task.isRecurring) await _createNextRecurrence(task);
+  }
+
+  /// Catch up a recurring series that is stuck in the past: this overdue
+  /// occurrence is marked skipped, and the next one is created on the first
+  /// scheduled date from today on — the missed ones in between are skipped
+  /// in one go (only counted, not stored as separate rows). Returns how many
+  /// occurrences were skipped in total (0 if nothing was overdue).
+  Future<int> catchUpToToday(int id, {DateTime? now}) async {
+    final task = await getById(id);
+    if (task == null ||
+        task.isCompleted ||
+        !task.isRecurring ||
+        task.dueDate == null) {
+      return 0;
+    }
+    final n = now ?? DateTime.now();
+    final today = DateTime(n.year, n.month, n.day);
+    if (!task.dueDate!.isBefore(today)) return 0;
+
+    final missed = missedOccurrences(task, today);
+    task
+      ..isCompleted = true
+      ..isSkipped = true
+      ..skippedThrough = missed.isEmpty ? null : missed.last
+      ..skippedCount = missed.isEmpty ? null : 1 + missed.length
+      ..completedAt = n
+      ..updatedAt = n;
+    final isar = IsarService.db;
+    await isar.writeTxn(() async {
+      await isar.taskItems.put(task);
+    });
+    await NotificationService.instance.cancelTaskNotifications(id);
+
+    await _createNextRecurrence(task, notBefore: today);
+    return 1 + missed.length;
+  }
+
+  /// The scheduled dates after [task]'s due date and before [today] —
+  /// the classes skipped together with it by "Catch up to today". Stops at
+  /// the series' end date and "repeat N times" limit.
+  @visibleForTesting
+  static List<DateTime> missedOccurrences(TaskItem task, DateTime today) {
+    final result = <DateTime>[];
+    var date = task.dueDate!;
+    while (true) {
+      final next = _nextDueDate(
+        date,
+        task.recurrenceType,
+        task.recurrenceInterval,
+        task.recurrenceDays,
+      );
+      if (next == null || !next.isBefore(today)) break;
+      final end = task.recurrenceEndDate;
+      if (end != null && next.isAfter(end)) break;
+      final max = task.recurrenceMaxOccurrences;
+      if (max != null && task.recurrenceCount + 1 + result.length > max) break;
+      result.add(next);
+      date = next;
+    }
+    return result;
   }
 
   /// Moves this occurrence to [newDate] without marking it complete.
@@ -451,14 +517,19 @@ class TaskRepository {
 
   // ── Recurring helpers ───────────────────────────────────────────────────────
 
-  Future<void> _createNextRecurrence(TaskItem completed) async {
+  /// Creates the next occurrence after [completed]. With [notBefore], dates
+  /// before it are passed over (catch-up); returns how many were passed.
+  Future<int> _createNextRecurrence(
+    TaskItem completed, {
+    DateTime? notBefore,
+  }) async {
     // Paused series: don't generate any further occurrences until resumed.
-    if (completed.isSeriesPaused) return;
+    if (completed.isSeriesPaused) return 0;
 
     // Check max-occurrences cap
     if (completed.recurrenceMaxOccurrences != null &&
         completed.recurrenceCount >= completed.recurrenceMaxOccurrences!) {
-      return;
+      return 0;
     }
 
     // Legacy rows created before seriesId tracking existed have none. Backfill
@@ -477,18 +548,20 @@ class TaskRepository {
     if (needsSeries) completed.seriesId = _uuid.v4();
     if (needsDate || needsSeries) await update(completed);
 
-    final nextDueDate = _nextDueDate(
-      completed.dueDate!,
-      completed.recurrenceType,
-      completed.recurrenceInterval,
-      completed.recurrenceDays,
-    );
-    if (nextDueDate == null) return;
+    final step = nextOccurrence(completed, notBefore: notBefore);
+    final nextDueDate = step.date;
+    final passed = step.passed;
+    final nextCount = completed.recurrenceCount + 1 + passed;
+    if (nextDueDate == null) return passed;
 
-    // Check end-date cap
+    // Check end-date and max-occurrences caps
     if (completed.recurrenceEndDate != null &&
         nextDueDate.isAfter(completed.recurrenceEndDate!)) {
-      return;
+      return passed;
+    }
+    if (completed.recurrenceMaxOccurrences != null &&
+        nextCount > completed.recurrenceMaxOccurrences!) {
+      return passed;
     }
 
     // Duplicate guard: skip creation if a non-completed occurrence with the
@@ -501,7 +574,7 @@ class TaskRepository {
         .isCompletedEqualTo(false)
         .dueDateEqualTo(nextDueDate)
         .findFirst();
-    if (existing != null) return;
+    if (existing != null) return passed;
 
     final next = TaskItem()
       ..seriesId = completed.seriesId
@@ -517,7 +590,7 @@ class TaskRepository {
       ..recurrenceInterval = completed.recurrenceInterval
       ..recurrenceEndDate = completed.recurrenceEndDate
       ..recurrenceMaxOccurrences = completed.recurrenceMaxOccurrences
-      ..recurrenceCount = completed.recurrenceCount + 1
+      ..recurrenceCount = nextCount
       ..recurrenceDays = List.from(completed.recurrenceDays)
       ..dueDate = nextDueDate
       ..reminderTimes = _shiftReminderTimes(
@@ -534,6 +607,7 @@ class TaskRepository {
           .toList();
 
     await create(next);
+    return passed;
   }
 
   /// Finds and deletes the next non-completed occurrence in [seriesId] that
@@ -557,7 +631,33 @@ class TaskRepository {
     }
   }
 
-  DateTime? _nextDueDate(
+  /// The occurrence after [task]'s due date. With [notBefore], scheduled
+  /// dates before it are passed over; [passed] says how many.
+  @visibleForTesting
+  static ({DateTime? date, int passed}) nextOccurrence(
+    TaskItem task, {
+    DateTime? notBefore,
+  }) {
+    var next = _nextDueDate(
+      task.dueDate!,
+      task.recurrenceType,
+      task.recurrenceInterval,
+      task.recurrenceDays,
+    );
+    var passed = 0;
+    while (notBefore != null && next != null && next.isBefore(notBefore)) {
+      next = _nextDueDate(
+        next,
+        task.recurrenceType,
+        task.recurrenceInterval,
+        task.recurrenceDays,
+      );
+      passed++;
+    }
+    return (date: next, passed: passed);
+  }
+
+  static DateTime? _nextDueDate(
     DateTime from,
     RecurrenceType type,
     int interval,
@@ -620,7 +720,7 @@ class TaskRepository {
 
   /// Returns the next date whose weekday is in [days], starting the day after [from].
   /// [days] uses Dart weekday encoding: 1=Mon … 7=Sun.
-  DateTime _nextMultiDayDate(DateTime from, List<int> days) {
+  static DateTime _nextMultiDayDate(DateTime from, List<int> days) {
     final sorted = [...days]..sort();
     // Check remaining days in the same week (after from.weekday)
     for (final d in sorted) {

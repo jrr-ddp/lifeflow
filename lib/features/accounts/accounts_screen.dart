@@ -5,6 +5,7 @@ import 'package:lifeflow/app/theme/lifeflow_theme.dart';
 import 'package:lifeflow/core/config/premium_config.dart';
 import 'package:lifeflow/core/utils/error_handler.dart';
 import 'package:lifeflow/core/widgets/icon_picker.dart';
+import 'package:lifeflow/core/widgets/lifeflow_fab.dart';
 import 'package:lifeflow/core/widgets/currency_symbol.dart';
 import 'package:lifeflow/core/widgets/premium_gate.dart';
 import 'package:lifeflow/data/models/account.dart';
@@ -79,7 +80,9 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
         featureName: 'accounts',
         currentCount: state.accounts.length,
         freeLimit: PremiumConfig.freeAccountLimit,
-        child: FloatingActionButton.extended(
+        child: LifeFlowFab(
+          icon: Icons.add,
+          label: 'Add Account',
           onPressed: () async {
             final result = await Navigator.push<bool>(
               context,
@@ -89,8 +92,6 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
               ref.read(accountsProvider.notifier).loadData();
             }
           },
-          icon: const Icon(Icons.add),
-          label: const Text('Add Account'),
         ),
       ),
     );

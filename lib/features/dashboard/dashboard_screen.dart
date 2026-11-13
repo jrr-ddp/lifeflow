@@ -31,6 +31,7 @@ import '../../data/repositories/auth_repository.dart';
 import '../auth/login_screen.dart';
 import '../../app/app.dart';
 import '../settings/settings_screen.dart';
+import '../../core/utils/task_skip_label.dart';
 import '../../core/widgets/currency_symbol.dart';
 import '../../core/widgets/expandable_fab.dart';
 import '../../core/widgets/premium_gate.dart';
@@ -1491,7 +1492,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       ),
                     ),
                     child: Text(
-                      'Skipped',
+                      task.skippedBadge,
                       style: Theme.of(context).textTheme.labelSmall?.copyWith(
                         color: Colors.orange,
                         fontWeight: FontWeight.w600,
@@ -1867,7 +1868,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                           Theme.of(context).colorScheme.tertiary,
                         ),
                       if (task.isSkipped)
-                        _taskBadge(Icons.skip_next, 'Skipped', Colors.orange),
+                        _taskBadge(Icons.skip_next, task.skippedBadge, Colors.orange),
                     ],
                   ),
 

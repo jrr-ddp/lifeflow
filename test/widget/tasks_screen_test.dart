@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lifeflow/core/widgets/lifeflow_fab.dart';
 import 'package:lifeflow/features/tasks/tasks_screen.dart';
 import 'package:lifeflow/features/tasks/tasks_controller.dart';
 import 'helpers/test_helpers.dart';
@@ -43,7 +44,9 @@ void main() {
       await tester.pumpWidget(
         testApp(
           const TasksScreen(),
-          overrides: [tasksOverride(TasksState(tasks: [todayTask]))],
+          overrides: [
+            tasksOverride(TasksState(tasks: [todayTask])),
+          ],
         ),
       );
       await tester.pumpAndSettle();
@@ -52,7 +55,9 @@ void main() {
       expect(find.text('Buy groceries'), findsOneWidget);
     });
 
-    testWidgets('shows loading indicator when isLoading is true', (tester) async {
+    testWidgets('shows loading indicator when isLoading is true', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         testApp(
           const TasksScreen(),
@@ -80,7 +85,9 @@ void main() {
       await tester.pumpWidget(
         testApp(
           const TasksScreen(),
-          overrides: [tasksOverride(TasksState(tasks: [completedTask]))],
+          overrides: [
+            tasksOverride(TasksState(tasks: [completedTask])),
+          ],
         ),
       );
       await tester.pump();
@@ -106,7 +113,9 @@ void main() {
       await tester.pumpWidget(
         testApp(
           const TasksScreen(),
-          overrides: [tasksOverride(TasksState(tasks: [noDateTask]))],
+          overrides: [
+            tasksOverride(TasksState(tasks: [noDateTask])),
+          ],
         ),
       );
       await tester.pump();
@@ -119,46 +128,48 @@ void main() {
       expect(find.text('Someday task'), findsOneWidget);
     });
 
-    testWidgets('completed task within 30 days is visible, older task is hidden by default',
-        (tester) async {
-      // Recent task (within 30 days) — should be visible
-      final recentTask = makeTask(
-        title: 'Recent done',
-        isCompleted: true,
-        completedAt: DateTime.now().subtract(const Duration(days: 5)),
-      );
-      // Old task (31 days ago) — should be hidden until user taps "Show all"
-      final oldTask = makeTask(
-        title: 'Old done',
-        isCompleted: true,
-        completedAt: DateTime.now().subtract(const Duration(days: 31)),
-      );
+    testWidgets(
+      'completed task within 30 days is visible, older task is hidden by default',
+      (tester) async {
+        // Recent task (within 30 days) — should be visible
+        final recentTask = makeTask(
+          title: 'Recent done',
+          isCompleted: true,
+          completedAt: DateTime.now().subtract(const Duration(days: 5)),
+        );
+        // Old task (31 days ago) — should be hidden until user taps "Show all"
+        final oldTask = makeTask(
+          title: 'Old done',
+          isCompleted: true,
+          completedAt: DateTime.now().subtract(const Duration(days: 31)),
+        );
 
-      final originalOnError = FlutterError.onError;
-      FlutterError.onError = (details) {
-        if (!details.exception.toString().contains('ListTile')) {
-          originalOnError?.call(details);
-        }
-      };
+        final originalOnError = FlutterError.onError;
+        FlutterError.onError = (details) {
+          if (!details.exception.toString().contains('ListTile')) {
+            originalOnError?.call(details);
+          }
+        };
 
-      await tester.pumpWidget(
-        testApp(
-          const TasksScreen(),
-          overrides: [
-            tasksOverride(TasksState(tasks: [recentTask, oldTask])),
-          ],
-        ),
-      );
-      await tester.pump();
+        await tester.pumpWidget(
+          testApp(
+            const TasksScreen(),
+            overrides: [
+              tasksOverride(TasksState(tasks: [recentTask, oldTask])),
+            ],
+          ),
+        );
+        await tester.pump();
 
-      await tester.tap(find.byIcon(Icons.check_circle).first);
-      await tester.pumpAndSettle();
+        await tester.tap(find.byIcon(Icons.check_circle).first);
+        await tester.pumpAndSettle();
 
-      FlutterError.onError = originalOnError;
+        FlutterError.onError = originalOnError;
 
-      expect(find.text('Recent done'), findsOneWidget);
-      expect(find.text('Old done'), findsNothing);
-    });
+        expect(find.text('Recent done'), findsOneWidget);
+        expect(find.text('Old done'), findsNothing);
+      },
+    );
 
     // Tasks became free and unlimited in the Sept 2026 relaunch — the add
     // FAB no longer has a premium count-gate (previously capped at 20).
@@ -174,10 +185,8 @@ void main() {
       );
       await tester.pump();
 
-      final fab = tester.widget<FloatingActionButton>(
-        find.byWidgetPredicate(
-          (w) => w is FloatingActionButton && w.heroTag == 'add_fab',
-        ),
+      final fab = tester.widget<LifeFlowFab>(
+        find.byKey(const ValueKey('add_fab')),
       );
       expect(fab.onPressed, isNotNull);
     });

@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:lifeflow/data/models/currency_model.dart';
 import 'package:lifeflow/services/currency_service.dart';
 import 'package:lifeflow/widgets/currency_selector_dialog.dart';
 import '../../core/text_suggestions/suggestion_providers.dart';
+import '../../core/widgets/form_section.dart';
 import '../../core/widgets/icon_picker.dart';
 import '../../core/widgets/smart_text_field.dart';
 import '../../data/models/account.dart';
@@ -16,6 +18,7 @@ import '../../data/repositories/bill_repository.dart';
 import '../../data/repositories/category_repository.dart';
 import '../../core/utils/error_handler.dart';
 import '../../core/utils/validators.dart';
+import '../../app/theme/lifeflow_theme.dart';
 
 class AddEditBillScreen extends ConsumerStatefulWidget {
   final Bill? bill;
@@ -153,257 +156,131 @@ class _AddEditBillScreenState extends ConsumerState<AddEditBillScreen> {
   @override
   Widget build(BuildContext context) {
     final isEdit = widget.bill != null;
+    final colors = LifeFlowScreenTheme.bills(context);
 
     return Scaffold(
-      appBar: AppBar(title: Text(isEdit ? 'Edit Bill' : 'Add Bill')),
+      backgroundColor: colors.body,
+      appBar: AppBar(
+        backgroundColor: colors.header,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        title: Text(isEdit ? 'Edit Bill' : 'Add Bill'),
+      ),
+      bottomNavigationBar: _categories.isEmpty
+          ? null
+          : FormSaveBar(
+              colors: colors,
+              loading: _loading,
+              onPressed: _saveBill,
+              label: isEdit ? 'Update Bill' : 'Save Bill',
+            ),
       body: _categories.isEmpty
           ? const Center(child: CircularProgressIndicator())
           : SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
               child: Form(
                 key: _formKey,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Bill name
-                    SmartTextField(
-                      controller: _nameController,
-                      suggestionField: SuggestionField.billName,
-                      decoration: const InputDecoration(
-                        labelText: 'Bill Name',
-                        hintText: 'e.g., Rent, Electricity, Netflix',
-                        border: OutlineInputBorder(),
-                      ),
-                      validator: Validators.billName,
-                      autofocus: widget.bill == null,
-                    ),
-                    const SizedBox(height: 16),
-
-                    // Amount
-                    _buildAmountFieldWithCurrency(),
-
-                    const SizedBox(height: 16),
-
-                    // Category dropdown - FIXED VERSION
-                    InputDecorator(
-                      decoration: const InputDecoration(
-                        labelText: 'Category',
-                        border: OutlineInputBorder(),
-                        contentPadding: EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
+                    // Name + amount
+                    FormSection(
+                      colors: colors,
+                      title: 'Bill',
+                      icon: Icons.receipt_long_rounded,
+                      children: [
+                        SmartTextField(
+                          controller: _nameController,
+                          suggestionField: SuggestionField.billName,
+                          decoration: const InputDecoration(
+                            labelText: 'Bill Name',
+                            hintText: 'e.g., Rent, Electricity, Netflix',
+                          ),
+                          validator: Validators.billName,
+                          autofocus: widget.bill == null,
                         ),
-                      ),
-                      child: DropdownButtonHideUnderline(
-                        child: DropdownButton<Category>(
-                          value: _selectedCategory,
-                          isExpanded: true,
-                          icon: const Icon(Icons.arrow_drop_down),
-                          items: _categories.map((category) {
-                            return DropdownMenuItem<Category>(
-                              value: category,
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    IconPicker.getIcon(category.iconKey),
-                                    size: 20,
-                                    color: Theme.of(
-                                      context,
-                                    ).colorScheme.primary,
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Text(
-                                      category.name,
-                                      style: const TextStyle(fontSize: 16),
-                                    ),
-                                  ),
-                                ],
+                        const SizedBox(height: 16),
+                        _buildAmountFieldWithCurrency(),
+                      ],
+                    ),
+
+                    // Category + account
+                    FormSection(
+                      colors: colors,
+                      title: 'Category & account',
+                      icon: Icons.category_outlined,
+                      children: [
+                        _buildCategoryDropdown(),
+                        if (_accounts.isNotEmpty) ...[
+                          const SizedBox(height: 16),
+                          _buildAccountDropdown(),
+                        ],
+                      ],
+                    ),
+
+                    // Due date, repeat, last paid
+                    FormSection(
+                      colors: colors,
+                      title: 'Schedule',
+                      icon: Icons.event_repeat_rounded,
+                      children: [
+                        const FormFieldLabel('Due date'),
+                        FormPickerTile(
+                          colors: colors,
+                          value: _formatDate(_dueDate),
+                          errorText: _dueDateError
+                              ? 'Due date is required'
+                              : null,
+                          onTap: () async {
+                            final date = await showDatePicker(
+                              context: context,
+                              initialDate: _dueDate,
+                              firstDate: widget.bill != null
+                                  ? DateTime(2020)
+                                  : DateTime.now(),
+                              lastDate: DateTime.now().add(
+                                const Duration(days: 3650),
                               ),
                             );
-                          }).toList(),
-                          onChanged: (Category? value) {
-                            setState(() {
-                              _selectedCategory = value;
-                            });
-                          },
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-
-                    // Account selector (optional)
-                    if (_accounts.isNotEmpty) ...[
-                      _buildAccountDropdown(),
-                      const SizedBox(height: 16),
-                    ],
-
-                    // Due date
-                    const Text(
-                      'Due Date',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    ListTile(
-                      title: Text(_formatDate(_dueDate)),
-                      subtitle:
-                          _dueDateError // ✅ Show error
-                          ? const Text(
-                              'Due date is required',
-                              style: TextStyle(color: Colors.red, fontSize: 12),
-                            )
-                          : null,
-                      trailing: const Icon(Icons.calendar_today),
-                      onTap: () async {
-                        final date = await showDatePicker(
-                          context: context,
-                          initialDate: _dueDate,
-                          firstDate: widget.bill != null
-                              ? DateTime(2020)
-                              : DateTime.now(),
-                          lastDate: DateTime.now().add(
-                            const Duration(days: 3650),
-                          ),
-                        );
-                        if (date != null) {
-                          setState(() {
-                            _dueDate = date;
-                            _dueDateError = false; // Clear error
-                          });
-                        }
-                      },
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        side: BorderSide(
-                          color: _dueDateError
-                              ? Colors.red
-                              : Theme.of(
-                                  context,
-                                ).colorScheme.outline, //Red border if error
-                        ),
-                      ),
-                    ),
-
-                    const SizedBox(height: 16),
-
-                    // Last paid date (edit mode only)
-                    if (isEdit) ...[
-                      const Text(
-                        'Last Paid Date',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      ListTile(
-                        title: Text(
-                          _lastPaidAt != null
-                              ? _formatDate(_lastPaidAt!)
-                              : 'Not set',
-                        ),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (_lastPaidAt != null)
-                              IconButton(
-                                icon: const Icon(Icons.clear, size: 18),
-                                tooltip: 'Clear last paid date',
-                                onPressed: () =>
-                                    setState(() => _lastPaidAt = null),
-                              ),
-                            const Icon(Icons.calendar_today),
-                          ],
-                        ),
-                        onTap: () async {
-                          final date = await showDatePicker(
-                            context: context,
-                            initialDate: _lastPaidAt ?? DateTime.now(),
-                            firstDate: DateTime(2020),
-                            lastDate: DateTime.now(),
-                          );
-                          if (date != null) {
-                            setState(() => _lastPaidAt = date);
-                          }
-                        },
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          side: BorderSide(
-                            color: Theme.of(context).colorScheme.outline,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                    ],
-
-                    // Recurrence dropdown
-                    InputDecorator(
-                      decoration: const InputDecoration(
-                        labelText: 'Recurrence',
-                        border: OutlineInputBorder(),
-                        contentPadding: EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
-                        ),
-                      ),
-                      child: DropdownButtonHideUnderline(
-                        child: DropdownButton<BillRecurrence>(
-                          value: _recurrence,
-                          isExpanded: true,
-                          icon: const Icon(Icons.arrow_drop_down),
-                          items: const [
-                            DropdownMenuItem(
-                              value: BillRecurrence.oneTime,
-                              child: Text('One-time'),
-                            ),
-                            DropdownMenuItem(
-                              value: BillRecurrence.monthly,
-                              child: Text('Monthly'),
-                            ),
-                            DropdownMenuItem(
-                              value: BillRecurrence.everyTwoMonths,
-                              child: Text('Every 2 Months'),
-                            ),
-                            DropdownMenuItem(
-                              value: BillRecurrence.everyThreeMonths,
-                              child: Text('Every 3 Months (Quarterly)'),
-                            ),
-                            DropdownMenuItem(
-                              value: BillRecurrence.everyFourMonths,
-                              child: Text('Every 4 Months'),
-                            ),
-                            DropdownMenuItem(
-                              value: BillRecurrence.everySixMonths,
-                              child: Text('Every 6 Months (Semi-annually)'),
-                            ),
-                            DropdownMenuItem(
-                              value: BillRecurrence.yearly,
-                              child: Text('Yearly'),
-                            ),
-                          ],
-                          onChanged: (BillRecurrence? value) {
-                            if (value != null) {
-                              setState(() => _recurrence = value);
+                            if (date != null) {
+                              setState(() {
+                                _dueDate = date;
+                                _dueDateError = false;
+                              });
                             }
                           },
                         ),
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-
-                    // Save button
-                    FilledButton(
-                      onPressed: _loading ? null : _saveBill,
-                      child: _loading
-                          ? const SizedBox(
-                              height: 20,
-                              width: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : Text(isEdit ? 'Update Bill' : 'Save Bill'),
+                        const SizedBox(height: 16),
+                        const FormFieldLabel('Repeats'),
+                        _buildRecurrenceDropdown(),
+                        if (isEdit) ...[
+                          const SizedBox(height: 16),
+                          const FormFieldLabel('Last paid'),
+                          FormPickerTile(
+                            colors: colors,
+                            icon: Icons.check_circle_outline_rounded,
+                            value: _lastPaidAt != null
+                                ? _formatDate(_lastPaidAt!)
+                                : 'Not set',
+                            isPlaceholder: _lastPaidAt == null,
+                            onClear: _lastPaidAt == null
+                                ? null
+                                : () => setState(() => _lastPaidAt = null),
+                            onTap: () async {
+                              final date = await showDatePicker(
+                                context: context,
+                                initialDate: _lastPaidAt ?? DateTime.now(),
+                                firstDate: DateTime(2020),
+                                lastDate: DateTime.now(),
+                              );
+                              if (date != null) {
+                                setState(() => _lastPaidAt = date);
+                              }
+                            },
+                          ),
+                        ],
+                      ],
                     ),
                   ],
                 ),
@@ -412,15 +289,103 @@ class _AddEditBillScreenState extends ConsumerState<AddEditBillScreen> {
     );
   }
 
+  Widget _buildCategoryDropdown() {
+    return InputDecorator(
+      decoration: const InputDecoration(
+        labelText: 'Category',
+        contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      ),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<Category>(
+          value: _selectedCategory,
+          isExpanded: true,
+          icon: const Icon(Icons.arrow_drop_down),
+          items: _categories.map((category) {
+            return DropdownMenuItem<Category>(
+              value: category,
+              child: Row(
+                children: [
+                  Icon(
+                    IconPicker.getIcon(category.iconKey),
+                    size: 20,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      category.name,
+                      style: const TextStyle(fontSize: 16),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }).toList(),
+          onChanged: (Category? value) {
+            setState(() => _selectedCategory = value);
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildRecurrenceDropdown() {
+    return InputDecorator(
+      decoration: const InputDecoration(
+        contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        prefixIcon: Icon(Icons.repeat_rounded),
+      ),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<BillRecurrence>(
+          value: _recurrence,
+          isExpanded: true,
+          icon: const Icon(Icons.arrow_drop_down),
+          items: const [
+            DropdownMenuItem(
+              value: BillRecurrence.oneTime,
+              child: Text('One-time'),
+            ),
+            DropdownMenuItem(
+              value: BillRecurrence.monthly,
+              child: Text('Monthly'),
+            ),
+            DropdownMenuItem(
+              value: BillRecurrence.everyTwoMonths,
+              child: Text('Every 2 Months'),
+            ),
+            DropdownMenuItem(
+              value: BillRecurrence.everyThreeMonths,
+              child: Text('Every 3 Months (Quarterly)'),
+            ),
+            DropdownMenuItem(
+              value: BillRecurrence.everyFourMonths,
+              child: Text('Every 4 Months'),
+            ),
+            DropdownMenuItem(
+              value: BillRecurrence.everySixMonths,
+              child: Text('Every 6 Months (Semi-annually)'),
+            ),
+            DropdownMenuItem(
+              value: BillRecurrence.yearly,
+              child: Text('Yearly'),
+            ),
+          ],
+          onChanged: (BillRecurrence? value) {
+            if (value != null) setState(() => _recurrence = value);
+          },
+        ),
+      ),
+    );
+  }
+
   String _formatDate(DateTime date) {
-    return '${date.day}/${date.month}/${date.year}';
+    return DateFormat('EEE, d MMM yyyy').format(date);
   }
 
   Widget _buildAccountDropdown() {
     return InputDecorator(
       decoration: const InputDecoration(
         labelText: 'Pay From Account (Optional)',
-        border: OutlineInputBorder(),
         contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         prefixIcon: Icon(Icons.account_balance_wallet_outlined),
       ),
@@ -485,18 +450,9 @@ class _AddEditBillScreenState extends ConsumerState<AddEditBillScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Amount',
-          style: Theme.of(
-            context,
-          ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
-        ),
-        const SizedBox(height: 8),
-
         TextFormField(
           controller: _amountController,
           decoration: InputDecoration(
-            border: const OutlineInputBorder(),
             prefixIcon: InkWell(
               onTap: () async {
                 HapticFeedback.lightImpact();
@@ -558,7 +514,7 @@ class _AddEditBillScreenState extends ConsumerState<AddEditBillScreen> {
             ),
           ),
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+          style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700),
           validator: Validators.amount,
         ),
 
@@ -571,7 +527,9 @@ class _AddEditBillScreenState extends ConsumerState<AddEditBillScreen> {
               Icon(
                 Icons.info_outline,
                 size: 12,
-                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.7),
+                color: Theme.of(
+                  context,
+                ).colorScheme.primary.withValues(alpha: 0.7),
               ),
               const SizedBox(width: 4),
               Expanded(

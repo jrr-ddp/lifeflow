@@ -6,6 +6,7 @@ import 'package:lifeflow/core/widgets/smart_text_field.dart';
 import 'package:lifeflow/services/currency_service.dart';
 import 'package:lifeflow/data/models/currency_model.dart';
 import 'package:lifeflow/widgets/currency_selector_dialog.dart';
+import '../../core/widgets/form_section.dart';
 import '../../core/widgets/icon_picker.dart';
 import '../../data/models/account.dart';
 import '../../data/models/transaction.dart';
@@ -40,7 +41,7 @@ class _SplitEntry {
   final TextEditingController amountController;
 
   _SplitEntry({this.category, String amount = ''})
-      : amountController = TextEditingController(text: amount);
+    : amountController = TextEditingController(text: amount);
 }
 
 class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
@@ -181,10 +182,9 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
   }
 
   double get _splitTotal => _splitEntries.fold<double>(
-        0,
-        (sum, entry) =>
-            sum + (double.tryParse(entry.amountController.text) ?? 0),
-      );
+    0,
+    (sum, entry) => sum + (double.tryParse(entry.amountController.text) ?? 0),
+  );
 
   void _addSplitRow() {
     setState(() {
@@ -251,7 +251,9 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
       final transaction = widget.transaction ?? Transaction();
       transaction
         ..amount = totalAmount
-        ..categoryId = splits != null ? splits.first.categoryId : _selectedCategory!.id
+        ..categoryId = splits != null
+            ? splits.first.categoryId
+            : _selectedCategory!.id
         ..categorySplits = splits
         ..type = _type
         ..scope = _scope
@@ -291,107 +293,139 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
   @override
   Widget build(BuildContext context) {
     final isEdit = widget.transaction != null;
+    final colors = LifeFlowScreenTheme.money(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final expenseColor = isDark
+        ? LifeFlowPalette.darkDanger
+        : LifeFlowPalette.lightDanger;
+    final incomeColor = isDark
+        ? LifeFlowPalette.darkSuccess
+        : LifeFlowPalette.lightSuccess;
+    final typeColor = _type == TransactionType.expense
+        ? expenseColor
+        : incomeColor;
 
     return Scaffold(
+      backgroundColor: colors.body,
       appBar: AppBar(
+        backgroundColor: colors.header,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
         title: Text(isEdit ? 'Edit Transaction' : 'Add Transaction'),
       ),
+      bottomNavigationBar: _categories.isEmpty
+          ? null
+          : FormSaveBar(
+              colors: colors,
+              loading: _loading,
+              onPressed: _saveTransaction,
+              label: isEdit
+                  ? 'Update Transaction'
+                  : (_type == TransactionType.expense
+                        ? 'Save Expense'
+                        : 'Save Income'),
+            ),
       body: _categories.isEmpty
           ? const Center(child: CircularProgressIndicator())
           : SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
               child: Form(
                 key: _formKey,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Type selector
-                    SegmentedButton<TransactionType>(
-                      segments: const [
-                        ButtonSegment(
-                          value: TransactionType.expense,
-                          label: Text('Expense'),
-                          icon: Icon(Icons.remove_circle_outline),
+                    // Type + amount
+                    FormSection(
+                      colors: colors,
+                      title: 'Amount',
+                      icon: _type == TransactionType.expense
+                          ? Icons.trending_down_rounded
+                          : Icons.trending_up_rounded,
+                      accent: typeColor,
+                      children: [
+                        FormToggle<TransactionType>(
+                          colors: colors,
+                          selected: _type,
+                          onChanged: (t) => setState(() => _type = t),
+                          options: [
+                            FormToggleOption(
+                              value: TransactionType.expense,
+                              label: 'Expense',
+                              icon: Icons.remove_circle_outline,
+                              color: expenseColor,
+                            ),
+                            FormToggleOption(
+                              value: TransactionType.income,
+                              label: 'Income',
+                              icon: Icons.add_circle_outline,
+                              color: incomeColor,
+                            ),
+                          ],
                         ),
-                        ButtonSegment(
-                          value: TransactionType.income,
-                          label: Text('Income'),
-                          icon: Icon(Icons.add_circle_outline),
-                        ),
+                        const SizedBox(height: 14),
+                        _buildAmountFieldWithCurrency(),
                       ],
-                      selected: {_type},
-                      onSelectionChanged: (Set<TransactionType> selection) {
-                        setState(() => _type = selection.first);
-                      },
                     ),
-                    const SizedBox(height: 24),
-
-                    // ✅ FIXED: Amount field with proper width
-                    _buildAmountFieldWithCurrency(),
-                    const SizedBox(height: 16),
 
                     // Category (single or split across multiple)
-                    _buildCategorySection(),
-                    const SizedBox(height: 16),
+                    FormSection(
+                      colors: colors,
+                      title: 'Category',
+                      icon: Icons.category_outlined,
+                      children: [_buildCategorySection()],
+                    ),
 
-                    // Account selector (optional)
-                    if (_accounts.isNotEmpty) ...[
-                      _buildAccountDropdown(),
-                      const SizedBox(height: 16),
-                    ],
-
-                    // ✅ FIXED: Date picker with visible icons
-                    _buildDatePicker(),
-                    const SizedBox(height: 16),
-
-                    // Scope selector
-                    SegmentedButton<TransactionScope>(
-                      segments: const [
-                        ButtonSegment(
-                          value: TransactionScope.personal,
-                          label: Text('Personal'),
-                        ),
-                        ButtonSegment(
-                          value: TransactionScope.business,
-                          label: Text('Business'),
+                    // Account, date and scope
+                    FormSection(
+                      colors: colors,
+                      title: 'Details',
+                      icon: Icons.tune_rounded,
+                      children: [
+                        if (_accounts.isNotEmpty) ...[
+                          _buildAccountDropdown(),
+                          const SizedBox(height: 16),
+                        ],
+                        _buildDatePicker(),
+                        const SizedBox(height: 16),
+                        const FormFieldLabel('Personal or business'),
+                        FormToggle<TransactionScope>(
+                          colors: colors,
+                          selected: _scope,
+                          onChanged: (s) => setState(() => _scope = s),
+                          options: const [
+                            FormToggleOption(
+                              value: TransactionScope.personal,
+                              label: 'Personal',
+                              icon: Icons.person_outline,
+                            ),
+                            FormToggleOption(
+                              value: TransactionScope.business,
+                              label: 'Business',
+                              icon: Icons.work_outline,
+                            ),
+                          ],
                         ),
                       ],
-                      selected: {_scope},
-                      onSelectionChanged: (Set<TransactionScope> selection) {
-                        setState(() => _scope = selection.first);
-                      },
                     ),
-                    const SizedBox(height: 16),
 
                     // Note field
-                    SmartTextField(
-                      controller: _noteController,
-                      suggestionField: SuggestionField.transactionNote,
-                      decoration: const InputDecoration(
-                        labelText: 'Note (Optional)',
-                        border: OutlineInputBorder(),
-                        hintText: 'Add a note...',
-                      ),
-                      maxLines: 3,
-                      maxLength: 500,
-                      validator: Validators.note,
-                    ),
-                    const SizedBox(height: 24),
-
-                    // Save button
-                    FilledButton(
-                      onPressed: _loading ? null : _saveTransaction,
-                      child: _loading
-                          ? const SizedBox(
-                              height: 20,
-                              width: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : Text(
-                              isEdit
-                                  ? 'Update Transaction'
-                                  : 'Save Transaction',
-                            ),
+                    FormSection(
+                      colors: colors,
+                      title: 'Note',
+                      icon: Icons.notes_rounded,
+                      children: [
+                        SmartTextField(
+                          controller: _noteController,
+                          suggestionField: SuggestionField.transactionNote,
+                          decoration: const InputDecoration(
+                            hintText: 'Add a note (optional)…',
+                          ),
+                          maxLines: 3,
+                          maxLength: 500,
+                          validator: Validators.note,
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -404,28 +438,22 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          'Category',
-          style: Theme.of(
-            context,
-          ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
-        ),
-        const SizedBox(height: 8),
-        SegmentedButton<bool>(
-          segments: const [
-            ButtonSegment(
+        FormToggle<bool>(
+          colors: LifeFlowScreenTheme.money(context),
+          selected: _isSplit,
+          onChanged: _toggleSplit,
+          options: const [
+            FormToggleOption(
               value: false,
-              label: Text('Single'),
-              icon: Icon(Icons.label_outline),
+              label: 'Single',
+              icon: Icons.label_outline,
             ),
-            ButtonSegment(
+            FormToggleOption(
               value: true,
-              label: Text('Split'),
-              icon: Icon(Icons.call_split),
+              label: 'Split',
+              icon: Icons.call_split,
             ),
           ],
-          selected: {_isSplit},
-          onSelectionChanged: (selection) => _toggleSplit(selection.first),
         ),
         const SizedBox(height: 12),
         if (_isSplit) _buildSplitRows() else _buildCategoryDropdown(),
@@ -436,7 +464,6 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
   Widget _buildCategoryDropdown() {
     return InputDecorator(
       decoration: const InputDecoration(
-        border: OutlineInputBorder(),
         contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       ),
       child: DropdownButtonHideUnderline(
@@ -560,9 +587,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                               );
                             }).toList(),
                             onChanged: (value) {
-                              setState(
-                                () => _splitEntries[i].category = value,
-                              );
+                              setState(() => _splitEntries[i].category = value);
                             },
                           ),
                         ),
@@ -664,7 +689,6 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
     return InputDecorator(
       decoration: const InputDecoration(
         labelText: 'Account (Optional)',
-        border: OutlineInputBorder(),
         contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         prefixIcon: Icon(Icons.account_balance_wallet_outlined),
       ),
@@ -726,18 +750,9 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Amount',
-          style: Theme.of(
-            context,
-          ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
-        ),
-        const SizedBox(height: 8),
-
         TextFormField(
           controller: _amountController,
           decoration: InputDecoration(
-            border: const OutlineInputBorder(),
             // ✅ FIXED: Reduced width to prevent overflow
             prefixIcon: InkWell(
               onTap: () async {
@@ -803,7 +818,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
             ),
           ),
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+          style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700),
           validator: Validators.amount,
           onChanged: _isSplit ? (_) => setState(() {}) : null,
         ),
@@ -817,7 +832,9 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
               Icon(
                 Icons.info_outline,
                 size: 12,
-                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.7),
+                color: Theme.of(
+                  context,
+                ).colorScheme.primary.withValues(alpha: 0.7),
               ),
               const SizedBox(width: 4),
               Expanded(
@@ -845,14 +862,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Date',
-          style: Theme.of(
-            context,
-          ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
-        ),
-        const SizedBox(height: 8),
-
+        const FormFieldLabel('Date'),
         Row(
           children: [
             // Today button
@@ -921,8 +931,8 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
           width: double.infinity,
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(8),
+            color: LifeFlowScreenTheme.money(context).elevatedCard,
+            borderRadius: BorderRadius.circular(14),
             border: Border.all(color: Theme.of(context).dividerColor, width: 1),
           ),
           child: Row(
@@ -1002,7 +1012,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
       onPressed: onTap,
       style: OutlinedButton.styleFrom(
         backgroundColor: isSelected
-            ? Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.15)
+            ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.10)
             : Colors.transparent,
         foregroundColor: isSelected
             ? Theme.of(context).colorScheme.primary
@@ -1014,6 +1024,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
           width: isSelected ? 1.5 : 1,
         ),
         padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,

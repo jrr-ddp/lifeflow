@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/premium_status_provider.dart';
 import '../../app/theme/lifeflow_theme.dart';
+import 'lifeflow_fab.dart';
 
 /// Wraps any widget that requires Premium access.
 ///
@@ -171,7 +172,9 @@ class _LockedCard extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+              color: Theme.of(
+                context,
+              ).colorScheme.primary.withValues(alpha: 0.1),
               shape: BoxShape.circle,
             ),
             child: Icon(
@@ -183,9 +186,9 @@ class _LockedCard extends StatelessWidget {
           const SizedBox(height: 16),
           Text(
             featureName,
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
+            style: Theme.of(
+              context,
+            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 6),
@@ -218,18 +221,16 @@ class _LimitReachedFab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return FloatingActionButton(
+    return LifeFlowFab(
+      icon: Icons.lock_outline,
+      tooltip: 'Free limit reached',
       onPressed: () {
         showModalBottomSheet(
           context: context,
-          builder: (_) => _LimitReachedSheet(
-            featureName: featureName,
-            limit: limit,
-          ),
+          builder: (_) =>
+              _LimitReachedSheet(featureName: featureName, limit: limit),
         );
       },
-      backgroundColor: Theme.of(context).colorScheme.secondary,
-      child: const Icon(Icons.lock),
     );
   }
 }
@@ -254,9 +255,9 @@ class _LimitReachedSheet extends StatelessWidget {
           const SizedBox(height: 12),
           Text(
             'Free limit reached',
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(
-              fontWeight: FontWeight.bold,
-            ),
+            style: Theme.of(
+              context,
+            ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 8),
           Text(

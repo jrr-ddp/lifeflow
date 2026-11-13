@@ -699,6 +699,8 @@ class BackupService {
     'dueDate': t.dueDate?.toIso8601String(),
     'isCompleted': t.isCompleted,
     'isSkipped': t.isSkipped,
+    'skippedThrough': t.skippedThrough?.toIso8601String(),
+    'skippedCount': t.skippedCount,
     'completedAt': t.completedAt?.toIso8601String(),
     'priority': t.priority.name,
     'taskType': t.taskType.name,
@@ -958,6 +960,10 @@ class BackupService {
           : null
       ..isCompleted = json['isCompleted'] ?? false
       ..isSkipped = json['isSkipped'] ?? false
+      ..skippedThrough = json['skippedThrough'] != null
+          ? DateTime.tryParse(json['skippedThrough'])
+          : null
+      ..skippedCount = json['skippedCount'] as int?
       ..completedAt = json['completedAt'] != null
           ? DateTime.parse(json['completedAt'])
           : null

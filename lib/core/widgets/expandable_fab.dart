@@ -3,6 +3,8 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'lifeflow_fab.dart';
+
 /// Floating "Quick Add" button. Tapping it opens a compact grid of actions
 /// in a bottom sheet, rather than stacking them as a tall vertical list of
 /// pills above the button — six actions in a speed-dial spans almost the
@@ -39,12 +41,10 @@ class _ExpandableFABState extends State<ExpandableFAB> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return _GlassFabButton(
-      isExpanded: _isOpen,
-      isDark: isDark,
-      onTap: _openSheet,
+    return LifeFlowFab(
+      icon: _isOpen ? Icons.close : Icons.add,
+      label: _isOpen ? 'Close' : 'Quick Add',
+      onPressed: _openSheet,
     );
   }
 }
@@ -73,9 +73,9 @@ class _QuickAddSheet extends StatelessWidget {
             // a light-theme dashboard — a plain black shadow alone reads
             // as flat when both the sheet and the page behind it are pale.
             BoxShadow(
-              color: const Color(0xFF2E9DF7).withValues(
-                alpha: isDark ? 0.20 : 0.16,
-              ),
+              color: const Color(
+                0xFF2E9DF7,
+              ).withValues(alpha: isDark ? 0.20 : 0.16),
               blurRadius: 40,
               offset: const Offset(0, -6),
             ),
@@ -106,17 +106,17 @@ class _QuickAddSheet extends StatelessWidget {
                   end: Alignment.bottomRight,
                   colors: [
                     Color.alphaBlend(
-                      const Color(0xFF2E9DF7).withValues(
-                        alpha: isDark ? 0.22 : 0.20,
-                      ),
+                      const Color(
+                        0xFF2E9DF7,
+                      ).withValues(alpha: isDark ? 0.22 : 0.20),
                       theme.colorScheme.surface.withValues(
                         alpha: isDark ? 0.55 : 0.72,
                       ),
                     ),
                     Color.alphaBlend(
-                      const Color(0xFF8E2DE2).withValues(
-                        alpha: isDark ? 0.20 : 0.16,
-                      ),
+                      const Color(
+                        0xFF8E2DE2,
+                      ).withValues(alpha: isDark ? 0.20 : 0.16),
                       theme.colorScheme.surface.withValues(
                         alpha: isDark ? 0.55 : 0.72,
                       ),
@@ -234,9 +234,7 @@ class _QuickAddTile extends StatelessWidget {
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: item.color.withValues(
-                        alpha: isDark ? 0.35 : 0.26,
-                      ),
+                      color: item.color.withValues(alpha: isDark ? 0.35 : 0.26),
                       blurRadius: 14,
                       offset: const Offset(0, 6),
                     ),
@@ -275,106 +273,6 @@ class _QuickAddTile extends StatelessWidget {
                 ),
               ),
             ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The main toggle button, styled as frosted glass — a real backdrop blur
-/// over whatever dashboard content sits behind it, tinted with the same
-/// blue-to-purple gradient as the app's brand mark (the home-screen Quick
-/// Add widget's badge), so the two feel like one visual language.
-class _GlassFabButton extends StatelessWidget {
-  final bool isExpanded;
-  final bool isDark;
-  final VoidCallback onTap;
-
-  const _GlassFabButton({
-    required this.isExpanded,
-    required this.isDark,
-    required this.onTap,
-  });
-
-  static const _gradientStart = Color(0xFF2E9DF7);
-  static const _gradientEnd = Color(0xFF8E2DE2);
-
-  @override
-  Widget build(BuildContext context) {
-    const radius = 28.0;
-
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(radius),
-        boxShadow: [
-          BoxShadow(
-            color: _gradientEnd.withValues(alpha: isDark ? 0.35 : 0.28),
-            blurRadius: 26,
-            offset: const Offset(0, 12),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(radius),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-          child: Container(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(radius),
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  _gradientStart.withValues(alpha: isDark ? 0.55 : 0.68),
-                  _gradientEnd.withValues(alpha: isDark ? 0.55 : 0.68),
-                ],
-              ),
-              border: Border.all(
-                color: Colors.white.withValues(alpha: isDark ? 0.22 : 0.45),
-                width: 1.2,
-              ),
-            ),
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: onTap,
-                borderRadius: BorderRadius.circular(radius),
-                splashColor: Colors.white.withValues(alpha: 0.15),
-                highlightColor: Colors.white.withValues(alpha: 0.08),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 22,
-                    vertical: 16,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 200),
-                        child: Icon(
-                          isExpanded ? Icons.close : Icons.add,
-                          key: ValueKey(isExpanded),
-                          color: Colors.white,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 200),
-                        child: Text(
-                          isExpanded ? 'Close' : 'Quick Add',
-                          key: ValueKey(isExpanded),
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w700,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
           ),
         ),
       ),

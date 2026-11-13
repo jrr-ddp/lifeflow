@@ -121,6 +121,16 @@ class TaskItem {
   @Name('sk')
   bool isSkipped = false;
 
+  /// Set by "Catch up to today": the last missed occurrence that was skipped
+  /// together with this one (this row's dueDate is the first).
+  @Name('skt')
+  DateTime? skippedThrough;
+
+  /// Set by "Catch up to today": how many occurrences this one skip covers
+  /// (this one included).
+  @Name('skn')
+  int? skippedCount;
+
   @Name('ca')
   DateTime? completedAt;
 

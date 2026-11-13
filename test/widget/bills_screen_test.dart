@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lifeflow/core/widgets/lifeflow_fab.dart';
 import 'package:lifeflow/features/bills/bills_screen.dart';
 import 'package:lifeflow/features/bills/bills_controller.dart';
 import 'package:lifeflow/data/models/bill.dart';
@@ -35,11 +35,16 @@ void main() {
     });
 
     testWidgets('shows upcoming bill name', (tester) async {
-      final upcomingBill = makeBill(name: 'Electricity Bill', status: BillStatus.pending);
+      final upcomingBill = makeBill(
+        name: 'Electricity Bill',
+        status: BillStatus.pending,
+      );
       await tester.pumpWidget(
         testApp(
           const BillsScreen(),
-          overrides: [billsOverride(BillsState(bills: [upcomingBill]))],
+          overrides: [
+            billsOverride(BillsState(bills: [upcomingBill])),
+          ],
         ),
       );
       await tester.pump();
@@ -62,7 +67,9 @@ void main() {
       await tester.pumpWidget(
         testApp(
           const BillsScreen(),
-          overrides: [billsOverride(BillsState(bills: [paidBill]))],
+          overrides: [
+            billsOverride(BillsState(bills: [paidBill])),
+          ],
         ),
       );
       await tester.pump();
@@ -72,11 +79,16 @@ void main() {
     });
 
     testWidgets('shows overdue bill on Overdue tab', (tester) async {
-      final overdueBill = makeBill(name: 'Overdue Rent', status: BillStatus.overdue);
+      final overdueBill = makeBill(
+        name: 'Overdue Rent',
+        status: BillStatus.overdue,
+      );
       await tester.pumpWidget(
         testApp(
           const BillsScreen(),
-          overrides: [billsOverride(BillsState(bills: [overdueBill]))],
+          overrides: [
+            billsOverride(BillsState(bills: [overdueBill])),
+          ],
         ),
       );
       await tester.pump();
@@ -99,9 +111,7 @@ void main() {
       );
       await tester.pump();
 
-      final fab = tester.widget<FloatingActionButton>(
-        find.byType(FloatingActionButton),
-      );
+      final fab = tester.widget<LifeFlowFab>(find.byType(LifeFlowFab));
       expect(fab.onPressed, isNotNull);
     });
   });

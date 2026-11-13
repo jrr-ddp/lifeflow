@@ -9,6 +9,8 @@ import 'package:lifeflow/features/tasks/task_templates_data.dart';
 import 'package:lifeflow/features/tasks/recurring_task_delete_sheet.dart';
 import 'package:lifeflow/features/tasks/manage_recurring_tasks_screen.dart';
 
+import '../../core/utils/task_skip_label.dart';
+import '../../core/widgets/lifeflow_fab.dart';
 import '../../core/widgets/swipeable_widgets.dart';
 import '../../data/models/task_item.dart';
 import '../../data/repositories/task_repository.dart';
@@ -176,20 +178,23 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
             ),
       floatingActionButton: Column(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           // Template FAB
-          FloatingActionButton.small(
-            heroTag: 'template_fab',
-            onPressed: () => _showTemplatesSheet(context),
+          LifeFlowFab(
+            key: const ValueKey('template_fab'),
+            small: true,
+            icon: Icons.view_list_outlined,
             tooltip: 'Use template',
-            child: const Icon(Icons.view_list_outlined),
+            onPressed: () => _showTemplatesSheet(context),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           // Add task FAB
-          FloatingActionButton(
-            heroTag: 'add_fab',
+          LifeFlowFab(
+            key: const ValueKey('add_fab'),
+            icon: Icons.add,
+            label: 'Add Task',
             onPressed: () => _openAddTask(context),
-            child: const Icon(Icons.add),
           ),
         ],
       ),
@@ -907,7 +912,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
                       color: skippedColor.withValues(alpha: 0.4)),
                 ),
                 child: Text(
-                  'Skipped',
+                  task.skippedBadge,
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
                         color: skippedColor,
                         fontWeight: FontWeight.w600,
@@ -1095,6 +1100,13 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
 
   // ── Skip options sheet ────────────────────────────────────────────────────
 
+  bool _isOverdueRecurring(TaskItem task) {
+    final due = task.dueDate;
+    if (!task.isRecurring || task.isCompleted || due == null) return false;
+    final now = DateTime.now();
+    return due.isBefore(DateTime(now.year, now.month, now.day));
+  }
+
   void _showSkipOptions(TaskItem task) {
     showModalBottomSheet(
       context: context,
@@ -1149,6 +1161,45 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
                   );
                 },
               ),
+              if (_isOverdueRecurring(task)) ...[
+                const Divider(height: 8),
+                // Catch up: skip every missed occurrence at once
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: Colors.deepOrange.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Icon(Icons.fast_forward_rounded,
+                        color: Colors.deepOrange),
+                  ),
+                  title: const Text('Catch up to today'),
+                  subtitle: Text(
+                    'Skip all missed occurrences — the next one is the '
+                    'first from today on',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  onTap: () async {
+                    Navigator.pop(ctx);
+                    final skipped = await ref
+                        .read(tasksProvider.notifier)
+                        .catchUpToToday(task.id);
+                    ref.read(dashboardProvider.notifier).loadDashboard();
+                    if (!mounted || skipped == 0) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          '"${task.title}": skipped $skipped missed '
+                          'occurrence${skipped == 1 ? '' : 's'}',
+                        ),
+                        duration: const Duration(seconds: 3),
+                      ),
+                    );
+                  },
+                ),
+              ],
               const Divider(height: 8),
               // Done on a different day (e.g. a missed class made up later)
               ListTile(
@@ -1332,7 +1383,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
                     _badge(Icons.repeat, 'Recurring',
                         Theme.of(context).colorScheme.tertiary),
                   if (task.isSkipped)
-                    _badge(Icons.skip_next, 'Skipped', Colors.orange),
+                    _badge(Icons.skip_next, task.skippedBadge, Colors.orange),
                 ],
               ),
 
@@ -1366,10 +1417,14 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
                         size: 18,
                         color: Theme.of(context).textTheme.bodySmall?.color),
                     const SizedBox(width: 8),
-                    Text(
-                      '${task.isSkipped ? 'Skipped' : 'Done'}: '
-                      '${DateFormat('EEE, d MMM yyyy').format(task.completedAt!)}',
-                      style: Theme.of(context).textTheme.bodyLarge,
+                    Expanded(
+                      child: Text(
+                        task.skippedRange != null
+                            ? 'Skipped: ${task.skippedRange}'
+                            : '${task.isSkipped ? 'Skipped' : 'Done'}: '
+                                '${DateFormat('EEE, d MMM yyyy').format(task.completedAt!)}',
+                        style: Theme.of(context).textTheme.bodyLarge,
+                      ),
                     ),
                   ],
                 ),

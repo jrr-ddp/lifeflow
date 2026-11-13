@@ -5,6 +5,7 @@ import 'package:lifeflow/data/models/currency_model.dart';
 import 'package:lifeflow/services/currency_service.dart';
 import 'bills_controller.dart';
 import 'add_edit_bill_screen.dart';
+import '../../core/widgets/lifeflow_fab.dart';
 import '../../data/models/bill.dart';
 import '../dashboard/dashboard_conroller.dart';
 import '../../core/widgets/icon_picker.dart';
@@ -220,8 +221,9 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
                 ),
               ],
             ),
-      floatingActionButton: FloatingActionButton(
-        heroTag: 'bills_add_fab',
+      floatingActionButton: LifeFlowFab(
+        icon: Icons.add,
+        label: 'Add Bill',
         onPressed: () async {
           final result = await Navigator.push(
             context,
@@ -233,7 +235,6 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
             ref.read(dashboardProvider.notifier).loadDashboard();
           }
         },
-        child: const Icon(Icons.add),
       ),
     );
   }

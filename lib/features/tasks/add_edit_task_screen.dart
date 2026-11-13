@@ -7,7 +7,9 @@ import '../../data/repositories/task_repository.dart';
 import '../../core/text_suggestions/suggestion_providers.dart';
 import '../../core/utils/error_handler.dart';
 import '../../core/utils/validators.dart';
+import '../../core/widgets/form_section.dart';
 import '../../core/widgets/smart_text_field.dart';
+import '../../app/theme/lifeflow_theme.dart';
 import 'nlp_task_parser.dart';
 import 'reminder_time_suggestions.dart';
 
@@ -278,47 +280,75 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
   @override
   Widget build(BuildContext context) {
     final isEdit = widget.task != null;
+    final colors = LifeFlowScreenTheme.tasks(context);
 
     return Scaffold(
-      appBar: AppBar(title: Text(isEdit ? 'Edit Task' : 'Add Task')),
+      backgroundColor: colors.body,
+      appBar: AppBar(
+        backgroundColor: colors.header,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        title: Text(isEdit ? 'Edit Task' : 'Add Task'),
+      ),
+      bottomNavigationBar: FormSaveBar(
+        colors: colors,
+        loading: _loading,
+        onPressed: _saveTask,
+        label: isEdit ? 'Update Task' : 'Save Task',
+      ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
         child: Form(
           key: _formKey,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _buildTitleField(),
-              if (_nlpResult != null) _buildNlpSuggestionCard(),
-              const SizedBox(height: 16),
-              _buildDescriptionField(),
-              const SizedBox(height: 16),
-              _buildSection('Task Type', _buildTaskTypeChips()),
-              const SizedBox(height: 16),
-              _buildDueDatePicker(),
-              if (_dueDate != null) ...[
-                const SizedBox(height: 16),
-                _buildReminderTimesSection(),
-              ],
-              const SizedBox(height: 16),
-              _buildReminderOnlyToggle(),
-              const SizedBox(height: 16),
-              _buildSection('Priority', _buildPriorityChips()),
-              const SizedBox(height: 8),
-              _buildRecurringSection(),
-              const SizedBox(height: 8),
-              _buildSubTasksSection(),
-              const SizedBox(height: 24),
-              FilledButton(
-                onPressed: _loading ? null : _saveTask,
-                child: _loading
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : Text(isEdit ? 'Update Task' : 'Save Task'),
+              // Title, smart suggestions, description
+              FormSection(
+                colors: colors,
+                title: 'Task',
+                icon: Icons.task_alt_rounded,
+                children: [
+                  _buildTitleField(),
+                  if (_nlpResult != null) _buildNlpSuggestionCard(),
+                  const SizedBox(height: 16),
+                  _buildDescriptionField(),
+                ],
               ),
+
+              // Type + priority
+              FormSection(
+                colors: colors,
+                title: 'Type & priority',
+                icon: Icons.label_outline_rounded,
+                children: [
+                  const FormFieldLabel('Type'),
+                  _buildTaskTypeChips(),
+                  const SizedBox(height: 16),
+                  const FormFieldLabel('Priority'),
+                  _buildPriorityChips(),
+                ],
+              ),
+
+              // Date, reminders, reminder-only
+              FormSection(
+                colors: colors,
+                title: 'When',
+                icon: Icons.event_rounded,
+                children: [
+                  _buildDueDatePicker(),
+                  if (_dueDate != null) ...[
+                    const SizedBox(height: 16),
+                    _buildReminderTimesSection(),
+                  ],
+                  const SizedBox(height: 16),
+                  _buildReminderOnlyToggle(),
+                ],
+              ),
+
+              FormCard(colors: colors, child: _buildRecurringSection()),
+              FormCard(colors: colors, child: _buildSubTasksSection()),
             ],
           ),
         ),
@@ -335,7 +365,6 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
       decoration: const InputDecoration(
         labelText: 'Task Title',
         hintText: 'What needs to be done?',
-        border: OutlineInputBorder(),
         prefixIcon: Icon(Icons.task_alt),
         helperText: 'Tip: Type "birthday tomorrow" or "urgent meeting" for smart suggestions',
         helperMaxLines: 2,
@@ -464,7 +493,6 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
       decoration: const InputDecoration(
         labelText: 'Description (Optional)',
         hintText: 'Add more details...',
-        border: OutlineInputBorder(),
       ),
       maxLines: 3,
       maxLength: 500,
@@ -514,20 +542,7 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            const Text(
-              'Due Date',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
-            ),
-            const SizedBox(width: 8),
-            Text(
-              '(Optional)',
-              style: TextStyle(fontSize: 14, color: Colors.grey[600]),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
+        const FormFieldLabel('Due date (optional)'),
         // ── Date row ────────────────────────────────────────────────────────
         ListTile(
           dense: true,
@@ -575,8 +590,8 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
             }
           },
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8),
-            side: BorderSide(color: Theme.of(context).colorScheme.outline),
+            borderRadius: BorderRadius.circular(14),
+            side: BorderSide(color: Theme.of(context).dividerColor),
           ),
         ),
         // ── Time row (shown only after a date is picked) ─────────────────
@@ -628,8 +643,8 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
               }
             },
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(8),
-              side: BorderSide(color: Theme.of(context).colorScheme.outline),
+              borderRadius: BorderRadius.circular(14),
+              side: BorderSide(color: Theme.of(context).dividerColor),
             ),
           ),
         ],
@@ -908,10 +923,12 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
   Widget _buildReminderOnlyToggle() {
     return Container(
       decoration: BoxDecoration(
-        border: Border.all(color: Theme.of(context).colorScheme.outline),
-        borderRadius: BorderRadius.circular(8),
+        color: LifeFlowScreenTheme.tasks(context).elevatedCard,
+        border: Border.all(color: Theme.of(context).dividerColor),
+        borderRadius: BorderRadius.circular(14),
       ),
       child: SwitchListTile(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         title: const Text('Reminder Only'),
         subtitle: Text(
           _isReminderOnly
@@ -998,7 +1015,6 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
               initialValue: _recurrenceType,
               decoration: const InputDecoration(
                 labelText: 'Repeat',
-                border: OutlineInputBorder(),
                 isDense: true,
               ),
               items: RecurrenceType.values
@@ -1026,7 +1042,6 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
                   child: TextFormField(
                     initialValue: '$_recurrenceInterval',
                     decoration: const InputDecoration(
-                      border: OutlineInputBorder(),
                       isDense: true,
                     ),
                     keyboardType: TextInputType.number,
@@ -1071,8 +1086,8 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
                 ],
               ),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
-                side: BorderSide(color: Theme.of(context).colorScheme.outline),
+                borderRadius: BorderRadius.circular(14),
+                side: BorderSide(color: Theme.of(context).dividerColor),
               ),
               onTap: () async {
                 final date = await showDatePicker(
@@ -1101,7 +1116,6 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
                         : '',
                     decoration: const InputDecoration(
                       hintText: '∞',
-                      border: OutlineInputBorder(),
                       isDense: true,
                     ),
                     keyboardType: TextInputType.number,
@@ -1190,7 +1204,6 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
                   controller: _subTaskController,
                   decoration: const InputDecoration(
                     hintText: 'Add sub-task...',
-                    border: OutlineInputBorder(),
                     isDense: true,
                   ),
                   onFieldSubmitted: (_) => _addSubTask(),
@@ -1288,8 +1301,7 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
-        const SizedBox(height: 8),
+        FormFieldLabel(label),
         child,
       ],
     );

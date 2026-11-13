@@ -268,6 +268,19 @@ class TasksController extends StateNotifier<TasksState> {
     }
   }
 
+  /// Skips every missed occurrence of an overdue recurring task; returns
+  /// how many were skipped.
+  Future<int> catchUpToToday(int id) async {
+    try {
+      final skipped = await _taskRepo.catchUpToToday(id);
+      await loadData();
+      return skipped;
+    } catch (e) {
+      state = state.copyWith(error: e.toString());
+      return 0;
+    }
+  }
+
   Future<void> rescheduleTask(int id, DateTime newDate) async {
     try {
       await _taskRepo.rescheduleTask(id, newDate);

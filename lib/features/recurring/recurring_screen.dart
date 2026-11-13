@@ -6,6 +6,7 @@ import 'package:lifeflow/services/currency_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'recurring_controller.dart';
 import 'add_recurring_screen.dart';
+import '../../core/widgets/lifeflow_fab.dart';
 import '../../data/models/recurring_transaction.dart';
 import '../../core/widgets/icon_picker.dart';
 import '../../data/repositories/category_repository.dart';
@@ -151,8 +152,9 @@ class _RecurringScreenState extends ConsumerState<RecurringScreen>
         featureName: 'recurring transactions',
         currentCount: state.recurring.length,
         freeLimit: PremiumConfig.freeRecurringLimit,
-        child: FloatingActionButton(
-          heroTag: 'recurring_add_fab',
+        child: LifeFlowFab(
+          icon: Icons.add,
+          label: 'Add Recurring',
           onPressed: () async {
             final result = await Navigator.push(
               context,
@@ -163,7 +165,6 @@ class _RecurringScreenState extends ConsumerState<RecurringScreen>
               ref.read(recurringProvider.notifier).loadData();
             }
           },
-          child: const Icon(Icons.add),
         ),
       ),
     );

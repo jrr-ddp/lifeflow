@@ -5,6 +5,7 @@ import 'package:lifeflow/features/money/recurring_transactions_tab.dart';
 import 'package:lifeflow/features/recurring/add_recurring_screen.dart';
 import 'package:lifeflow/services/currency_service.dart';
 import 'package:lifeflow/data/models/currency_model.dart';
+import '../../core/widgets/lifeflow_fab.dart';
 import '../../core/utils/category_allocations.dart';
 import 'money_controller.dart';
 import 'add_transaction_screen.dart';
@@ -116,9 +117,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
             onPressed: () async {
               await Navigator.push<bool>(
                 context,
-                MaterialPageRoute(
-                  builder: (_) => const AccountsScreen(),
-                ),
+                MaterialPageRoute(builder: (_) => const AccountsScreen()),
               );
               ref.read(moneyProvider.notifier).loadData();
             },
@@ -236,42 +235,50 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                 ),
               ],
             ),
-      floatingActionButton: FloatingActionButton(
-        heroTag: 'money_add_fab',
-        onPressed: () async {
-          if (_tabController.index == 3) {
+      floatingActionButton: AnimatedBuilder(
+        animation: _tabController,
+        builder: (context, _) => LifeFlowFab(
+          icon: Icons.add,
+          label: const [
+            'Add Expense',
+            'Add Income',
+            'Add',
+            'Add Recurring',
+          ][_tabController.index],
+          onPressed: () async {
+            if (_tabController.index == 3) {
+              final result = await Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const AddRecurringScreen(),
+                ),
+              );
+              if (result == true) {
+                // Refresh recurring if needed
+              }
+              return;
+            }
+
+            TransactionType? initialType;
+            if (_tabController.index == 0) {
+              initialType = TransactionType.expense;
+            } else if (_tabController.index == 1) {
+              initialType = TransactionType.income;
+            }
+
             final result = await Navigator.push(
               context,
               MaterialPageRoute(
-                builder: (context) => const AddRecurringScreen(),
+                builder: (context) =>
+                    AddTransactionScreen(initialType: initialType),
               ),
             );
+
             if (result == true) {
-              // Refresh recurring if needed
+              _loadData();
             }
-            return;
-          }
-
-          TransactionType? initialType;
-          if (_tabController.index == 0) {
-            initialType = TransactionType.expense;
-          } else if (_tabController.index == 1) {
-            initialType = TransactionType.income;
-          }
-
-          final result = await Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) =>
-                  AddTransactionScreen(initialType: initialType),
-            ),
-          );
-
-          if (result == true) {
-            _loadData();
-          }
-        },
-        child: const Icon(Icons.add),
+          },
+        ),
       ),
     );
   }
@@ -924,9 +931,9 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
           Expanded(
             child: Text(
               'Filtered to "$name"',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
               overflow: TextOverflow.ellipsis,
             ),
           ),
@@ -1003,10 +1010,10 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
         : state.pendingExpenses;
 
     final isExpense = type == TransactionType.expense;
-    final searchController =
-        isExpense ? _expenseSearchController : _incomeSearchController;
-    final searchActive =
-        isExpense ? _expenseSearchActive : _incomeSearchActive;
+    final searchController = isExpense
+        ? _expenseSearchController
+        : _incomeSearchController;
+    final searchActive = isExpense ? _expenseSearchActive : _incomeSearchActive;
 
     // Filter transactions by query + account filter
     final query = searchController.text.trim().toLowerCase();
@@ -1055,8 +1062,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
         if (_filterCategoryId != null) _buildCategoryFilterBanner(),
 
         // Account filter chips (only shown when accounts are linked to transactions)
-        if (accountsInList.isNotEmpty)
-          _buildAccountFilterRow(accountsInList),
+        if (accountsInList.isNotEmpty) _buildAccountFilterRow(accountsInList),
 
         // Pending confirmation banner
         if (pending.isNotEmpty && !searchActive) _buildPendingBanner(pending),
@@ -1109,7 +1115,9 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                                         : (type == TransactionType.expense
                                               ? 'No expenses this month'
                                               : 'No income this month'),
-                                    style: Theme.of(context).textTheme.bodyMedium,
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.bodyMedium,
                                     textAlign: TextAlign.center,
                                   ),
                                 ],
@@ -1168,9 +1176,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                 autofocus: true,
                 onChanged: (_) => setState(() {}),
                 decoration: InputDecoration(
-                  hintText: isExpense
-                      ? 'Search expenses…'
-                      : 'Search income…',
+                  hintText: isExpense ? 'Search expenses…' : 'Search income…',
                   prefixIcon: const Icon(Icons.search, size: 20),
                   suffixIcon: controller.text.isNotEmpty
                       ? IconButton(
@@ -1224,7 +1230,11 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
             padding: const EdgeInsets.fromLTRB(14, 10, 14, 4),
             child: Row(
               children: [
-                const Icon(Icons.pending_actions, size: 16, color: Colors.amber),
+                const Icon(
+                  Icons.pending_actions,
+                  size: 16,
+                  color: Colors.amber,
+                ),
                 const SizedBox(width: 6),
                 Text(
                   'Awaiting Confirmation (${pending.length})',
@@ -1249,11 +1259,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
 
     return ListTile(
       dense: true,
-      leading: Icon(
-        Icons.hourglass_empty,
-        color: Colors.amber[700],
-        size: 20,
-      ),
+      leading: Icon(Icons.hourglass_empty, color: Colors.amber[700], size: 20),
       title: Text(
         t.note ?? (isIncome ? 'Pending Income' : 'Pending Expense'),
         maxLines: 1,
@@ -1332,8 +1338,10 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
         border: Border.all(color: Theme.of(context).dividerColor, width: 1),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 
-              Theme.of(context).brightness == Brightness.dark ? 0.10 : 0.03,
+            color: Colors.black.withValues(
+              alpha: Theme.of(context).brightness == Brightness.dark
+                  ? 0.10
+                  : 0.03,
             ),
             blurRadius: 14,
             offset: const Offset(0, 6),
@@ -1345,125 +1353,125 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
         borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
         clipBehavior: Clip.antiAlias,
         child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 12, // ← was 16
-          vertical: 4, // ← was 8
-        ),
-        leading: Container(
-          width: 40, // ← was 44
-          height: 40, // ← was 44
-          decoration: BoxDecoration(
-            color: accentColor.withValues(alpha: 0.14),
-            borderRadius: BorderRadius.circular(12), // ← was 14
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 12, // ← was 16
+            vertical: 4, // ← was 8
           ),
-          child: Icon(
-            _getCategoryIcon(category.iconKey),
-            color: accentColor,
-            size: 20, // ← ADD size
-          ),
-        ),
-        title: Text(
-          (transaction.categorySplits?.length ?? 0) > 1
-              ? '${category.name} +${transaction.categorySplits!.length - 1}'
-              : category.name,
-          style: Theme.of(context).textTheme.labelLarge,
-        ),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SizedBox(height: 2),
-            Text(
-              '${transaction.date.day}/${transaction.date.month}/${transaction.date.year}',
-              style: Theme.of(context).textTheme.bodySmall,
+          leading: Container(
+            width: 40, // ← was 44
+            height: 40, // ← was 44
+            decoration: BoxDecoration(
+              color: accentColor.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(12), // ← was 14
             ),
-            if (transaction.note != null) ...[
-              const SizedBox(height: 1),
-              Text(
-                transaction.note!,
-                style: Theme.of(context).textTheme.bodySmall,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ],
-            if (transaction.accountId != null &&
-                _accountCache[transaction.accountId] != null) ...[
+            child: Icon(
+              _getCategoryIcon(category.iconKey),
+              color: accentColor,
+              size: 20, // ← ADD size
+            ),
+          ),
+          title: Text(
+            (transaction.categorySplits?.length ?? 0) > 1
+                ? '${category.name} +${transaction.categorySplits!.length - 1}'
+                : category.name,
+            style: Theme.of(context).textTheme.labelLarge,
+          ),
+          subtitle: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
               const SizedBox(height: 2),
-              Row(
-                children: [
-                  Icon(
-                    IconPicker.getIcon(
-                      _accountCache[transaction.accountId]!.iconKey,
-                    ),
-                    size: 10,
-                    color: Color(
-                      _accountCache[transaction.accountId]!.color,
-                    ).withValues(alpha: 0.85),
-                  ),
-                  const SizedBox(width: 3),
-                  Text(
-                    _accountCache[transaction.accountId]!.name,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      fontSize: 10,
+              Text(
+                '${transaction.date.day}/${transaction.date.month}/${transaction.date.year}',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              if (transaction.note != null) ...[
+                const SizedBox(height: 1),
+                Text(
+                  transaction.note!,
+                  style: Theme.of(context).textTheme.bodySmall,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+              if (transaction.accountId != null &&
+                  _accountCache[transaction.accountId] != null) ...[
+                const SizedBox(height: 2),
+                Row(
+                  children: [
+                    Icon(
+                      IconPicker.getIcon(
+                        _accountCache[transaction.accountId]!.iconKey,
+                      ),
+                      size: 10,
                       color: Color(
                         _accountCache[transaction.accountId]!.color,
                       ).withValues(alpha: 0.85),
                     ),
+                    const SizedBox(width: 3),
+                    Text(
+                      _accountCache[transaction.accountId]!.name,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        fontSize: 10,
+                        color: Color(
+                          _accountCache[transaction.accountId]!.color,
+                        ).withValues(alpha: 0.85),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+          trailing: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            mainAxisSize: MainAxisSize.min, // ← ADD THIS
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (currency.pngAsset != null)
+                    Image.asset(
+                      currency.pngAsset!,
+                      width: 13, // ← was 14
+                      height: 13, // ← was 14
+                      color: accentColor,
+                      colorBlendMode: BlendMode.srcIn,
+                    )
+                  else
+                    Text(
+                      currency.symbol,
+                      style: TextStyle(
+                        fontSize: 13, // ← was 14
+                        fontWeight: FontWeight.bold,
+                        color: accentColor,
+                      ),
+                    ),
+                  const SizedBox(width: 3), // ← was 4
+                  Text(
+                    currency.format(transaction.amount, showSymbol: false),
+                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                      color: accentColor,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ],
               ),
-            ],
-          ],
-        ),
-        trailing: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.end,
-          mainAxisSize: MainAxisSize.min, // ← ADD THIS
-          children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (currency.pngAsset != null)
-                  Image.asset(
-                    currency.pngAsset!,
-                    width: 13, // ← was 14
-                    height: 13, // ← was 14
-                    color: accentColor,
-                    colorBlendMode: BlendMode.srcIn,
-                  )
-                else
-                  Text(
-                    currency.symbol,
-                    style: TextStyle(
-                      fontSize: 13, // ← was 14
-                      fontWeight: FontWeight.bold,
-                      color: accentColor,
-                    ),
-                  ),
-                const SizedBox(width: 3), // ← was 4
+              if (transaction.currency != CurrencyService.instance.code ||
+                  currency.pngAsset != null) ...[
+                const SizedBox(height: 1), // ← was 2
                 Text(
-                  currency.format(transaction.amount, showSymbol: false),
-                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                    color: accentColor,
-                    fontWeight: FontWeight.w700,
+                  currency.code,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    fontSize: 10,
+                    color: accentColor.withValues(alpha: 0.7),
                   ),
                 ),
               ],
-            ),
-            if (transaction.currency != CurrencyService.instance.code ||
-                currency.pngAsset != null) ...[
-              const SizedBox(height: 1), // ← was 2
-              Text(
-                currency.code,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  fontSize: 10,
-                  color: accentColor.withValues(alpha: 0.7),
-                ),
-              ),
             ],
-          ],
-        ),
-        onTap: () => _showTransactionDetails(transaction),
-        onLongPress: () => _showDeleteDialog(transaction),
+          ),
+          onTap: () => _showTransactionDetails(transaction),
+          onLongPress: () => _showDeleteDialog(transaction),
         ),
       ),
     );
