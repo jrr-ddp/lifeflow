@@ -12,6 +12,10 @@ import 'package:lifeflow/features/accounts/accounts_screen.dart';
 import 'package:lifeflow/features/accounts/add_edit_account_screen.dart';
 import 'package:lifeflow/features/dashboard/dashboard_conroller.dart';
 import 'package:lifeflow/features/dashboard/dashboard_screen.dart';
+import 'package:lifeflow/data/models/category.dart';
+import 'package:lifeflow/data/models/transaction.dart';
+import 'package:lifeflow/features/money/money_controller.dart';
+import 'package:lifeflow/features/money/reports_screen.dart';
 import 'package:lifeflow/features/bills/bills_controller.dart';
 import 'package:lifeflow/features/bills/bills_screen.dart';
 import 'package:lifeflow/features/settings/dashboard_cards_screen.dart';
@@ -280,6 +284,37 @@ void main() {
     final now = DateTime.now();
     final screens = <String, Widget Function()>{
       'Dashboard cards settings': () => testApp(const DashboardCardsScreen()),
+      'Reports': () => testApp(
+        const Scaffold(body: ReportsScreen()),
+        overrides: [
+          moneyOverride(
+            MoneyState(
+              selectedMonth: now,
+              categories: [
+                for (var i = 1; i <= 7; i++)
+                  Category()
+                    ..id = i
+                    ..name = i == 1
+                        ? 'Groceries and household supplies'
+                        : 'Category number $i'
+                    ..iconKey = 'category'
+                    ..type = CategoryType.money
+                    ..isCustom = false
+                    ..isFavorite = false
+                    ..createdAt = now
+                    ..updatedAt = now,
+              ],
+              transactions: [
+                makeTx(type: TransactionType.income, amount: 24150, date: now),
+                for (var i = 1; i <= 7; i++)
+                  makeTx(amount: 123456.78 / i, date: now)..categoryId = i,
+                makeTx(amount: 900, date: DateTime(now.year, now.month - 1, 5)),
+                makeTx(amount: 50, currency: 'USD', date: now),
+              ],
+            ),
+          ),
+        ],
+      ),
       'Dashboard': () => testApp(
         const DashboardScreen(),
         overrides: [
