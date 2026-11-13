@@ -2,6 +2,7 @@ import '../../core/branding/app_brand.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/repositories/auth_repository.dart';
+import '../../services/security/app_lock_service.dart';
 import '../../services/security/secure_storage_service.dart';
 import '../../app/app.dart';
 import '../../app/theme/lifeflow_theme.dart';
@@ -22,6 +23,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Future<void> _continue() async {
     setState(() => _loading = true);
     try {
+      // A fresh login must always pass the PIN screen, even if an earlier
+      // session in this process was unlocked before logging out.
+      AppLockService.instance.sessionUnlocked = false;
       await AuthRepository().login();
       ref.invalidate(isLoggedInProvider);
 

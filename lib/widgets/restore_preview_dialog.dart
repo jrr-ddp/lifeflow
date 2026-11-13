@@ -108,15 +108,36 @@ class RestorePreviewDialog extends StatelessWidget {
                 border: Border.all(color: Colors.orange.withValues(alpha: 0.3)),
               ),
               child: const Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(Icons.warning_amber, color: Colors.orange, size: 20),
+                  Icon(Icons.info_outline, color: Colors.orange, size: 20),
                   SizedBox(width: 8),
                   Expanded(
-                    child: Text(
-                      'Choose how to restore:',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
+                    child: Text.rich(
+                      TextSpan(
+                        style: TextStyle(fontSize: 12),
+                        children: [
+                          TextSpan(
+                            text: 'Merge',
+                            style: TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          TextSpan(
+                            text:
+                                ' keeps your current data and adds only what '
+                                'is missing. Items you already have are '
+                                'skipped, so nothing is duplicated.\n\n',
+                          ),
+                          TextSpan(
+                            text: 'Replace All',
+                            style: TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          TextSpan(
+                            text:
+                                ' deletes your current data and restores the '
+                                'backup exactly. If anything goes wrong, your '
+                                'current data is put back automatically.',
+                          ),
+                        ],
                       ),
                     ),
                   ),

@@ -1,12 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../services/security/app_lock_service.dart';
 import '../../services/security/secure_storage_service.dart';
 import '../../services/security/biometric_service.dart';
 import '../../app/theme/lifeflow_theme.dart';
 import '../main_navigation.dart';
 
 class PinSetupScreen extends StatefulWidget {
-  const PinSetupScreen({super.key});
+  const PinSetupScreen({super.key, this.isReset = false});
+
+  /// Forgot-PIN flow: shows "Create a new PIN" wording and, on success, pops
+  /// with `true` back to the lock screen instead of opening the dashboard.
+  final bool isReset;
 
   @override
   State<PinSetupScreen> createState() => _PinSetupScreenState();
@@ -76,7 +81,14 @@ class _PinSetupScreenState extends State<PinSetupScreen> {
         await _storage.setBiometricEnabled(_enableBiometric);
       }
 
+      AppLockService.instance.sessionUnlocked = true;
+
       if (!mounted) return;
+
+      if (widget.isReset) {
+        Navigator.of(context).pop(true);
+        return;
+      }
 
       Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute(builder: (context) => const MainNavigation()),
@@ -115,7 +127,7 @@ class _PinSetupScreenState extends State<PinSetupScreen> {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
-        title: const Text('Setup PIN'),
+        title: Text(widget.isReset ? 'Reset PIN' : 'Setup PIN'),
       ),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -162,14 +174,16 @@ class _PinSetupScreenState extends State<PinSetupScreen> {
                       ),
                       const SizedBox(height: 24),
                       Text(
-                        'Secure Your Data',
+                        widget.isReset ? 'Create a New PIN' : 'Secure Your Data',
                         style: Theme.of(context).textTheme.headlineSmall
                             ?.copyWith(fontWeight: FontWeight.w700),
                         textAlign: TextAlign.center,
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        'Create a PIN to protect your financial information',
+                        widget.isReset
+                            ? 'Identity verified. Your data is safe, so just choose a new PIN.'
+                            : 'Create a PIN to protect your financial information',
                         style: Theme.of(context).textTheme.bodyMedium,
                         textAlign: TextAlign.center,
                       ),

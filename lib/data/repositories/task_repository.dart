@@ -92,6 +92,11 @@ class TaskRepository {
 
     if (!isRestore) {
       task.isCompleted = false;
+      // A series needs a date to know when the next occurrence is due.
+      // Restores keep the file's data exactly (dedup compares it as-is).
+      if (task.isRecurring && task.dueDate == null) {
+        task.dueDate = firstOccurrenceDate(task);
+      }
     }
 
     await isar.writeTxn(() async {
@@ -109,6 +114,9 @@ class TaskRepository {
   Future<TaskItem> update(TaskItem task) async {
     final isar = IsarService.db;
     task.updatedAt = DateTime.now();
+    if (task.isRecurring && !task.isCompleted && task.dueDate == null) {
+      task.dueDate = firstOccurrenceDate(task);
+    }
 
     await isar.writeTxn(() async {
       await isar.taskItems.put(task);
@@ -144,7 +152,7 @@ class TaskRepository {
       await NotificationService.instance.scheduleTaskReminders(task);
     }
 
-    if (task.isCompleted && task.isRecurring && task.dueDate != null) {
+    if (task.isCompleted && task.isRecurring) {
       // Completing: generate the next occurrence
       await _createNextRecurrence(task);
     } else if (wasCompleted && !task.isCompleted && task.isRecurring && task.seriesId != null) {
@@ -174,9 +182,34 @@ class TaskRepository {
     await NotificationService.instance.cancelTaskNotifications(id);
 
     // Still generate next occurrence even when skipped
-    if (task.isRecurring && task.dueDate != null) {
+    if (task.isRecurring) {
       await _createNextRecurrence(task);
     }
+  }
+
+  /// Marks this occurrence done on an earlier day than its due date allows
+  /// for — e.g. a missed class made up on another day. The occurrence keeps
+  /// its scheduled due date (the series stays on schedule); [day] is stored
+  /// as the completion date. Generates the next occurrence like completing.
+  Future<void> completeOn(int id, DateTime day) async {
+    final task = await getById(id);
+    if (task == null || task.isCompleted) return;
+
+    final now = DateTime.now();
+    final completedAt = DateTime(day.year, day.month, day.day, now.hour, now.minute);
+    task
+      ..isCompleted = true
+      ..isSkipped = false
+      ..completedAt = completedAt.isAfter(now) ? now : completedAt
+      ..updatedAt = now;
+
+    final isar = IsarService.db;
+    await isar.writeTxn(() async {
+      await isar.taskItems.put(task);
+    });
+    await NotificationService.instance.cancelTaskNotifications(id);
+
+    if (task.isRecurring) await _createNextRecurrence(task);
   }
 
   /// Moves this occurrence to [newDate] without marking it complete.
@@ -270,7 +303,7 @@ class TaskRepository {
     if (task == null) return;
 
     // Generate the next occurrence first so the series keeps going
-    if (task.isRecurring && task.dueDate != null) {
+    if (task.isRecurring) {
       await _createNextRecurrence(task);
     }
 
@@ -432,10 +465,17 @@ class TaskRepository {
     // one now so this row and every occurrence generated from it converge onto
     // a single lineage instead of each completion forking a brand-new series
     // (the root cause of the historical duplicate-series bug).
-    if (completed.seriesId == null) {
-      completed.seriesId = _uuid.v4();
-      await update(completed);
+    // Rows saved without a date by older versions: treat the day it was
+    // completed (or today) as this occurrence's date and store it, so the
+    // series can continue and undo/calendar work from then on.
+    final needsDate = completed.dueDate == null;
+    if (needsDate) {
+      final when = completed.completedAt ?? DateTime.now();
+      completed.dueDate = DateTime(when.year, when.month, when.day);
     }
+    final needsSeries = completed.seriesId == null;
+    if (needsSeries) completed.seriesId = _uuid.v4();
+    if (needsDate || needsSeries) await update(completed);
 
     final nextDueDate = _nextDueDate(
       completed.dueDate!,
@@ -560,6 +600,22 @@ class TaskRepository {
     final cap = DateTime.now().add(const Duration(days: 730));
     if (next.isAfter(cap)) return null;
     return next;
+  }
+
+  /// The date of the first occurrence for a recurring task saved without a
+  /// due date: the first selected weekday from today on (weekly with repeat
+  /// days), otherwise today.
+  static DateTime firstOccurrenceDate(TaskItem task, {DateTime? now}) {
+    final n = now ?? DateTime.now();
+    final today = DateTime(n.year, n.month, n.day);
+    if (task.recurrenceType == RecurrenceType.weekly &&
+        task.recurrenceDays.isNotEmpty) {
+      for (var i = 0; i < 7; i++) {
+        final d = today.add(Duration(days: i));
+        if (task.recurrenceDays.contains(d.weekday)) return d;
+      }
+    }
+    return today;
   }
 
   /// Returns the next date whose weekday is in [days], starting the day after [from].

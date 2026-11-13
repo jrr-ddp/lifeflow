@@ -149,6 +149,14 @@ void main() {
       final b = makeTx(note: 'Tea');
       expect(transactionSignature(a), isNot(transactionSignature(b)));
     });
+
+    test('same day matches whatever the time precision (backup vs CSV)', () {
+      final fromBackup = makeTx(date: DateTime(2026, 7, 3, 10, 22, 33, 123));
+      final fromNewCsv = makeTx(date: DateTime(2026, 7, 3, 10, 22, 33));
+      final fromOldCsv = makeTx(date: DateTime(2026, 7, 3));
+      expect(transactionSignature(fromBackup), transactionSignature(fromNewCsv));
+      expect(transactionSignature(fromBackup), transactionSignature(fromOldCsv));
+    });
   });
 
   group('billSignature', () {

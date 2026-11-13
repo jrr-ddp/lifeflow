@@ -3,6 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lifeflow/app/theme/themed_splash_screen.dart';
 import '../features/auth/login_screen.dart';
+import '../features/auth/pin_setup_screen.dart';
+import '../features/auth/pin_verification_screen.dart';
+import '../services/security/app_lock_service.dart';
+import '../services/security/secure_storage_service.dart';
 import '../features/main_navigation.dart';
 import '../features/paywall/upgrade_screen.dart';
 import '../data/repositories/auth_repository.dart';
@@ -13,6 +17,12 @@ import 'package:lifeflow/app/theme/lifeflow_theme.dart';
 // Check if user is logged in
 final isLoggedInProvider = FutureProvider<bool>((ref) async {
   return await AuthRepository().isLoggedIn();
+});
+
+// Whether a PIN exists. Re-evaluated whenever the login state changes.
+final pinSetupProvider = FutureProvider<bool>((ref) async {
+  await ref.watch(isLoggedInProvider.future);
+  return SecureStorageService.instance.isPinSetup();
 });
 
 //  Track if splash has been shown
@@ -37,6 +47,11 @@ class LifeFlowApp extends ConsumerWidget {
       darkTheme: LifeFlowTheme.darkTheme,
       themeMode: themeMode,
 
+      // Locks the app when it returns from the background after the
+      // auto-lock timeout (Settings → Security → Auto-lock).
+      builder: (context, child) =>
+          AppLockObserver(child: child ?? const SizedBox.shrink()),
+
       onGenerateRoute: (settings) {
         if (settings.name == '/upgrade') {
           return MaterialPageRoute(
@@ -60,8 +75,23 @@ class LifeFlowApp extends ConsumerWidget {
             return const ThemedSplashScreen();
           }
 
-          // After splash has been shown, navigate to appropriate screen
-          return isLoggedIn ? const MainNavigation() : const LoginScreen();
+          if (!isLoggedIn) return const LoginScreen();
+
+          // Logged in: the user stays logged in, but the app is locked on
+          // every start. Ask for the PIN (or to create one, if setup was
+          // interrupted) before showing any data.
+          return ref.watch(pinSetupProvider).when(
+            data: (hasPin) {
+              if (!hasPin) return const PinSetupScreen();
+              if (!AppLockService.instance.sessionUnlocked) {
+                return const PinVerificationScreen();
+              }
+              return const MainNavigation();
+            },
+            loading: () => const ThemedSplashScreen(),
+            // Fail closed: never show data if the PIN state can't be read.
+            error: (_, _) => const PinVerificationScreen(),
+          );
         },
 
         //  CRITICAL: Show splash while loading auth status

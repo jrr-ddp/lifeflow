@@ -84,6 +84,21 @@ class CsvExportService {
 
   static String _csvSafe(String value) => csvSafe(value);
 
+  /// Keeps the time when there is one, so re-importing matches the original
+  /// record exactly (date-only rows never matched the same item restored
+  /// from a backup, which keeps the time).
+  String _dateKeepTime(DateTime d) => (d.hour == 0 && d.minute == 0)
+      ? _dateFormat.format(d)
+      : _dateTimeFormat.format(d);
+
+  static const _dayNames = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
+
+  /// 1..7 (Mon..Sun) → "MON|WED|FRI".
+  static String _weekdayNames(List<int> days) => ([...days]..sort())
+      .where((d) => d >= 1 && d <= 7)
+      .map((d) => _dayNames[d - 1])
+      .join('|');
+
   /// Export all data (original functionality - unchanged)
   Future<void> exportAllData() async {
     await exportData(
@@ -278,7 +293,7 @@ class CsvExportService {
       );
 
       rows.add([
-        _dateFormat.format(t.date),
+        _dateKeepTime(t.date),
         t.type.name.toUpperCase(),
         t.amount.toStringAsFixed(2),
         t.currency,
@@ -389,6 +404,12 @@ class CsvExportService {
         'Is Recurring',
         'Recurrence Type',
         'Recurrence Interval',
+        'Repeat Days',
+        'Repeat Ends',
+        'Max Occurrences',
+        'Series ID',
+        'Series Paused',
+        'Skipped',
         'Reminder Times',
         'Sub Tasks',
         'Completed',
@@ -412,13 +433,19 @@ class CsvExportService {
       rows.add([
         _csvSafe(t.title),
         _csvSafe(t.description ?? ''),
-        t.dueDate != null ? _dateFormat.format(t.dueDate!) : '',
+        t.dueDate != null ? _dateKeepTime(t.dueDate!) : '',
         t.priority.name.toUpperCase(),
         t.taskType.name.toUpperCase(),
         t.isReminderOnly ? 'YES' : 'NO',
         t.isRecurring ? 'YES' : 'NO',
         t.isRecurring ? t.recurrenceType.name.toUpperCase() : '',
         t.isRecurring ? t.recurrenceInterval.toString() : '',
+        t.isRecurring ? _weekdayNames(t.recurrenceDays) : '',
+        t.recurrenceEndDate != null ? _dateFormat.format(t.recurrenceEndDate!) : '',
+        t.recurrenceMaxOccurrences?.toString() ?? '',
+        t.seriesId ?? '',
+        t.isSeriesPaused ? 'YES' : 'NO',
+        t.isSkipped ? 'YES' : 'NO',
         reminderTimesStr,
         subTasksStr,
         t.isCompleted ? 'YES' : 'NO',
@@ -688,7 +715,7 @@ class CsvExportService {
         accountMap[t.toAccountId] ?? 'Unknown',
         t.amount.toStringAsFixed(2),
         t.currency,
-        _dateFormat.format(t.date),
+        _dateKeepTime(t.date),
         _csvSafe(t.note ?? ''),
         _dateTimeFormat.format(t.createdAt),
       ]);

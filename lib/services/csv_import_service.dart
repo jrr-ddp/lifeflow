@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 import 'dart:io';
 import 'package:csv/csv.dart';
 import 'package:file_picker/file_picker.dart';
@@ -487,7 +487,7 @@ class CsvImportService {
     final accountMap = {for (var a in accounts) a.name.toLowerCase(): a.id};
 
     final existingTransfers = await _transferRepo.getAll();
-    final seenSignatures = existingTransfers.map(_transferSignature).toSet();
+    final ledger = sig.SignatureLedger(existingTransfers.map(_transferSignature));
 
     for (final row in rows) {
       if (row.length <= amountIdx) continue;
@@ -517,10 +517,9 @@ class CsvImportService {
           ..createdAt = DateTime.now();
 
         final signature = _transferSignature(transfer);
-        if (seenSignatures.contains(signature)) continue;
+        if (ledger.isDuplicate(signature)) continue;
 
         await _transferRepo.create(transfer);
-        seenSignatures.add(signature);
         count++;
         debugPrint('✅ Imported transfer: ${transfer.fromAccountId} -> ${transfer.toAccountId}');
       } catch (e) {
@@ -560,7 +559,7 @@ class CsvImportService {
     }
 
     final existing = await _transactionRepo.getAll();
-    final seenSignatures = existing.map(_transactionSignature).toSet();
+    final ledger = sig.SignatureLedger(existing.map(_transactionSignature));
 
     for (final row in rows) {
       if (row.length <= amountIdx) continue;
@@ -600,10 +599,9 @@ class CsvImportService {
           ..updatedAt = DateTime.now();
 
         final signature = _transactionSignature(transaction);
-        if (seenSignatures.contains(signature)) continue;
+        if (ledger.isDuplicate(signature)) continue;
 
         await _transactionRepo.create(transaction);
-        seenSignatures.add(signature);
         count++;
       } catch (e) {
         debugPrint('⚠️ Skip transaction: $e');
@@ -640,7 +638,7 @@ class CsvImportService {
     }
 
     final existing = await _billRepo.getAll();
-    final seenSignatures = existing.map(_billSignature).toSet();
+    final ledger = sig.SignatureLedger(existing.map(_billSignature));
 
     for (final row in rows) {
       if (row.length <= dueDateIdx) continue;
@@ -671,10 +669,9 @@ class CsvImportService {
           ..updatedAt = DateTime.now();
 
         final signature = _billSignature(bill);
-        if (seenSignatures.contains(signature)) continue;
+        if (ledger.isDuplicate(signature)) continue;
 
         await _billRepo.create(bill, isRestore: true);
-        seenSignatures.add(signature);
         count++;
       } catch (e) {
         debugPrint('⚠️ Skip bill: $e');
@@ -704,6 +701,12 @@ class CsvImportService {
     final subTasksIdx     = _findColumn(headers, ['sub tasks', 'subtasks']);
     final isCompletedIdx  = _findColumn(headers, ['completed', 'is completed']);
     final completedAtIdx  = _findColumn(headers, ['completed at']);
+    final repeatDaysIdx   = _findColumn(headers, ['repeat days', 'recurrence days']);
+    final repeatEndsIdx   = _findColumn(headers, ['repeat ends', 'recurrence end date']);
+    final maxOccIdx       = _findColumn(headers, ['max occurrences']);
+    final seriesIdx       = _findColumn(headers, ['series id', 'seriesid']);
+    final pausedIdx       = _findColumn(headers, ['series paused']);
+    final skippedIdx      = _findColumn(headers, ['skipped']);
 
     if (titleIdx == -1) {
       throw Exception('Missing required column: title');
@@ -712,19 +715,16 @@ class CsvImportService {
     String cell(List<dynamic> row, int idx) =>
         (idx != -1 && idx < row.length) ? row[idx].toString() : '';
 
-    // CSV has no seriesId column, so dedupe recurring rows by
-    // title+schedule+dueDate — prevents re-importing the same export from
-    // forking a brand-new duplicate series each time (same root cause as the
-    // JSON backup-restore duplication bug).
-    String? recurringSignature(TaskItem t) {
-      if (!t.isRecurring || t.dueDate == null) return null;
-      return '${t.title}_${t.recurrenceType.index}_${t.recurrenceInterval}_'
-          '${t.dueDate!.millisecondsSinceEpoch}';
-    }
+    // Newer exports carry Series ID, so recurring rows match exactly like a
+    // backup restore. Older exports don't: recurring rows are then matched by
+    // title+schedule+dueDate (ignoreSeriesId). One-off tasks always match by
+    // title+type+dueDate — re-importing the same export adds nothing.
+    final hasSeries = seriesIdx != -1;
+    String taskSig(TaskItem t) =>
+        sig.taskSignature(t, ignoreSeriesId: !hasSeries);
 
     final existingTasks = await _taskRepo.getAll();
-    final seenSignatures =
-        existingTasks.map(recurringSignature).whereType<String>().toSet();
+    final ledger = sig.SignatureLedger(existingTasks.map(taskSig));
 
     for (final row in rows) {
       if (row.length <= titleIdx) continue;
@@ -780,6 +780,16 @@ class CsvImportService {
           ..isRecurring = isRecurring
           ..recurrenceType = recType
           ..recurrenceInterval = recInterval
+          ..recurrenceDays = isRecurring
+              ? parseWeekdays(cell(row, repeatDaysIdx))
+              : <int>[]
+          ..recurrenceEndDate = DateTime.tryParse(cell(row, repeatEndsIdx))
+          ..recurrenceMaxOccurrences = int.tryParse(cell(row, maxOccIdx))
+          ..seriesId = isRecurring && cell(row, seriesIdx).trim().isNotEmpty
+              ? cell(row, seriesIdx).trim()
+              : null
+          ..isSeriesPaused = cell(row, pausedIdx).toUpperCase() == 'YES'
+          ..isSkipped = cell(row, skippedIdx).toUpperCase() == 'YES'
           ..reminderTimes = reminderTimes
           ..subTasks = subTasks
           ..isCompleted = isCompleted
@@ -787,13 +797,9 @@ class CsvImportService {
           ..createdAt = DateTime.now()
           ..updatedAt = DateTime.now();
 
-        final signature = recurringSignature(task);
-        if (signature != null && seenSignatures.contains(signature)) {
-          continue; // already have this occurrence of this recurring task
-        }
+        if (ledger.isDuplicate(taskSig(task))) continue;
 
         await _taskRepo.create(task, isRestore: true);
-        if (signature != null) seenSignatures.add(signature);
         count++;
       } catch (e) {
         debugPrint('⚠️ Skip task: $e');
@@ -833,7 +839,7 @@ class CsvImportService {
     }
 
     final existing = await _serviceRepo.getAll();
-    final seenSignatures = existing.map(_serviceSignature).toSet();
+    final ledger = sig.SignatureLedger(existing.map(_serviceSignature));
 
     for (final row in rows) {
       if (row.length <= lastServiceIdx) continue;
@@ -877,10 +883,9 @@ class CsvImportService {
           ..updatedAt = DateTime.now();
 
         final signature = _serviceSignature(service);
-        if (seenSignatures.contains(signature)) continue;
+        if (ledger.isDuplicate(signature)) continue;
 
         await _serviceRepo.create(service);
-        seenSignatures.add(signature);
         count++;
       } catch (e) {
         debugPrint('⚠️ Skip service: $e');
@@ -918,7 +923,7 @@ class CsvImportService {
     }
 
     final existing = await _recurringRepo.getAll();
-    final seenSignatures = existing.map(_recurringSignature).toSet();
+    final ledger = sig.SignatureLedger(existing.map(_recurringSignature));
 
     for (final row in rows) {
       if (row.length <= amountIdx) continue;
@@ -956,10 +961,9 @@ class CsvImportService {
           ..updatedAt = DateTime.now();
 
         final signature = _recurringSignature(recurring);
-        if (seenSignatures.contains(signature)) continue;
+        if (ledger.isDuplicate(signature)) continue;
 
         await _recurringRepo.create(recurring);
-        seenSignatures.add(signature);
         count++;
         debugPrint('✅ Imported recurring: ${recurring.title}');
       } catch (e) {
@@ -1024,6 +1028,25 @@ class CsvImportService {
     if (lower.contains('financial')) return TaskType.financial;
     if (lower.contains('custom')) return TaskType.custom;
     return TaskType.personal;
+  }
+
+  /// "MON|WED|FRI" (as exported) or "1,3,5" → [1, 3, 5] (1 = Monday).
+  @visibleForTesting
+  static List<int> parseWeekdays(String value) {
+    const names = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+    final days = <int>{};
+    for (final raw in value.split(RegExp(r'[|,;\s]+'))) {
+      final part = raw.trim().toLowerCase();
+      if (part.isEmpty) continue;
+      final n = int.tryParse(part);
+      if (n != null) {
+        if (n >= 1 && n <= 7) days.add(n);
+        continue;
+      }
+      final i = names.indexWhere((d) => part.startsWith(d));
+      if (i != -1) days.add(i + 1);
+    }
+    return days.toList()..sort();
   }
 
   RecurrenceType _parseRecurrenceType(String value) {

@@ -25,8 +25,10 @@ import 'package:lifeflow/features/settings/help_screen.dart';
 import 'package:lifeflow/features/settings/privacy_policy_screen.dart';
 import 'package:lifeflow/features/settings/terms_of_service_screen.dart';
 import 'package:lifeflow/features/settings/data_management_help_screen.dart';
+import 'package:lifeflow/features/settings/find_duplicates_screen.dart';
 import 'package:lifeflow/features/onboarding/daily_reminder_prompt.dart';
 import 'package:lifeflow/services/notifications/notification_service.dart';
+import 'package:lifeflow/services/security/app_lock_service.dart';
 import 'package:lifeflow/services/security/biometric_service.dart';
 import 'package:lifeflow/services/security/secure_storage_service.dart';
 import '../../services/csv_export_service.dart';
@@ -75,6 +77,7 @@ class SettingsScreen extends ConsumerStatefulWidget {
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   String _appVersion = '';
   bool _biometricEnabled = false;
+  int _autoLockSeconds = SecureStorageService.defaultAutoLockSeconds;
   bool _billReminders = true;
   bool _taskReminders = true;
   bool _serviceReminders = true;
@@ -122,10 +125,51 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   Future<void> _loadBiometricStatus() async {
     final enabled = await _storage.isBiometricEnabled();
+    final autoLock = await _storage.getAutoLockSeconds();
     if (!mounted) return;
     setState(() {
       _biometricEnabled = enabled;
+      _autoLockSeconds = autoLock;
     });
+  }
+
+  Future<void> _chooseAutoLock() async {
+    final selected = await showDialog<int>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Lock LifeFlow'),
+        children: [
+          RadioGroup<int>(
+            groupValue: _autoLockSeconds,
+            onChanged: (value) => Navigator.pop(context, value),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final entry in AppLockService.timeoutOptions.entries)
+                  RadioListTile<int>(
+                    value: entry.key,
+                    title: Text(entry.value),
+                  ),
+              ],
+            ),
+          ),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(24, 8, 24, 0),
+            child: Text(
+              'How long LifeFlow can be away (in the background or Recent '
+              'Apps) or left open without being touched before it asks for '
+              'your PIN again. With "Immediately", an untouched screen locks '
+              'after 1 minute. It always asks when the app is opened fresh.',
+              style: TextStyle(fontSize: 12),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (selected == null || selected == _autoLockSeconds) return;
+    await _storage.setAutoLockSeconds(selected);
+    if (!mounted) return;
+    setState(() => _autoLockSeconds = selected);
   }
 
   Future<void> _loadReminderSettings() async {
@@ -841,7 +885,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ),
       );
 
-      final count = await BackupService.instance.restoreBackup(
+      final result = await BackupService.instance.restoreBackup(
         mode: mode,
         filePath: filePath,
         onProgress: (progress) {
@@ -853,11 +897,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       if (!mounted) return;
       Navigator.pop(context);
 
+      final skipped = result.skippedDuplicates;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Restored $count items successfully!'),
+          content: Text(
+            'Restored ${result.imported} items'
+            '${skipped > 0 ? ' · $skipped already existed and were skipped' : ''}',
+          ),
           backgroundColor: Colors.green,
-          duration: const Duration(seconds: 3),
+          duration: const Duration(seconds: 4),
         ),
       );
     } catch (e) {
@@ -1507,6 +1555,23 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     ),
 
                     const SizedBox(height: 16),
+                    _SettingsTile(
+                      icon: Icons.content_copy,
+                      title: 'Find duplicates',
+                      subtitle: 'Review and remove transactions entered twice',
+                      iconColor: Colors.teal,
+                      onTap: () {
+                        HapticFeedback.lightImpact();
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const FindDuplicatesScreen(),
+                          ),
+                        );
+                      },
+                    ),
+
+                    const SizedBox(height: 16),
                     const Divider(),
                     const SizedBox(height: 8),
 
@@ -1549,6 +1614,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       subtitle: _biometricEnabled ? 'Enabled' : 'Disabled',
                       value: _biometricEnabled,
                       onChanged: _toggleBiometric,
+                    ),
+                    const SizedBox(height: 8),
+                    _SettingsTile(
+                      icon: Icons.lock_clock_outlined,
+                      title: 'Auto-lock',
+                      subtitle:
+                          AppLockService.labelFor(_autoLockSeconds),
+                      onTap: () {
+                        HapticFeedback.lightImpact();
+                        _chooseAutoLock();
+                      },
                     ),
                   ],
                 ),

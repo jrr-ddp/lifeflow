@@ -259,6 +259,15 @@ class TasksController extends StateNotifier<TasksState> {
     }
   }
 
+  Future<void> completeOn(int id, DateTime day) async {
+    try {
+      await _taskRepo.completeOn(id, day);
+      await loadData();
+    } catch (e) {
+      state = state.copyWith(error: e.toString());
+    }
+  }
+
   Future<void> rescheduleTask(int id, DateTime newDate) async {
     try {
       await _taskRepo.rescheduleTask(id, newDate);

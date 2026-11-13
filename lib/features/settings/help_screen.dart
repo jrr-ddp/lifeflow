@@ -1161,7 +1161,7 @@ Export CSV (.csv file):
 2. Select your .json backup file
 3. Choose restore mode:
    • Merge: Adds records from the backup on top of what you already have. LifeFlow checks each record against your existing data first, so restoring the same backup twice (or merging a backup that overlaps with current data) will not create duplicates.
-   • Replace: Delete existing data first (clean slate), then restore everything from the backup
+   • Replace: Delete existing data first (clean slate), then restore everything from the backup. LifeFlow checks the backup file before deleting anything and saves a safety copy of your current data first; if the restore fails part-way, your previous data is put back automatically. Your categories, settings and PIN are kept.
 4. Review what will be restored
 5. Tap "Restore" to complete
 
@@ -1256,6 +1256,25 @@ Recovery:
                     '''Yes. Settings → Security → toggle "Biometric Authentication". You'll be asked to authenticate once to confirm it works, then the app (and Quick Add, if app lock applies to it) will prompt for your device's fingerprint/face unlock instead of the PIN.
 
 If your device doesn't support biometrics, or none are enrolled, you'll see an error and the toggle stays off. Turning it off falls back to your PIN.''',
+              ),
+              _HelpItem(
+                question: 'When does LifeFlow ask for my PIN?',
+                answer:
+                    '''You stay logged in until you log out yourself, but LifeFlow locks itself to protect your data:
+• Every time the app is opened fresh (after it was closed or the phone restarted).
+• When you come back to it after it was in the background or in Recent Apps longer than your Auto-lock setting.
+• When it stays open on screen without being touched for that long (with "Immediately": after 1 minute). It never locks while you are typing.
+
+Change the timing in Settings → Security → Auto-lock: Immediately, 30 seconds, 1 minute (default), 5 minutes, 15 minutes, or only when the app restarts. After unlocking you return exactly where you were.
+
+After 5 wrong PINs in a row, PIN entry pauses for 30 seconds.''',
+              ),
+              _HelpItem(
+                question: 'I forgot my PIN. What can I do?',
+                answer:
+                    '''On the PIN screen, tap "Forgot PIN?". LifeFlow asks you to verify with your phone's own screen lock (fingerprint, face, or your phone's PIN/pattern). Once verified, you choose a new PIN. All your data is kept.
+
+If your phone has no screen lock, LifeFlow can't confirm you are the owner. Either set a screen lock in your phone settings and try again (keeps your data), or choose "Erase & start over", which deletes LifeFlow's data on this phone. You can restore a backup file afterwards, which is one more reason to take regular backups.''',
               ),
             ],
           ),

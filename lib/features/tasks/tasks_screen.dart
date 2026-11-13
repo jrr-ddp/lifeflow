@@ -1150,6 +1150,59 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
                 },
               ),
               const Divider(height: 8),
+              // Done on a different day (e.g. a missed class made up later)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: Colors.green.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: const Icon(Icons.event_available, color: Colors.green),
+                ),
+                title: const Text('Done on a different day'),
+                subtitle: Text(
+                  task.isRecurring
+                      ? 'Made it up on another day — pick that day; '
+                          'the series stays on schedule'
+                      : 'Pick the day you actually did it',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  final now = DateTime.now();
+                  final today = DateTime(now.year, now.month, now.day);
+                  final due = task.dueDate;
+                  // Allow from a year before the due date up to today.
+                  final first = (due ?? today).subtract(const Duration(days: 365));
+                  final initial = due != null && due.isBefore(today) ? due : today;
+                  final picked = await showDatePicker(
+                    context: context,
+                    initialDate: initial,
+                    firstDate: first,
+                    lastDate: today,
+                    helpText: 'Which day was it done?',
+                  );
+                  if (picked == null || !mounted) return;
+                  await ref
+                      .read(tasksProvider.notifier)
+                      .completeOn(task.id, picked);
+                  ref.read(dashboardProvider.notifier).loadDashboard();
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          '"${task.title}" marked done on '
+                          '${DateFormat('EEE, d MMM').format(picked)}',
+                        ),
+                        duration: const Duration(seconds: 2),
+                      ),
+                    );
+                  }
+                },
+              ),
+              const Divider(height: 8),
               // Reschedule option
               ListTile(
                 contentPadding: EdgeInsets.zero,
@@ -1299,6 +1352,23 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
                     const SizedBox(width: 8),
                     Text(
                       'Due: ${DateFormat('EEE, d MMM yyyy').format(task.dueDate!)}',
+                      style: Theme.of(context).textTheme.bodyLarge,
+                    ),
+                  ],
+                ),
+              ],
+
+              if (task.isCompleted && task.completedAt != null) ...[
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Icon(task.isSkipped ? Icons.skip_next : Icons.check_circle_outline,
+                        size: 18,
+                        color: Theme.of(context).textTheme.bodySmall?.color),
+                    const SizedBox(width: 8),
+                    Text(
+                      '${task.isSkipped ? 'Skipped' : 'Done'}: '
+                      '${DateFormat('EEE, d MMM yyyy').format(task.completedAt!)}',
                       style: Theme.of(context).textTheme.bodyLarge,
                     ),
                   ],

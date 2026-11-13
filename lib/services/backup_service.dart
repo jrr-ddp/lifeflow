@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 import 'dart:convert';
 import 'dart:io';
 import 'package:uuid/uuid.dart';
@@ -29,6 +29,14 @@ import '../data/models/transfer.dart';
 import '../core/utils/record_signatures.dart' as sig;
 
 enum RestoreMode { merge, replace }
+
+/// Outcome of a restore: how many records were added, and how many were
+/// recognised as already on the device and skipped.
+class RestoreResult {
+  const RestoreResult({required this.imported, required this.skippedDuplicates});
+  final int imported;
+  final int skippedDuplicates;
+}
 
 class BackupData {
   final int transactions;
@@ -94,9 +102,10 @@ class BackupService {
   Map<int, Account> _accountsCache = {};
   Map<String, int> _accountNameToId = {};
 
-  /// Create full backup and share it
-  Future<void> createBackup() async {
-    try {
+  /// Collect every record into the backup JSON structure. Shared by
+  /// [createBackup] (user-facing export) and the safety snapshot that
+  /// Replace-mode restore takes before deleting anything.
+  Future<Map<String, dynamic>> _buildBackupMap() async {
       _categories = await _categoryRepo.getAll();
       debugPrint(' Loaded ${_categories.length} categories for backup');
       // 1. Collect all data
@@ -111,7 +120,10 @@ class BackupService {
       final assets = await _assetRepo.getAll();
       final categories = await _categoryRepo.getAll();
       final recurring = await _recurringRepo.getAll();
-      final accounts = await _accountRepo.getAll();
+      // Include archived accounts: their transactions/transfers are still in
+      // the backup and need the account name to re-link on restore (the JSON
+      // already carries an isArchived flag for exactly this).
+      final accounts = await _accountRepo.getAllIncludingArchived();
       final transfers = await _transferRepo.getAll();
 
       // Build accounts cache for serializing accountId → accountName
@@ -121,7 +133,7 @@ class BackupService {
       final packageInfo = await PackageInfo.fromPlatform();
 
       // 3. Create backup structure
-      final backup = {
+      return {
         'version': packageInfo.version,
         'exported_at': DateTime.now().toIso8601String(),
         'app_name': 'LifeFlow',
@@ -150,6 +162,12 @@ class BackupService {
           'transfers': transfers.map((t) => _transferToJson(t)).toList(),
         },
       };
+  }
+
+  /// Create full backup and share it
+  Future<void> createBackup() async {
+    try {
+      final backup = await _buildBackupMap();
 
       // 4. Convert to JSON
       final jsonString = JsonEncoder.withIndent('  ').convert(backup);
@@ -207,99 +225,150 @@ class BackupService {
   /// Clear all user data — used by Settings → Clear All Data.
   Future<void> clearAllData() => _clearAllData();
 
-  /// Restore from backup file
-  Future<int> restoreBackup({
+  /// Restore from backup file.
+  ///
+  /// The whole file is read and its structure validated *before* anything is
+  /// changed. In Replace mode a safety snapshot of the current data is saved
+  /// first; if the import then fails part-way, the device is rolled back to
+  /// that snapshot so the user never ends up with half their data.
+  Future<RestoreResult> restoreBackup({
     required RestoreMode mode,
     required String filePath,
     void Function(String)? onProgress,
   }) async {
     try {
-      //onProgress?.call('Selecting backup file...');
-
-      // 1. Pick file
-      // final result = await FilePicker.platform.pickFiles(
-      //   type: FileType.custom,
-      //   allowedExtensions: ['json'],
-      // );
-
-      // if (result == null || result.files.isEmpty) {
-      //   throw Exception('No file selected');
-      // }
-
-      // 2. Read and parse
+      // 1. Read, parse and validate — nothing is modified yet.
       onProgress?.call('Reading backup file...');
-      // final file = File(result.files.first.path!);
       final file = File(filePath);
       if (!await file.exists()) {
         throw Exception('Backup file not found');
       }
-      final jsonString = await file.readAsString();
-      final json = jsonDecode(jsonString);
+      final data = validateBackupJson(jsonDecode(await file.readAsString()));
 
-      // 3. Validate
-      if (!json.containsKey('version') || !json.containsKey('data')) {
-        throw Exception('Invalid backup file format');
+      if (mode == RestoreMode.merge) {
+        return await _importAll(data, onProgress);
       }
 
-      //Load existing categories first
-      _categories = await _categoryRepo.getAll();
-      debugPrint(' Reloaded ${_categories.length} categories');
+      // 2. Replace: snapshot current data so a failed import can be undone.
+      onProgress?.call('Saving a safety copy of current data...');
+      final snapshot = await _buildBackupMap();
+      await _writeSafetySnapshot(snapshot);
 
-      // 4. Clear data if replace mode
-      if (mode == RestoreMode.replace) {
+      try {
         onProgress?.call('Clearing existing data...');
         await _clearAllData();
-
-        // RELOAD categories after clear
-        _categories = await _categoryRepo.getAll();
-        debugPrint(' Reloaded ${_categories.length} categories after clear');
+        return await _importAll(data, onProgress);
+      } catch (e) {
+        debugPrint('❌ Replace restore failed, rolling back: $e');
+        onProgress?.call('Restore failed, putting your data back...');
+        await _clearAllData();
+        await _importAll(
+          snapshot['data'] as Map<String, dynamic>,
+          null,
+        );
+        throw Exception(
+          'Restore failed and your previous data was put back. ($e)',
+        );
       }
+    } catch (e) {
+      debugPrint('❌ Restore failed: $e');
+      rethrow;
+    }
+  }
 
-      // 5. Import data (order matters: categories & assets & accounts first!)
+  /// Checks the decoded backup has the expected shape and returns its `data`
+  /// section. Throws a readable error for anything malformed, so Replace mode
+  /// never deletes data on the strength of a file it can't actually import.
+  @visibleForTesting
+  static Map<String, dynamic> validateBackupJson(dynamic json) {
+    if (json is! Map || !json.containsKey('version') || json['data'] is! Map) {
+      throw const FormatException('This is not a valid LifeFlow backup file.');
+    }
+    final data = Map<String, dynamic>.from(json['data'] as Map);
+    for (final section in backupSections) {
+      final value = data[section];
+      if (value != null && value is! List) {
+        throw FormatException(
+          'The backup file is damaged ("$section" section is invalid).',
+        );
+      }
+    }
+    return data;
+  }
+
+  /// Every list section a backup's `data` map may contain.
+  static const backupSections = [
+    'categories',
+    'assets',
+    'accounts',
+    'transactions',
+    'bills',
+    'tasks',
+    'services',
+    'recurring',
+    'transfers',
+  ];
+
+  Future<void> _writeSafetySnapshot(Map<String, dynamic> snapshot) async {
+    final directory = await getApplicationDocumentsDirectory();
+    final file = File('${directory.path}/lifeflow_before_restore.json');
+    await file.writeAsString(jsonEncode(snapshot));
+  }
+
+  /// Import every section of a validated backup `data` map, in dependency
+  /// order (categories, assets and accounts before the records that use
+  /// them).
+  Future<RestoreResult> _importAll(
+    Map<String, dynamic> data,
+    void Function(String)? onProgress,
+  ) async {
+      _ledgers.clear();
+      _categories = await _categoryRepo.getAll();
+      List<dynamic> section(String name) => (data[name] as List?) ?? const [];
+
       int totalImported = 0;
 
       onProgress?.call('Importing categories...');
-      totalImported += await _importCategories(json['data']['categories'] ?? []);
+      totalImported += await _importCategories(section('categories'));
 
       // RELOAD categories after import
       _categories = await _categoryRepo.getAll();
       debugPrint(' Loaded ${_categories.length} categories (including custom)');
 
       onProgress?.call('Importing assets...');
-      totalImported += await _importAssets(json['data']['assets'] ?? []);
+      totalImported += await _importAssets(section('assets'));
 
       // RELOAD assets after import (for services)
       final assets = await _assetRepo.getAll();
       _assetsCache = {for (var a in assets) a.id: a};
 
       onProgress?.call('Importing accounts...');
-      totalImported += await _importAccounts(json['data']['accounts'] ?? []);
+      totalImported += await _importAccounts(section('accounts'));
       // _accountNameToId is rebuilt inside _importAccounts
 
       onProgress?.call('Importing transactions...');
-      totalImported += await _importTransactions(json['data']['transactions'] ?? []);
+      totalImported += await _importTransactions(section('transactions'));
 
       onProgress?.call('Importing bills...');
-      totalImported += await _importBills(json['data']['bills'] ?? []);
+      totalImported += await _importBills(section('bills'));
 
       onProgress?.call('Importing tasks...');
-      totalImported += await _importTasks(json['data']['tasks'] ?? []);
+      totalImported += await _importTasks(section('tasks'));
 
       onProgress?.call('Importing services...');
-      totalImported += await _importServices(json['data']['services'] ?? []);
+      totalImported += await _importServices(section('services'));
 
       onProgress?.call('Importing recurring transactions...');
-      totalImported += await _importRecurring(json['data']['recurring'] ?? []);
+      totalImported += await _importRecurring(section('recurring'));
 
       onProgress?.call('Importing transfers...');
-      totalImported += await _importTransfers(json['data']['transfers'] ?? []);
+      totalImported += await _importTransfers(section('transfers'));
 
       onProgress?.call('Done!');
-      return totalImported;
-    } catch (e) {
-      debugPrint('❌ Restore failed: $e');
-      rethrow;
-    }
+      return RestoreResult(
+        imported: totalImported,
+        skippedDuplicates: _ledgers.fold(0, (sum, l) => sum + l.skipped),
+      );
   }
 
   // ========== HELPER METHODS ==========
@@ -372,6 +441,16 @@ class BackupService {
   // restore (e.g. the same backup imported twice, or restoring an older
   // backup after a reinstall already repopulated some data) doesn't
   // duplicate records that have no stable cross-device ID to key on.
+  //
+  // Every ledger created during an import run is tracked so the run can
+  // report how many records were skipped as already present.
+  final List<sig.SignatureLedger> _ledgers = [];
+  sig.SignatureLedger _ledger(Iterable<String> existing) {
+    final ledger = sig.SignatureLedger(existing);
+    _ledgers.add(ledger);
+    return ledger;
+  }
+
   String _assetSignature(Asset a) => sig.assetSignature(a);
   String _transactionSignature(Transaction t) => sig.transactionSignature(t);
   String _billSignature(Bill b) => sig.billSignature(b);
@@ -379,15 +458,14 @@ class BackupService {
   Future<int> _importAssets(List<dynamic> data) async {
     int count = 0;
     final existing = await _assetRepo.getAll();
-    final seenSignatures = existing.map(_assetSignature).toSet();
+    final ledger = _ledger(existing.map(_assetSignature));
 
     for (final item in data) {
       try {
         final asset = _jsonToAsset(item);
         final signature = _assetSignature(asset);
-        if (seenSignatures.contains(signature)) continue;
+        if (ledger.isDuplicate(signature)) continue;
         await _assetRepo.create(asset);
-        seenSignatures.add(signature);
         count++;
       } catch (e) {
         debugPrint('Skip asset: $e');
@@ -399,15 +477,14 @@ class BackupService {
   Future<int> _importTransactions(List<dynamic> data) async {
     int count = 0;
     final existing = await _transactionRepo.getAll();
-    final seenSignatures = existing.map(_transactionSignature).toSet();
+    final ledger = _ledger(existing.map(_transactionSignature));
 
     for (final item in data) {
       try {
         final transaction = _jsonToTransaction(item);
         final signature = _transactionSignature(transaction);
-        if (seenSignatures.contains(signature)) continue;
+        if (ledger.isDuplicate(signature)) continue;
         await _transactionRepo.create(transaction);
-        seenSignatures.add(signature);
         count++;
       } catch (e) {
         debugPrint('Skip transaction: $e');
@@ -419,15 +496,14 @@ class BackupService {
   Future<int> _importBills(List<dynamic> data) async {
     int count = 0;
     final existing = await _billRepo.getAll();
-    final seenSignatures = existing.map(_billSignature).toSet();
+    final ledger = _ledger(existing.map(_billSignature));
 
     for (final item in data) {
       try {
         final bill = _jsonToBill(item);
         final signature = _billSignature(bill);
-        if (seenSignatures.contains(signature)) continue;
+        if (ledger.isDuplicate(signature)) continue;
         await _billRepo.create(bill, isRestore: true);
-        seenSignatures.add(signature);
         count++;
       } catch (e) {
         debugPrint('Skip bill: $e');
@@ -436,35 +512,19 @@ class BackupService {
     return count;
   }
 
-  /// Signature used to detect a recurring task already present, so re-running
-  /// a Merge-mode restore (e.g. the same backup imported twice) doesn't fork
-  /// a brand-new duplicate series each time. Prefers seriesId; legacy rows
-  /// without one fall back to title+schedule+dueDate (same key shape as
-  /// TaskRepository.cleanupDuplicateTasks' pass 2).
-  String? _recurringTaskSignature(TaskItem t) {
-    if (!t.isRecurring || t.dueDate == null) return null;
-    final dateKey = t.dueDate!.millisecondsSinceEpoch;
-    if (t.seriesId != null) return 'series_${t.seriesId}_$dateKey';
-    return 'legacy_${t.title}_${t.recurrenceType.index}_${t.recurrenceInterval}_$dateKey';
-  }
-
+  /// Tasks, both recurring occurrences and one-off tasks, are deduped by
+  /// sig.taskSignature. Before this, one-off tasks had no check at all, so
+  /// merging the same backup twice duplicated every non-recurring task.
   Future<int> _importTasks(List<dynamic> data) async {
     int count = 0;
     final existing = await _taskRepo.getAll();
-    final seenSignatures = existing
-        .map(_recurringTaskSignature)
-        .whereType<String>()
-        .toSet();
+    final ledger = _ledger(existing.map(sig.taskSignature));
 
     for (final item in data) {
       try {
         final task = _jsonToTask(item);
-        final signature = _recurringTaskSignature(task);
-        if (signature != null && seenSignatures.contains(signature)) {
-          continue; // already have this occurrence of this series
-        }
+        if (ledger.isDuplicate(sig.taskSignature(task))) continue;
         await _taskRepo.create(task, isRestore: true);
-        if (signature != null) seenSignatures.add(signature);
         count++;
       } catch (e) {
         debugPrint('Skip task: $e');
@@ -480,15 +540,14 @@ class BackupService {
   Future<int> _importServices(List<dynamic> data) async {
     int count = 0;
     final existing = await _serviceRepo.getAll();
-    final seenSignatures = existing.map(_serviceSignature).toSet();
+    final ledger = _ledger(existing.map(_serviceSignature));
 
     for (final item in data) {
       try {
         final service = _jsonToService(item);
         final signature = _serviceSignature(service);
-        if (seenSignatures.contains(signature)) continue;
+        if (ledger.isDuplicate(signature)) continue;
         await _serviceRepo.create(service);
-        seenSignatures.add(signature);
         count++;
       } catch (e) {
         debugPrint('Skip service: $e');
@@ -500,13 +559,13 @@ class BackupService {
   Future<int> _importRecurring(List<dynamic> data) async {
     int count = 0;
     final existing = await _recurringRepo.getAll();
-    final seenSignatures = existing.map(_recurringSignature).toSet();
+    final ledger = _ledger(existing.map(_recurringSignature));
 
     for (final item in data) {
       try {
         final recurring = _jsonToRecurring(item);
         final signature = _recurringSignature(recurring);
-        if (seenSignatures.contains(signature)) continue;
+        if (ledger.isDuplicate(signature)) continue;
 
         //  DEBUG: Check before setting
         debugPrint('🔍 Recurring: ${recurring.title}');
@@ -524,7 +583,6 @@ class BackupService {
         );
 
         await _recurringRepo.create(recurring);
-        seenSignatures.add(signature);
         count++;
       } catch (e) {
         debugPrint('Skip recurring: $e');
@@ -1091,7 +1149,7 @@ class BackupService {
   Future<int> _importTransfers(List<dynamic> data) async {
     int count = 0;
     final existing = await _transferRepo.getAll();
-    final seenSignatures = existing.map(_transferSignature).toSet();
+    final ledger = _ledger(existing.map(_transferSignature));
 
     for (final item in data) {
       try {
@@ -1099,9 +1157,8 @@ class BackupService {
         if (transfer.fromAccountId == 0 || transfer.toAccountId == 0) continue;
         if (transfer.fromAccountId == transfer.toAccountId) continue;
         final signature = _transferSignature(transfer);
-        if (seenSignatures.contains(signature)) continue;
+        if (ledger.isDuplicate(signature)) continue;
         await _transferRepo.create(transfer);
-        seenSignatures.add(signature);
         count++;
       } catch (e) {
         debugPrint('Skip transfer: $e');

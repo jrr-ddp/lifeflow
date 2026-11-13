@@ -269,7 +269,13 @@ class DataManagementHelpScreen extends StatelessWidget {
                 _FAQItem(
                   question: 'What\'s the difference between Merge and Replace?',
                   answer:
-                      'Merge adds backup data on top of what you already have — it checks each record against your existing data first, so restoring the same backup twice will not create duplicates. Replace deletes everything first, then restores from the backup.',
+                      'Merge adds backup data on top of what you already have — it checks each record against your existing data first, so restoring the same backup twice will not create duplicates. Replace deletes everything first, then restores from the backup. Before deleting, LifeFlow checks the file and saves a safety copy; if the restore fails, your previous data is put back automatically.',
+                ),
+                const SizedBox(height: 12),
+                _FAQItem(
+                  question: 'Some transactions appear twice. How do I clean them up?',
+                  answer:
+                      'Open Settings → Find duplicates. It groups transactions with the same day, amount, category and note. Copies without an account and extra auto-generated entries are ticked for you; identical purchases you entered yourself are left unticked, because two coffees on the same day can be real. Check each group, then tap Remove. Nothing is deleted until you confirm. Recurring rules also never create the same entry twice on one day.',
                 ),
               ],
             ),

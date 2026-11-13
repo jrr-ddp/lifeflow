@@ -1,5 +1,6 @@
 import 'package:isar_community/isar.dart';
 import 'package:uuid/uuid.dart';
+import '../../core/utils/duplicate_transactions.dart';
 import '../local/isar_service.dart';
 import '../models/recurring_transaction.dart';
 import '../models/transaction.dart';
@@ -211,8 +212,18 @@ class RecurringTransactionRepository {
             ? '${recurring.note} (Auto-generated)'
             : '${recurring.title} (Auto-generated)';
 
-      await _transactionRepo.create(transaction);
-      generatedCount++;
+      // Guard: never create a second identical entry for the same day (e.g.
+      // the same rule saved twice, which doubled expenses every month).
+      final sameDay = await _transactionRepo.getTransactionsInRange(
+        nextDue,
+        nextDue.add(const Duration(days: 1)),
+      );
+      final alreadyThere =
+          sameDay.any((t) => sameGeneratedEntry(t, transaction));
+      if (!alreadyThere) {
+        await _transactionRepo.create(transaction);
+        generatedCount++;
+      }
 
       // Update next due date
       recurring.lastGeneratedDate = nextDue;

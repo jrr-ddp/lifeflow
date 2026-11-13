@@ -41,11 +41,26 @@ class SecureStorageService {
     return enabled == 'true';
   }
 
+  // Auto-lock: how long the app may stay in the background before it asks
+  // for the PIN again. 0 = immediately, -1 = only when the app is restarted.
+  static const String _autoLockSecondsKey = 'auto_lock_seconds';
+  static const int defaultAutoLockSeconds = 60;
+
+  Future<void> setAutoLockSeconds(int seconds) async {
+    await _storage.write(key: _autoLockSecondsKey, value: seconds.toString());
+  }
+
+  Future<int> getAutoLockSeconds() async {
+    final value = await _storage.read(key: _autoLockSecondsKey);
+    return int.tryParse(value ?? '') ?? defaultAutoLockSeconds;
+  }
+
   // Clear all security data
   Future<void> clearSecurityData() async {
     await _storage.delete(key: _pinKey);
     await _storage.delete(key: _biometricEnabledKey);
     await _storage.delete(key: _pinSetupCompleteKey);
+    await _storage.delete(key: _autoLockSecondsKey);
   }
 
   // Delete all app data
