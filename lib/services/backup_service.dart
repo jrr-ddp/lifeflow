@@ -425,9 +425,22 @@ class BackupService {
         final category = _jsonToCategory(item);
         // Skip if already exists (by name)
         final existing = await _categoryRepo.getAll();
-        if (!existing.any((c) => c.name == category.name)) {
+        final match = existing.where((c) => c.name == category.name);
+        if (match.isEmpty) {
           await _categoryRepo.createCustomCategory(category);
           count++;
+        } else {
+          // Already here (e.g. a built-in category): keep it, but bring
+          // back the user's colour and star if this device has none.
+          final current = match.first;
+          final colour = current.colorValue ?? category.colorValue;
+          final star = current.isFavorite || category.isFavorite;
+          if (colour != current.colorValue || star != current.isFavorite) {
+            current
+              ..colorValue = colour
+              ..isFavorite = star;
+            await _categoryRepo.updateCategory(current);
+          }
         }
       } catch (e) {
         debugPrint('Skip category: $e');
@@ -599,6 +612,7 @@ class BackupService {
     'type': c.type.name,
     'isCustom': c.isCustom,
     'isFavorite': c.isFavorite,
+    'colorValue': c.colorValue,
   };
 
   Map<String, dynamic> _assetToJson(Asset a) => {
@@ -824,6 +838,7 @@ class BackupService {
       ..type = CategoryType.values.firstWhere((e) => e.name == json['type'])
       ..isCustom = json['isCustom']
       ..isFavorite = json['isFavorite'] ?? false
+      ..colorValue = json['colorValue'] as int?
       ..createdAt = DateTime.now()
       ..updatedAt = DateTime.now();
   }

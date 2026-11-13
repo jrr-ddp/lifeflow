@@ -63,12 +63,16 @@ apply" — confirm it, then move on.
       feel wrong, don't just silently leave them behind).
 
 ## 4. Reports / aggregation
-- [ ] `lib/features/money/reports_screen.dart` — `_buildSummaryCards`
-      and `_calculateCategoryData` (and anywhere else that sums
-      `transaction.amount` by category) must use
+- [ ] `lib/features/money/month_report.dart` — `MonthReport.compute`
+      (the Reports tab's totals, category breakdown and month-over-month
+      comparison), and anywhere else that sums
+      `transaction.amount` by category — must use
       `categoryAllocationsFor`, not `transaction.categoryId`/
       `transaction.amount` directly, or split amounts get
       double-counted or dropped.
+- [ ] `lib/features/accounts/account_month_summary.dart` —
+      `AccountMonthSummary.compute` (per-account "Where it went" on the
+      Accounts page). Also routes through `categoryAllocationsFor`.
 - [ ] `lib/features/dashboard/dashboard_breakdown.dart` —
       `buildCategoryBreakdown` powers the Income/Expense summary-card
       breakdown sheet. It already routes through `categoryAllocationsFor`;

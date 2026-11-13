@@ -12,6 +12,7 @@ import 'package:lifeflow/features/accounts/accounts_screen.dart';
 import 'package:lifeflow/features/accounts/add_edit_account_screen.dart';
 import 'package:lifeflow/features/dashboard/dashboard_conroller.dart';
 import 'package:lifeflow/features/dashboard/dashboard_screen.dart';
+import 'package:lifeflow/features/categories/categories_screen.dart';
 import 'package:lifeflow/data/models/category.dart';
 import 'package:lifeflow/data/models/transaction.dart';
 import 'package:lifeflow/features/money/money_controller.dart';
@@ -284,6 +285,25 @@ void main() {
     final now = DateTime.now();
     final screens = <String, Widget Function()>{
       'Dashboard cards settings': () => testApp(const DashboardCardsScreen()),
+      'Manage Categories': () => testApp(
+        CategoriesScreen(
+          loadCategories: () async => [
+            for (var i = 1; i <= 9; i++)
+              Category()
+                ..id = i
+                ..name = i == 1
+                    ? 'Children education and school fees'
+                    : 'Category $i'
+                ..iconKey = 'category'
+                ..type = CategoryType.money
+                ..isCustom = i.isEven
+                ..isFavorite = i % 3 == 0
+                ..createdAt = now
+                ..updatedAt = now,
+          ],
+        ),
+      ),
+      'Add category form': () => testApp(const AddEditCategoryScreen()),
       'Reports': () => testApp(
         const Scaffold(body: ReportsScreen()),
         overrides: [

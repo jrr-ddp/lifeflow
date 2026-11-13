@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lifeflow/app/theme/lifeflow_theme.dart';
 import 'package:lifeflow/core/config/premium_config.dart';
 import 'package:lifeflow/core/utils/error_handler.dart';
+import 'package:lifeflow/core/utils/category_colors.dart';
 import 'package:lifeflow/core/widgets/icon_picker.dart';
 import 'package:lifeflow/core/widgets/lifeflow_fab.dart';
 import 'package:lifeflow/core/widgets/currency_symbol.dart';
@@ -1068,9 +1069,10 @@ class _CategoryRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final color = spend.colorValue != null
-        ? Color(spend.colorValue!)
-        : fallbackColor;
+    final color = categoryColorFor(
+      id: spend.categoryId,
+      colorValue: spend.colorValue,
+    );
     final animate = LifeFlowMotion.enabled(context);
 
     return Padding(

@@ -8,6 +8,7 @@ import 'package:lifeflow/app/theme/lifeflow_theme.dart';
 import 'package:lifeflow/data/models/category.dart';
 import 'package:lifeflow/services/currency_service.dart';
 
+import '../../core/utils/category_colors.dart';
 import '../../core/widgets/currency_symbol.dart';
 import '../../core/widgets/floating_nav_bar.dart';
 import '../../core/widgets/icon_picker.dart';
@@ -21,22 +22,8 @@ const _monthNames = [
   'August', 'September', 'October', 'November', 'December',
 ];
 
-/// Distinct chart colours for categories without their own colour; they
-/// read well on both the light and dark theme.
-const _chartPalette = [
-  Color(0xFF3B82F6),
-  Color(0xFFEF4444),
-  Color(0xFF10B981),
-  Color(0xFFF59E0B),
-  Color(0xFF8B5CF6),
-  Color(0xFF06B6D4),
-  Color(0xFFEC4899),
-  Color(0xFF84CC16),
-  Color(0xFFF97316),
-  Color(0xFF6366F1),
-  Color(0xFF14B8A6),
-  Color(0xFF64748B),
-];
+/// Chart colours for categories without their own colour.
+const _chartPalette = kCategoryPalette;
 
 /// Money → Reports: the selected month at a glance — total spent, income
 /// and savings, how it compares with last month, and where the money went.
@@ -93,13 +80,13 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     );
     final categoriesById = {for (final c in state.categories) c.id: c};
 
-    // Colours follow the unfiltered ranking, so filtering never recolours
-    // a category.
+    // Each category keeps one colour in every month (its own colour, or a
+    // fixed automatic one) — same as on Manage Categories.
     final colorOf = <int, Color>{
-      for (var i = 0; i < report.allCategories.length; i++)
-        report.allCategories[i].key: _categoryColor(
-          categoriesById[report.allCategories[i].key],
-          i,
+      for (final e in report.allCategories)
+        e.key: categoryColorFor(
+          id: e.key,
+          colorValue: categoriesById[e.key]?.colorValue,
         ),
     };
 
@@ -145,12 +132,6 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           _buildNoExpenses(context, currency),
       ],
     );
-  }
-
-  Color _categoryColor(Category? category, int rank) {
-    final own = category?.colorValue;
-    if (own != null) return Color(own);
-    return _chartPalette[rank % _chartPalette.length];
   }
 
   // ─── Where it went: donut + list ──────────────────────────────────────────

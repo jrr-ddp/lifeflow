@@ -67,31 +67,26 @@ void main() {
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
     });
 
-    testWidgets(
-      'renders app bar and an empty custom-categories state once the '
-      'repository call fails (no Isar opened in tests)',
-      (tester) async {
-        await tester.pumpWidget(testApp(const CategoriesScreen()));
-        await tester.pump(); // let the caught repository error settle
+    testWidgets('renders app bar and an empty custom-categories state once the '
+        'repository call fails (no Isar opened in tests)', (tester) async {
+      await tester.pumpWidget(testApp(const CategoriesScreen()));
+      await tester.pump(); // let the caught repository error settle
 
-        expect(find.text('Manage Categories'), findsOneWidget);
-        // Repository threw before returning any categories, so the whole
-        // "Default Categories" section (which is only shown when non-empty)
-        // is absent, and Custom Categories falls back to its empty state.
-        expect(find.text('Default Categories'), findsNothing);
-        expect(find.text('Custom Categories'), findsOneWidget);
-        expect(find.text('No custom categories yet'), findsOneWidget);
-        expect(find.byType(CircularProgressIndicator), findsNothing);
-      },
-    );
+      expect(find.text('Manage Categories'), findsOneWidget);
+      // Repository threw before returning any categories, so there are no
+      // Built-in / Starred sections, and the custom section falls back to
+      // its empty state.
+      expect(find.text('Built-in'), findsNothing);
+      expect(find.text('Starred'), findsNothing);
+      expect(find.text('No custom categories yet'), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+    });
 
-    testWidgets('Add button is visible in the Custom Categories section', (
-      tester,
-    ) async {
+    testWidgets('Add Category button is shown once loaded', (tester) async {
       await tester.pumpWidget(testApp(const CategoriesScreen()));
       await tester.pump();
 
-      expect(find.widgetWithText(FilledButton, 'Add'), findsOneWidget);
+      expect(find.text('Add Category'), findsOneWidget);
     });
 
     testWidgets(
@@ -105,7 +100,7 @@ void main() {
         );
         await tester.pump();
 
-        await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+        await tester.tap(find.text('Add Category'));
         await tester.pumpAndSettle();
 
         expect(find.text('Upgrade Screen'), findsOneWidget);
@@ -123,7 +118,7 @@ void main() {
         );
         await tester.pump();
 
-        await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+        await tester.tap(find.text('Add Category'));
         await tester.pumpAndSettle();
 
         expect(find.byType(AddEditCategoryScreen), findsOneWidget);
@@ -132,18 +127,104 @@ void main() {
     );
   });
 
-  group('AddEditCategoryScreen (create mode)', () {
-    testWidgets('shows the Add Category title, default icon prompt and button', (
+  group('CategoriesScreen with categories', () {
+    final categories = [
+      _makeCategory(
+        id: 1,
+        name: 'Food',
+        iconKey: 'restaurant',
+        isCustom: false,
+      ),
+      _makeCategory(
+        id: 2,
+        name: 'Transport',
+        iconKey: 'directions_car',
+        isCustom: false,
+        isFavorite: true,
+      ),
+      _makeCategory(id: 3, name: 'Gym', iconKey: 'fitness_center'),
+    ];
+
+    Widget app() =>
+        testApp(CategoriesScreen(loadCategories: () async => categories));
+
+    testWidgets('groups into Starred, Your categories and Built-in', (
       tester,
     ) async {
-      await tester.pumpWidget(testApp(const AddEditCategoryScreen()));
-      await tester.pump();
+      await tester.pumpWidget(app());
+      await tester.pumpAndSettle();
 
-      expect(find.text('Add Category'), findsOneWidget);
-      expect(find.text('Tap to change icon'), findsOneWidget);
-      expect(find.text('Create Category'), findsOneWidget);
-      expect(find.text('Update Category'), findsNothing);
+      expect(find.text('Starred'), findsOneWidget);
+      expect(find.text('Your categories'), findsOneWidget);
+      expect(find.text('Built-in'), findsOneWidget);
+      expect(find.text('Food'), findsOneWidget);
+      expect(find.text('Transport'), findsOneWidget);
+      expect(find.text('Gym'), findsOneWidget);
+      expect(find.text('No custom categories yet'), findsNothing);
     });
+
+    testWidgets('search narrows the grid', (tester) async {
+      await tester.pumpWidget(app());
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextField), 'gy');
+      await tester.pumpAndSettle();
+
+      expect(find.text('Gym'), findsOneWidget);
+      expect(find.text('Food'), findsNothing);
+      expect(find.text('Built-in'), findsNothing);
+
+      await tester.enterText(find.byType(TextField), 'zzz');
+      await tester.pumpAndSettle();
+      expect(find.text('No category matches "zzz"'), findsOneWidget);
+    });
+
+    testWidgets('a built-in category can be starred but not deleted', (
+      tester,
+    ) async {
+      await tester.pumpWidget(app());
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Food'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Food'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Star'), findsOneWidget);
+      expect(find.text('Delete'), findsNothing);
+      expect(
+        find.text('Built-in categories can\'t be renamed or deleted.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a custom category offers edit and delete', (tester) async {
+      await tester.pumpWidget(app());
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Gym'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Gym'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Edit name and icon'), findsOneWidget);
+      expect(find.text('Delete'), findsOneWidget);
+    });
+  });
+
+  group('AddEditCategoryScreen (create mode)', () {
+    testWidgets(
+      'shows the Add Category title, default icon prompt and button',
+      (tester) async {
+        await tester.pumpWidget(testApp(const AddEditCategoryScreen()));
+        await tester.pump();
+
+        expect(find.text('Add Category'), findsOneWidget);
+        expect(find.text('Tap to change icon'), findsOneWidget);
+        expect(find.text('Create Category'), findsOneWidget);
+        expect(find.text('Update Category'), findsNothing);
+      },
+    );
 
     testWidgets('shows a validation error when the name is empty', (
       tester,
@@ -223,7 +304,10 @@ void main() {
     testWidgets('prefills the name and title for an existing category', (
       tester,
     ) async {
-      final category = _makeCategory(name: 'Groceries', iconKey: 'shopping_cart');
+      final category = _makeCategory(
+        name: 'Groceries',
+        iconKey: 'shopping_cart',
+      );
 
       await tester.pumpWidget(
         testApp(AddEditCategoryScreen(category: category)),
