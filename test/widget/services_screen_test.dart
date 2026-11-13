@@ -74,6 +74,58 @@ void main() {
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
     });
 
+    testWidgets('overdue and due-soon services show under Needs attention', (
+      tester,
+    ) async {
+      final car = makeAsset(id: 1, name: 'Honda Civic', group: AssetGroup.vehicle);
+      final now = DateTime.now();
+      final oil = makeService(
+        id: 1,
+        serviceType: 'Oil Change',
+        lastServiceDate: now.subtract(const Duration(days: 100)),
+        nextDueDate: now.subtract(const Duration(days: 10)),
+        intervalDays: 90,
+      );
+      final tyres = makeService(
+        id: 2,
+        serviceType: 'Tyres',
+        lastServiceDate: now,
+        nextDueDate: now.add(const Duration(days: 200)),
+        intervalDays: 365,
+      );
+      await pumpServicesScreen(
+        tester,
+        ServicesState(assets: [car], services: [oil, tyres]),
+      );
+
+      expect(find.text('Needs attention'), findsOneWidget);
+      expect(find.text('1 needs attention'), findsOneWidget);
+      expect(find.text('Oil Change'), findsOneWidget);
+      expect(find.text('Tyres'), findsNothing); // not urgent
+    });
+
+    testWidgets('status chips filter the asset list', (tester) async {
+      final car = makeAsset(id: 1, name: 'Honda Civic', group: AssetGroup.vehicle);
+      final ac = makeAsset(id: 2, name: 'Living Room AC', group: AssetGroup.home);
+      final now = DateTime.now();
+      final late = makeService(
+        id: 1,
+        assetId: 1,
+        lastServiceDate: now.subtract(const Duration(days: 100)),
+        nextDueDate: now.subtract(const Duration(days: 3)),
+        intervalDays: 90,
+      );
+      await pumpServicesScreen(
+        tester,
+        ServicesState(assets: [car, ac], services: [late]),
+      );
+
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Overdue'));
+      await tester.pump();
+      expect(find.text('Living Room AC'), findsNothing);
+      expect(find.text('Honda Civic'), findsWidgets);
+    });
+
     // ── Search: matches asset name OR service type ──────────────────────────────
     group('search', () {
       testWidgets('filters assets by name match', (tester) async {

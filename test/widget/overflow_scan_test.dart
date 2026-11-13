@@ -13,6 +13,12 @@ import 'package:lifeflow/features/accounts/add_edit_account_screen.dart';
 import 'package:lifeflow/features/dashboard/dashboard_conroller.dart';
 import 'package:lifeflow/features/dashboard/dashboard_screen.dart';
 import 'package:lifeflow/features/categories/categories_screen.dart';
+import 'package:lifeflow/data/models/asset.dart';
+import 'package:lifeflow/features/services/add_edit_asset_screen.dart';
+import 'package:lifeflow/features/services/add_edit_service_screen.dart';
+import 'package:lifeflow/features/services/asset_detail_screen.dart';
+import 'package:lifeflow/features/services/services_controller.dart';
+import 'package:lifeflow/features/services/services_screen.dart';
 import 'package:lifeflow/data/models/category.dart';
 import 'package:lifeflow/data/models/transaction.dart';
 import 'package:lifeflow/features/money/money_controller.dart';
@@ -249,6 +255,14 @@ void main() {
                 ..creditLimit = 250000,
         ),
       ),
+      'Services': () => testApp(
+        const ServicesScreen(),
+        overrides: [servicesOverride(_servicesState())],
+      ),
+      'Asset detail': () => testApp(
+        const AssetDetailScreen(assetId: 1),
+        overrides: [servicesOverride(_servicesState())],
+      ),
       'Recurring': () => testApp(
         const RecurringScreen(),
         overrides: [
@@ -304,6 +318,25 @@ void main() {
         ),
       ),
       'Add category form': () => testApp(const AddEditCategoryScreen()),
+      'Add asset form': () => testApp(const AddEditAssetScreen()),
+      'Add service form': () => testApp(
+        AddEditServiceScreen(
+          assetId: 1,
+          loadAssets: () async => [
+            for (final (i, name, group) in [
+              (1, 'Toyota Land Cruiser 2019 family car', AssetGroup.vehicle),
+              (2, 'Living Room AC', AssetGroup.home),
+              (3, 'Office printer', AssetGroup.office),
+            ])
+              Asset()
+                ..id = i
+                ..name = name
+                ..group = group
+                ..createdAt = now
+                ..updatedAt = now,
+          ],
+        ),
+      ),
       'Reports': () => testApp(
         const Scaffold(body: ReportsScreen()),
         overrides: [
@@ -360,4 +393,44 @@ void main() {
     }
     expect(all, isEmpty, reason: all.join('\n'));
   });
+}
+
+/// Assets with overdue, due-soon, fine and one-time services, long names.
+ServicesState _servicesState() {
+  final now = DateTime.now();
+  return ServicesState(
+    assets: [
+      makeAsset(id: 1, name: 'Toyota Land Cruiser 2019 family car'),
+      makeAsset(id: 2, name: 'Living Room AC', group: AssetGroup.home),
+      makeAsset(id: 3, name: 'Office printer', group: AssetGroup.office),
+    ],
+    services: [
+      makeService(
+        id: 1,
+        serviceType: 'Engine oil and filter change with inspection',
+        lastServiceDate: now.subtract(const Duration(days: 120)),
+        nextDueDate: now.subtract(const Duration(days: 30)),
+        intervalDays: 90,
+        cost: 1234567.5,
+        notes: 'Al Futtaim service centre',
+      ),
+      makeService(
+        id: 2,
+        assetId: 2,
+        serviceType: 'AC cleaning',
+        lastServiceDate: now.subtract(const Duration(days: 80)),
+        nextDueDate: now.add(const Duration(days: 10)),
+        intervalDays: 90,
+      ),
+      makeService(
+        id: 3,
+        assetId: 1,
+        serviceType: 'Tyres',
+        lastServiceDate: now,
+        nextDueDate: now.add(const Duration(days: 365)),
+        intervalDays: 365,
+      ),
+      makeService(id: 4, assetId: 3, serviceType: 'Toner replaced'),
+    ],
+  );
 }
