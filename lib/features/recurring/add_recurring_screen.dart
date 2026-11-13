@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:lifeflow/data/models/currency_model.dart';
 import 'package:lifeflow/data/models/transaction.dart';
 import 'package:lifeflow/services/currency_service.dart';
@@ -12,7 +13,9 @@ import 'package:lifeflow/services/default_account_service.dart';
 import '../../data/repositories/account_repository.dart';
 import '../../data/repositories/recurring_transaction_repository.dart';
 import '../../data/repositories/category_repository.dart';
+import '../../core/widgets/form_section.dart';
 import '../../core/widgets/icon_picker.dart';
+import '../../app/theme/lifeflow_theme.dart';
 import '../../core/utils/error_handler.dart';
 import '../../core/utils/validators.dart';
 
@@ -94,7 +97,9 @@ class _AddRecurringScreenState extends ConsumerState<AddRecurringScreen> {
 
   Future<void> _loadCategories() async {
     try {
-      final categories = await CategoryRepository().getByType(CategoryType.money);
+      final categories = await CategoryRepository().getByType(
+        CategoryType.money,
+      );
       if (!mounted) return;
       setState(() {
         _categories = categories;
@@ -183,349 +188,290 @@ class _AddRecurringScreenState extends ConsumerState<AddRecurringScreen> {
   @override
   Widget build(BuildContext context) {
     final isEdit = widget.recurring != null;
+    final colors = LifeFlowScreenTheme.money(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final expenseColor = isDark
+        ? LifeFlowPalette.darkDanger
+        : LifeFlowPalette.lightDanger;
+    final incomeColor = isDark
+        ? LifeFlowPalette.darkSuccess
+        : LifeFlowPalette.lightSuccess;
+    final typeColor = _type == TransactionType.expense
+        ? expenseColor
+        : incomeColor;
 
     return Scaffold(
-      appBar: AppBar(title: Text(isEdit ? 'Edit Recurring' : 'Add Recurring')),
+      backgroundColor: colors.body,
+      appBar: AppBar(
+        backgroundColor: colors.header,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        title: Text(isEdit ? 'Edit Recurring' : 'Add Recurring'),
+      ),
+      bottomNavigationBar: _categories.isEmpty
+          ? null
+          : FormSaveBar(
+              colors: colors,
+              loading: _loading,
+              onPressed: _save,
+              label: isEdit ? 'Update Recurring' : 'Create Recurring',
+            ),
       body: _categories.isEmpty
           ? const Center(child: CircularProgressIndicator())
           : SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
               child: Form(
                 key: _formKey,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Type selector
-                    SegmentedButton<TransactionType>(
-                      segments: const [
-                        ButtonSegment(
-                          value: TransactionType.expense,
-                          label: Text('Expense'),
-                          icon: Icon(Icons.remove_circle_outline),
+                    // Type, title, amount
+                    FormSection(
+                      colors: colors,
+                      title: 'Recurring',
+                      icon: Icons.autorenew_rounded,
+                      accent: typeColor,
+                      children: [
+                        FormToggle<TransactionType>(
+                          colors: colors,
+                          selected: _type,
+                          onChanged: (t) => setState(() => _type = t),
+                          options: [
+                            FormToggleOption(
+                              value: TransactionType.expense,
+                              label: 'Expense',
+                              icon: Icons.remove_circle_outline,
+                              color: expenseColor,
+                            ),
+                            FormToggleOption(
+                              value: TransactionType.income,
+                              label: 'Income',
+                              icon: Icons.add_circle_outline,
+                              color: incomeColor,
+                            ),
+                          ],
                         ),
-                        ButtonSegment(
-                          value: TransactionType.income,
-                          label: Text('Income'),
-                          icon: Icon(Icons.add_circle_outline),
+                        const SizedBox(height: 16),
+                        TextFormField(
+                          controller: _titleController,
+                          decoration: const InputDecoration(
+                            labelText: 'Title',
+                            hintText: 'e.g., Monthly Salary, Weekly Groceries',
+                            prefixIcon: Icon(Icons.title),
+                          ),
+                          validator: (value) => Validators.length(
+                            value,
+                            min: 2,
+                            max: 50,
+                            fieldName: 'Title',
+                          ),
                         ),
+                        const SizedBox(height: 16),
+                        _buildAmountFieldWithCurrency(),
                       ],
-                      selected: {_type},
-                      onSelectionChanged: (Set<TransactionType> selection) {
-                        setState(() => _type = selection.first);
-                      },
                     ),
-                    const SizedBox(height: 24),
 
-                    // Title
-                    TextFormField(
-                      controller: _titleController,
-                      decoration: const InputDecoration(
-                        labelText: 'Title',
-                        hintText: 'e.g., Monthly Salary, Weekly Groceries',
-                        border: OutlineInputBorder(),
-                        prefixIcon: Icon(Icons.title),
-                      ),
-                      validator: (value) => Validators.length(
-                        value,
-                        min: 2,
-                        max: 50,
-                        fieldName: 'Title',
-                      ),
+                    // Category + account
+                    FormSection(
+                      colors: colors,
+                      title: 'Category & account',
+                      icon: Icons.category_outlined,
+                      children: [
+                        _buildCategoryDropdown(),
+                        if (_accounts.isNotEmpty) ...[
+                          const SizedBox(height: 16),
+                          _buildAccountDropdown(),
+                        ],
+                      ],
                     ),
-                    const SizedBox(height: 16),
 
-                    // Amount
-                    _buildAmountFieldWithCurrency(),
-                    // TextFormField(
-                    //   controller: _amountController,
-                    //   decoration: InputDecoration(
-                    //     labelText: 'Amount',
-                    //     prefixText: CurrencyService.instance.code + ' ',
-                    //     border: OutlineInputBorder(),
-                    //   ),
-                    //   keyboardType: TextInputType.number,
-                    //   validator: Validators.amount,
-                    // ),
-                    const SizedBox(height: 16),
-
-                    // Category
-                    InputDecorator(
-                      decoration: const InputDecoration(
-                        labelText: 'Category',
-                        border: OutlineInputBorder(),
-                        contentPadding: EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
-                        ),
-                      ),
-                      child: DropdownButtonHideUnderline(
-                        child: DropdownButton<Category>(
-                          value: _selectedCategory,
+                    // Frequency, start / end date
+                    FormSection(
+                      colors: colors,
+                      title: 'Schedule',
+                      icon: Icons.event_repeat_rounded,
+                      children: [
+                        const FormFieldLabel('Repeats'),
+                        DropdownButtonFormField<RecurringFrequency>(
+                          initialValue: _frequency,
+                          decoration: const InputDecoration(
+                            prefixIcon: Icon(Icons.repeat),
+                            contentPadding: EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 16,
+                            ),
+                          ),
                           isExpanded: true,
-                          icon: const Icon(Icons.arrow_drop_down),
-                          items: _categories.map((category) {
-                            return DropdownMenuItem<Category>(
-                              value: category,
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    IconPicker.getIcon(category.iconKey),
-                                    size: 20,
-                                    color: Theme.of(
-                                      context,
-                                    ).colorScheme.primary,
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Text(
-                                      category.name,
-                                      style: const TextStyle(fontSize: 16),
-                                    ),
-                                  ),
-                                ],
+                          items: RecurringFrequency.values.map((freq) {
+                            return DropdownMenuItem(
+                              value: freq,
+                              child: Text(
+                                _getFrequencyName(freq),
+                                overflow: TextOverflow.ellipsis,
+                                maxLines: 1,
                               ),
                             );
                           }).toList(),
-                          onChanged: (Category? value) {
-                            setState(() {
-                              _selectedCategory = value;
-                            });
+                          onChanged: (value) {
+                            if (value != null) {
+                              setState(() => _frequency = value);
+                            }
                           },
                         ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-
-                    // Frequency
-                    const Text(
-                      'Frequency',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    DropdownButtonFormField<RecurringFrequency>(
-                      initialValue: _frequency,
-                      decoration: const InputDecoration(
-                        border: OutlineInputBorder(),
-                        prefixIcon: Icon(Icons.repeat),
-                        contentPadding: EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 16,
+                        const SizedBox(height: 16),
+                        const FormFieldLabel('Start date'),
+                        FormPickerTile(
+                          colors: colors,
+                          value: _formatDate(_startDate),
+                          onTap: () async {
+                            final date = await showDatePicker(
+                              context: context,
+                              initialDate: _startDate,
+                              firstDate: DateTime(2020),
+                              lastDate: DateTime.now().add(
+                                const Duration(days: 3650),
+                              ),
+                            );
+                            if (date != null) {
+                              setState(() => _startDate = date);
+                            }
+                          },
                         ),
-                      ),
-                      isExpanded: true,
-                      items: RecurringFrequency.values.map((freq) {
-                        return DropdownMenuItem(
-                          value: freq,
-                          child: Text(
-                            _getFrequencyName(freq),
-                            overflow: TextOverflow.ellipsis,
-                            maxLines: 1,
+                        const SizedBox(height: 8),
+                        SwitchListTile(
+                          contentPadding: const EdgeInsets.only(left: 2),
+                          title: const Text('Set an end date'),
+                          value: _hasEndDate,
+                          onChanged: (value) => setState(() {
+                            _hasEndDate = value;
+                            if (!_hasEndDate) _endDate = null;
+                          }),
+                        ),
+                        if (_hasEndDate)
+                          FormPickerTile(
+                            colors: colors,
+                            icon: Icons.event_busy_rounded,
+                            value: _endDate != null
+                                ? _formatDate(_endDate!)
+                                : 'Pick an end date',
+                            isPlaceholder: _endDate == null,
+                            onTap: () async {
+                              final date = await showDatePicker(
+                                context: context,
+                                initialDate:
+                                    _endDate ??
+                                    _startDate.add(const Duration(days: 365)),
+                                firstDate: _startDate,
+                                lastDate: DateTime.now().add(
+                                  const Duration(days: 3650),
+                                ),
+                              );
+                              if (date != null) {
+                                setState(() => _endDate = date);
+                              }
+                            },
                           ),
-                        );
-                      }).toList(),
-                      onChanged: (value) {
-                        if (value != null) {
-                          setState(() => _frequency = value);
-                        }
-                      },
+                      ],
                     ),
-                    const SizedBox(height: 16),
 
-                    // Start Date
-                    ListTile(
-                      title: const Text('Start Date'),
-                      subtitle:
-                          Text(_formatDate(_startDate)),
-                      trailing: const Icon(Icons.calendar_today),
-                      onTap: () async {
-                        final date = await showDatePicker(
-                          context: context,
-                          initialDate: _startDate,
-                          // firstDate: DateTime.now(),
-                          firstDate: DateTime(2020),
-                          lastDate: DateTime.now().add(
-                            const Duration(days: 3650),
-                          ),
-                        );
-                        if (date != null) {
-                          setState(() => _startDate = date);
-                        }
-                      },
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        side: BorderSide(
-                          color: Theme.of(context).colorScheme.outline,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-
-                    // End Date (Optional)
-                    CheckboxListTile(
-                      title: const Text('Set End Date'),
-                      value: _hasEndDate,
-                      onChanged: (value) {
-                        setState(() {
-                          _hasEndDate = value ?? false;
-                          if (!_hasEndDate) {
-                            _endDate = null;
-                          }
-                        });
-                      },
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        side: BorderSide(
-                          color: Theme.of(context).colorScheme.outline,
-                        ),
-                      ),
-                    ),
-                    if (_hasEndDate) ...[
-                      const SizedBox(height: 8),
-                      ListTile(
-                        title: const Text('End Date'),
-                        subtitle: Text(
-                          _endDate != null ? _formatDate(_endDate!) : 'Not set',
-                        ),
-                        trailing: const Icon(Icons.event),
-                        onTap: () async {
-                          final date = await showDatePicker(
-                            context: context,
-                            initialDate:
-                                _endDate ??
-                                _startDate.add(const Duration(days: 365)),
-                            firstDate: _startDate,
-                            lastDate: DateTime.now().add(
-                              const Duration(days: 3650),
+                    // Scope, confirmation, note
+                    FormSection(
+                      colors: colors,
+                      title: 'Options',
+                      icon: Icons.tune_rounded,
+                      children: [
+                        const FormFieldLabel('Personal or business'),
+                        FormToggle<TransactionScope>(
+                          colors: colors,
+                          selected: _scope,
+                          onChanged: (s) => setState(() => _scope = s),
+                          options: const [
+                            FormToggleOption(
+                              value: TransactionScope.personal,
+                              label: 'Personal',
+                              icon: Icons.person_outline,
                             ),
-                          );
-                          if (date != null) {
-                            setState(() => _endDate = date);
-                          }
-                        },
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          side: BorderSide(
-                            color: Theme.of(context).colorScheme.outline,
+                            FormToggleOption(
+                              value: TransactionScope.business,
+                              label: 'Business',
+                              icon: Icons.work_outline,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        SwitchListTile(
+                          contentPadding: const EdgeInsets.only(left: 2),
+                          title: const Text('Requires confirmation'),
+                          subtitle: Text(
+                            _requiresConfirmation
+                                ? 'Each occurrence shows as "Pending" until '
+                                      'you confirm the actual date and amount.'
+                                : 'Added automatically on the due date. Turn '
+                                      'on when the date or amount varies '
+                                      '(e.g. salary).',
+                            style: Theme.of(context).textTheme.bodySmall,
                           ),
+                          value: _requiresConfirmation,
+                          onChanged: (v) =>
+                              setState(() => _requiresConfirmation = v),
                         ),
-                      ),
-                    ],
-                    const SizedBox(height: 16),
-
-                    // Scope
-                    SegmentedButton<TransactionScope>(
-                      segments: const [
-                        ButtonSegment(
-                          value: TransactionScope.personal,
-                          label: Text('Personal'),
-                        ),
-                        ButtonSegment(
-                          value: TransactionScope.business,
-                          label: Text('Business'),
+                        const SizedBox(height: 8),
+                        TextFormField(
+                          controller: _noteController,
+                          decoration: const InputDecoration(
+                            labelText: 'Note (Optional)',
+                          ),
+                          maxLines: 3,
+                          maxLength: 500,
+                          validator: Validators.note,
                         ),
                       ],
-                      selected: {_scope},
-                      onSelectionChanged: (Set<TransactionScope> selection) {
-                        setState(() => _scope = selection.first);
-                      },
-                    ),
-                    const SizedBox(height: 16),
-
-                    // Note
-                    TextFormField(
-                      controller: _noteController,
-                      decoration: const InputDecoration(
-                        labelText: 'Note (Optional)',
-                        border: OutlineInputBorder(),
-                      ),
-                      maxLines: 3,
-                      maxLength: 500,
-                      validator: Validators.note,
-                    ),
-                    const SizedBox(height: 16),
-
-                    // Linked account (optional)
-                    if (_accounts.isNotEmpty) ...[
-                      _buildAccountDropdown(),
-                      const SizedBox(height: 16),
-                    ],
-
-                    // Requires Confirmation toggle
-                    SwitchListTile(
-                      title: const Text('Requires Confirmation'),
-                      subtitle: const Text(
-                        'Each occurrence will wait for your approval '
-                        'before being counted — useful when date or amount varies (e.g. salary).',
-                      ),
-                      value: _requiresConfirmation,
-                      onChanged: (v) =>
-                          setState(() => _requiresConfirmation = v),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        side: BorderSide(
-                          color: Theme.of(context).colorScheme.outline,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-
-                    // Info Box
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: Colors.blue.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: Colors.blue),
-                      ),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Icon(
-                            Icons.info_outline,
-                            color: Colors.blue,
-                            size: 20,
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              _requiresConfirmation
-                                  ? 'Each occurrence will appear as "Pending" until you confirm it with the actual date and amount.'
-                                  : 'Auto-generated on due date. Tap refresh to generate manually.',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: Colors.blue[900],
-                                height: 1.3,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-
-                    // Save button
-                    FilledButton(
-                      onPressed: _loading ? null : _save,
-                      style: FilledButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                      ),
-                      child: _loading
-                          ? const SizedBox(
-                              height: 20,
-                              width: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : Text(
-                              isEdit ? 'Update Recurring' : 'Create Recurring',
-                            ),
                     ),
                   ],
                 ),
               ),
             ),
+    );
+  }
+
+  Widget _buildCategoryDropdown() {
+    return InputDecorator(
+      decoration: const InputDecoration(
+        labelText: 'Category',
+        contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      ),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<Category>(
+          value: _selectedCategory,
+          isExpanded: true,
+          icon: const Icon(Icons.arrow_drop_down),
+          items: _categories.map((category) {
+            return DropdownMenuItem<Category>(
+              value: category,
+              child: Row(
+                children: [
+                  Icon(
+                    IconPicker.getIcon(category.iconKey),
+                    size: 20,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      category.name,
+                      style: const TextStyle(fontSize: 16),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }).toList(),
+          onChanged: (Category? value) {
+            setState(() => _selectedCategory = value);
+          },
+        ),
+      ),
     );
   }
 
@@ -549,14 +495,13 @@ class _AddRecurringScreenState extends ConsumerState<AddRecurringScreen> {
   }
 
   String _formatDate(DateTime date) {
-    return '${date.day}/${date.month}/${date.year}';
+    return DateFormat('EEE, d MMM yyyy').format(date);
   }
 
   Widget _buildAccountDropdown() {
     return InputDecorator(
       decoration: const InputDecoration(
         labelText: 'Account (Optional)',
-        border: OutlineInputBorder(),
         contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         prefixIcon: Icon(Icons.account_balance_wallet_outlined),
       ),
@@ -566,7 +511,10 @@ class _AddRecurringScreenState extends ConsumerState<AddRecurringScreen> {
           isExpanded: true,
           hint: const Text('No Account'),
           items: [
-            const DropdownMenuItem<Account?>(value: null, child: Text('No Account')),
+            const DropdownMenuItem<Account?>(
+              value: null,
+              child: Text('No Account'),
+            ),
             ..._accounts.map((account) {
               final accentColor = Color(account.color);
               return DropdownMenuItem<Account?>(
@@ -621,18 +569,9 @@ class _AddRecurringScreenState extends ConsumerState<AddRecurringScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Amount',
-          style: Theme.of(
-            context,
-          ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
-        ),
-        const SizedBox(height: 8),
-
         TextFormField(
           controller: _amountController,
           decoration: InputDecoration(
-            border: const OutlineInputBorder(),
             prefixIcon: InkWell(
               onTap: () async {
                 HapticFeedback.lightImpact();
@@ -694,7 +633,7 @@ class _AddRecurringScreenState extends ConsumerState<AddRecurringScreen> {
             ),
           ),
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+          style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700),
           validator: Validators.amount,
         ),
 
@@ -707,7 +646,9 @@ class _AddRecurringScreenState extends ConsumerState<AddRecurringScreen> {
               Icon(
                 Icons.info_outline,
                 size: 12,
-                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.7),
+                color: Theme.of(
+                  context,
+                ).colorScheme.primary.withValues(alpha: 0.7),
               ),
               const SizedBox(width: 4),
               Expanded(

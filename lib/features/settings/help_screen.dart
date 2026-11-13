@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../app/theme/lifeflow_theme.dart';
+
 /// Help Screen with Data Management and Currency sections
 class HelpScreen extends StatefulWidget {
   const HelpScreen({super.key});
@@ -21,9 +23,16 @@ class _HelpScreenState extends State<HelpScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = LifeFlowScreenTheme.services(context);
+
     return Scaffold(
+      backgroundColor: colors.body,
       resizeToAvoidBottomInset: false,
       appBar: AppBar(
+        backgroundColor: colors.header,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
         title: const Text('Help & Support'),
         actions: [
           IconButton(
@@ -1336,8 +1345,8 @@ If your phone has no screen lock, LifeFlow can't confirm you are the owner. Eith
       decoration: BoxDecoration(
         gradient: const LinearGradient(
           colors: [
-            Color.fromARGB(255, 100, 170, 228),
-            Color.fromARGB(255, 112, 172, 233),
+            Color(0xFF2E9DF7),
+            Color(0xFF8E2DE2),
           ],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
@@ -1551,6 +1560,8 @@ You'll be asked to turn it on after you've logged a few transactions. Skip it th
             .toList();
     if (filtered.isEmpty) return const SizedBox.shrink();
     return Card(
+      color: LifeFlowScreenTheme.services(context).card,
+      clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1562,21 +1573,21 @@ You'll be asked to turn it on after you've logged a few transactions. Skip it th
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
                     color: (iconColor ?? Theme.of(context).colorScheme.primary)
-                        .withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(8),
+                        .withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(12),
                   ),
                   child: Icon(
                     icon,
                     color: iconColor ?? Theme.of(context).colorScheme.primary,
-                    size: 24,
+                    size: 22,
                   ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
                     title,
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.bold,
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                 ),
@@ -1592,9 +1603,12 @@ You'll be asked to turn it on after you've logged a few transactions. Skip it th
 
   Widget _buildHelpItem(BuildContext context, _HelpItem item) {
     return ExpansionTile(
+      shape: const Border(),
+      collapsedShape: const Border(),
+      iconColor: Theme.of(context).colorScheme.primary,
       title: Text(
         item.question,
-        style: const TextStyle(fontWeight: FontWeight.w600),
+        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
       ),
       children: [
         Padding(
@@ -1636,7 +1650,8 @@ You'll be asked to turn it on after you've logged a few transactions. Skip it th
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 16),
-            TextButton(
+            FilledButton.tonalIcon(
+              icon: const Icon(Icons.mail_outline_rounded),
               onPressed: () async {
                 final emailUri = Uri(
                   scheme: 'mailto',
@@ -1648,7 +1663,7 @@ You'll be asked to turn it on after you've logged a few transactions. Skip it th
                 );
                 await launchUrl(emailUri);
               },
-              child: const Text('Send Feedback'),
+              label: const Text('Send Feedback'),
             ),
           ],
         ),

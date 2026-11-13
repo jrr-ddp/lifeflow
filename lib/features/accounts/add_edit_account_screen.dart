@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lifeflow/data/models/currency_model.dart';
 import 'package:lifeflow/services/currency_service.dart';
 import 'package:lifeflow/widgets/currency_selector_dialog.dart';
+import '../../core/widgets/form_section.dart';
 import '../../core/widgets/icon_picker.dart';
+import '../../app/theme/lifeflow_theme.dart';
 import '../../core/utils/error_handler.dart';
 import '../../core/utils/validators.dart';
 import '../../data/models/account.dart';
@@ -74,8 +76,9 @@ class _AddEditAccountScreenState extends ConsumerState<AddEditAccountScreen> {
       _iconKey = account.iconKey;
       if (account.type != AccountType.creditCard &&
           account.initialBalance != 0) {
-        _initialBalanceController.text =
-            account.initialBalance.toStringAsFixed(2);
+        _initialBalanceController.text = account.initialBalance.toStringAsFixed(
+          2,
+        );
       }
       if (account.creditLimit != null) {
         _creditLimitController.text = account.creditLimit!.toStringAsFixed(2);
@@ -139,18 +142,15 @@ class _AddEditAccountScreenState extends ConsumerState<AddEditAccountScreen> {
         account.paymentDueDay = null;
       } else {
         account.initialBalance = 0;
-        account.creditLimit =
-            _creditLimitController.text.trim().isEmpty
-                ? null
-                : double.tryParse(_creditLimitController.text);
-        account.statementClosingDay =
-            _closingDayController.text.trim().isEmpty
-                ? null
-                : int.tryParse(_closingDayController.text);
-        account.paymentDueDay =
-            _dueDayController.text.trim().isEmpty
-                ? null
-                : int.tryParse(_dueDayController.text);
+        account.creditLimit = _creditLimitController.text.trim().isEmpty
+            ? null
+            : double.tryParse(_creditLimitController.text);
+        account.statementClosingDay = _closingDayController.text.trim().isEmpty
+            ? null
+            : int.tryParse(_closingDayController.text);
+        account.paymentDueDay = _dueDayController.text.trim().isEmpty
+            ? null
+            : int.tryParse(_dueDayController.text);
       }
 
       final repo = AccountRepository();
@@ -180,283 +180,336 @@ class _AddEditAccountScreenState extends ConsumerState<AddEditAccountScreen> {
     final isEdit = widget.account != null;
     final isCreditCard = _type == AccountType.creditCard;
     final accentColor = Color(_color);
+    final colors = LifeFlowScreenTheme.accounts(context);
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
 
     return Scaffold(
-      appBar: AppBar(title: Text(isEdit ? 'Edit Account' : 'Add Account')),
+      backgroundColor: colors.body,
+      appBar: AppBar(
+        backgroundColor: colors.header,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        title: Text(isEdit ? 'Edit Account' : 'Add Account'),
+      ),
+      bottomNavigationBar: FormSaveBar(
+        colors: colors,
+        loading: _loading,
+        onPressed: _save,
+        label: isEdit ? 'Update Account' : 'Create Account',
+      ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
         child: Form(
           key: _formKey,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // ── Icon preview ─────────────────────────────────────────────
-              Center(
-                child: Container(
-                  width: 72,
-                  height: 72,
-                  decoration: BoxDecoration(
-                    color: accentColor.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: accentColor.withValues(alpha: 0.4),
-                      width: 1.5,
-                    ),
+              // ── Live preview ─────────────────────────────────────────────
+              Container(
+                margin: const EdgeInsets.only(bottom: 14),
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      accentColor.withValues(alpha: isDark ? 0.30 : 0.18),
+                      accentColor.withValues(alpha: isDark ? 0.12 : 0.06),
+                    ],
                   ),
-                  child: Icon(
-                    IconPicker.getIcon(_iconKey),
-                    color: accentColor,
-                    size: 32,
+                  border: Border.all(
+                    color: accentColor.withValues(alpha: 0.35),
                   ),
                 ),
-              ),
-              const SizedBox(height: 20),
-
-              // ── Account Name ─────────────────────────────────────────────
-              TextFormField(
-                controller: _nameController,
-                decoration: const InputDecoration(
-                  labelText: 'Account Name',
-                  hintText: 'e.g., Main Bank, HDFC Savings, Visa Card',
-                  border: OutlineInputBorder(),
-                ),
-                validator: Validators.billName,
-                autofocus: widget.account == null,
-                textCapitalization: TextCapitalization.words,
-              ),
-              const SizedBox(height: 16),
-
-              // ── Account Type ─────────────────────────────────────────────
-              const Text(
-                'Account Type',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
-              ),
-              const SizedBox(height: 8),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
                 child: Row(
-                  children: AccountType.values.map((type) {
-                    final isSelected = _type == type;
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: ChoiceChip(
+                  children: [
+                    InkWell(
+                      onTap: _pickIcon,
+                      borderRadius: BorderRadius.circular(18),
+                      child: Container(
+                        width: 60,
+                        height: 60,
+                        decoration: BoxDecoration(
+                          color: accentColor.withValues(alpha: 0.18),
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(
+                            color: accentColor.withValues(alpha: 0.45),
+                            width: 1.5,
+                          ),
+                        ),
+                        child: Icon(
+                          IconPicker.getIcon(_iconKey),
+                          color: accentColor,
+                          size: 28,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: ValueListenableBuilder<TextEditingValue>(
+                        valueListenable: _nameController,
+                        builder: (context, value, _) {
+                          final name = value.text.trim();
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                name.isEmpty ? 'Account name' : name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  color: name.isEmpty
+                                      ? theme.textTheme.bodySmall?.color
+                                      : null,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                '${_typeLabel(_type)} · $_currency',
+                                style: theme.textTheme.bodySmall,
+                              ),
+                            ],
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              // ── Account ──────────────────────────────────────────────────
+              FormSection(
+                colors: colors,
+                title: 'Account',
+                icon: Icons.account_balance_outlined,
+                children: [
+                  TextFormField(
+                    controller: _nameController,
+                    decoration: const InputDecoration(
+                      labelText: 'Account Name',
+                      hintText: 'e.g., Main Bank, HDFC Savings, Visa Card',
+                    ),
+                    validator: Validators.billName,
+                    autofocus: widget.account == null,
+                    textCapitalization: TextCapitalization.words,
+                  ),
+                  const SizedBox(height: 16),
+                  const FormFieldLabel('Account type'),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: AccountType.values.map((type) {
+                      final isSelected = _type == type;
+                      return ChoiceChip(
                         selected: isSelected,
                         avatar: Icon(
                           _typeIcon(type),
                           size: 16,
                           color: isSelected
-                              ? Theme.of(context).colorScheme.onPrimary
-                              : Theme.of(context).colorScheme.primary,
+                              ? theme.colorScheme.onPrimary
+                              : theme.colorScheme.primary,
                         ),
                         label: Text(_typeLabel(type)),
                         onSelected: (_) => _onTypeChanged(type),
-                        selectedColor: Theme.of(context).colorScheme.primary,
+                        selectedColor: theme.colorScheme.primary,
+                        showCheckmark: false,
                         labelStyle: TextStyle(
                           color: isSelected
-                              ? Theme.of(context).colorScheme.onPrimary
+                              ? theme.colorScheme.onPrimary
                               : null,
-                          fontWeight:
-                              isSelected ? FontWeight.w600 : FontWeight.normal,
+                          fontWeight: isSelected
+                              ? FontWeight.w600
+                              : FontWeight.normal,
                         ),
-                      ),
-                    );
-                  }).toList(),
-                ),
-              ),
-              const SizedBox(height: 16),
-
-              // ── Currency ─────────────────────────────────────────────────
-              _buildCurrencyField(context),
-              const SizedBox(height: 16),
-
-              // ── Opening Balance (non-credit-card only) ───────────────────
-              if (!isCreditCard) ...[
-                TextFormField(
-                  controller: _initialBalanceController,
-                  decoration: const InputDecoration(
-                    labelText: 'Opening Balance',
-                    hintText: '0.00',
-                    helperText:
-                        'Current balance when you add this account',
-                    border: OutlineInputBorder(),
-                    prefixIcon: Icon(Icons.account_balance_outlined),
+                      );
+                    }).toList(),
                   ),
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
-                  inputFormatters: [
-                    FilteringTextInputFormatter.allow(
-                      RegExp(r'^\d*\.?\d*'),
-                    ),
-                  ],
-                  validator: (v) {
-                    if (v == null || v.trim().isEmpty) return null;
-                    final d = double.tryParse(v);
-                    if (d == null) return 'Enter a valid number';
-                    if (d < 0) return 'Balance cannot be negative';
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 16),
-              ],
-
-              // ── Credit Card fields ───────────────────────────────────────
-              if (isCreditCard) ...[
-                TextFormField(
-                  controller: _creditLimitController,
-                  decoration: const InputDecoration(
-                    labelText: 'Credit Limit (Optional)',
-                    hintText: '0.00',
-                    border: OutlineInputBorder(),
-                    prefixIcon: Icon(Icons.credit_card_outlined),
-                  ),
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
-                  inputFormatters: [
-                    FilteringTextInputFormatter.allow(
-                      RegExp(r'^\d*\.?\d*'),
-                    ),
-                  ],
-                  validator: (v) {
-                    if (v == null || v.trim().isEmpty) return null;
-                    final d = double.tryParse(v);
-                    if (d == null) return 'Enter a valid number';
-                    if (d <= 0) return 'Limit must be greater than 0';
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextFormField(
-                        controller: _closingDayController,
-                        decoration: const InputDecoration(
-                          labelText: 'Stmt. Closing Day',
-                          hintText: '1–28',
-                          helperText: 'Day of month',
-                          border: OutlineInputBorder(),
-                        ),
-                        keyboardType: TextInputType.number,
-                        inputFormatters: [
-                          FilteringTextInputFormatter.digitsOnly,
-                          LengthLimitingTextInputFormatter(2),
-                        ],
-                        validator: _validateDay,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: TextFormField(
-                        controller: _dueDayController,
-                        decoration: const InputDecoration(
-                          labelText: 'Payment Due Day',
-                          hintText: '1–28',
-                          helperText: 'Day of month',
-                          border: OutlineInputBorder(),
-                        ),
-                        keyboardType: TextInputType.number,
-                        inputFormatters: [
-                          FilteringTextInputFormatter.digitsOnly,
-                          LengthLimitingTextInputFormatter(2),
-                        ],
-                        validator: _validateDay,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-              ],
-
-              // ── Color Picker ─────────────────────────────────────────────
-              const Text(
-                'Color',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+                  const SizedBox(height: 16),
+                  _buildCurrencyField(context),
+                ],
               ),
-              const SizedBox(height: 8),
-              Row(
-                children: _presetColors.map((colorValue) {
-                  final isSelected = _color == colorValue;
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 10),
-                    child: GestureDetector(
-                      onTap: () => setState(() => _color = colorValue),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 150),
-                        width: 32,
-                        height: 32,
-                        decoration: BoxDecoration(
-                          color: Color(colorValue),
-                          shape: BoxShape.circle,
-                          border: isSelected
-                              ? Border.all(
-                                  color:
-                                      Theme.of(context).colorScheme.onSurface,
-                                  width: 2.5,
+
+              // ── Balance / card details ───────────────────────────────────
+              FormSection(
+                colors: colors,
+                title: isCreditCard ? 'Card details' : 'Balance',
+                icon: isCreditCard
+                    ? Icons.credit_card_outlined
+                    : Icons.account_balance_wallet_outlined,
+                children: [
+                  if (!isCreditCard)
+                    TextFormField(
+                      controller: _initialBalanceController,
+                      decoration: const InputDecoration(
+                        labelText: 'Opening Balance',
+                        hintText: '0.00',
+                        helperText: 'Current balance when you add this account',
+                        prefixIcon: Icon(Icons.account_balance_outlined),
+                      ),
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      inputFormatters: [
+                        FilteringTextInputFormatter.allow(
+                          RegExp(r'^\d*\.?\d*'),
+                        ),
+                      ],
+                      validator: (v) {
+                        if (v == null || v.trim().isEmpty) return null;
+                        final d = double.tryParse(v);
+                        if (d == null) return 'Enter a valid number';
+                        if (d < 0) return 'Balance cannot be negative';
+                        return null;
+                      },
+                    ),
+                  if (isCreditCard) ...[
+                    TextFormField(
+                      controller: _creditLimitController,
+                      decoration: const InputDecoration(
+                        labelText: 'Credit Limit (Optional)',
+                        hintText: '0.00',
+                        prefixIcon: Icon(Icons.credit_card_outlined),
+                      ),
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      inputFormatters: [
+                        FilteringTextInputFormatter.allow(
+                          RegExp(r'^\d*\.?\d*'),
+                        ),
+                      ],
+                      validator: (v) {
+                        if (v == null || v.trim().isEmpty) return null;
+                        final d = double.tryParse(v);
+                        if (d == null) return 'Enter a valid number';
+                        if (d <= 0) return 'Limit must be greater than 0';
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: TextFormField(
+                            controller: _closingDayController,
+                            decoration: const InputDecoration(
+                              labelText: 'Stmt. Closing Day',
+                              hintText: '1–28',
+                              helperText: 'Day of month',
+                            ),
+                            keyboardType: TextInputType.number,
+                            inputFormatters: [
+                              FilteringTextInputFormatter.digitsOnly,
+                              LengthLimitingTextInputFormatter(2),
+                            ],
+                            validator: _validateDay,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: TextFormField(
+                            controller: _dueDayController,
+                            decoration: const InputDecoration(
+                              labelText: 'Payment Due Day',
+                              hintText: '1–28',
+                              helperText: 'Day of month',
+                            ),
+                            keyboardType: TextInputType.number,
+                            inputFormatters: [
+                              FilteringTextInputFormatter.digitsOnly,
+                              LengthLimitingTextInputFormatter(2),
+                            ],
+                            validator: _validateDay,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+
+              // ── Colour + icon ────────────────────────────────────────────
+              FormSection(
+                colors: colors,
+                title: 'Look',
+                icon: Icons.palette_outlined,
+                accent: accentColor,
+                children: [
+                  const FormFieldLabel('Colour'),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    children: _presetColors.map((colorValue) {
+                      final isSelected = _color == colorValue;
+                      return GestureDetector(
+                        onTap: () => setState(() => _color = colorValue),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 150),
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            color: Color(colorValue),
+                            shape: BoxShape.circle,
+                            border: isSelected
+                                ? Border.all(
+                                    color: theme.colorScheme.onSurface,
+                                    width: 2.5,
+                                  )
+                                : null,
+                            boxShadow: isSelected
+                                ? [
+                                    BoxShadow(
+                                      color: Color(
+                                        colorValue,
+                                      ).withValues(alpha: 0.5),
+                                      blurRadius: 6,
+                                      spreadRadius: 1,
+                                    ),
+                                  ]
+                                : null,
+                          ),
+                          child: isSelected
+                              ? const Icon(
+                                  Icons.check_rounded,
+                                  size: 18,
+                                  color: Colors.white,
                                 )
                               : null,
-                          boxShadow: isSelected
-                              ? [
-                                  BoxShadow(
-                                    color: Color(
-                                      colorValue,
-                                    ).withValues(alpha: 0.5),
-                                    blurRadius: 6,
-                                    spreadRadius: 1,
-                                  ),
-                                ]
-                              : null,
                         ),
-                      ),
-                    ),
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 16),
-
-              // ── Icon Picker ──────────────────────────────────────────────
-              const Text(
-                'Icon',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
-              ),
-              const SizedBox(height: 8),
-              OutlinedButton.icon(
-                onPressed: _pickIcon,
-                icon: Icon(IconPicker.getIcon(_iconKey), color: accentColor),
-                label: const Text('Change Icon'),
-                style: OutlinedButton.styleFrom(
-                  alignment: Alignment.centerLeft,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 14,
+                      );
+                    }).toList(),
                   ),
-                ),
+                  const SizedBox(height: 16),
+                  const FormFieldLabel('Icon'),
+                  FormPickerTile(
+                    colors: colors,
+                    icon: IconPicker.getIcon(_iconKey),
+                    value: 'Change icon',
+                    onTap: _pickIcon,
+                  ),
+                ],
               ),
-              const SizedBox(height: 16),
 
               // ── Notes ────────────────────────────────────────────────────
-              TextFormField(
-                controller: _notesController,
-                decoration: const InputDecoration(
-                  labelText: 'Notes (Optional)',
-                  hintText: 'Add a note about this account',
-                  border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.notes_outlined),
-                ),
-                maxLines: 2,
-                validator: Validators.note,
-              ),
-              const SizedBox(height: 28),
-
-              // ── Save Button ──────────────────────────────────────────────
-              FilledButton(
-                onPressed: _loading ? null : _save,
-                child: _loading
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : Text(isEdit ? 'Update Account' : 'Create Account'),
+              FormSection(
+                colors: colors,
+                title: 'Notes',
+                icon: Icons.notes_rounded,
+                children: [
+                  TextFormField(
+                    controller: _notesController,
+                    decoration: const InputDecoration(
+                      hintText: 'Add a note about this account (optional)',
+                    ),
+                    maxLines: 2,
+                    validator: Validators.note,
+                  ),
+                ],
               ),
             ],
           ),
@@ -482,7 +535,6 @@ class _AddEditAccountScreenState extends ConsumerState<AddEditAccountScreen> {
       child: InputDecorator(
         decoration: const InputDecoration(
           labelText: 'Currency',
-          border: OutlineInputBorder(),
           contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         ),
         child: Row(

@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:lifeflow/data/models/currency_model.dart';
 import 'package:lifeflow/services/currency_service.dart';
 import 'package:lifeflow/widgets/currency_selector_dialog.dart';
 import '../../core/text_suggestions/suggestion_providers.dart';
 import '../../core/utils/error_handler.dart';
 import '../../core/utils/validators.dart';
+import '../../core/widgets/form_section.dart';
 import '../../core/widgets/icon_picker.dart';
+import '../../app/theme/lifeflow_theme.dart';
 import '../../core/widgets/smart_text_field.dart';
 import '../../data/models/account.dart';
 import '../../data/models/transfer.dart';
@@ -45,8 +48,7 @@ class _AddTransferScreenState extends ConsumerState<AddTransferScreen> {
     super.initState();
     _currency = CurrencyService.instance.code;
     if (widget.transfer != null) {
-      _amountController.text =
-          widget.transfer!.amount.toStringAsFixed(2);
+      _amountController.text = widget.transfer!.amount.toStringAsFixed(2);
       _noteController.text = widget.transfer!.note ?? '';
       _date = widget.transfer!.date;
       _currency = widget.transfer!.currency;
@@ -122,9 +124,7 @@ class _AddTransferScreenState extends ConsumerState<AddTransferScreen> {
       return;
     }
     if (_fromAccount!.id == _toAccount!.id) {
-      context.showWarning(
-        'Source and destination accounts must be different',
-      );
+      context.showWarning('Source and destination accounts must be different');
       return;
     }
     if (_fromAccount!.currency != _toAccount!.currency) {
@@ -172,41 +172,60 @@ class _AddTransferScreenState extends ConsumerState<AddTransferScreen> {
   @override
   Widget build(BuildContext context) {
     final isEdit = widget.transfer != null;
+    final colors = LifeFlowScreenTheme.accounts(context);
+    final canSave = !_loadingAccounts && _accounts.length >= 2;
 
     return Scaffold(
+      backgroundColor: colors.body,
       appBar: AppBar(
+        backgroundColor: colors.header,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
         title: Text(isEdit ? 'Edit Transfer' : 'New Transfer'),
       ),
+      bottomNavigationBar: canSave
+          ? FormSaveBar(
+              colors: colors,
+              loading: _loading,
+              onPressed: _save,
+              icon: Icons.swap_horiz_rounded,
+              label: isEdit ? 'Update Transfer' : 'Record Transfer',
+            )
+          : null,
       body: _loadingAccounts
           ? const Center(child: CircularProgressIndicator())
           : _accounts.length < 2
-              ? _buildInsufficientAccountsState(context)
-              : SingleChildScrollView(
-                  padding: const EdgeInsets.all(16),
-                  child: Form(
-                    key: _formKey,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
+          ? _buildInsufficientAccountsState(context)
+          : SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // ── From → to ──────────────────────────────────────
+                    FormSection(
+                      colors: colors,
+                      title: 'Accounts',
+                      icon: Icons.swap_horiz_rounded,
                       children: [
-                        // ── Visual from → to summary ───────────────────────
                         _buildTransferFlowHeader(context),
-                        const SizedBox(height: 24),
-
-                        // ── From Account ───────────────────────────────────
+                        const SizedBox(height: 16),
                         _buildAccountDropdown(
                           label: 'From Account',
                           value: _fromAccount,
                           onChanged: (a) {
                             setState(() {
                               _fromAccount = a;
-                              if (_toAccount?.id == a?.id) _toAccount = null;
+                              if (_toAccount?.id == a?.id) {
+                                _toAccount = null;
+                              }
                             });
                           },
                           excludeId: _toAccount?.id,
                         ),
-                        const SizedBox(height: 12),
-
-                        // ── Swap button ────────────────────────────────────
+                        const SizedBox(height: 8),
                         Center(
                           child: IconButton.filledTonal(
                             onPressed: () {
@@ -220,9 +239,7 @@ class _AddTransferScreenState extends ConsumerState<AddTransferScreen> {
                             tooltip: 'Swap accounts',
                           ),
                         ),
-                        const SizedBox(height: 12),
-
-                        // ── To Account ─────────────────────────────────────
+                        const SizedBox(height: 8),
                         _buildAccountDropdown(
                           label: 'To Account',
                           value: _toAccount,
@@ -236,58 +253,64 @@ class _AddTransferScreenState extends ConsumerState<AddTransferScreen> {
                           },
                           excludeId: _fromAccount?.id,
                         ),
-                        const SizedBox(height: 20),
+                      ],
+                    ),
 
-                        // ── Amount ─────────────────────────────────────────
+                    // ── Amount + date ──────────────────────────────────
+                    FormSection(
+                      colors: colors,
+                      title: 'Amount',
+                      icon: Icons.payments_outlined,
+                      children: [
                         _buildAmountField(context),
                         const SizedBox(height: 16),
+                        const FormFieldLabel('Date'),
+                        FormPickerTile(
+                          colors: colors,
+                          value: DateFormat('EEE, d MMM yyyy').format(_date),
+                          onTap: () async {
+                            final date = await showDatePicker(
+                              context: context,
+                              initialDate: _date,
+                              firstDate: DateTime(2000),
+                              lastDate: DateTime.now().add(
+                                const Duration(days: 1),
+                              ),
+                            );
+                            if (date != null) setState(() => _date = date);
+                          },
+                        ),
+                      ],
+                    ),
 
-                        // ── Date ───────────────────────────────────────────
-                        _buildDateField(context),
-                        const SizedBox(height: 16),
-
-                        // ── Note ───────────────────────────────────────────
+                    // ── Note ───────────────────────────────────────────
+                    FormSection(
+                      colors: colors,
+                      title: 'Note',
+                      icon: Icons.notes_rounded,
+                      children: [
                         SmartTextField(
                           controller: _noteController,
                           suggestionField: SuggestionField.transferNote,
                           decoration: const InputDecoration(
-                            labelText: 'Note (Optional)',
                             hintText:
                                 'e.g., Credit card payment, savings top-up',
-                            border: OutlineInputBorder(),
-                            prefixIcon: Icon(Icons.notes_outlined),
                           ),
                           validator: Validators.note,
                         ),
-                        const SizedBox(height: 28),
-
-                        // ── Save ───────────────────────────────────────────
-                        FilledButton(
-                          onPressed: _loading ? null : _save,
-                          child: _loading
-                              ? const SizedBox(
-                                  height: 20,
-                                  width: 20,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : Text(
-                                  isEdit
-                                      ? 'Update Transfer'
-                                      : 'Record Transfer',
-                                ),
-                        ),
                       ],
                     ),
-                  ),
+                  ],
                 ),
+              ),
+            ),
     );
   }
 
   Widget _buildTransferFlowHeader(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final currencyMismatch = _fromAccount != null &&
+    final currencyMismatch =
+        _fromAccount != null &&
         _toAccount != null &&
         _fromAccount!.currency != _toAccount!.currency;
 
@@ -326,17 +349,17 @@ class _AddTransferScreenState extends ConsumerState<AddTransferScreen> {
             ),
             child: Row(
               children: [
-                Icon(Icons.warning_amber_rounded,
-                    size: 16, color: colorScheme.error),
+                Icon(
+                  Icons.warning_amber_rounded,
+                  size: 16,
+                  color: colorScheme.error,
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     'Currency mismatch: ${_fromAccount!.currency} → ${_toAccount!.currency}. '
                     'Same-currency accounts only for now.',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: colorScheme.error,
-                    ),
+                    style: TextStyle(fontSize: 12, color: colorScheme.error),
                   ),
                 ),
               ],
@@ -410,11 +433,7 @@ class _AddTransferScreenState extends ConsumerState<AddTransferScreen> {
     return InputDecorator(
       decoration: InputDecoration(
         labelText: label,
-        border: const OutlineInputBorder(),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 12,
-          vertical: 8,
-        ),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       ),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<Account>(
@@ -463,7 +482,6 @@ class _AddTransferScreenState extends ConsumerState<AddTransferScreen> {
     return TextFormField(
       controller: _amountController,
       decoration: InputDecoration(
-        border: const OutlineInputBorder(),
         prefixIcon: InkWell(
           onTap: () async {
             HapticFeedback.lightImpact();
@@ -526,36 +544,9 @@ class _AddTransferScreenState extends ConsumerState<AddTransferScreen> {
       inputFormatters: [
         FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
       ],
-      style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+      style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700),
       autofocus: true,
       validator: Validators.amount,
-    );
-  }
-
-  Widget _buildDateField(BuildContext context) {
-    return InkWell(
-      onTap: () async {
-        final date = await showDatePicker(
-          context: context,
-          initialDate: _date,
-          firstDate: DateTime(2000),
-          lastDate: DateTime.now().add(const Duration(days: 1)),
-        );
-        if (date != null) setState(() => _date = date);
-      },
-      borderRadius: BorderRadius.circular(20),
-      child: InputDecorator(
-        decoration: const InputDecoration(
-          labelText: 'Date',
-          border: OutlineInputBorder(),
-          prefixIcon: Icon(Icons.calendar_today_outlined),
-          contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        ),
-        child: Text(
-          '${_date.day}/${_date.month}/${_date.year}',
-          style: const TextStyle(fontSize: 15),
-        ),
-      ),
     );
   }
 
@@ -569,10 +560,9 @@ class _AddTransferScreenState extends ConsumerState<AddTransferScreen> {
             Icon(
               Icons.swap_horiz,
               size: 72,
-              color: Theme.of(context)
-                  .colorScheme
-                  .primary
-                  .withValues(alpha: 0.35),
+              color: Theme.of(
+                context,
+              ).colorScheme.primary.withValues(alpha: 0.35),
             ),
             const SizedBox(height: 16),
             Text(

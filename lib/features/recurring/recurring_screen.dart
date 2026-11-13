@@ -6,6 +6,7 @@ import 'package:lifeflow/services/currency_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'recurring_controller.dart';
 import 'add_recurring_screen.dart';
+import '../../app/theme/lifeflow_theme.dart';
 import '../../core/widgets/lifeflow_fab.dart';
 import '../../data/models/recurring_transaction.dart';
 import '../../core/widgets/icon_picker.dart';
@@ -73,8 +74,15 @@ class _RecurringScreenState extends ConsumerState<RecurringScreen>
   Widget build(BuildContext context) {
     final state = ref.watch(recurringProvider);
 
+    final colors = LifeFlowScreenTheme.money(context);
+
     return Scaffold(
+      backgroundColor: colors.body,
       appBar: AppBar(
+        backgroundColor: colors.header,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
         title: Column(
           // ✅ Use Column for title + subtitle
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -121,6 +129,10 @@ class _RecurringScreenState extends ConsumerState<RecurringScreen>
         ],
         bottom: TabBar(
           controller: _tabController,
+          dividerColor: Colors.transparent,
+          labelColor: Theme.of(context).colorScheme.primary,
+          unselectedLabelColor: Theme.of(context).textTheme.bodySmall?.color,
+          indicatorColor: Theme.of(context).colorScheme.primary,
           tabs: [
             Tab(
               text: 'Active',
@@ -200,7 +212,7 @@ class _RecurringScreenState extends ConsumerState<RecurringScreen>
     return RefreshIndicator(
       onRefresh: () => ref.read(recurringProvider.notifier).loadData(),
       child: ListView.builder(
-        padding: const EdgeInsets.all(8),
+        padding: const EdgeInsets.fromLTRB(0, 10, 0, 96),
         itemCount: recurring.length,
         itemBuilder: (context, index) {
           final item = recurring[index];
@@ -215,12 +227,12 @@ class _RecurringScreenState extends ConsumerState<RecurringScreen>
     final isIncome = recurring.type == TransactionType.income;
 
     return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       child: InkWell(
         onTap: () => _showRecurringDetails(recurring),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
         child: Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(14),
           child: Row(
             children: [
               // Icon

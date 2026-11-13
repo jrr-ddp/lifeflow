@@ -4,7 +4,9 @@ import 'package:flutter/services.dart';
 import '../../app/theme/lifeflow_theme.dart';
 import '../../core/text_suggestions/suggestion_providers.dart';
 import '../../core/utils/validators.dart';
+import '../../core/widgets/form_section.dart';
 import '../../core/widgets/icon_picker.dart';
+import '../../core/widgets/lifeflow_fab.dart';
 import '../../core/widgets/smart_text_field.dart';
 import '../../data/local/isar_service.dart';
 import '../../data/models/account.dart';
@@ -370,11 +372,7 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
         const SizedBox(height: 16),
         TextField(
           controller: _pinController,
-          decoration: InputDecoration(
-            labelText: 'PIN',
-            border: const OutlineInputBorder(),
-            errorText: _lockError,
-          ),
+          decoration: InputDecoration(labelText: 'PIN', errorText: _lockError),
           obscureText: true,
           keyboardType: TextInputType.number,
           maxLength: 6,
@@ -415,36 +413,63 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            'Quick Add',
-            style: Theme.of(
-              context,
-            ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+          Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(12),
+                  gradient: const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      LifeFlowFab.gradientStart,
+                      LifeFlowFab.gradientEnd,
+                    ],
+                  ),
+                ),
+                child: const Icon(Icons.add, color: Colors.white, size: 22),
+              ),
+              const SizedBox(width: 12),
+              Text(
+                'Quick Add',
+                style: Theme.of(
+                  context,
+                ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+              ),
+            ],
           ),
           const SizedBox(height: 16),
-          SegmentedButton<_QuickAddType>(
-            showSelectedIcon: false,
-            style: const ButtonStyle(
-              visualDensity: VisualDensity.compact,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              padding: WidgetStatePropertyAll(
-                EdgeInsets.symmetric(horizontal: 4),
-              ),
-            ),
-            segments: const [
-              ButtonSegment(
-                value: _QuickAddType.expense,
-                label: Text('Expense'),
-              ),
-              ButtonSegment(
-                value: _QuickAddType.income,
-                label: Text('Income'),
-              ),
-              ButtonSegment(value: _QuickAddType.task, label: Text('Task')),
-            ],
-            selected: {_type},
-            onSelectionChanged: (selection) =>
-                setState(() => _type = selection.first),
+          Builder(
+            builder: (context) {
+              final isDark = Theme.of(context).brightness == Brightness.dark;
+              return FormToggle<_QuickAddType>(
+                colors: LifeFlowScreenTheme.dashboard(context),
+                selected: _type,
+                onChanged: (t) => setState(() => _type = t),
+                options: [
+                  FormToggleOption(
+                    value: _QuickAddType.expense,
+                    label: 'Expense',
+                    color: isDark
+                        ? LifeFlowPalette.darkDanger
+                        : LifeFlowPalette.lightDanger,
+                  ),
+                  FormToggleOption(
+                    value: _QuickAddType.income,
+                    label: 'Income',
+                    color: isDark
+                        ? LifeFlowPalette.darkSuccess
+                        : LifeFlowPalette.lightSuccess,
+                  ),
+                  const FormToggleOption(
+                    value: _QuickAddType.task,
+                    label: 'Task',
+                  ),
+                ],
+              );
+            },
           ),
           const SizedBox(height: 16),
           _buildTypeBody(),
@@ -457,7 +482,10 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (_type == _QuickAddType.task) ..._buildTaskFields() else ..._buildTransactionFields(),
+        if (_type == _QuickAddType.task)
+          ..._buildTaskFields()
+        else
+          ..._buildTransactionFields(),
         const SizedBox(height: 16),
         SmartTextField(
           key: const ValueKey('quick_add_note'),
@@ -469,7 +497,6 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
             labelText: _type == _QuickAddType.task
                 ? 'Description (optional)'
                 : 'Note (optional)',
-            border: const OutlineInputBorder(),
           ),
           maxLines: 2,
           maxLength: 500,
@@ -523,7 +550,6 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
         autofocus: true,
         decoration: InputDecoration(
           labelText: 'Amount',
-          border: const OutlineInputBorder(),
           hintText: '0.00',
           prefixIcon: InkWell(
             onTap: _pickCurrency,
@@ -596,8 +622,7 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
               final selected = _selectedCategory?.id == category.id;
               return ChoiceChip(
                 selected: selected,
-                onSelected: (_) =>
-                    setState(() => _selectedCategory = category),
+                onSelected: (_) => setState(() => _selectedCategory = category),
                 avatar: Icon(IconPicker.getIcon(category.iconKey), size: 18),
                 label: Text(category.name),
               );
@@ -634,7 +659,8 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
   List<Widget> _buildTaskFields() {
     final now = DateTime.now();
     final tomorrow = now.add(const Duration(days: 1));
-    final isPreset = _taskDueDate == null ||
+    final isPreset =
+        _taskDueDate == null ||
         isSameCalendarDay(_taskDueDate, now) ||
         isSameCalendarDay(_taskDueDate, tomorrow);
 
@@ -643,10 +669,7 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
         key: const ValueKey('quick_add_title'),
         controller: _taskTitleController,
         autofocus: true,
-        decoration: const InputDecoration(
-          labelText: 'Task title',
-          border: OutlineInputBorder(),
-        ),
+        decoration: const InputDecoration(labelText: 'Task title'),
         style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
         validator: Validators.taskTitle,
       ),
@@ -693,7 +716,10 @@ class _CategoryPickerSheet extends StatelessWidget {
   final List<Category> categories;
   final int? selectedId;
 
-  const _CategoryPickerSheet({required this.categories, required this.selectedId});
+  const _CategoryPickerSheet({
+    required this.categories,
+    required this.selectedId,
+  });
 
   @override
   Widget build(BuildContext context) {

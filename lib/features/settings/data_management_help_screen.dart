@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../app/theme/lifeflow_theme.dart';
+
 class DataManagementHelpScreen extends StatelessWidget {
   const DataManagementHelpScreen({super.key});
 
@@ -9,7 +11,14 @@ class DataManagementHelpScreen extends StatelessWidget {
     final isDark = theme.brightness == Brightness.dark;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Data Management Help'), elevation: 0),
+      backgroundColor: LifeFlowScreenTheme.services(context).body,
+      appBar: AppBar(
+        backgroundColor: LifeFlowScreenTheme.services(context).header,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        title: const Text('Data Management Help'),
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -34,7 +43,7 @@ class DataManagementHelpScreen extends StatelessWidget {
           // ══════════════════════════════════════════════════════════════
           Text(
             '🎯 Quick Reference',
-            style: theme.textTheme.titleLarge?.copyWith(
+            style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.bold,
             ),
           ),
@@ -73,7 +82,7 @@ class DataManagementHelpScreen extends StatelessWidget {
           // ══════════════════════════════════════════════════════════════
           Text(
             '📚 Detailed Explanations',
-            style: theme.textTheme.titleLarge?.copyWith(
+            style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.bold,
             ),
           ),
@@ -203,7 +212,7 @@ class DataManagementHelpScreen extends StatelessWidget {
           // ══════════════════════════════════════════════════════════════
           Text(
             '📊 Feature Comparison',
-            style: theme.textTheme.titleLarge?.copyWith(
+            style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.bold,
             ),
           ),
@@ -312,10 +321,10 @@ class _HelpCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: isDark ? Colors.grey[850] : Colors.white,
-        borderRadius: BorderRadius.circular(12),
+        color: LifeFlowScreenTheme.services(context).card,
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: isDark ? Colors.grey[700]! : Colors.grey[200]!,
+          color: Theme.of(context).dividerColor,
         ),
       ),
       child: Column(
@@ -364,10 +373,10 @@ class _QuickReferenceCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: isDark ? Colors.grey[850] : Colors.white,
-        borderRadius: BorderRadius.circular(10),
+        color: LifeFlowScreenTheme.services(context).card,
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: isDark ? Colors.grey[700]! : Colors.grey[200]!,
+          color: Theme.of(context).dividerColor,
         ),
       ),
       child: Row(
@@ -440,10 +449,10 @@ class _FeatureCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: isDark ? Colors.grey[850] : Colors.white,
-        borderRadius: BorderRadius.circular(12),
+        color: LifeFlowScreenTheme.services(context).card,
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: isDark ? Colors.grey[700]! : Colors.grey[200]!,
+          color: Theme.of(context).dividerColor,
         ),
       ),
       child: Column(
@@ -604,10 +613,10 @@ class _ComparisonTable extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: isDark ? Colors.grey[850] : Colors.white,
-        borderRadius: BorderRadius.circular(12),
+        color: LifeFlowScreenTheme.services(context).card,
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: isDark ? Colors.grey[700]! : Colors.grey[200]!,
+          color: Theme.of(context).dividerColor,
         ),
       ),
       child: Column(
@@ -686,7 +695,7 @@ class _ComparisonRow extends StatelessWidget {
             : Colors.transparent,
         border: Border(
           bottom: BorderSide(
-            color: isDark ? Colors.grey[700]! : Colors.grey[200]!,
+            color: Theme.of(context).dividerColor,
           ),
         ),
       ),

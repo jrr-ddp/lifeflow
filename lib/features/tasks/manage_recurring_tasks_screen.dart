@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import '../../app/theme/lifeflow_theme.dart';
 import '../../data/models/task_item.dart';
 import 'manage_recurring_tasks_controller.dart';
 import 'recurring_task_delete_sheet.dart';
@@ -38,8 +39,15 @@ class _ManageRecurringTasksScreenState
   Widget build(BuildContext context) {
     final state = ref.watch(manageRecurringTasksProvider);
 
+    final colors = LifeFlowScreenTheme.tasks(context);
+
     return Scaffold(
+      backgroundColor: colors.body,
       appBar: AppBar(
+        backgroundColor: colors.header,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -63,6 +71,10 @@ class _ManageRecurringTasksScreenState
         ],
         bottom: TabBar(
           controller: _tabController,
+          dividerColor: Colors.transparent,
+          labelColor: Theme.of(context).colorScheme.primary,
+          unselectedLabelColor: Theme.of(context).textTheme.bodySmall?.color,
+          indicatorColor: Theme.of(context).colorScheme.primary,
           tabs: [
             Tab(
               text: 'Active',
@@ -102,7 +114,7 @@ class _ManageRecurringTasksScreenState
     return RefreshIndicator(
       onRefresh: () => ref.read(manageRecurringTasksProvider.notifier).loadData(),
       child: ListView.builder(
-        padding: const EdgeInsets.all(8),
+        padding: const EdgeInsets.fromLTRB(0, 10, 0, 24),
         itemCount: series.length,
         itemBuilder: (context, index) => _buildCard(series[index]),
       ),
@@ -113,9 +125,9 @@ class _ManageRecurringTasksScreenState
     final isDead = representative.isCompleted;
 
     return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(14),
         child: Row(
           children: [
             CircleAvatar(

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import '../../app/theme/lifeflow_theme.dart';
 import '../../data/models/task_item.dart';
 import '../dashboard/dashboard_conroller.dart';
 import 'add_edit_task_screen.dart';
@@ -205,18 +206,51 @@ class _TaskCalendarScreenState extends ConsumerState<TaskCalendarScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = LifeFlowScreenTheme.tasks(context);
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Calendar View')),
+      backgroundColor: colors.body,
+      appBar: AppBar(
+        backgroundColor: colors.header,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        title: const Text('Calendar View'),
+      ),
       body: Column(
         children: [
-          _buildMonthHeader(),
-          _buildWeekDayLabels(),
           // Fixed flex (rather than a fixed pixel height) so a 6-week month
           // fits the same allotted space as a 5-week one instead of pushing
           // the layout past the screen height.
-          Expanded(flex: 3, child: _buildCalendarGrid()),
-          const Divider(height: 1),
-          Expanded(flex: 4, child: _buildDayTaskList()),
+          Expanded(
+            flex: 6,
+            child: Container(
+              margin: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+              padding: const EdgeInsets.only(bottom: 6),
+              decoration: BoxDecoration(
+                color: colors.card,
+                borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
+                border: Border.all(color: theme.dividerColor),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: isDark ? 0.10 : 0.03),
+                    blurRadius: 14,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
+              ),
+              child: Column(
+                children: [
+                  _buildMonthHeader(),
+                  _buildWeekDayLabels(),
+                  Expanded(child: _buildCalendarGrid()),
+                ],
+              ),
+            ),
+          ),
+          Expanded(flex: 5, child: _buildDayTaskList()),
         ],
       ),
     );
@@ -445,7 +479,7 @@ class _TaskCalendarScreenState extends ConsumerState<TaskCalendarScreen> {
                           ? Theme.of(context).colorScheme.primaryContainer
                                 .withValues(alpha: 0.5)
                           : null,
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(10),
                       border: isToday && !isSelected
                           ? Border.all(
                               color: Theme.of(context).colorScheme.primary,
