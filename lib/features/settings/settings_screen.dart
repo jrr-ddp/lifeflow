@@ -37,7 +37,7 @@ import '../../services/backup_service.dart';
 import '../../providers/premium_status_provider.dart';
 import '../../services/csv_import_service.dart';
 import '../../widgets/restore_preview_dialog.dart';
-import 'package:lifeflow/features/settings/export_data_dialog.dart';
+import 'package:lifeflow/features/settings/export_data_screen.dart';
 import 'package:lifeflow/core/utils/error_handler.dart';
 import 'package:lifeflow/core/widgets/icon_picker.dart';
 import 'package:lifeflow/data/models/account.dart';
@@ -705,38 +705,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   Future<void> _exportIndividualCSV() async {
     if (_requiresPremium()) return;
-    final selectedModules = await showDialog<List<String>>(
-      context: context,
-      builder: (context) => const ExportDataDialog(),
+    // The export screen does the export and shows the result itself.
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const ExportDataScreen()),
     );
-
-    if (selectedModules == null || selectedModules.isEmpty) return;
-
-    setState(() => _exporting = true);
-
-    try {
-      await CsvExportService().exportSelectedModules(selectedModules);
-
-      if (!mounted) return;
-
-      _showExportSuccessDialog(); // UPDATED
-    } catch (e) {
-      ErrorHandler.logError('ExportIndividual', e);
-
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('❌ Export failed: ${e.toString()}'),
-          backgroundColor: Colors.red,
-          duration: const Duration(seconds: 5),
-        ),
-      );
-    } finally {
-      if (mounted) {
-        setState(() => _exporting = false);
-      }
-    }
   }
 
   Future<void> _exportAllAsZIP() async {

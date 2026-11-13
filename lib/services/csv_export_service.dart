@@ -51,7 +51,11 @@ class ExportConfig {
         return date.year == now.year;
       case DateFilterType.customRange:
         if (startDate == null || endDate == null) return true;
-        return !date.isBefore(startDate!) && !date.isAfter(endDate!);
+        // Whole days: from the start of [startDate] up to the end of
+        // [endDate] (an entry later on the last day is still included).
+        final from = DateTime(startDate!.year, startDate!.month, startDate!.day);
+        final to = DateTime(endDate!.year, endDate!.month, endDate!.day + 1);
+        return !date.isBefore(from) && date.isBefore(to);
     }
   }
 
@@ -169,14 +173,12 @@ class CsvExportService {
     final dir = Directory(sourceDir);
     final files = dir.listSync();
 
+    // The folder also holds reference files (categories, accounts, …);
+    // share the one for the type that was actually chosen.
+    final wanted = '${config.dataTypes.first.name}.csv';
     final csvFiles = files
-        .where(
-          (f) =>
-              f is File &&
-              f.path.endsWith('.csv') &&
-              !f.path.endsWith('summary.csv'),
-        )
-        .cast<File>()
+        .whereType<File>()
+        .where((f) => f.uri.pathSegments.last == wanted)
         .toList();
 
     if (csvFiles.isEmpty) return;

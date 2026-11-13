@@ -17,6 +17,8 @@ import 'package:lifeflow/data/models/asset.dart';
 import 'package:lifeflow/features/services/add_edit_asset_screen.dart';
 import 'package:lifeflow/features/services/add_edit_service_screen.dart';
 import 'package:lifeflow/features/services/asset_detail_screen.dart';
+import 'package:lifeflow/features/settings/export_data_screen.dart';
+import 'package:lifeflow/services/csv_export_service.dart';
 import 'package:lifeflow/features/services/services_controller.dart';
 import 'package:lifeflow/features/services/services_screen.dart';
 import 'package:lifeflow/data/models/category.dart';
@@ -319,6 +321,13 @@ void main() {
       ),
       'Add category form': () => testApp(const AddEditCategoryScreen()),
       'Add asset form': () => testApp(const AddEditAssetScreen()),
+      'Export data': () => testApp(
+        ExportDataScreen(
+          loadDates: () async => {
+            for (final t in ExportDataType.values) t: List.filled(123456, now),
+          },
+        ),
+      ),
       'Add service form': () => testApp(
         AddEditServiceScreen(
           assetId: 1,
