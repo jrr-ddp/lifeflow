@@ -1,0 +1,68 @@
+# LifeFlow roadmap checklist
+
+Started 13 Nov 2026. Tick items as they ship (`[x]`) and add the commit hash.
+Order is the agreed working order; "Later" items need a discussion first.
+
+Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[?]` needs discussion
+
+---
+
+## Done before this list
+
+- [x] App lock (auto-lock, inactivity lock, Forgot PIN) — `a39ea4a`
+- [x] Safe restore (Merge / Replace), Find duplicates, recurring guard — `a39ea4a`
+- [x] Task "Catch up to today" with skipped range — `1a0457e`
+- [x] Glass add buttons on all screens — `1a0457e`
+- [x] Add/Edit Transaction, Bill, Task redesign — `1a0457e`
+- [x] Add Recurring, Account, Transfer, Quick Add, list screens, Help redesign — `5220cc9`
+- [x] Overflow fixes + overflow scan test — `0f48612`
+
+---
+
+## Phase 1 — Redesign (13 Nov 2026 list)
+
+| # | Item | Status | Notes |
+|---|------|--------|-------|
+| 1 | Money tab lists — more room for the list | [x] | Month summary + Quick Add fixed at top; Quick Add compact chips, collapsible (remembered); search, filters, pending and list scroll. Checked on phone 13 Nov. |
+| 2 | Show / hide each dashboard card from Settings | [ ] | Per-card switches, maybe reorder |
+| 3 | Dashboard cards / net worth card redesign | [ ] | Income / expense / balance card: when the month changes, amounts animate (count / roll to the new value) and chart bars animate to the new heights |
+| 4 | Bottom nav bar redesign | [ ] | Reference screenshot (13 Nov): dark floating pill, icons only, selected tab = white circle |
+| 4b | Accounts page: swipeable account cards | [ ] | Credit-card style card stack; swiping to another account animates the details below (monthly spend, progress, category breakdown) — from the same reference video |
+| 5 | Reports page redesign | [ ] | |
+| 6 | Manage Categories redesign | [ ] | |
+| 7 | Add Asset / Add Service redesign | [ ] | Reuse shared form pieces (`form_section.dart`) |
+| 8 | Export Data (CSV) redesign | [ ] | |
+| 9 | Login / Get Started / Create login / Change PIN / Forgot PIN redesign | [ ] | One consistent look for the whole flow |
+| 10 | About / Privacy Policy / Terms redesign | [ ] | |
+
+## Phase 2 — Features
+
+| # | Item | Status | Notes |
+|---|------|--------|-------|
+| 11 | Cloud backup to Google Drive (v1) | [ ] | Backup + restore from Drive; on restore ask **Replace** old data or **Merge** (reuse existing restore logic). Not live multi-device sync. |
+| 12 | Double Back Tap — review & improve | [ ] | Already built (`BackTapService.kt`, `BackTapDetector.kt`, Settings → Double Back Tap). Play policy removed `USE_FULL_SCREEN_INTENT`, so from the background it shows a tap-to-open notification; it opens instantly only when LifeFlow is in front. Quick Add already shows over the lock screen. Research: reliability, battery, OEM limits, any Play-safe way to open faster. |
+
+## Phase 3 — Last (bigger work)
+
+| # | Item | Status | Notes |
+|---|------|--------|-------|
+| 13 | Language support | [ ] | Several languages at first. Which ones? If Arabic → right-to-left layout too. Do after redesigns so text is translated once. |
+| 14 | Advanced CSV import | [ ] | Column mapping, preview, duplicate skip. Overlaps with bank statement import. |
+| 15 | Bank statement import (.xlsx / .csv) | [?] | Needs sample statements (ENBD, EIB), Premium or free? |
+
+## Later — discuss first
+
+| # | Item | Status | Notes |
+|---|------|--------|-------|
+| 16 | Auto entries from Google Pay / Samsung Pay / Apple Pay | [?] | Feasibility + Play policy check (notification access) |
+| 17 | SMS parsing for bank transactions | [?] | Play restricts SMS permissions heavily — likely needs notification-listener or share-to-app approach instead |
+| 18 | Shared household: one account, several users on several phones | [?] | e.g. husband + wife. Needs a server (real sync, accounts, conflict handling) — big change |
+| 19 | Hide app content in Recent Apps / block screenshots (FLAG_SECURE) | [?] | Deferred by request |
+
+---
+
+## Open questions
+
+- [ ] Which languages first?
+- [ ] Google Drive backup: Premium or free?
+- [ ] Bank statement samples (ENBD, EIB), private details removed

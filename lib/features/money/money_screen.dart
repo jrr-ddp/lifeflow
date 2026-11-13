@@ -1,5 +1,8 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:lifeflow/features/dashboard/dashboard_conroller.dart';
 import 'package:lifeflow/features/money/recurring_transactions_tab.dart';
 import 'package:lifeflow/features/recurring/add_recurring_screen.dart';
@@ -52,12 +55,22 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
   bool _expenseSearchActive = false;
   bool _incomeSearchActive = false;
 
+  // One scroll controller per list tab, so opening search can bring the
+  // (scrolling) search bar back into view.
+  final _expenseScroll = ScrollController();
+  final _incomeScroll = ScrollController();
+
+  // Quick Add strip can be collapsed; the choice is remembered.
+  static const _quickAddExpandedKey = 'money_quick_add_expanded';
+  bool _quickAddExpanded = true;
+
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 4, vsync: this);
     _loadCategories();
     _loadAccounts();
+    _loadQuickAddPreference();
 
     Future.microtask(() {
       ref.read(moneyProvider.notifier).loadData();
@@ -76,6 +89,8 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
   @override
   void dispose() {
     _tabController.dispose();
+    _expenseScroll.dispose();
+    _incomeScroll.dispose();
     _expenseSearchController.dispose();
     _incomeSearchController.dispose();
     super.dispose();
@@ -221,14 +236,23 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                   },
                 ),
 
-                // Month Summary
+                // Month summary + Quick Add stay fixed (Expenses / Income)
                 AnimatedBuilder(
                   animation: _tabController,
                   builder: (context, child) {
-                    if (_tabController.index < 2) {
-                      return _buildMonthSummary(state);
-                    }
-                    return const SizedBox.shrink();
+                    final i = _tabController.index;
+                    if (i > 1) return const SizedBox.shrink();
+                    return Column(
+                      children: [
+                        _buildMonthSummary(state),
+                        _buildQuickAdd(
+                          state,
+                          i == 0
+                              ? TransactionType.expense
+                              : TransactionType.income,
+                        ),
+                      ],
+                    );
                   },
                 ),
 
@@ -394,6 +418,14 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
                     }
                   }
                 });
+                final scroll = isExpenseTab ? _expenseScroll : _incomeScroll;
+                if (scroll.hasClients && scroll.offset > 0) {
+                  scroll.animateTo(
+                    0,
+                    duration: const Duration(milliseconds: 250),
+                    curve: Curves.easeOut,
+                  );
+                }
               },
             )
           else
@@ -1070,110 +1102,92 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
         .where((a) => transactions.any((t) => t.accountId == a.id))
         .toList();
 
-    return Column(
-      children: [
-        // Quick Add Section
-        _buildQuickAdd(state, type),
+    // Search, filters and the pending banner scroll with the list; the
+    // month summary and Quick Add stay fixed above the tabs' content.
+    final header = <Widget>[
+      _buildSearchBar(searchController, searchActive, isExpense),
+      // Category filter (set from a dashboard summary-card breakdown row)
+      if (_filterCategoryId != null) _buildCategoryFilterBanner(),
+      // Account filter chips (only when accounts are linked to transactions)
+      if (accountsInList.isNotEmpty) _buildAccountFilterRow(accountsInList),
+      // Pending confirmation banner
+      if (pending.isNotEmpty && !searchActive) _buildPendingBanner(pending),
+    ];
 
-        // Search bar
-        _buildSearchBar(searchController, searchActive, isExpense),
+    return RefreshIndicator(
+      onRefresh: _loadData,
+      child: CustomScrollView(
+        key: PageStorageKey<String>('money_list_${type.name}'),
+        controller: isExpense ? _expenseScroll : _incomeScroll,
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          SliverList(delegate: SliverChildListDelegate(header)),
+          if (filtered.isEmpty)
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: Center(child: _buildEmptyList(query, type)),
+            )
+          else
+            SliverPadding(
+              padding: const EdgeInsets.only(bottom: 96),
+              sliver: SliverList.builder(
+                itemCount: filtered.length,
+                itemBuilder: (context, index) {
+                  final transaction = filtered[index];
+                  return AnimatedCard(
+                    index: index,
+                    child: SwipeableListItem(
+                      itemName: '${transaction.amount}',
+                      onDelete: () {
+                        HapticFeedback.mediumImpact();
+                        ref
+                            .read(moneyProvider.notifier)
+                            .deleteTransaction(transaction.id);
+                      },
+                      child: _buildTransactionTile(transaction),
+                    ),
+                  );
+                },
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 
-        // Category filter (set from a dashboard summary-card breakdown row)
-        if (_filterCategoryId != null) _buildCategoryFilterBanner(),
-
-        // Account filter chips (only shown when accounts are linked to transactions)
-        if (accountsInList.isNotEmpty) _buildAccountFilterRow(accountsInList),
-
-        // Pending confirmation banner
-        if (pending.isNotEmpty && !searchActive) _buildPendingBanner(pending),
-
-        // Transaction List
-        Expanded(
-          child: filtered.isEmpty
-              ? RefreshIndicator(
-                  onRefresh: _loadData,
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      return SingleChildScrollView(
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(
-                            minHeight: constraints.maxHeight,
-                          ),
-                          child: Center(
-                            child: Container(
-                              margin: const EdgeInsets.all(24),
-                              padding: const EdgeInsets.all(24),
-                              decoration: BoxDecoration(
-                                color: LifeFlowScreenTheme.money(context).card,
-                                borderRadius: BorderRadius.circular(
-                                  LifeFlowTheme.radius,
-                                ),
-                                border: Border.all(
-                                  color: Theme.of(context).dividerColor,
-                                  width: 1,
-                                ),
-                              ),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    query.isNotEmpty
-                                        ? Icons.search_off
-                                        : (type == TransactionType.expense
-                                              ? Icons.remove_circle_outline
-                                              : Icons.add_circle_outline),
-                                    size: 52,
-                                    color: Theme.of(
-                                      context,
-                                    ).textTheme.bodySmall?.color,
-                                  ),
-                                  const SizedBox(height: 12),
-                                  Text(
-                                    query.isNotEmpty
-                                        ? 'No results for "$query"'
-                                        : (type == TransactionType.expense
-                                              ? 'No expenses this month'
-                                              : 'No income this month'),
-                                    style: Theme.of(
-                                      context,
-                                    ).textTheme.bodyMedium,
-                                    textAlign: TextAlign.center,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                )
-              : RefreshIndicator(
-                  onRefresh: _loadData,
-                  child: ListView.builder(
-                    padding: const EdgeInsets.only(bottom: 90),
-                    itemCount: filtered.length,
-                    itemBuilder: (context, index) {
-                      final transaction = filtered[index];
-                      return AnimatedCard(
-                        index: index,
-                        child: SwipeableListItem(
-                          itemName: '${transaction.amount}',
-                          onDelete: () {
-                            HapticFeedback.mediumImpact();
-                            ref
-                                .read(moneyProvider.notifier)
-                                .deleteTransaction(transaction.id);
-                          },
-                          child: _buildTransactionTile(transaction),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-        ),
-      ],
+  Widget _buildEmptyList(String query, TransactionType type) {
+    return Container(
+      margin: const EdgeInsets.all(24),
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: LifeFlowScreenTheme.money(context).card,
+        borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
+        border: Border.all(color: Theme.of(context).dividerColor, width: 1),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            query.isNotEmpty
+                ? Icons.search_off
+                : (type == TransactionType.expense
+                      ? Icons.remove_circle_outline
+                      : Icons.add_circle_outline),
+            size: 52,
+            color: Theme.of(context).textTheme.bodySmall?.color,
+          ),
+          const SizedBox(height: 12),
+          Text(
+            query.isNotEmpty
+                ? 'No results for "$query"'
+                : (type == TransactionType.expense
+                      ? 'No expenses this month'
+                      : 'No income this month'),
+            style: Theme.of(context).textTheme.bodyMedium,
+            textAlign: TextAlign.center,
+          ),
+        ],
+      ),
     );
   }
 
@@ -1761,136 +1775,214 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
       return const SizedBox.shrink();
     }
 
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final colors = LifeFlowScreenTheme.money(context);
     final isIncome = type == TransactionType.income;
     final accentColor = isIncome
-        ? (Theme.of(context).brightness == Brightness.dark
-              ? LifeFlowPalette.darkSuccess
-              : LifeFlowPalette.lightSuccess)
-        : (Theme.of(context).brightness == Brightness.dark
-              ? LifeFlowPalette.darkDanger
-              : LifeFlowPalette.lightDanger);
+        ? (isDark ? LifeFlowPalette.darkSuccess : LifeFlowPalette.lightSuccess)
+        : (isDark ? LifeFlowPalette.darkDanger : LifeFlowPalette.lightDanger);
 
-    return Container(
-      color: colors.body,
+    return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 16),
         decoration: BoxDecoration(
           color: colors.card,
           borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
-          border: Border.all(color: Theme.of(context).dividerColor, width: 1),
+          border: Border.all(color: theme.dividerColor),
         ),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                Icon(Icons.bolt, size: 18, color: accentColor),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    isIncome ? 'Quick Add Income' : 'Quick Add Expense',
-                    style: Theme.of(context).textTheme.labelLarge,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  'Tap + to repeat',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            SizedBox(
-              height: 90,
-              child: ListView.builder(
-                scrollDirection: Axis.horizontal,
-                itemCount: recentTransactions.length,
-                itemBuilder: (context, index) {
-                  final transaction = recentTransactions[index];
-                  final category = _categoryCache[transaction.categoryId];
-                  final itemIsIncome =
-                      transaction.type == TransactionType.income;
-                  final itemAccent = itemIsIncome
-                      ? (Theme.of(context).brightness == Brightness.dark
-                            ? LifeFlowPalette.darkSuccess
-                            : LifeFlowPalette.lightSuccess)
-                      : (Theme.of(context).brightness == Brightness.dark
-                            ? LifeFlowPalette.darkDanger
-                            : LifeFlowPalette.lightDanger);
-
-                  return Container(
-                    width: 108,
-                    margin: const EdgeInsets.only(right: 10),
-                    child: InkWell(
-                      onTap: () {
-                        HapticFeedback.lightImpact();
-                        _quickAddTransaction(transaction);
-                      },
-                      borderRadius: BorderRadius.circular(18),
-                      child: Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: colors.elevatedCard,
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(
-                            color: Theme.of(context).dividerColor,
-                            width: 1,
-                          ),
-                        ),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(
-                                  category != null
-                                      ? IconPicker.getIcon(category.iconKey)
-                                      : Icons.category,
-                                  size: 16,
-                                  color: itemAccent,
-                                ),
-                                const SizedBox(width: 4),
-                                Icon(
-                                  Icons.add_circle,
-                                  size: 16,
-                                  color: Theme.of(context).colorScheme.primary,
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              category?.name ?? 'Unknown',
-                              style: Theme.of(context).textTheme.labelMedium,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              textAlign: TextAlign.center,
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              transaction.amount.toStringAsFixed(0),
-                              style: Theme.of(context).textTheme.labelMedium
-                                  ?.copyWith(
-                                    color: itemAccent,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                            ),
-                          ],
+            // Header — tap anywhere on it to show / hide the chips
+            InkWell(
+              borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
+              onTap: _toggleQuickAdd,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 6, 8),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 26,
+                      height: 26,
+                      decoration: BoxDecoration(
+                        color: accentColor.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Icon(Icons.bolt, size: 16, color: accentColor),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        isIncome ? 'Quick Add Income' : 'Quick Add Expense',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
-                  );
-                },
+                    if (_quickAddExpanded)
+                      Text('Tap to add again', style: theme.textTheme.bodySmall)
+                    else
+                      Text(
+                        '${recentTransactions.length} recent',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    AnimatedRotation(
+                      turns: _quickAddExpanded ? 0.5 : 0,
+                      duration: const Duration(milliseconds: 200),
+                      child: Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        color: theme.textTheme.bodySmall?.color,
+                      ),
+                    ),
+                  ],
+                ),
               ),
+            ),
+            // Chips
+            AnimatedSize(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOut,
+              alignment: Alignment.topCenter,
+              child: !_quickAddExpanded
+                  ? const SizedBox(width: double.infinity)
+                  : SizedBox(
+                      // Grows with the phone's text size: two text lines
+                      // (~32px at 100%) or the 30px icon, + padding + border.
+                      height:
+                          10 +
+                          12 +
+                          math.max(
+                            30.0,
+                            MediaQuery.textScalerOf(context).scale(34),
+                          ),
+                      child: ListView.separated(
+                        padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+                        scrollDirection: Axis.horizontal,
+                        itemCount: recentTransactions.length,
+                        separatorBuilder: (_, _) => const SizedBox(width: 8),
+                        itemBuilder: (context, index) => _buildQuickAddChip(
+                          recentTransactions[index],
+                          colors,
+                        ),
+                      ),
+                    ),
             ),
           ],
         ),
       ),
     );
+  }
+
+  Widget _buildQuickAddChip(
+    Transaction transaction,
+    LifeFlowScreenColors colors,
+  ) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final category = _categoryCache[transaction.categoryId];
+    final itemAccent = transaction.type == TransactionType.income
+        ? (isDark ? LifeFlowPalette.darkSuccess : LifeFlowPalette.lightSuccess)
+        : (isDark ? LifeFlowPalette.darkDanger : LifeFlowPalette.lightDanger);
+    final amount = transaction.amount;
+    final amountText = amount == amount.roundToDouble()
+        ? amount.toStringAsFixed(0)
+        : amount.toStringAsFixed(2);
+
+    return Material(
+      color: colors.elevatedCard,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () {
+          HapticFeedback.lightImpact();
+          _quickAddTransaction(transaction);
+        },
+        child: Container(
+          constraints: const BoxConstraints(maxWidth: 170),
+          padding: const EdgeInsets.fromLTRB(6, 5, 10, 5),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: theme.dividerColor),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: itemAccent.withValues(alpha: 0.12),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  category != null
+                      ? IconPicker.getIcon(category.iconKey)
+                      : Icons.category,
+                  size: 16,
+                  color: itemAccent,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      category?.name ?? 'Unknown',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      amountText,
+                      maxLines: 1,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: itemAccent,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 6),
+              Icon(
+                Icons.add_circle,
+                size: 18,
+                color: theme.colorScheme.primary,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _loadQuickAddPreference() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final expanded = prefs.getBool(_quickAddExpandedKey);
+      if (expanded != null && mounted) {
+        setState(() => _quickAddExpanded = expanded);
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _toggleQuickAdd() async {
+    HapticFeedback.selectionClick();
+    setState(() => _quickAddExpanded = !_quickAddExpanded);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_quickAddExpandedKey, _quickAddExpanded);
+    } catch (_) {
+      // Remembering the choice is a convenience only.
+    }
   }
 
   void _quickAddTransaction(Transaction template) async {
