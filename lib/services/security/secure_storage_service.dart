@@ -26,6 +26,10 @@ class SecureStorageService {
     return setup == 'true';
   }
 
+  /// Number of digits in the saved PIN (null when none is set) — lets the
+  /// lock screen check the PIN as soon as that many digits are typed.
+  Future<int?> getPinLength() async => (await getPin())?.length;
+
   Future<bool> verifyPin(String inputPin) async {
     final savedPin = await getPin();
     return savedPin == inputPin;

@@ -469,29 +469,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Future<void> _changePin() async {
-    final currentPin = await showDialog<String>(
-      context: context,
-      builder: (context) => const _PinInputDialog(title: 'Enter Current PIN'),
-    );
-
-    if (currentPin == null) return;
-
-    final isValid = await _storage.verifyPin(currentPin);
-    if (!isValid) {
-      _showError('Incorrect PIN');
-      return;
-    }
-
-    if (!mounted) return;
-    final result = await Navigator.push(
+    // Asks for the current PIN, then the new one; keeps the fingerprint
+    // setting as it is and comes back here.
+    final changed = await Navigator.push<bool>(
       context,
-      MaterialPageRoute(builder: (context) => const PinSetupScreen()),
+      MaterialPageRoute(
+        builder: (context) => const PinSetupScreen(mode: PinSetupMode.change),
+      ),
     );
-
-    if (result == true && mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('PIN updated successfully')));
+    if (changed == true && mounted) {
+      context.showSuccess('PIN updated');
     }
   }
 
@@ -2422,53 +2409,6 @@ class _ThemeOptionChip extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _PinInputDialog extends StatefulWidget {
-  final String title;
-
-  const _PinInputDialog({required this.title});
-
-  @override
-  State<_PinInputDialog> createState() => _PinInputDialogState();
-}
-
-class _PinInputDialogState extends State<_PinInputDialog> {
-  final _controller = TextEditingController();
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text(widget.title),
-      content: TextField(
-        controller: _controller,
-        decoration: const InputDecoration(
-          labelText: 'PIN',
-          border: OutlineInputBorder(),
-        ),
-        obscureText: true,
-        keyboardType: TextInputType.number,
-        maxLength: 6,
-        autofocus: true,
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(context, _controller.text),
-          child: const Text('Verify'),
-        ),
-      ],
     );
   }
 }

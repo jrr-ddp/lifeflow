@@ -2,15 +2,16 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
 import '../../data/repositories/auth_repository.dart';
 import '../../services/backup_service.dart';
 import '../../services/security/app_lock_service.dart';
+import '../../services/security/biometric_service.dart';
+import '../../services/security/secure_storage_service.dart';
+import '../main_navigation.dart';
 import 'login_screen.dart';
 import 'pin_setup_screen.dart';
-import '../../services/security/secure_storage_service.dart';
-import '../../services/security/biometric_service.dart';
-import '../../app/theme/lifeflow_theme.dart';
-import '../main_navigation.dart';
+import 'widgets/auth_widgets.dart';
 
 class PinVerificationScreen extends StatefulWidget {
   const PinVerificationScreen({super.key, this.onUnlocked});
@@ -26,7 +27,6 @@ class PinVerificationScreen extends StatefulWidget {
 }
 
 class _PinVerificationScreenState extends State<PinVerificationScreen> {
-  final _pinController = TextEditingController();
   final _storage = SecureStorageService.instance;
   final _biometric = BiometricService.instance;
 
@@ -34,27 +34,43 @@ class _PinVerificationScreenState extends State<PinVerificationScreen> {
   static const _attemptsBeforeCooldown = 5;
   static const _cooldown = Duration(seconds: 30);
 
+  String _pin = '';
+
+  /// Digits in the saved PIN — the PIN is checked as soon as that many are
+  /// typed. Null until read (or if unknown): then a ✓ key checks it.
+  int? _pinLength;
   bool _loading = false;
   int _failedAttempts = 0;
   bool _biometricEnabled = false;
   DateTime? _lockedUntil;
   Timer? _cooldownTimer;
+  String? _message;
+  bool _messageIsError = false;
+  int _shake = 0;
 
   @override
   void initState() {
     super.initState();
     AppLockService.instance.lockScreenShown();
+    _loadPinLength();
     _checkBiometric();
+  }
+
+  Future<void> _loadPinLength() async {
+    try {
+      final length = await _storage.getPinLength();
+      if (mounted) setState(() => _pinLength = length);
+    } catch (_) {
+      // Falls back to the ✓ key.
+    }
   }
 
   Future<void> _checkBiometric() async {
     final enabled = await _storage.isBiometricEnabled();
     if (!mounted) return;
-    setState(() {
-      _biometricEnabled = enabled;
-    });
+    setState(() => _biometricEnabled = enabled);
     // Open the fingerprint prompt straight away, like banking apps do; the
-    // PIN field stays available if the user cancels it.
+    // PIN pad stays available if the user cancels it.
     if (enabled) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _authenticateWithBiometric();
@@ -65,9 +81,8 @@ class _PinVerificationScreenState extends State<PinVerificationScreen> {
   bool get _inCooldown =>
       _lockedUntil != null && DateTime.now().isBefore(_lockedUntil!);
 
-  int get _cooldownSecondsLeft => _inCooldown
-      ? _lockedUntil!.difference(DateTime.now()).inSeconds + 1
-      : 0;
+  int get _cooldownSecondsLeft =>
+      _inCooldown ? _lockedUntil!.difference(DateTime.now()).inSeconds + 1 : 0;
 
   void _startCooldown() {
     _lockedUntil = DateTime.now().add(_cooldown);
@@ -77,8 +92,17 @@ class _PinVerificationScreenState extends State<PinVerificationScreen> {
       if (!_inCooldown) {
         timer.cancel();
         _lockedUntil = null;
+        _message = null;
       }
       setState(() {});
+    });
+  }
+
+  void _say(String? text, {bool error = false}) {
+    if (!mounted) return;
+    setState(() {
+      _message = text;
+      _messageIsError = error;
     });
   }
 
@@ -91,77 +115,93 @@ class _PinVerificationScreenState extends State<PinVerificationScreen> {
           _navigateToMain();
           break;
         case BiometricAuthResult.failed:
-          _showError('Authentication failed. Please try again or use PIN.');
+          _say('Not recognised. Try again or use your PIN.', error: true);
           break;
         case BiometricAuthResult.notSupported:
-          _showError('Biometric authentication not supported on this device');
+          _say('Fingerprint is not supported on this phone.', error: true);
           setState(() => _biometricEnabled = false);
           await _storage.setBiometricEnabled(false);
           break;
         case BiometricAuthResult.notEnrolled:
-          _showError(
-            'No fingerprint enrolled. Please set it up in device settings.',
+          _say(
+            'No fingerprint set up on this phone. Use your PIN.',
+            error: true,
           );
           setState(() => _biometricEnabled = false);
           await _storage.setBiometricEnabled(false);
           break;
         case BiometricAuthResult.notAvailable:
-          _showError('Biometric not available. Please use PIN.');
+          _say('Fingerprint not available. Use your PIN.');
           break;
         case BiometricAuthResult.lockedOut:
-          _showError(
-            'Too many failed attempts. Biometric locked. Use PIN instead.',
-          );
+          _say('Fingerprint locked for now. Use your PIN.', error: true);
           break;
       }
     } catch (e) {
-      _showError('Error: $e');
+      _say('Fingerprint error. Use your PIN.', error: true);
     }
   }
 
-  Future<void> _verifyPin() async {
-    final pin = _pinController.text;
+  void _onDigit(String d) {
+    if (_loading || _inCooldown) return;
+    if (_pin.length >= 6) return;
+    setState(() {
+      _pin += d;
+      if (_messageIsError) _message = null;
+    });
+    if (_pinLength != null && _pin.length == _pinLength) _verifyPin();
+  }
 
+  void _onDelete() {
+    if (_pin.isEmpty) return;
+    setState(() => _pin = _pin.substring(0, _pin.length - 1));
+  }
+
+  Future<void> _verifyPin() async {
     if (_inCooldown) {
-      _showError('Too many attempts. Try again in $_cooldownSecondsLeft s.');
+      _say(
+        'Too many attempts. Try again in $_cooldownSecondsLeft s.',
+        error: true,
+      );
       return;
     }
-
-    if (pin.length < 4) {
-      _showError('Please enter your PIN');
+    if (_pin.length < 4) {
+      _say('Enter your PIN', error: true);
       return;
     }
 
     setState(() => _loading = true);
-
     try {
-      final isValid = await _storage.verifyPin(pin);
-
+      final isValid = await _storage.verifyPin(_pin);
       if (isValid) {
+        HapticFeedback.mediumImpact();
         _navigateToMain();
+        return;
+      }
+      HapticFeedback.heavyImpact();
+      _failedAttempts++;
+      final left =
+          _attemptsBeforeCooldown - (_failedAttempts % _attemptsBeforeCooldown);
+      setState(() {
+        _pin = '';
+        _shake++;
+      });
+      if (left == _attemptsBeforeCooldown) {
+        _startCooldown();
+        _say(
+          'Too many wrong PINs. Wait ${_cooldown.inSeconds} s.',
+          error: true,
+        );
       } else {
-        setState(() {
-          _failedAttempts++;
-          _pinController.clear();
-        });
-
-        final left =
-            _attemptsBeforeCooldown - (_failedAttempts % _attemptsBeforeCooldown);
-        if (left == _attemptsBeforeCooldown) {
-          _startCooldown();
-          _showError(
-            'Too many failed attempts. Try again in ${_cooldown.inSeconds} s.',
-          );
-        } else {
-          _showError('Incorrect PIN. $left attempts remaining.');
-        }
+        _say(
+          'Wrong PIN · $left attempt${left == 1 ? '' : 's'} left',
+          error: true,
+        );
       }
     } catch (e) {
-      _showError('Verification failed: $e');
+      _say('Could not check the PIN. Try again.', error: true);
     } finally {
-      if (mounted) {
-        setState(() => _loading = false);
-      }
+      if (mounted) setState(() => _loading = false);
     }
   }
 
@@ -178,7 +218,7 @@ class _PinVerificationScreenState extends State<PinVerificationScreen> {
       case BiometricAuthResult.success:
         final reset = await Navigator.of(context).push<bool>(
           MaterialPageRoute(
-            builder: (_) => const PinSetupScreen(isReset: true),
+            builder: (_) => const PinSetupScreen(mode: PinSetupMode.reset),
           ),
         );
         if (reset == true && mounted) {
@@ -194,13 +234,14 @@ class _PinVerificationScreenState extends State<PinVerificationScreen> {
       case BiometricAuthResult.notEnrolled:
         await _offerEraseAndStartOver();
       case BiometricAuthResult.lockedOut:
-        _showError(
-          'Phone verification is temporarily locked. Unlock your phone '
+        _say(
+          'Phone verification is locked for now. Unlock your phone '
           'normally, then try again.',
+          error: true,
         );
       case BiometricAuthResult.failed:
       case BiometricAuthResult.notAvailable:
-        _showError("Couldn't verify it's you. Please try again.");
+        _say("Couldn't verify it's you. Please try again.", error: true);
     }
   }
 
@@ -247,7 +288,7 @@ class _PinVerificationScreenState extends State<PinVerificationScreen> {
         (route) => false,
       );
     } catch (e) {
-      _showError('Could not erase data: $e');
+      _say('Could not erase data: $e', error: true);
       if (mounted) setState(() => _loading = false);
     }
   }
@@ -266,149 +307,102 @@ class _PinVerificationScreenState extends State<PinVerificationScreen> {
     );
   }
 
-  void _showError(String message) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: Theme.of(context).colorScheme.error,
-      ),
-    );
-  }
-
   @override
   void dispose() {
     AppLockService.instance.lockScreenHidden();
     _cooldownTimer?.cancel();
-    _pinController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final colors = LifeFlowScreenTheme.services(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primary = Theme.of(context).colorScheme.primary;
+    final cooldown = _inCooldown;
+    final message = cooldown
+        ? 'Too many wrong PINs. Try again in $_cooldownSecondsLeft s.'
+        : _message;
 
-    return Scaffold(
-      backgroundColor: colors.body,
-      resizeToAvoidBottomInset: true,
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 430),
-              child: Container(
-                margin: const EdgeInsets.only(top: 48),
-                decoration: BoxDecoration(
-                  color: colors.card,
-                  borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
-                  border: Border.all(
-                    color: Theme.of(context).dividerColor,
-                    width: 1,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: isDark ? 0.16 : 0.04),
-                      blurRadius: 20,
-                      offset: const Offset(0, 10),
+    Widget? leftKey;
+    if (_pinLength == null) {
+      leftKey = PinKey(
+        semanticLabel: 'Unlock',
+        filled: false,
+        onTap: _pin.length >= 4 && !cooldown ? _verifyPin : null,
+        child: const Icon(Icons.check_rounded, color: Colors.white, size: 30),
+      );
+    } else if (_biometricEnabled) {
+      leftKey = PinKey(
+        semanticLabel: 'Use fingerprint',
+        filled: false,
+        onTap: _authenticateWithBiometric,
+        child: const Icon(Icons.fingerprint, color: Colors.white, size: 32),
+      );
+    }
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        body: AuthBackground(
+          child: SafeArea(
+            child: LayoutBuilder(
+              builder: (context, constraints) => SingleChildScrollView(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 24,
+                      vertical: 16,
                     ),
-                  ],
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Center(
-                        child: Container(
-                          width: 96,
-                          height: 96,
-                          decoration: BoxDecoration(
-                            color: primary.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(28),
-                          ),
-                          child: Icon(Icons.lock, size: 50, color: primary),
-                        ),
-                      ),
-                      const SizedBox(height: 24),
-                      Text(
-                        'Enter PIN',
-                        style: Theme.of(context).textTheme.headlineSmall
-                            ?.copyWith(fontWeight: FontWeight.w700),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Enter your PIN to unlock LifeFlow',
-                        style: Theme.of(context).textTheme.bodyMedium,
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 32),
-
-                      TextField(
-                        controller: _pinController,
-                        decoration: const InputDecoration(
-                          labelText: 'PIN',
-                          border: OutlineInputBorder(),
-                          prefixIcon: Icon(Icons.lock_outline),
-                        ),
-                        obscureText: true,
-                        keyboardType: TextInputType.number,
-                        maxLength: 6,
-                        inputFormatters: [
-                          FilteringTextInputFormatter.digitsOnly,
-                        ],
-                        onSubmitted: (_) => _verifyPin(),
-                      ),
-                      const SizedBox(height: 24),
-
-                      if (_inCooldown) ...[
-                        Text(
-                          'Too many attempts. Try again in '
-                          '$_cooldownSecondsLeft s.',
-                          style: TextStyle(
-                            color: Theme.of(context).colorScheme.error,
-                          ),
-                          textAlign: TextAlign.center,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Column(
+                          children: [
+                            const SizedBox(height: 24),
+                            const AuthIconBadge(icon: Icons.lock_rounded),
+                            const SizedBox(height: 18),
+                            const AuthHeading(
+                              title: 'Enter PIN',
+                              subtitle: 'Enter your PIN to unlock LifeFlow',
+                            ),
+                            const SizedBox(height: 28),
+                            PinDots(
+                              filled: _pin.length,
+                              slots:
+                                  _pinLength ??
+                                  (_pin.length < 4 ? 4 : _pin.length),
+                              shakeKey: _shake,
+                            ),
+                            const SizedBox(height: 8),
+                            AuthMessage(
+                              text: message,
+                              isError: _messageIsError || cooldown,
+                            ),
+                          ],
                         ),
                         const SizedBox(height: 12),
-                      ],
-                      FilledButton(
-                        onPressed: _loading || _inCooldown ? null : _verifyPin,
-                        style: FilledButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 16),
-                        ),
-                        child: _loading
-                            ? const SizedBox(
-                                height: 20,
-                                width: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Colors.white,
-                                ),
-                              )
-                            : const Text('Unlock'),
-                      ),
-
-                      if (_biometricEnabled) ...[
-                        const SizedBox(height: 16),
-                        OutlinedButton.icon(
-                          onPressed: _authenticateWithBiometric,
-                          icon: const Icon(Icons.fingerprint),
-                          label: const Text('Use Biometric'),
-                          style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(vertical: 16),
-                          ),
+                        Column(
+                          children: [
+                            PinPad(
+                              enabled: !_loading && !cooldown,
+                              onDigit: _onDigit,
+                              onDelete: _onDelete,
+                              leftKey: leftKey,
+                            ),
+                            const SizedBox(height: 8),
+                            TextButton(
+                              onPressed: _loading ? null : _forgotPin,
+                              style: TextButton.styleFrom(
+                                foregroundColor: Colors.white,
+                              ),
+                              child: const Text(
+                                'Forgot PIN?',
+                                style: TextStyle(fontWeight: FontWeight.w700),
+                              ),
+                            ),
+                          ],
                         ),
                       ],
-                      const SizedBox(height: 8),
-                      TextButton(
-                        onPressed: _loading ? null : _forgotPin,
-                        child: const Text('Forgot PIN?'),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ),

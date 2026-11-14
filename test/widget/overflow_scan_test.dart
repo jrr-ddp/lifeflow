@@ -3,6 +3,10 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:lifeflow/features/auth/login_screen.dart';
+import 'package:lifeflow/features/auth/pin_setup_screen.dart';
+import 'package:lifeflow/features/auth/pin_verification_screen.dart';
 import 'package:lifeflow/data/models/account.dart';
 import 'package:lifeflow/app/theme/lifeflow_theme.dart';
 import 'package:lifeflow/core/widgets/form_section.dart';
@@ -116,6 +120,12 @@ void main() {
   final colors = LifeFlowPalette.tasksLight;
 
   setUpAll(_loadRealisticFont);
+  setUp(
+    () => FlutterSecureStorage.setMockInitialValues({
+      'user_pin': '1234',
+      'pin_setup_complete': 'true',
+    }),
+  );
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   testWidgets('form building blocks do not overflow', (tester) async {
@@ -321,6 +331,11 @@ void main() {
       ),
       'Add category form': () => testApp(const AddEditCategoryScreen()),
       'Add asset form': () => testApp(const AddEditAssetScreen()),
+      'Get started': () => testApp(const LoginScreen()),
+      'Unlock': () => testApp(const PinVerificationScreen()),
+      'Create PIN': () => testApp(const PinSetupScreen()),
+      'Change PIN': () =>
+          testApp(const PinSetupScreen(mode: PinSetupMode.change)),
       'Export data': () => testApp(
         ExportDataScreen(
           loadDates: () async => {

@@ -1,305 +1,483 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:lifeflow/app/theme/lifeflow_theme.dart';
+
 import '../../services/security/app_lock_service.dart';
-import '../../services/security/secure_storage_service.dart';
 import '../../services/security/biometric_service.dart';
-import '../../app/theme/lifeflow_theme.dart';
+import '../../services/security/secure_storage_service.dart';
 import '../main_navigation.dart';
+import 'widgets/auth_widgets.dart';
+
+/// Why the PIN is being set.
+enum PinSetupMode {
+  /// First time, after Get Started: then offers fingerprint, opens the app.
+  create,
+
+  /// Forgot PIN (phone owner already verified): pops `true` when done.
+  reset,
+
+  /// Settings → Change PIN: asks for the current PIN first, pops `true`.
+  change,
+}
+
+enum _Step { current, create, confirm, biometric }
 
 class PinSetupScreen extends StatefulWidget {
-  const PinSetupScreen({super.key, this.isReset = false});
+  const PinSetupScreen({super.key, this.mode = PinSetupMode.create});
 
-  /// Forgot-PIN flow: shows "Create a new PIN" wording and, on success, pops
-  /// with `true` back to the lock screen instead of opening the dashboard.
-  final bool isReset;
+  final PinSetupMode mode;
 
   @override
   State<PinSetupScreen> createState() => _PinSetupScreenState();
 }
 
 class _PinSetupScreenState extends State<PinSetupScreen> {
-  final _pinController = TextEditingController();
-  final _confirmPinController = TextEditingController();
   final _storage = SecureStorageService.instance;
   final _biometric = BiometricService.instance;
 
+  late _Step _step = widget.mode == PinSetupMode.change
+      ? _Step.current
+      : _Step.create;
+  String _entry = '';
+  String _newPin = '';
+  int? _currentLength;
   bool _loading = false;
   bool _biometricAvailable = false;
-  bool _enableBiometric = false;
+  String? _message;
+  bool _messageIsError = false;
+  int _shake = 0;
 
   @override
   void initState() {
     super.initState();
     _checkBiometricAvailability();
+    if (widget.mode == PinSetupMode.change) _loadCurrentLength();
   }
 
   Future<void> _checkBiometricAvailability() async {
-    final available = await _biometric.canCheckBiometrics();
-    if (!mounted) return;
+    try {
+      final available = await _biometric.canCheckBiometrics();
+      if (mounted) setState(() => _biometricAvailable = available);
+    } catch (_) {}
+  }
+
+  Future<void> _loadCurrentLength() async {
+    try {
+      final length = await _storage.getPinLength();
+      if (mounted) setState(() => _currentLength = length);
+    } catch (_) {}
+  }
+
+  void _say(String? text, {bool error = false}) => setState(() {
+    _message = text;
+    _messageIsError = error;
+  });
+
+  void _fail(String text) {
+    HapticFeedback.heavyImpact();
     setState(() {
-      _biometricAvailable = available;
+      _entry = '';
+      _shake++;
+      _message = text;
+      _messageIsError = true;
     });
   }
 
-  @override
-  void dispose() {
-    _pinController.dispose();
-    _confirmPinController.dispose();
-    super.dispose();
+  // ─── Keypad ───────────────────────────────────────────────────────────────
+
+  void _onDigit(String d) {
+    if (_loading || _entry.length >= 6) return;
+    setState(() {
+      _entry += d;
+      if (_messageIsError) _message = null;
+    });
+    switch (_step) {
+      case _Step.current:
+        if (_currentLength != null && _entry.length == _currentLength) {
+          _checkCurrent();
+        }
+      case _Step.create:
+        if (_entry.length == 6) _toConfirm();
+      case _Step.confirm:
+        if (_entry.length == _newPin.length) _checkConfirm();
+      case _Step.biometric:
+        break;
+    }
   }
 
-  Future<void> _setupPin() async {
-    final pin = _pinController.text;
-    final confirmPin = _confirmPinController.text;
+  void _onDelete() {
+    if (_entry.isEmpty) return;
+    setState(() => _entry = _entry.substring(0, _entry.length - 1));
+  }
 
-    if (pin.isEmpty) {
-      _showError('Please enter a PIN');
-      return;
-    }
+  // ─── Steps ────────────────────────────────────────────────────────────────
 
-    if (pin.length < 4 || pin.length > 6) {
-      _showError('PIN must be 4-6 digits');
-      return;
-    }
-
-    if (confirmPin.isEmpty) {
-      _showError('Please confirm your PIN');
-      return;
-    }
-
-    if (pin != confirmPin) {
-      _showError('PINs do not match');
-      return;
-    }
-
+  Future<void> _checkCurrent() async {
+    if (_entry.length < 4) return;
     setState(() => _loading = true);
+    final ok = await _storage.verifyPin(_entry);
+    if (!mounted) return;
+    setState(() => _loading = false);
+    if (!ok) {
+      _fail('That is not your current PIN');
+      return;
+    }
+    HapticFeedback.selectionClick();
+    setState(() {
+      _step = _Step.create;
+      _entry = '';
+      _message = null;
+    });
+  }
 
+  void _toConfirm() {
+    if (_entry.length < 4) {
+      _say('Use 4 to 6 digits', error: true);
+      return;
+    }
+    HapticFeedback.selectionClick();
+    setState(() {
+      _newPin = _entry;
+      _entry = '';
+      _step = _Step.confirm;
+      _message = null;
+    });
+  }
+
+  Future<void> _checkConfirm() async {
+    if (_entry != _newPin) {
+      HapticFeedback.heavyImpact();
+      setState(() {
+        _step = _Step.create;
+        _entry = '';
+        _newPin = '';
+        _shake++;
+        _message = "PINs didn't match. Choose your PIN again.";
+        _messageIsError = true;
+      });
+      return;
+    }
+    await _save();
+  }
+
+  Future<void> _save() async {
+    setState(() => _loading = true);
     try {
-      await _storage.savePin(pin);
-
-      if (_biometricAvailable) {
-        await _storage.setBiometricEnabled(_enableBiometric);
-      }
-
+      await _storage.savePin(_newPin);
       AppLockService.instance.sessionUnlocked = true;
-
       if (!mounted) return;
+      HapticFeedback.mediumImpact();
 
-      if (widget.isReset) {
-        Navigator.of(context).pop(true);
-        return;
+      switch (widget.mode) {
+        case PinSetupMode.reset:
+        case PinSetupMode.change:
+          // Fingerprint setting is left exactly as it was.
+          Navigator.of(context).pop(true);
+        case PinSetupMode.create:
+          if (_biometricAvailable) {
+            setState(() {
+              _step = _Step.biometric;
+              _loading = false;
+            });
+          } else {
+            await _storage.setBiometricEnabled(false);
+            _openApp();
+          }
       }
-
-      Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(builder: (context) => const MainNavigation()),
-        (route) => false,
-      );
     } catch (e) {
-      _showError('Failed to setup PIN: $e');
-    } finally {
-      if (mounted) {
-        setState(() => _loading = false);
-      }
+      if (!mounted) return;
+      setState(() => _loading = false);
+      _say('Could not save the PIN. Try again.', error: true);
     }
   }
 
-  void _showError(String message) {
+  Future<void> _finishBiometric(bool enable) async {
+    setState(() => _loading = true);
+    try {
+      await _storage.setBiometricEnabled(enable);
+    } catch (_) {}
+    _openApp();
+  }
+
+  void _openApp() {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: Theme.of(context).colorScheme.error,
-      ),
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (context) => const MainNavigation()),
+      (route) => false,
     );
+  }
+
+  /// Back on the confirm step goes back to choosing the PIN.
+  bool get _canPopRoute =>
+      _step != _Step.confirm && widget.mode != PinSetupMode.create;
+
+  void _handleBack() {
+    if (_step == _Step.confirm) {
+      setState(() {
+        _step = _Step.create;
+        _entry = '';
+        _newPin = '';
+        _message = null;
+      });
+    } else if (widget.mode != PinSetupMode.create) {
+      Navigator.of(context).pop(false);
+    }
+  }
+
+  // ─── Build ────────────────────────────────────────────────────────────────
+
+  ({IconData icon, String title, String subtitle}) get _copy {
+    switch (_step) {
+      case _Step.current:
+        return (
+          icon: Icons.lock_outline_rounded,
+          title: 'Enter current PIN',
+          subtitle: 'First, confirm it is you',
+        );
+      case _Step.create:
+        return (
+          icon: Icons.pin_outlined,
+          title: switch (widget.mode) {
+            PinSetupMode.create => 'Create your PIN',
+            PinSetupMode.reset => 'Create a new PIN',
+            PinSetupMode.change => 'Choose a new PIN',
+          },
+          subtitle: widget.mode == PinSetupMode.reset
+              ? 'Identity verified — your data is safe. Pick 4 to 6 digits.'
+              : 'Pick 4 to 6 digits. You will use it to open LifeFlow.',
+        );
+      case _Step.confirm:
+        return (
+          icon: Icons.verified_user_outlined,
+          title: 'Confirm your PIN',
+          subtitle: 'Type the same PIN again',
+        );
+      case _Step.biometric:
+        return (
+          icon: Icons.fingerprint,
+          title: 'Unlock with fingerprint?',
+          subtitle:
+              'Open LifeFlow with your fingerprint or face. Your PIN '
+              'always works too.',
+        );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final colors = LifeFlowScreenTheme.services(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primary = Theme.of(context).colorScheme.primary;
+    final copy = _copy;
+    final showBack =
+        _step == _Step.confirm || widget.mode != PinSetupMode.create;
 
-    return Scaffold(
-      backgroundColor: colors.body,
-      resizeToAvoidBottomInset: true,
-      appBar: AppBar(
-        backgroundColor: colors.header,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        title: Text(widget.isReset ? 'Reset PIN' : 'Setup PIN'),
-      ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 430),
-              child: Container(
-                decoration: BoxDecoration(
-                  color: colors.card,
-                  borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
-                  border: Border.all(
-                    color: Theme.of(context).dividerColor,
-                    width: 1,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: isDark ? 0.16 : 0.04),
-                      blurRadius: 20,
-                      offset: const Offset(0, 10),
+    return PopScope(
+      canPop: _canPopRoute,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _handleBack();
+      },
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle.light,
+        child: Scaffold(
+          body: AuthBackground(
+            child: SafeArea(
+              child: Column(
+                children: [
+                  SizedBox(
+                    height: 48,
+                    child: Row(
+                      children: [
+                        if (showBack && _step != _Step.biometric)
+                          IconButton(
+                            tooltip: 'Back',
+                            color: Colors.white,
+                            icon: const Icon(Icons.arrow_back_rounded),
+                            onPressed: _handleBack,
+                          ),
+                        const Spacer(),
+                        _StepDots(step: _step, mode: widget.mode),
+                        const SizedBox(width: 16),
+                      ],
                     ),
-                  ],
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const SizedBox(height: 8),
-                      Center(
-                        child: Container(
-                          width: 96,
-                          height: 96,
-                          decoration: BoxDecoration(
-                            color: primary.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(28),
+                  ),
+                  Expanded(
+                    child: LayoutBuilder(
+                      builder: (context, constraints) => SingleChildScrollView(
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            minHeight: constraints.maxHeight,
                           ),
-                          child: Icon(
-                            Icons.lock_outline,
-                            size: 50,
-                            color: primary,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 24),
-                      Text(
-                        widget.isReset ? 'Create a New PIN' : 'Secure Your Data',
-                        style: Theme.of(context).textTheme.headlineSmall
-                            ?.copyWith(fontWeight: FontWeight.w700),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        widget.isReset
-                            ? 'Identity verified. Your data is safe, so just choose a new PIN.'
-                            : 'Create a PIN to protect your financial information',
-                        style: Theme.of(context).textTheme.bodyMedium,
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 32),
-
-                      TextField(
-                        controller: _pinController,
-                        decoration: const InputDecoration(
-                          labelText: 'Enter PIN',
-                          border: OutlineInputBorder(),
-                          prefixIcon: Icon(Icons.lock_outline),
-                        ),
-                        obscureText: true,
-                        keyboardType: TextInputType.number,
-                        maxLength: 6,
-                        inputFormatters: [
-                          FilteringTextInputFormatter.digitsOnly,
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-
-                      TextField(
-                        controller: _confirmPinController,
-                        decoration: const InputDecoration(
-                          labelText: 'Confirm PIN',
-                          border: OutlineInputBorder(),
-                          prefixIcon: Icon(Icons.verified_user_outlined),
-                        ),
-                        obscureText: true,
-                        keyboardType: TextInputType.number,
-                        maxLength: 6,
-                        inputFormatters: [
-                          FilteringTextInputFormatter.digitsOnly,
-                        ],
-                      ),
-                      const SizedBox(height: 20),
-
-                      if (_biometricAvailable)
-                        Container(
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: colors.elevatedCard,
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(
-                              color: Theme.of(context).dividerColor,
-                              width: 1,
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+                            child: AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 280),
+                              transitionBuilder: (child, a) => FadeTransition(
+                                opacity: a,
+                                child: SlideTransition(
+                                  position: Tween(
+                                    begin: const Offset(0.08, 0),
+                                    end: Offset.zero,
+                                  ).animate(a),
+                                  child: child,
+                                ),
+                              ),
+                              child: _step == _Step.biometric
+                                  ? _buildBiometricStep(copy)
+                                  : _buildPinStep(copy),
                             ),
                           ),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 42,
-                                height: 42,
-                                decoration: BoxDecoration(
-                                  color: primary.withValues(alpha: 0.12),
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                                child: Icon(Icons.fingerprint, color: primary),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'Enable Biometric',
-                                      style: Theme.of(
-                                        context,
-                                      ).textTheme.labelLarge,
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      'Use fingerprint or face unlock',
-                                      style: Theme.of(
-                                        context,
-                                      ).textTheme.bodySmall,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              Switch(
-                                value: _enableBiometric,
-                                onChanged: (value) {
-                                  setState(() => _enableBiometric = value);
-                                },
-                              ),
-                            ],
-                          ),
                         ),
-
-                      const SizedBox(height: 24),
-
-                      FilledButton(
-                        onPressed: _loading ? null : _setupPin,
-                        style: FilledButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 16),
-                        ),
-                        child: _loading
-                            ? const SizedBox(
-                                height: 20,
-                                width: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Colors.white,
-                                ),
-                              )
-                            : const Text('Setup PIN'),
                       ),
-                    ],
+                    ),
                   ),
-                ),
+                ],
               ),
             ),
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildPinStep(({IconData icon, String title, String subtitle}) copy) {
+    final slots = switch (_step) {
+      _Step.confirm => _newPin.length,
+      _Step.current =>
+        _currentLength ?? (_entry.length < 4 ? 4 : _entry.length),
+      _ => _entry.length < 4 ? 4 : _entry.length,
+    };
+
+    Widget? leftKey;
+    if (_step == _Step.create ||
+        (_step == _Step.current && _currentLength == null)) {
+      leftKey = PinKey(
+        semanticLabel: 'Continue',
+        filled: false,
+        onTap: _entry.length >= 4
+            ? (_step == _Step.create ? _toConfirm : _checkCurrent)
+            : null,
+        child: const Icon(
+          Icons.arrow_forward_rounded,
+          color: Colors.white,
+          size: 30,
+        ),
+      );
+    }
+
+    return Column(
+      key: ValueKey(_step),
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Column(
+          children: [
+            const SizedBox(height: 8),
+            AuthIconBadge(icon: copy.icon),
+            const SizedBox(height: 18),
+            AuthHeading(title: copy.title, subtitle: copy.subtitle),
+            const SizedBox(height: 28),
+            PinDots(filled: _entry.length, slots: slots, shakeKey: _shake),
+            const SizedBox(height: 8),
+            AuthMessage(
+              text:
+                  _message ??
+                  (_step == _Step.create && _entry.length >= 4
+                      ? 'Tap → to continue, or add more digits'
+                      : null),
+              isError: _messageIsError,
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        PinPad(
+          enabled: !_loading,
+          onDigit: _onDigit,
+          onDelete: _onDelete,
+          leftKey: leftKey,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildBiometricStep(
+    ({IconData icon, String title, String subtitle}) copy,
+  ) {
+    return Column(
+      key: const ValueKey(_Step.biometric),
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Column(
+          children: [
+            const SizedBox(height: 40),
+            const AuthIconBadge(icon: Icons.fingerprint, size: 110),
+            const SizedBox(height: 24),
+            AuthHeading(title: copy.title, subtitle: copy.subtitle),
+          ],
+        ),
+        const SizedBox(height: 32),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            FilledButton.icon(
+              onPressed: _loading ? null : () => _finishBiometric(true),
+              style: FilledButton.styleFrom(
+                backgroundColor: Colors.white,
+                foregroundColor: LifeFlowPalette.brandStartOf(context),
+                minimumSize: const Size.fromHeight(54),
+                textStyle: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              icon: const Icon(Icons.fingerprint),
+              label: const Text('Use fingerprint'),
+            ),
+            const SizedBox(height: 10),
+            TextButton(
+              onPressed: _loading ? null : () => _finishBiometric(false),
+              style: TextButton.styleFrom(
+                foregroundColor: Colors.white,
+                minimumSize: const Size.fromHeight(48),
+              ),
+              child: const Text(
+                'Not now',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// Small progress dots for the steps of the flow (top-right).
+class _StepDots extends StatelessWidget {
+  final _Step step;
+  final PinSetupMode mode;
+
+  const _StepDots({required this.step, required this.mode});
+
+  @override
+  Widget build(BuildContext context) {
+    final steps = [
+      if (mode == PinSetupMode.change) _Step.current,
+      _Step.create,
+      _Step.confirm,
+      if (mode == PinSetupMode.create) _Step.biometric,
+    ];
+    final index = steps.indexOf(step);
+    return Row(
+      children: [
+        for (var i = 0; i < steps.length; i++)
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 250),
+            margin: const EdgeInsets.only(left: 6),
+            width: i == index ? 18 : 6,
+            height: 6,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: i <= index ? 0.95 : 0.35),
+              borderRadius: BorderRadius.circular(3),
+            ),
+          ),
+      ],
     );
   }
 }
