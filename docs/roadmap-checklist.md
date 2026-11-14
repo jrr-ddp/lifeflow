@@ -41,7 +41,7 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[?]` needs 
 | # | Item | Status | Notes |
 |---|------|--------|-------|
 | 10a | Settings, Help & Support, Data Management help — motion only | [x] | Motion kit: `staggeredEntrances` (cards arrive one after another, spacers skipped), `EntranceStyle.soft`, `Pressable` (press-down shrink). Items revealed by scrolling now wait at most 2 stagger steps. Settings: cards stagger in (premium card flips), section icon lights up in the brand gradient when open, rows slide in one by one, tiles press down. Help: cards stagger in, FAQ answers fade up when opened. Data Management help: cards stagger in. Checked on phone 14 Nov. |
-| 10b | Dashboard: Help & Support navigation card — redesign + motion | [ ] | |
+| 10b | Dashboard: Help & Support navigation card — redesign + motion | [x] | New `HelpTipCard` (dashboard/widgets/help_tip_card.dart): light brand-tinted card with corner glow, gradient sparkle icon, "Guides, tips & answers", Help pill. Tip strip cycles 6 real tips every 5 s (slides up, icon wiggles, progress dots), fixed 2-line height so the card never jumps. Pops in, presses down. Test checks no tip is cut off at 320 px @ 1.3 text (real font; font loader moved to test_helpers). Checked on phone 14 Nov. |
 | 10c | Dashboard: Income / Expenses / Balance card — redesign | [ ] | Dashboard motion already fine |
 | 10d | Dashboard: Upcoming bills, Today's tasks, Service reminders cards — redesign | [ ] | Same style as 10c |
 | 10e | Remaining redesign + motion pass (list to come) | [ ] | Before Phase 2 |

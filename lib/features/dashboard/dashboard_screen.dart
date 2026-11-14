@@ -11,6 +11,7 @@ import 'package:lifeflow/features/onboarding/currency_onboarding_dialog.dart';
 import 'package:lifeflow/features/onboarding/account_onboarding_dialog.dart';
 import 'package:lifeflow/features/onboarding/daily_reminder_prompt.dart';
 import 'package:lifeflow/features/settings/help_screen.dart';
+import 'package:lifeflow/features/dashboard/widgets/help_tip_card.dart';
 import '../../data/local/isar_service.dart';
 import 'package:lifeflow/services/currency_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -215,7 +216,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                                   16,
                                   20,
                                 ),
-                                child: _buildHelpCard(colors),
+                                child: EntranceMotion(
+                                  style: EntranceStyle.pop,
+                                  child: _buildHelpCard(colors),
+                                ),
                               ),
                             ),
                           ),
@@ -527,65 +531,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   );
 
   Widget _buildHelpCard(LifeFlowScreenColors colors) {
-    final theme = Theme.of(context);
-    return Material(
-      color: colors.card,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
-        side: BorderSide(color: theme.dividerColor),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () {
-          HapticFeedback.lightImpact();
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (context) => const HelpScreen()),
-          );
-        },
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.primary.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(
-                  Icons.help_outline_rounded,
-                  color: theme.colorScheme.primary,
-                  size: 22,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Make the most of LifeFlow',
-                      style: theme.textTheme.titleSmall,
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      'Explore your everyday tools',
-                      style: theme.textTheme.bodySmall,
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Icon(
-                Icons.chevron_right_rounded,
-                color: theme.colorScheme.primary,
-                size: 22,
-              ),
-            ],
-          ),
-        ),
+    return HelpTipCard(
+      colors: colors,
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute(builder: (context) => const HelpScreen()),
       ),
     );
   }

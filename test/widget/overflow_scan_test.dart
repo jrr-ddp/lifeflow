@@ -1,6 +1,4 @@
-import 'dart:io';
 
-import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -101,31 +99,10 @@ Widget _scaffold(Widget body, {Widget? fab, Widget? bottom}) => testApp(
   ),
 );
 
-/// The test font draws every glyph as a full square, which makes text far
-/// wider than on a phone. Where a real system font is available (Segoe UI
-/// on Windows, close to Inter in width), load it under the app's font
-/// family so widths are realistic.
-Future<void> _loadRealisticFont() async {
-  const candidates = [
-    'C:/Windows/Fonts/segoeui.ttf',
-    'C:/Windows/Fonts/segoeuib.ttf',
-  ];
-  final files = candidates.map(File.new).where((f) => f.existsSync()).toList();
-  if (files.isEmpty) return;
-  // 'Inter_regular' is the family name GoogleFonts.inter() gives the theme.
-  for (final family in ['Inter_regular', 'Roboto']) {
-    final loader = FontLoader(family);
-    for (final f in files) {
-      loader.addFont(Future.value(ByteData.sublistView(f.readAsBytesSync())));
-    }
-    await loader.load();
-  }
-}
-
 void main() {
   final colors = LifeFlowPalette.tasksLight;
 
-  setUpAll(_loadRealisticFont);
+  setUpAll(loadRealisticFont);
   setUp(
     () => FlutterSecureStorage.setMockInitialValues({
       'user_pin': '1234',
