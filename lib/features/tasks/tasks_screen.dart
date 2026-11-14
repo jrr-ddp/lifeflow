@@ -17,6 +17,7 @@ import '../../data/models/task_item.dart';
 import '../../data/repositories/task_repository.dart';
 import '../dashboard/dashboard_conroller.dart';
 import 'tasks_controller.dart';
+import 'package:lifeflow/core/widgets/module_header.dart';
 
 enum _DateRange { all, today, week, month, lastMonth, custom }
 
@@ -66,78 +67,51 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
-        title: const Text('Tasks'),
+        toolbarHeight: kModuleToolbarHeight,
+        titleSpacing: 16,
+        title: ModuleTitle(
+          icon: Icons.task_alt_rounded,
+          color: LifeFlowPalette.brandEndOf(context),
+          title: 'Tasks',
+          subtitle: 'Plan your day',
+        ),
         actions: [
-          // Filter button with badge
-          Stack(
-            alignment: Alignment.topRight,
-            children: [
-              IconButton(
-                icon: const Icon(Icons.filter_list),
-                tooltip: 'Filter tasks',
-                onPressed: () => _showFilterSheet(context, state),
-              ),
-              if (filterActive)
-                Positioned(
-                  top: 8,
-                  right: 8,
-                  child: Container(
-                    width: 8,
-                    height: 8,
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.error,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          // Calendar view
-          IconButton(
-            icon: const Icon(Icons.calendar_month_outlined),
-            tooltip: 'Calendar view',
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => const TaskCalendarScreen(),
-              ),
-            ),
-          ),
-          // Manage recurring series (pause/resume/delete)
-          IconButton(
-            icon: const Icon(Icons.repeat),
-            tooltip: 'Manage recurring tasks',
-            onPressed: () async {
-              await Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => const ManageRecurringTasksScreen(),
-                ),
-              );
-              if (mounted) {
-                ref.read(tasksProvider.notifier).loadData();
-                ref.read(dashboardProvider.notifier).loadDashboard();
-              }
-            },
-          ),
-          IconButton(
-            icon: Icon(
-              Icons.date_range,
-              color: _dateFilter != _DateRange.all
-                  ? Theme.of(context).colorScheme.primary
-                  : null,
-            ),
-            tooltip: 'Filter by date',
-            onPressed: () => _showDateFilterSheet(context),
-          ),
-          IconButton(
-            icon: Icon(_searchActive ? Icons.search_off : Icons.search),
+          HeaderAction(
+            icon: _searchActive
+                ? Icons.search_off_rounded
+                : Icons.search_rounded,
             tooltip: 'Search tasks',
+            active: _searchActive,
             onPressed: () => setState(() {
               _searchActive = !_searchActive;
               if (!_searchActive) _searchController.clear();
             }),
           ),
+          HeaderAction(
+            icon: Icons.tune_rounded,
+            tooltip: 'Filter tasks',
+            active: filterActive,
+            showDot: filterActive,
+            onPressed: () => _showFilterSheet(context, state),
+          ),
+          HeaderAction(
+            icon: Icons.calendar_month_rounded,
+            tooltip: 'Calendar view',
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const TaskCalendarScreen()),
+            ),
+          ),
+          // Less used: date range and recurring series, in a menu.
+          Builder(
+            builder: (buttonContext) => HeaderAction(
+              icon: Icons.more_vert_rounded,
+              tooltip: 'More',
+              showDot: _dateFilter != _DateRange.all,
+              onPressed: () => _showMoreMenu(buttonContext),
+            ),
+          ),
+          const SizedBox(width: 10),
         ],
         bottom: TabBar(
           controller: _tabController,
@@ -285,6 +259,61 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
         return 'Last Month';
       case _DateRange.custom:
         return 'Custom';
+    }
+  }
+
+  /// The ⋮ menu in the top bar: date range filter and recurring series.
+  Future<void> _showMoreMenu(BuildContext buttonContext) async {
+    final box = buttonContext.findRenderObject() as RenderBox;
+    final overlay =
+        Overlay.of(buttonContext).context.findRenderObject() as RenderBox;
+    final position = RelativeRect.fromRect(
+      Rect.fromPoints(
+        box.localToGlobal(box.size.bottomLeft(Offset.zero), ancestor: overlay),
+        box.localToGlobal(box.size.bottomRight(Offset.zero), ancestor: overlay),
+      ),
+      Offset.zero & overlay.size,
+    );
+    final dateOn = _dateFilter != _DateRange.all;
+    final choice = await showMenu<String>(
+      context: context,
+      position: position,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      items: [
+        PopupMenuItem(
+          value: 'date',
+          child: ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(
+              Icons.date_range_rounded,
+              color: dateOn ? LifeFlowPalette.brandEndOf(context) : null,
+            ),
+            title: const Text('Filter by date'),
+            subtitle: dateOn ? const Text('On') : null,
+          ),
+        ),
+        const PopupMenuItem(
+          value: 'recurring',
+          child: ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(Icons.repeat_rounded),
+            title: Text('Manage recurring tasks'),
+          ),
+        ),
+      ],
+    );
+    if (!mounted) return;
+    if (choice == 'date') {
+      _showDateFilterSheet(context);
+    } else if (choice == 'recurring') {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const ManageRecurringTasksScreen()),
+      );
+      if (mounted) {
+        ref.read(tasksProvider.notifier).loadData();
+        ref.read(dashboardProvider.notifier).loadDashboard();
+      }
     }
   }
 

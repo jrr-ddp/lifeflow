@@ -29,6 +29,7 @@ import 'package:flutter/services.dart';
 import 'package:lifeflow/app/theme/lifeflow_theme.dart';
 import '../accounts/accounts_screen.dart';
 import '../navigation_intent.dart';
+import 'package:lifeflow/core/widgets/module_header.dart';
 
 class MoneyScreen extends ConsumerStatefulWidget {
   const MoneyScreen({super.key});
@@ -125,10 +126,19 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
-        title: const Text('Money'),
+        toolbarHeight: kModuleToolbarHeight,
+        titleSpacing: 16,
+        title: ModuleTitle(
+          icon: Icons.account_balance_wallet_rounded,
+          color: Theme.of(context).brightness == Brightness.dark
+              ? LifeFlowPalette.darkSuccess
+              : LifeFlowPalette.lightSuccess,
+          title: 'Money',
+          subtitle: 'Income, expenses & reports',
+        ),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.account_balance_wallet_outlined),
+          HeaderAction(
+            icon: Icons.credit_card_rounded,
             tooltip: 'My Accounts',
             onPressed: () async {
               await Navigator.push<bool>(
@@ -138,6 +148,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen>
               ref.read(moneyProvider.notifier).loadData();
             },
           ),
+          const SizedBox(width: 10),
         ],
         bottom: TabBar(
           controller: _tabController,

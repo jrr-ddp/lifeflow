@@ -36,7 +36,7 @@ void main() {
     expect(find.text(kDashboardTips[0].$2), findsOneWidget);
 
     for (var i = 1; i <= kDashboardTips.length; i++) {
-      await tester.pump(const Duration(seconds: 5));
+      await tester.pump(const Duration(seconds: 8));
       await tester.pumpAndSettle();
       final expected = kDashboardTips[i % kDashboardTips.length].$2;
       expect(find.text(expected), findsOneWidget, reason: 'tip $i');

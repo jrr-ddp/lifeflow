@@ -16,6 +16,7 @@ import 'asset_detail_screen.dart';
 import 'service_actions.dart';
 import 'service_status.dart';
 import 'services_controller.dart';
+import 'package:lifeflow/core/widgets/module_header.dart';
 
 enum _DateRange { all, today, week, month, lastMonth, custom }
 
@@ -85,31 +86,40 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
-        title: const Text('Services & Assets'),
+        toolbarHeight: kModuleToolbarHeight,
+        titleSpacing: 16,
+        title: ModuleTitle(
+          icon: Icons.build_rounded,
+          color: Theme.of(context).brightness == Brightness.dark
+              ? LifeFlowPalette.darkPurple
+              : LifeFlowPalette.lightPurple,
+          title: 'Services & Assets',
+          subtitle: 'Upkeep for your things',
+        ),
         actions: [
-          IconButton(
-            icon: Icon(_searchActive ? Icons.search_off : Icons.search),
+          HeaderAction(
+            icon: _searchActive
+                ? Icons.search_off_rounded
+                : Icons.search_rounded,
             tooltip: 'Search assets',
+            active: _searchActive,
             onPressed: () => setState(() {
               _searchActive = !_searchActive;
               if (!_searchActive) _searchController.clear();
             }),
           ),
-          IconButton(
-            icon: Icon(
-              Icons.date_range,
-              color: _dateFilter != _DateRange.all
-                  ? Theme.of(context).colorScheme.primary
-                  : null,
-            ),
+          HeaderAction(
+            icon: Icons.date_range_rounded,
             tooltip: 'Filter by date',
+            active: _dateFilter != _DateRange.all,
             onPressed: () => _showDateFilterSheet(context),
           ),
-          IconButton(
-            icon: const Icon(Icons.add_home_work_outlined),
+          HeaderAction(
+            icon: Icons.add_home_work_rounded,
             tooltip: 'Add Asset',
             onPressed: () => _addAsset(state),
           ),
+          const SizedBox(width: 10),
         ],
       ),
       floatingActionButtonLocation: NavBarInset.fabLocation(context),

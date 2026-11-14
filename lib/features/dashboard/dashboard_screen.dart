@@ -1,18 +1,25 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lifeflow/app/theme/theme_provider.dart';
 import 'package:lifeflow/app/theme/lifeflow_theme.dart';
 import 'package:lifeflow/core/widgets/swipeable_widgets.dart';
 import 'package:lifeflow/core/widgets/skeleton_widgets.dart';
-import 'package:lifeflow/data/models/currency_model.dart';
 import 'package:lifeflow/features/onboarding/quick_start_dialog.dart';
 import 'package:lifeflow/features/onboarding/currency_onboarding_dialog.dart';
 import 'package:lifeflow/features/onboarding/account_onboarding_dialog.dart';
 import 'package:lifeflow/features/onboarding/daily_reminder_prompt.dart';
 import 'package:lifeflow/features/settings/help_screen.dart';
+import 'package:lifeflow/core/widgets/card_kit.dart';
+import 'package:lifeflow/core/widgets/module_header.dart';
+import 'package:lifeflow/features/dashboard/widgets/breakdown_sheet.dart';
 import 'package:lifeflow/features/dashboard/widgets/cash_flow_card.dart';
+import 'package:lifeflow/core/utils/category_colors.dart';
+import 'package:lifeflow/features/dashboard/widgets/currency_breakdown.dart';
+import 'package:lifeflow/features/dashboard/widgets/dashboard_panel.dart';
+import 'package:lifeflow/features/services/service_actions.dart'
+    show showServiceSheet;
 import 'package:lifeflow/features/dashboard/widgets/help_tip_card.dart';
+import 'package:lifeflow/features/dashboard/widgets/month_switcher.dart';
 import '../../data/local/isar_service.dart';
 import 'package:lifeflow/services/currency_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -27,9 +34,7 @@ import '../services/add_edit_service_screen.dart';
 import '../services/add_edit_asset_screen.dart';
 import '../../data/repositories/service_repository.dart';
 import '../../data/models/transaction.dart';
-import '../../data/models/bill.dart';
 import '../../data/models/task_item.dart';
-import '../../data/models/service_record.dart';
 import '../../data/repositories/auth_repository.dart';
 import '../auth/login_screen.dart';
 import '../../app/app.dart';
@@ -37,7 +42,6 @@ import '../settings/settings_screen.dart';
 import '../../core/widgets/floating_nav_bar.dart';
 import '../../core/utils/task_skip_label.dart';
 import '../../core/widgets/motion.dart';
-import '../../core/widgets/currency_symbol.dart';
 import '../../core/widgets/expandable_fab.dart';
 import '../../core/widgets/premium_gate.dart';
 import '../../features/money/widgets/monthly_comparison_bar_chart.dart';
@@ -158,40 +162,31 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
-        title: const Text('Dashboard'),
+        toolbarHeight: kModuleToolbarHeight,
+        titleSpacing: 16,
+        title: ModuleTitle(
+          icon: Icons.space_dashboard_rounded,
+          color: LifeFlowPalette.brandEndOf(context),
+          title: 'Dashboard',
+          subtitle:
+              '${greetingFor(DateTime.now())} · '
+              '${DateFormat('EEE, d MMM').format(DateTime.now())}',
+        ),
         actions: [
-          IconButton(
-            icon: Icon(
-              ref.watch(themeProvider) == ThemeMode.dark
-                  ? Icons.light_mode
-                  : Icons.dark_mode,
+          const ThemeToggleAction(),
+          SettingsAction(
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (context) => const SettingsScreen()),
             ),
-            tooltip: 'Toggle theme',
-            onPressed: () {
-              HapticFeedback.lightImpact();
-              ref.read(themeProvider.notifier).toggleTheme();
-            },
           ),
-          IconButton(
-            icon: const Icon(Icons.settings_outlined),
-            tooltip: 'Settings',
-            onPressed: () {
-              HapticFeedback.lightImpact();
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (context) => const SettingsScreen()),
-              );
-            },
-          ),
-          IconButton(
-            icon: const Icon(Icons.logout),
+          HeaderAction(
+            icon: Icons.logout_rounded,
             tooltip: 'Logout',
             color: Theme.of(context).colorScheme.error,
-            onPressed: () {
-              HapticFeedback.mediumImpact();
-              _logout(context);
-            },
+            onPressed: () => _logout(context),
           ),
+          const SizedBox(width: 10),
         ],
       ),
       body: Column(
@@ -451,58 +446,105 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       case DashboardSection.trend:
         return _buildTrendSection(context, ref);
       case DashboardSection.bills:
-        return _sectionWithList(
-          'Upcoming Bills (Next 7 Days)',
-          state.upcomingBills.isEmpty
-              ? [
-                  _buildEmptyCard(
-                    colors,
-                    Icons.receipt_long,
-                    'No upcoming bills',
-                    'Bills due in the next 7 days will appear here',
-                  ),
-                ]
-              : [
-                  for (final bill in state.upcomingBills)
-                    _buildBillCard(bill, colors),
-                ],
+        final color = _sectionColor(section);
+        final now = DateTime.now();
+        return DashboardPanel(
+          title: 'Upcoming bills',
+          subtitle: 'Overdue and next 7 days',
+          icon: Icons.receipt_long_rounded,
+          color: color,
+          colors: colors,
+          onSeeAll: () => _openTab(2),
+          empty: DashboardEmptyRow(
+            icon: Icons.event_available_rounded,
+            text: 'No bills due this week',
+            color: color,
+            actionLabel: 'Add bill',
+            onAction: () => _runQuickAction('Add Bill'),
+          ),
+          rows: [
+            for (final bill in state.upcomingBills)
+              DashboardBillRow(bill: bill, now: now, onTap: () => _openTab(2)),
+          ],
         );
       case DashboardSection.tasks:
-        return _sectionWithList(
-          'Today\'s Tasks',
-          state.todayTasks.isEmpty
-              ? [
-                  _buildEmptyCard(
-                    colors,
-                    Icons.check_circle_outline,
-                    'No tasks for today',
-                    'Tasks due today will appear here',
-                  ),
-                ]
-              : [
-                  for (final task in state.todayTasks)
-                    _buildTaskCard(task, colors),
-                ],
+        final color = _sectionColor(section);
+        return DashboardPanel(
+          title: 'Today\'s tasks',
+          subtitle: DateFormat('EEEE, d MMMM').format(DateTime.now()),
+          icon: Icons.task_alt_rounded,
+          color: color,
+          colors: colors,
+          onSeeAll: () => _openTab(3),
+          empty: DashboardEmptyRow(
+            icon: Icons.wb_sunny_outlined,
+            text: 'Nothing due today',
+            color: color,
+            actionLabel: 'Add task',
+            onAction: () => _runQuickAction('Add Task'),
+          ),
+          rows: [
+            for (final task in state.todayTasks) _buildTaskCard(task, colors),
+          ],
         );
       case DashboardSection.services:
-        return _sectionWithList(
-          'Service Reminders (Next 30 Days)',
-          state.upcomingServices.isEmpty
-              ? [
-                  _buildEmptyCard(
-                    colors,
-                    Icons.build_circle_outlined,
-                    'No services due soon',
-                    'Services due in the next 30 days will appear here',
-                  ),
-                ]
-              : [
-                  for (final service in state.upcomingServices)
-                    _buildServiceCard(service, colors),
-                ],
+        final color = _sectionColor(section);
+        final now = DateTime.now();
+        return DashboardPanel(
+          title: 'Service reminders',
+          subtitle: 'Overdue and next 30 days',
+          icon: Icons.build_rounded,
+          color: color,
+          colors: colors,
+          onSeeAll: () => _openTab(4),
+          empty: DashboardEmptyRow(
+            icon: Icons.verified_outlined,
+            text: 'No services due soon',
+            color: color,
+          ),
+          rows: [
+            for (final service in state.upcomingServices)
+              DashboardServiceRow(
+                service: service,
+                asset: state.assets[service.assetId],
+                assetName: state.assetNames[service.assetId] ?? 'Unknown asset',
+                now: now,
+                onTap: () async {
+                  await showServiceSheet(
+                    context,
+                    ref,
+                    service,
+                    state.assets[service.assetId],
+                  );
+                  if (mounted) {
+                    ref.read(dashboardProvider.notifier).loadDashboard();
+                  }
+                },
+              ),
+          ],
         );
     }
   }
+
+  Color _sectionColor(DashboardSection s) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return switch (s) {
+      DashboardSection.bills =>
+        isDark ? LifeFlowPalette.darkWarning : LifeFlowPalette.lightWarning,
+      DashboardSection.services =>
+        isDark ? LifeFlowPalette.darkPurple : LifeFlowPalette.lightPurple,
+      _ => LifeFlowPalette.brandEndOf(context),
+    };
+  }
+
+  /// Switch to a bottom-nav tab (2 Bills, 3 Tasks, 4 Services).
+  void _openTab(int index) {
+    ref.read(navIndexProvider.notifier).state = index;
+  }
+
+  /// Runs the matching "+" menu action, e.g. 'Add Bill'.
+  Future<void> _runQuickAction(String label) =>
+      _quickActions().firstWhere((a) => a.label == label).onTap();
 
   /// Each dashboard card comes in its own way, so the page feels alive.
   EntranceStyle _entranceStyle(DashboardSection s) => switch (s) {
@@ -515,21 +557,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     DashboardSection.tasks ||
     DashboardSection.services => EntranceStyle.rise,
   };
-
-  /// Section title + its rows; rows slide in one after another.
-  Widget _sectionWithList(String title, List<Widget> items) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      _buildSectionHeader(title),
-      const SizedBox(height: 8),
-      for (final (j, item) in items.indexed)
-        EntranceMotion(
-          index: j + 1,
-          style: EntranceStyle.fromRight,
-          child: item,
-        ),
-    ],
-  );
 
   Widget _buildHelpCard(LifeFlowScreenColors colors) {
     return HelpTipCard(
@@ -544,74 +571,14 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   Widget _buildMonthHeader() {
     final state = ref.watch(dashboardProvider);
     final now = state.selectedMonth ?? DateTime.now();
-    final monthYear = '${_getMonthName(now.month)} ${now.year}';
-
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Flexible(
-          child: Text(
-            monthYear,
-            style: Theme.of(context).textTheme.titleLarge,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            IconButton(
-              icon: const Icon(Icons.chevron_left),
-              tooltip: 'Previous Month',
-              padding: const EdgeInsets.all(12),
-              constraints: const BoxConstraints(),
-              onPressed: () {
-                HapticFeedback.lightImpact();
-                final previousMonth = DateTime(now.year, now.month - 1);
-                ref.read(dashboardProvider.notifier).changeMonth(previousMonth);
-                ref.read(moneyProvider.notifier).changeMonth(previousMonth);
-              },
-            ),
-            const SizedBox(width: 4),
-            IconButton(
-              icon: const Icon(Icons.calendar_today),
-              tooltip: 'Select Month',
-              padding: const EdgeInsets.all(12),
-              constraints: const BoxConstraints(),
-              onPressed: () {
-                HapticFeedback.lightImpact();
-                _showMonthPicker(now);
-              },
-            ),
-            const SizedBox(width: 4),
-            IconButton(
-              icon: const Icon(Icons.chevron_right),
-              tooltip: 'Next Month',
-              padding: const EdgeInsets.all(12),
-              constraints: const BoxConstraints(),
-              onPressed: () {
-                HapticFeedback.lightImpact();
-                final nextMonth = DateTime(now.year, now.month + 1);
-                ref.read(dashboardProvider.notifier).changeMonth(nextMonth);
-                ref.read(moneyProvider.notifier).changeMonth(nextMonth);
-              },
-            ),
-          ],
-        ),
-      ],
+    return MonthSwitcher(
+      month: DateTime(now.year, now.month),
+      colors: LifeFlowScreenTheme.dashboard(context),
+      onChanged: (month) {
+        ref.read(dashboardProvider.notifier).changeMonth(month);
+        ref.read(moneyProvider.notifier).changeMonth(month);
+      },
     );
-  }
-
-  Future<void> _showMonthPicker(DateTime currentMonth) async {
-    final selected = await showDialog<DateTime>(
-      context: context,
-      builder: (context) => _MonthPickerDialog(initialDate: currentMonth),
-    );
-
-    if (selected != null) {
-      ref.read(dashboardProvider.notifier).changeMonth(selected);
-      ref.read(moneyProvider.notifier).changeMonth(selected);
-    }
   }
 
   Future<List<MonthlyComparisonData>> _getMonthlyComparisonData(
@@ -657,6 +624,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         // Collect ALL currencies — no filtering here
         final Map<String, double> incByCode = {};
         final Map<String, double> expByCode = {};
+        final Map<String, double> pIncByCode = {};
+        final Map<String, double> pExpByCode = {};
 
         double totalIncome = 0;
         double totalExpense = 0;
@@ -675,6 +644,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             incByCode[code] = (incByCode[code] ?? 0) + amount; // ALL currencies
             if (isPersonal) {
               personalIncome += amount;
+              pIncByCode[code] = (pIncByCode[code] ?? 0) + amount;
             } else {
               businessIncome += amount;
             }
@@ -683,6 +653,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             expByCode[code] = (expByCode[code] ?? 0) + amount; // ALL currencies
             if (isPersonal) {
               personalExpense += amount;
+              pExpByCode[code] = (pExpByCode[code] ?? 0) + amount;
             } else {
               businessExpense += amount;
             }
@@ -700,6 +671,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             businessExpense: businessExpense,
             incomeByCode: incByCode, // per-currency breakdown
             expenseByCode: expByCode,
+            personalIncomeByCode: pIncByCode,
+            personalExpenseByCode: pExpByCode,
           ),
         );
       }
@@ -711,77 +684,53 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     }
   }
 
+  /// Placeholder in the chart-card shape while data loads, or when it
+  /// fails.
+  Widget _chartPlaceholder({bool error = false}) {
+    final colors = LifeFlowScreenTheme.dashboard(context);
+    return Container(
+      height: error ? 160 : 340,
+      decoration: lifeCardDecoration(context, colors.card),
+      child: Center(
+        child: error
+            ? Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.error_outline_rounded,
+                    size: 40,
+                    color: Theme.of(context).colorScheme.error,
+                  ),
+                  const SizedBox(height: 10),
+                  const Text('Could not load the chart'),
+                ],
+              )
+            : const CircularProgressIndicator(),
+      ),
+    );
+  }
+
+  List<String> _chartCurrencies(List<MonthlyComparisonData> data) => data
+      .expand((d) => [...d.incomeByCode.keys, ...d.expenseByCode.keys])
+      .toSet()
+      .toList();
+
   Widget _buildMonthlyComparisonSection(BuildContext context, WidgetRef ref) {
     final selectedMonth = ref.watch(moneyProvider).selectedMonth;
-    final dashboardState = ref.watch(dashboardProvider);
-
-    //  Get all currencies used
-    final allCurrencies = {
-      ...dashboardState.totalIncomeByCurrency.keys,
-      ...dashboardState.totalExpenseByCurrency.keys,
-    }.toList();
-
-    // Sort: default first
-    final defaultCurrency = CurrencyService.instance.code;
-    allCurrencies.sort((a, b) {
-      if (a == defaultCurrency) return -1;
-      if (b == defaultCurrency) return 1;
-      return a.compareTo(b);
-    });
-
     return FutureBuilder<List<MonthlyComparisonData>>(
       future: _getMonthlyComparisonData(ref),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return Container(
-            height: 400,
-            margin: const EdgeInsets.all(16),
-            decoration: _glassCardDecoration(),
-            child: const Center(child: CircularProgressIndicator()),
-          );
+          return _chartPlaceholder();
         }
-
-        if (snapshot.hasError) {
-          return Container(
-            height: 200,
-            margin: const EdgeInsets.all(16),
-            decoration: _glassCardDecoration(),
-            child: Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.error_outline, size: 48, color: Colors.red[300]),
-                  const SizedBox(height: 12),
-                  Text(
-                    'Error loading data',
-                    style: TextStyle(color: Colors.red[600]),
-                  ),
-                ],
-              ),
-            ),
-          );
-        }
-
+        if (snapshot.hasError) return _chartPlaceholder(error: true);
         if (!snapshot.hasData || snapshot.data!.isEmpty) {
           return const SizedBox.shrink();
         }
-
-        return Container(
-          margin: const EdgeInsets.symmetric(horizontal: 16),
-          decoration: _glassCardDecoration(),
-          child: EnhancedMonthlyComparisonChart(
-            allData: snapshot.data!,
-            selectedMonth: selectedMonth,
-            availableCurrencies: snapshot.data!
-                .expand(
-                  (d) => [...d.incomeByCode.keys, ...d.expenseByCode.keys],
-                )
-                .toSet()
-                .toList(),
-            onBarTap: (monthData) {
-              // debugPrint('Tapped: ${monthData.monthFull}');
-            },
-          ),
+        return EnhancedMonthlyComparisonChart(
+          allData: snapshot.data!,
+          selectedMonth: selectedMonth,
+          availableCurrencies: _chartCurrencies(snapshot.data!),
         );
       },
     );
@@ -789,36 +738,20 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
   Widget _buildTrendSection(BuildContext context, WidgetRef ref) {
     final selectedMonth = ref.watch(moneyProvider).selectedMonth;
-
     return FutureBuilder<List<MonthlyComparisonData>>(
       future: _getMonthlyComparisonData(ref),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return Container(
-            height: 400,
-            margin: const EdgeInsets.all(16),
-            decoration: _glassCardDecoration(),
-            child: const Center(child: CircularProgressIndicator()),
-          );
+          return _chartPlaceholder();
         }
-
+        if (snapshot.hasError) return _chartPlaceholder(error: true);
         if (!snapshot.hasData || snapshot.data!.isEmpty) {
           return const SizedBox.shrink();
         }
-
-        return Container(
-          margin: const EdgeInsets.symmetric(horizontal: 16),
-          decoration: _glassCardDecoration(),
-          child: FinancialTrendLineChart(
-            allData: snapshot.data!,
-            selectedMonth: selectedMonth,
-            availableCurrencies: snapshot.data!
-                .expand(
-                  (d) => [...d.incomeByCode.keys, ...d.expenseByCode.keys],
-                )
-                .toSet()
-                .toList(),
-          ),
+        return FinancialTrendLineChart(
+          allData: snapshot.data!,
+          selectedMonth: selectedMonth,
+          availableCurrencies: _chartCurrencies(snapshot.data!),
         );
       },
     );
@@ -826,8 +759,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
   // SUMMARY CARDS — updated to show SVG symbol for AED, text for all others
   Widget _buildSummaryCards(DashboardState state, LifeFlowScreenColors colors) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     // Get default currency
     final defaultCurrency = CurrencyService.instance.code;
 
@@ -857,59 +788,13 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           onBalanceTap: _openMoneyReports,
         ),
 
-        //  OTHER CURRENCIES BUTTON (if exists)
+        // Money moved in other currencies too
         if (otherCurrencies.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          InkWell(
-            onTap: () {
-              HapticFeedback.lightImpact();
-              _showDashboardMultiCurrencyDetails(state, colors);
-            },
-            borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              decoration: BoxDecoration(
-                color: colors.card,
-                borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
-                border: Border.all(
-                  color: Theme.of(
-                    context,
-                  ).colorScheme.primary.withValues(alpha: 0.3),
-                  width: 1.5,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: isDark ? 0.12 : 0.03),
-                    blurRadius: 14,
-                    offset: const Offset(0, 6),
-                  ),
-                ],
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.currency_exchange,
-                    size: 20,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-                  const SizedBox(width: 12),
-                  Text(
-                    '+ ${otherCurrencies.length} more ${otherCurrencies.length == 1 ? "currency" : "currencies"}',
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: Theme.of(context).colorScheme.primary,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Icon(
-                    Icons.arrow_forward_ios,
-                    size: 14,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-                ],
-              ),
-            ),
+          const SizedBox(height: 10),
+          MoreCurrenciesButton(
+            codes: otherCurrencies,
+            colors: colors,
+            onTap: () => _showDashboardMultiCurrencyDetails(state, colors),
           ),
         ],
       ],
@@ -950,150 +835,19 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       currencyCode: currencyCode,
       categoryNamesById: state.categoryNames,
     );
-    final isIncome = type == TransactionType.income;
-    final total = rows.fold<double>(0, (sum, r) => sum + r.amount);
-    final monthLabel = DateFormat(
-      'MMMM yyyy',
-    ).format(state.selectedMonth ?? DateTime.now());
-    final colors = LifeFlowScreenTheme.dashboard(context);
-
-    await showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: colors.card,
-      showDragHandle: true,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (sheetContext) {
-        return SafeArea(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: MediaQuery.of(sheetContext).size.height * 0.75,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        isIncome
-                            ? "This month's income"
-                            : "This month's expenses",
-                        style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(fontWeight: FontWeight.w700),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        monthLabel,
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                      const SizedBox(height: 8),
-                      MoneyText(
-                        currencyCode,
-                        total,
-                        style: Theme.of(context).textTheme.headlineSmall
-                            ?.copyWith(fontWeight: FontWeight.w800),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 8),
-                if (rows.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-                    child: Text(
-                      isIncome
-                          ? 'No income recorded this month in $currencyCode.'
-                          : 'No expenses recorded this month in $currencyCode.',
-                      style: Theme.of(context).textTheme.bodyMedium,
-                    ),
-                  )
-                else
-                  Flexible(
-                    child: ListView.separated(
-                      shrinkWrap: true,
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      itemCount: rows.length,
-                      separatorBuilder: (context, index) =>
-                          const Divider(height: 1),
-                      itemBuilder: (context, index) {
-                        final row = rows[index];
-                        return ListTile(
-                          dense: true,
-                          title: Text(row.name),
-                          subtitle: Padding(
-                            padding: const EdgeInsets.only(top: 4),
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(4),
-                              child: LinearProgressIndicator(
-                                value: row.fraction.clamp(0.0, 1.0),
-                                minHeight: 4,
-                                backgroundColor: Theme.of(context).dividerColor,
-                              ),
-                            ),
-                          ),
-                          trailing: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              MoneyText(
-                                currencyCode,
-                                row.amount,
-                                style: Theme.of(context).textTheme.bodyMedium
-                                    ?.copyWith(fontWeight: FontWeight.w700),
-                              ),
-                              Text(
-                                '${(row.fraction * 100).round()}%',
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
-                            ],
-                          ),
-                          onTap: () {
-                            Navigator.pop(sheetContext);
-                            _jumpToMoney(type, categoryId: row.categoryId);
-                          },
-                        );
-                      },
-                    ),
-                  ),
-                const Divider(height: 1),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: TextButton.icon(
-                      onPressed: () {
-                        Navigator.pop(sheetContext);
-                        _jumpToMoney(type);
-                      },
-                      icon: const Icon(Icons.list_alt),
-                      label: Text(
-                        isIncome
-                            ? 'View all income in Money'
-                            : 'View all expenses in Money',
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
+    await showCategoryBreakdownSheet(
+      context,
+      isIncome: type == TransactionType.income,
+      rows: rows,
+      currencyCode: currencyCode,
+      month: state.selectedMonth ?? DateTime.now(),
+      colorFor: (id) =>
+          categoryColorFor(id: id, colorValue: state.categoryColorValues[id]),
+      onOpen: (categoryId) => _jumpToMoney(type, categoryId: categoryId),
     );
   }
 
   //UPDATE: Single currency summary card
-  Widget _buildSectionHeader(String title) {
-    return Text(title, style: Theme.of(context).textTheme.titleLarge);
-  }
-
   /// Shared glass-card treatment for the dashboard's list rows (bills,
   /// tasks, services, empty states) and the chart card — a translucent
   /// tint instead of a flat fill, plus a colored ambient shadow under a
@@ -1202,92 +956,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     );
   }
 
-  Widget _buildBillCard(Bill bill, LifeFlowScreenColors colors) {
-    final daysUntil = bill.nextDueDate.difference(DateTime.now()).inDays;
-    final isOverdue = daysUntil < 0;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    final categoryColor = isOverdue
-        ? (isDark ? LifeFlowPalette.darkDanger : LifeFlowPalette.lightDanger)
-        : (isDark ? LifeFlowPalette.darkWarning : LifeFlowPalette.lightWarning);
-
-    //Get currency from bill (not from global settings)
-    final currency = Currencies.fromCode(bill.currency);
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.all(16),
-      decoration: _glassCardDecoration(tint: categoryColor),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
-        child: Row(
-          children: [
-            Container(width: 4, height: 96, color: categoryColor),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(
-                  children: [
-                    _glassIconBadge(Icons.receipt, categoryColor, size: 48),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            bill.name,
-                            style: Theme.of(context).textTheme.labelLarge,
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'Due: ${bill.nextDueDate.day}/${bill.nextDueDate.month}',
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(color: categoryColor),
-                          ),
-                        ],
-                      ),
-                    ),
-                    //FIXED: Display with bill's currency
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (currency.pngAsset != null)
-                          Image.asset(
-                            currency.pngAsset!,
-                            width: 14,
-                            height: 14,
-                            color: categoryColor,
-                            colorBlendMode: BlendMode.srcIn,
-                          )
-                        else
-                          Text(
-                            currency.symbol,
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.bold,
-                              color: categoryColor,
-                            ),
-                          ),
-                        const SizedBox(width: 4),
-                        Text(
-                          currency.format(bill.amount, showSymbol: false),
-                          style: Theme.of(context).textTheme.labelLarge
-                              ?.copyWith(
-                                color: isOverdue ? categoryColor : null,
-                              ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   Widget _buildTaskCard(TaskItem task, LifeFlowScreenColors colors) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final isCompleted = task.isCompleted;
@@ -1309,28 +977,25 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
     final cardWidget = GestureDetector(
       onTap: () => _showTaskDetails(task),
+      // Plain row inside the "Today's tasks" panel; the card colour hides
+      // the swipe background until the row is swiped.
       child: Container(
-        margin: const EdgeInsets.only(bottom: 8),
-        decoration: _glassCardDecoration(
-          tint: accentColor,
-          borderColor: isUrgent && !isCompleted
-              ? Colors.red.withValues(alpha: 0.5)
+        decoration: BoxDecoration(
+          color: colors.card,
+          border: isUrgent && !isCompleted
+              ? Border(left: BorderSide(color: accentColor, width: 3))
               : null,
-          borderWidth: isUrgent && !isCompleted ? 1.5 : 1,
         ),
         child: Material(
           type: MaterialType.transparency,
           child: ListTile(
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 12,
-              vertical: 6,
-            ),
+            contentPadding: const EdgeInsets.fromLTRB(10, 2, 8, 2),
             leading: isSkipped
-                ? Padding(
-                    padding: const EdgeInsets.all(10),
+                ? SizedBox(
+                    width: 40,
                     child: Icon(
-                      Icons.skip_next,
-                      color: Colors.orange.withValues(alpha: 0.7),
+                      Icons.skip_next_rounded,
+                      color: Colors.orange.withValues(alpha: 0.8),
                       size: 24,
                     ),
                   )
@@ -1341,10 +1006,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                     size: 40,
                     iconSize: 20,
                   )
-                : Checkbox(
-                    value: isCompleted,
-                    activeColor: completedColor,
-                    onChanged: (_) {
+                : _TaskCheck(
+                    checked: isCompleted,
+                    color: completedColor,
+                    ring: accentColor,
+                    onTap: () {
                       HapticFeedback.mediumImpact();
                       ref.read(tasksProvider.notifier).toggleComplete(task.id);
                       ref.read(dashboardProvider.notifier).loadDashboard();
@@ -1440,7 +1106,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 ),
               ],
             ),
-            trailing: const Icon(Icons.chevron_right, size: 18),
+            trailing: const Icon(Icons.chevron_right_rounded, size: 20),
           ),
         ),
       ),
@@ -2071,422 +1737,19 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     }
   }
 
-  Widget _buildServiceCard(ServiceRecord service, LifeFlowScreenColors colors) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final purpleColor = isDark
-        ? LifeFlowPalette.darkPurple
-        : LifeFlowPalette.lightPurple;
-
-    final state = ref.watch(dashboardProvider);
-    final assetName = state.assetNames[service.assetId] ?? 'Unknown Asset';
-
-    if (service.nextDueDate == null) {
-      return Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.all(16),
-        decoration: _glassCardDecoration(tint: purpleColor),
-        child: Row(
-          children: [
-            _glassIconBadge(Icons.build_outlined, purpleColor, size: 48),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '$assetName - ${service.serviceType}',
-                    style: Theme.of(context).textTheme.labelLarge,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'One-time service - Completed',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    final daysUntil = service.nextDueDate!.difference(DateTime.now()).inDays;
-    final dueText = daysUntil < 0
-        ? 'Overdue by ${daysUntil.abs()} day${daysUntil.abs() == 1 ? '' : 's'}'
-        : daysUntil == 0
-        ? 'Due today'
-        : 'Due in $daysUntil day${daysUntil == 1 ? '' : 's'}';
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
-      decoration: _glassCardDecoration(tint: purpleColor),
-      child: Row(
-        children: [
-          _glassIconBadge(Icons.build_outlined, purpleColor, size: 48),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '$assetName - ${service.serviceType}',
-                  style: Theme.of(context).textTheme.labelLarge,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  dueText,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.bodySmall?.copyWith(color: purpleColor),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  String _getMonthName(int month) {
-    const months = [
-      'January',
-      'February',
-      'March',
-      'April',
-      'May',
-      'June',
-      'July',
-      'August',
-      'September',
-      'October',
-      'November',
-      'December',
-    ];
-    return months[month - 1];
-  }
-
   void _showDashboardMultiCurrencyDetails(
     DashboardState state,
     LifeFlowScreenColors colors,
   ) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) => Container(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.of(context).size.height * 0.75,
-        ),
-        decoration: BoxDecoration(
-          color: colors.card,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Handle bar
-            Container(
-              margin: const EdgeInsets.only(top: 12),
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: Theme.of(context).dividerColor,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-
-            // Header
-            Padding(
-              padding: const EdgeInsets.all(20),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.currency_exchange,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-                  const SizedBox(width: 12),
-                  Text(
-                    'All Currencies',
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const Spacer(),
-                  IconButton(
-                    icon: const Icon(Icons.close),
-                    onPressed: () => Navigator.pop(context),
-                  ),
-                ],
-              ),
-            ),
-
-            const Divider(height: 1),
-
-            //  SCROLLABLE CONTENT WITH 4 SECTIONS
-            Flexible(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    //  SECTION 1: Income
-                    if (state.totalIncomeByCurrency.isNotEmpty) ...[
-                      _buildDashboardSectionHeader(
-                        'Income',
-                        Icons.arrow_downward,
-                        isDark
-                            ? LifeFlowPalette.darkSuccess
-                            : LifeFlowPalette.lightSuccess,
-                      ),
-                      const SizedBox(height: 12),
-                      ...state.totalIncomeByCurrency.entries.map((entry) {
-                        final currency = Currencies.fromCode(entry.key);
-                        return _buildDashboardCurrencyRow(
-                          currency,
-                          entry.value,
-                          isDark
-                              ? LifeFlowPalette.darkSuccess
-                              : LifeFlowPalette.lightSuccess,
-                          colors,
-                        );
-                      }),
-                      const SizedBox(height: 24),
-                    ],
-
-                    //  SECTION 2: Expense
-                    if (state.totalExpenseByCurrency.isNotEmpty) ...[
-                      _buildDashboardSectionHeader(
-                        'Expense',
-                        Icons.arrow_upward,
-                        isDark
-                            ? LifeFlowPalette.darkDanger
-                            : LifeFlowPalette.lightDanger,
-                      ),
-                      const SizedBox(height: 12),
-                      ...state.totalExpenseByCurrency.entries.map((entry) {
-                        final currency = Currencies.fromCode(entry.key);
-                        return _buildDashboardCurrencyRow(
-                          currency,
-                          entry.value,
-                          isDark
-                              ? LifeFlowPalette.darkDanger
-                              : LifeFlowPalette.lightDanger,
-                          colors,
-                        );
-                      }),
-                      const SizedBox(height: 24),
-                    ],
-
-                    //  SECTION 3: Balance (Only currencies with income)
-                    if (state.balanceByCurrency.isNotEmpty) ...[
-                      _buildDashboardSectionHeader(
-                        'Balance (Net Position)',
-                        Icons.account_balance_wallet,
-                        isDark
-                            ? LifeFlowPalette.darkPrimary
-                            : LifeFlowPalette.lightPrimary,
-                      ),
-                      const SizedBox(height: 12),
-                      ...state.balanceByCurrency.entries.map((entry) {
-                        final currency = Currencies.fromCode(entry.key);
-                        final isPositive = entry.value >= 0;
-                        return _buildDashboardCurrencyRow(
-                          currency,
-                          entry.value,
-                          isPositive
-                              ? (isDark
-                                    ? LifeFlowPalette.darkSuccess
-                                    : LifeFlowPalette.lightSuccess)
-                              : (isDark
-                                    ? LifeFlowPalette.darkDanger
-                                    : LifeFlowPalette.lightDanger),
-                          colors,
-                        );
-                      }),
-                      const SizedBox(height: 24),
-                    ],
-
-                    //  SECTION 4: Total Spent (Expense-only currencies)
-                    if (state.expenseOnlyCurrencies.isNotEmpty) ...[
-                      _buildDashboardSectionHeader(
-                        'Total Spent (No Income)',
-                        Icons.money_off,
-                        isDark
-                            ? LifeFlowPalette.darkWarning
-                            : LifeFlowPalette.lightWarning,
-                      ),
-                      const SizedBox(height: 8),
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color:
-                              (isDark
-                                      ? LifeFlowPalette.darkWarning
-                                      : LifeFlowPalette.lightWarning)
-                                  .withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(
-                            color:
-                                (isDark
-                                        ? LifeFlowPalette.darkWarning
-                                        : LifeFlowPalette.lightWarning)
-                                    .withValues(alpha: 0.3),
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.info_outline,
-                              size: 16,
-                              color: isDark
-                                  ? LifeFlowPalette.darkWarning
-                                  : LifeFlowPalette.lightWarning,
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                'These currencies have expenses but no income',
-                                style: Theme.of(context).textTheme.bodySmall
-                                    ?.copyWith(
-                                      color: isDark
-                                          ? LifeFlowPalette.darkWarning
-                                          : LifeFlowPalette.lightWarning,
-                                    ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      ...state.expenseOnlyCurrencies.entries.map((entry) {
-                        final currency = Currencies.fromCode(entry.key);
-                        return _buildDashboardCurrencyRow(
-                          currency,
-                          entry.value,
-                          isDark
-                              ? LifeFlowPalette.darkWarning
-                              : LifeFlowPalette.lightWarning,
-                          colors,
-                        );
-                      }),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildDashboardSectionHeader(
-    String title,
-    IconData icon,
-    Color color,
-  ) {
-    return Row(
-      children: [
-        Container(
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.15),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Icon(icon, size: 20, color: color),
-        ),
-        const SizedBox(width: 12),
-        Text(
-          title,
-          style: Theme.of(
-            context,
-          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildDashboardCurrencyRow(
-    Currency currency,
-    double amount,
-    Color color,
-    LifeFlowScreenColors colors,
-  ) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: colors.elevatedCard,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withValues(alpha: 0.2), width: 1),
-      ),
-      child: Row(
-        children: [
-          // Currency icon/symbol
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Center(
-              child: currency.pngAsset != null
-                  ? Image.asset(
-                      currency.pngAsset!,
-                      width: 20,
-                      height: 20,
-                      color: color,
-                      colorBlendMode: BlendMode.srcIn,
-                    )
-                  : Text(
-                      currency.symbol,
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                        color: color,
-                      ),
-                    ),
-            ),
-          ),
-          const SizedBox(width: 16),
-
-          // Currency name and code
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  currency.name,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  currency.code,
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ],
-            ),
-          ),
-
-          // Amount
-          Text(
-            currency.format(amount, showSymbol: false),
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(
-              fontWeight: FontWeight.w700,
-              color: color,
-            ),
-          ),
-        ],
+    final defaultCode = CurrencyService.instance.code;
+    showCurrencyBreakdownSheet(
+      context,
+      month: state.selectedMonth ?? DateTime.now(),
+      defaultCode: defaultCode,
+      currencies: currencyMonths(
+        income: state.totalIncomeByCurrency,
+        expense: state.totalExpenseByCurrency,
+        defaultCode: defaultCode,
       ),
     );
   }
@@ -2521,159 +1784,58 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
 // Month Picker Dialog
 
-class _MonthPickerDialog extends StatefulWidget {
-  final DateTime initialDate;
+/// Round tick button for a task row: an empty ring that fills with a
+/// check mark (and pops) when done.
+class _TaskCheck extends StatelessWidget {
+  final bool checked;
+  final Color color;
+  final Color ring;
+  final VoidCallback onTap;
 
-  const _MonthPickerDialog({required this.initialDate});
-
-  @override
-  State<_MonthPickerDialog> createState() => _MonthPickerDialogState();
-}
-
-class _MonthPickerDialogState extends State<_MonthPickerDialog> {
-  late int selectedYear;
-  late int selectedMonth;
-
-  @override
-  void initState() {
-    super.initState();
-    selectedYear = widget.initialDate.year;
-    selectedMonth = widget.initialDate.month;
-  }
+  const _TaskCheck({
+    required this.checked,
+    required this.color,
+    required this.ring,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Select Month'),
-      content: SizedBox(
-        width: 300,
-        height: 300,
-        child: Column(
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                IconButton(
-                  icon: const Icon(Icons.chevron_left),
-                  onPressed: () {
-                    HapticFeedback.lightImpact();
-                    setState(() => selectedYear--);
-                  },
+    return Semantics(
+      checked: checked,
+      button: true,
+      label: checked ? 'Mark not done' : 'Mark done',
+      child: InkResponse(
+        onTap: onTap,
+        radius: 24,
+        child: SizedBox(
+          width: 40,
+          height: 40,
+          child: Center(
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutBack,
+              width: checked ? 26 : 24,
+              height: checked ? 26 : 24,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: checked ? color : Colors.transparent,
+                border: Border.all(
+                  color: checked ? color : ring.withValues(alpha: 0.7),
+                  width: 2,
                 ),
-                Text(
-                  selectedYear.toString(),
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.chevron_right),
-                  onPressed: () {
-                    HapticFeedback.lightImpact();
-                    setState(() => selectedYear++);
-                  },
-                ),
-              ],
-            ),
-            const Divider(),
-            Expanded(
-              child: GridView.builder(
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 3,
-                  childAspectRatio: 2,
-                  crossAxisSpacing: 8,
-                  mainAxisSpacing: 8,
-                ),
-                itemCount: 12,
-                itemBuilder: (context, index) {
-                  final month = index + 1;
-                  final isSelected = month == selectedMonth;
-
-                  return InkWell(
-                    onTap: () {
-                      HapticFeedback.lightImpact();
-                      setState(() => selectedMonth = month);
-                    },
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: isSelected
-                            ? Theme.of(
-                                context,
-                              ).colorScheme.primary.withValues(alpha: 0.1)
-                            : null,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                          color: isSelected
-                              ? Theme.of(context).colorScheme.primary
-                              : Colors.grey.shade300,
-                          width: 1,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(
-                              alpha:
-                                  Theme.of(context).brightness ==
-                                      Brightness.dark
-                                  ? 0.12
-                                  : 0.03,
-                            ),
-                            blurRadius: 14,
-                            offset: const Offset(0, 6),
-                          ),
-                        ],
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(
-                        _getMonthShortName(month),
-                        style: TextStyle(
-                          fontWeight: isSelected
-                              ? FontWeight.bold
-                              : FontWeight.normal,
-                          color: isSelected
-                              ? Colors.white
-                              : Theme.of(context).textTheme.bodyMedium?.color,
-                        ),
-                      ),
-                    ),
-                  );
-                },
               ),
+              child: checked
+                  ? const Icon(
+                      Icons.check_rounded,
+                      size: 16,
+                      color: Colors.white,
+                    )
+                  : null,
             ),
-          ],
+          ),
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: () {
-            HapticFeedback.mediumImpact();
-            Navigator.pop(context, DateTime(selectedYear, selectedMonth));
-          },
-          child: const Text('Select'),
-        ),
-      ],
     );
-  }
-
-  String _getMonthShortName(int month) {
-    const months = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'May',
-      'Jun',
-      'Jul',
-      'Aug',
-      'Sep',
-      'Oct',
-      'Nov',
-      'Dec',
-    ];
-    return months[month - 1];
   }
 }

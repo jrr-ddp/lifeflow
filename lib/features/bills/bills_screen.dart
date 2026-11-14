@@ -17,6 +17,7 @@ import '../../core/widgets/swipeable_widgets.dart';
 import '../../core/widgets/skeleton_widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:lifeflow/app/theme/lifeflow_theme.dart';
+import 'package:lifeflow/core/widgets/module_header.dart';
 
 enum _DateRange { all, today, week, month, lastMonth, custom }
 
@@ -139,39 +140,35 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('Bills & Payments', style: TextStyle(fontSize: 20)),
-            Text(
-              'Track payments & due dates',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.normal,
-                color: Theme.of(context).textTheme.bodySmall?.color,
-              ),
-            ),
-          ],
+        toolbarHeight: kModuleToolbarHeight,
+        titleSpacing: 16,
+        title: ModuleTitle(
+          icon: Icons.receipt_long_rounded,
+          color: Theme.of(context).brightness == Brightness.dark
+              ? LifeFlowPalette.darkWarning
+              : LifeFlowPalette.lightWarning,
+          title: 'Bills & Payments',
+          subtitle: 'Track payments & due dates',
         ),
         actions: [
-          IconButton(
-            icon: Icon(
-              Icons.date_range,
-              color: _dateFilter != _DateRange.all
-                  ? Theme.of(context).colorScheme.primary
-                  : null,
-            ),
+          HeaderAction(
+            icon: Icons.date_range_rounded,
             tooltip: 'Filter by date',
+            active: _dateFilter != _DateRange.all,
             onPressed: () => _showDateFilterSheet(context),
           ),
-          IconButton(
-            icon: Icon(_searchActive ? Icons.search_off : Icons.search),
+          HeaderAction(
+            icon: _searchActive
+                ? Icons.search_off_rounded
+                : Icons.search_rounded,
             tooltip: 'Search bills',
+            active: _searchActive,
             onPressed: () => setState(() {
               _searchActive = !_searchActive;
               if (!_searchActive) _searchController.clear();
             }),
           ),
+          const SizedBox(width: 10),
         ],
         bottom: TabBar(
           controller: _tabController,

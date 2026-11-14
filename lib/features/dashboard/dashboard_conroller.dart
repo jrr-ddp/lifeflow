@@ -8,6 +8,7 @@ import '../../data/models/transaction.dart';
 import '../../data/models/bill.dart';
 import '../../data/models/task_item.dart';
 import '../../data/models/service_record.dart';
+import '../../data/models/asset.dart';
 
 class DashboardState {
   //  Store totals per currency
@@ -23,10 +24,17 @@ class DashboardState {
   /// Category id -> name, for labelling the breakdown sheet rows.
   final Map<int, String> categoryNames;
 
+  /// Category id -> its own colour (ARGB) where one is set, so the
+  /// breakdown sheet colours match Reports and Manage Categories.
+  final Map<int, int> categoryColorValues;
+
   final List<Bill> upcomingBills;
   final List<TaskItem> todayTasks;
   final List<ServiceRecord> upcomingServices;
   final Map<int, String> assetNames;
+
+  /// Assets of the listed services, so rows can show the asset's type.
+  final Map<int, Asset> assets;
   final bool isLoading;
   final String? error;
   final DateTime? selectedMonth;
@@ -38,10 +46,12 @@ class DashboardState {
     this.expenseOnlyCurrencies = const {}, //  NEW
     this.monthTransactions = const [],
     this.categoryNames = const {},
+    this.categoryColorValues = const {},
     this.upcomingBills = const [],
     this.todayTasks = const [],
     this.upcomingServices = const [],
     this.assetNames = const {},
+    this.assets = const {},
     this.isLoading = false,
     this.error,
     this.selectedMonth,
@@ -54,10 +64,12 @@ class DashboardState {
     Map<String, double>? expenseOnlyCurrencies, //  NEW
     List<Transaction>? monthTransactions,
     Map<int, String>? categoryNames,
+    Map<int, int>? categoryColorValues,
     List<Bill>? upcomingBills,
     List<TaskItem>? todayTasks,
     List<ServiceRecord>? upcomingServices,
     Map<int, String>? assetNames,
+    Map<int, Asset>? assets,
     bool? isLoading,
     String? error,
     DateTime? selectedMonth,
@@ -72,15 +84,55 @@ class DashboardState {
           expenseOnlyCurrencies ?? this.expenseOnlyCurrencies, //  NEW
       monthTransactions: monthTransactions ?? this.monthTransactions,
       categoryNames: categoryNames ?? this.categoryNames,
+      categoryColorValues: categoryColorValues ?? this.categoryColorValues,
       upcomingBills: upcomingBills ?? this.upcomingBills,
       todayTasks: todayTasks ?? this.todayTasks,
       upcomingServices: upcomingServices ?? this.upcomingServices,
       assetNames: assetNames ?? this.assetNames,
+      assets: assets ?? this.assets,
       isLoading: isLoading ?? this.isLoading,
       error: error,
       selectedMonth: selectedMonth ?? this.selectedMonth,
     );
   }
+}
+
+/// Upcoming first (today onwards, soonest first), then overdue (oldest
+/// first).
+int _upcomingThenOverdue(DateTime a, DateTime b, DateTime today) {
+  final aLate = a.isBefore(today);
+  final bLate = b.isBefore(today);
+  if (aLate != bLate) return aLate ? 1 : -1;
+  return a.compareTo(b);
+}
+
+/// Unpaid bills for the dashboard: due from today through the next 7 days,
+/// then overdue ones.
+List<Bill> dashboardBillsDue(Iterable<Bill> bills, DateTime now) {
+  final today = DateTime(now.year, now.month, now.day);
+  final end = DateTime(now.year, now.month, now.day + 8);
+  return bills
+      .where((b) => b.status != BillStatus.paid && b.nextDueDate.isBefore(end))
+      .toList()
+    ..sort(
+      (a, b) => _upcomingThenOverdue(a.nextDueDate, b.nextDueDate, today),
+    );
+}
+
+/// Repeating services for the dashboard: due from today through the next
+/// 30 days, then overdue ones.
+List<ServiceRecord> dashboardServicesDue(
+  Iterable<ServiceRecord> services,
+  DateTime now,
+) {
+  final today = DateTime(now.year, now.month, now.day);
+  final end = DateTime(now.year, now.month, now.day + 31);
+  return services
+      .where((s) => s.nextDueDate != null && s.nextDueDate!.isBefore(end))
+      .toList()
+    ..sort(
+      (a, b) => _upcomingThenOverdue(a.nextDueDate!, b.nextDueDate!, today),
+    );
 }
 
 class DashboardController extends StateNotifier<DashboardState> {
@@ -145,21 +197,9 @@ class DashboardController extends StateNotifier<DashboardState> {
         }
       });
 
-      // Load upcoming bills (next 7 days from TODAY)
+      // Bills overdue or due in the next 7 days (today included).
       final now = DateTime.now();
-      final nextWeek = now.add(const Duration(days: 7));
-
-      final allBills = await _billRepo.getAll();
-      final upcomingBills =
-          allBills
-              .where(
-                (bill) =>
-                    bill.status != BillStatus.paid &&
-                    bill.nextDueDate.isAfter(now) &&
-                    bill.nextDueDate.isBefore(nextWeek),
-              )
-              .toList()
-            ..sort((a, b) => a.nextDueDate.compareTo(b.nextDueDate));
+      final upcomingBills = dashboardBillsDue(await _billRepo.getAll(), now);
 
       // Load today's tasks
       final allTasks = await _taskRepo.getAll();
@@ -178,29 +218,22 @@ class DashboardController extends StateNotifier<DashboardState> {
           )
           .toList();
 
-      // Load upcoming services (next 30 days)
-      final next30Days = now.add(const Duration(days: 30));
+      // Services overdue or due in the next 30 days (today included).
+      final upcomingServices = dashboardServicesDue(
+        await _serviceRepo.getAll(),
+        now,
+      );
 
-      final allServices = await _serviceRepo.getAll();
-      final upcomingServices =
-          allServices
-              .where(
-                (service) =>
-                    service.nextDueDate != null &&
-                    service.nextDueDate!.isAfter(now) &&
-                    service.nextDueDate!.isBefore(next30Days),
-              )
-              .toList()
-            ..sort((a, b) => a.nextDueDate!.compareTo(b.nextDueDate!));
-
-      // Preload asset names
+      // Preload the assets of those services
       final assetIds = upcomingServices.map((s) => s.assetId).toSet();
       final allAssets = await _assetRepo.getAll();
 
       final assetNameMap = <int, String>{};
+      final assetMap = <int, Asset>{};
       for (final asset in allAssets) {
         if (assetIds.contains(asset.id)) {
           assetNameMap[asset.id] = asset.name;
+          assetMap[asset.id] = asset;
         }
       }
 
@@ -217,10 +250,15 @@ class DashboardController extends StateNotifier<DashboardState> {
         expenseOnlyCurrencies: expenseOnlyCurrencies,
         monthTransactions: allTransactions,
         categoryNames: categoryNames,
+        categoryColorValues: {
+          for (final c in allCategories)
+            if (c.colorValue != null) c.id: c.colorValue!,
+        },
         upcomingBills: upcomingBills,
         todayTasks: todayTasks,
         upcomingServices: upcomingServices,
         assetNames: assetNameMap,
+        assets: assetMap,
         isLoading: false,
       );
     } catch (e) {

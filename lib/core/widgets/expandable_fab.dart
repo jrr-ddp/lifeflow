@@ -5,7 +5,9 @@ import 'package:flutter/services.dart';
 
 import '../../app/theme/lifeflow_theme.dart';
 
+import 'card_kit.dart';
 import 'lifeflow_fab.dart';
+import 'motion.dart';
 
 /// Floating "Quick Add" button. Tapping it opens a compact grid of actions
 /// in a bottom sheet, rather than stacking them as a tall vertical list of
@@ -148,21 +150,39 @@ class _QuickAddSheet extends StatelessWidget {
                   ),
                   Row(
                     children: [
-                      Text(
-                        'Quick Add',
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w800,
+                      CardIconTile(
+                        icon: Icons.add_rounded,
+                        color: LifeFlowPalette.brandEndOf(context),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Quick Add',
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            Text(
+                              'What would you like to add?',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall,
+                            ),
+                          ],
                         ),
                       ),
-                      const Spacer(),
                       IconButton(
                         visualDensity: VisualDensity.compact,
+                        tooltip: 'Close',
                         icon: const Icon(Icons.close),
                         onPressed: () => Navigator.pop(context),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 12),
                   GridView.count(
                     crossAxisCount: 3,
                     shrinkWrap: true,
@@ -171,7 +191,13 @@ class _QuickAddSheet extends StatelessWidget {
                     crossAxisSpacing: 12,
                     childAspectRatio: 0.82,
                     children: [
-                      for (final item in items) _QuickAddTile(item: item),
+                      // Tiles pop in one after another.
+                      for (final (i, item) in items.indexed)
+                        EntranceMotion(
+                          index: i,
+                          style: EntranceStyle.pop,
+                          child: Pressable(child: _QuickAddTile(item: item)),
+                        ),
                     ],
                   ),
                 ],

@@ -34,7 +34,7 @@ class HelpTipCard extends StatefulWidget {
     super.key,
     required this.onTap,
     required this.colors,
-    this.interval = const Duration(seconds: 5),
+    this.interval = const Duration(seconds: 8),
   });
 
   @override
