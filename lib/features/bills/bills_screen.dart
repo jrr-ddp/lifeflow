@@ -1,26 +1,36 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+import 'package:lifeflow/app/theme/lifeflow_theme.dart';
+import 'package:lifeflow/core/widgets/module_header.dart';
+import 'package:lifeflow/core/widgets/module_tab_bar.dart';
+import 'package:lifeflow/core/widgets/sheet_actions.dart';
 import 'package:lifeflow/data/models/category.dart';
 import 'package:lifeflow/data/models/currency_model.dart';
 import 'package:lifeflow/services/currency_service.dart';
-import 'bills_controller.dart';
-import 'add_edit_bill_screen.dart';
+
+import '../../core/utils/category_colors.dart';
 import '../../core/widgets/floating_nav_bar.dart';
-import '../../core/widgets/lifeflow_fab.dart';
-import '../../data/models/bill.dart';
-import '../dashboard/dashboard_conroller.dart';
 import '../../core/widgets/icon_picker.dart';
+import '../../core/widgets/lifeflow_fab.dart';
+import '../../core/widgets/motion.dart';
+import '../../core/widgets/skeleton_widgets.dart';
+import '../../core/widgets/swipeable_widgets.dart';
 import '../../data/models/account.dart';
+import '../../data/models/bill.dart';
 import '../../data/repositories/account_repository.dart';
 import '../../services/automation/bill_to_money_automation.dart';
-import '../../core/widgets/swipeable_widgets.dart';
-import '../../core/widgets/skeleton_widgets.dart';
-import 'package:flutter/services.dart';
-import 'package:lifeflow/app/theme/lifeflow_theme.dart';
-import 'package:lifeflow/core/widgets/module_header.dart';
-import 'package:lifeflow/core/widgets/sheet_actions.dart';
+import '../dashboard/dashboard_conroller.dart';
+import '../money/widgets/money_list_parts.dart' show DetailInfoCard;
+import 'add_edit_bill_screen.dart';
+import 'bill_schedule.dart';
+import 'bills_controller.dart';
+import 'widgets/bill_parts.dart';
 
 enum _DateRange { all, today, week, month, lastMonth, custom }
+
+enum _BillsTab { upcoming, overdue, paid }
 
 class BillsScreen extends ConsumerStatefulWidget {
   const BillsScreen({super.key});
@@ -46,7 +56,6 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
     _tabController = TabController(length: 3, vsync: this);
     _loadAccounts();
 
-    // Load data on init
     Future.microtask(() {
       ref.read(billsProvider.notifier).loadData();
     });
@@ -72,42 +81,19 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
     super.dispose();
   }
 
-  void _showMarkAsUnpaidDialog(Bill bill) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Mark as Unpaid'),
-        content: Text(
-          'Mark "${bill.name}" as unpaid?\n\n'
-          'This will reset the payment status.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () {
-              ref.read(billsProvider.notifier).markAsUnpaid(bill.id);
-              ref.read(dashboardProvider.notifier).loadDashboard();
-              Navigator.pop(context);
-            },
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(context).brightness == Brightness.dark
-                  ? LifeFlowPalette.darkWarning
-                  : LifeFlowPalette.lightWarning,
-            ),
-            child: const Text('Mark as Unpaid'),
-          ),
-        ],
-      ),
-    );
+  Future<void> _reload() async {
+    await ref.read(billsProvider.notifier).loadData();
+    ref.read(dashboardProvider.notifier).loadDashboard();
   }
 
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(billsProvider);
     final colors = LifeFlowScreenTheme.bills(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final amber = isDark
+        ? LifeFlowPalette.darkWarning
+        : LifeFlowPalette.lightWarning;
 
     final query = _searchController.text.toLowerCase().trim();
     List<Bill> filterBills(List<Bill> bills, {bool usePaidDate = false}) {
@@ -118,20 +104,19 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
         if (query.isNotEmpty) {
           final nameMatch = b.name.toLowerCase().contains(query);
           final amountMatch = b.amount.toString().contains(query);
-          final cat = state.categories.where((c) => c.id == b.categoryId).firstOrNull;
+          final cat = state.categories
+              .where((c) => c.id == b.categoryId)
+              .firstOrNull;
           final catMatch = cat?.name.toLowerCase().contains(query) ?? false;
           if (!nameMatch && !amountMatch && !catMatch) return false;
         }
         return _inDateRange(usePaidDate ? b.lastPaidAt : b.nextDueDate);
       }).toList();
     }
+
     final filteredUpcoming = filterBills(state.upcomingBills);
     final filteredOverdue = filterBills(state.overdueBills);
-    final filteredPaid = filterBills(
-      state.bills.where((b) => b.status == BillStatus.paid).toList()
-        ..sort((a, b) => (b.lastPaidAt ?? DateTime(2000)).compareTo(a.lastPaidAt ?? DateTime(2000))),
-      usePaidDate: true,
-    );
+    final filteredPaid = filterBills(state.paidBills, usePaidDate: true);
 
     return Scaffold(
       resizeToAvoidBottomInset: false,
@@ -145,9 +130,7 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
         titleSpacing: 16,
         title: ModuleTitle(
           icon: Icons.receipt_long_rounded,
-          color: Theme.of(context).brightness == Brightness.dark
-              ? LifeFlowPalette.darkWarning
-              : LifeFlowPalette.lightWarning,
+          color: amber,
           title: 'Bills & Payments',
           subtitle: 'Track payments & due dates',
         ),
@@ -171,73 +154,301 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
           ),
           const SizedBox(width: 10),
         ],
-        bottom: TabBar(
+        bottom: ModuleTabBar(
           controller: _tabController,
-          dividerColor: Colors.transparent,
-          labelColor: Theme.of(context).colorScheme.primary,
-          unselectedLabelColor: Theme.of(context).textTheme.bodySmall?.color,
-          indicatorColor: Theme.of(context).colorScheme.primary,
           tabs: [
-            Tab(
-              text: 'Upcoming',
-              icon: state.upcomingBills.isNotEmpty
-                  ? Badge(
-                      label: Text('${state.upcomingBills.length}'),
-                      child: const Icon(Icons.access_time),
-                    )
-                  : const Icon(Icons.access_time),
+            ModuleTab(
+              icon: Icons.schedule_rounded,
+              label: 'Upcoming',
+              count: state.upcomingBills.length,
+              color: amber,
             ),
-            Tab(
-              text: 'Overdue',
-              icon: state.overdueBills.isNotEmpty
-                  ? Badge(
-                      label: Text('${state.overdueBills.length}'),
-                      backgroundColor: Theme.of(context).colorScheme.error,
-                      child: const Icon(Icons.warning),
-                    )
-                  : const Icon(Icons.warning),
+            ModuleTab(
+              icon: Icons.warning_amber_rounded,
+              label: 'Overdue',
+              count: state.overdueBills.length,
+              color: billToneColor(context, BillTone.late),
             ),
-            const Tab(text: 'Paid', icon: Icon(Icons.check_circle)),
+            ModuleTab(
+              icon: Icons.task_alt_rounded,
+              label: 'Paid',
+              color: billToneColor(context, BillTone.paid),
+            ),
           ],
         ),
       ),
       body: state.isLoading
           ? const SkeletonBillsContent()
-          : Column(
+          : TabBarView(
+              controller: _tabController,
               children: [
-                _buildSearchBar(),
-                if (_dateFilter != _DateRange.all) _buildDateFilterChip(),
-                _buildBillAccountFilterRow(state.bills),
-                Expanded(
-                  child: TabBarView(
-                    controller: _tabController,
-                    children: [
-                      _buildBillsList(filteredUpcoming, BillStatus.pending),
-                      _buildBillsList(filteredOverdue, BillStatus.overdue),
-                      _buildPaidBillsList(filteredPaid),
-                    ],
-                  ),
-                ),
+                _buildTab(_BillsTab.upcoming, filteredUpcoming, state),
+                _buildTab(_BillsTab.overdue, filteredOverdue, state),
+                _buildTab(_BillsTab.paid, filteredPaid, state),
               ],
             ),
       floatingActionButtonLocation: NavBarInset.fabLocation(context),
       floatingActionButton: LifeFlowFab(
         icon: Icons.add,
         label: 'Add Bill',
-        onPressed: () async {
-          final result = await Navigator.push(
-            context,
-            MaterialPageRoute(builder: (context) => const AddEditBillScreen()),
-          );
-
-          if (result == true) {
-            ref.read(billsProvider.notifier).loadData();
-            ref.read(dashboardProvider.notifier).loadDashboard();
-          }
-        },
+        onPressed: _addBill,
       ),
     );
   }
+
+  Future<void> _addBill() async {
+    final result = await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (context) => const AddEditBillScreen()),
+    );
+    if (result == true) _reload();
+  }
+
+  Future<void> _editBill(Bill bill) async {
+    final result = await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (context) => AddEditBillScreen(bill: bill)),
+    );
+    if (result == true) _reload();
+  }
+
+  // ─── Tabs ─────────────────────────────────────────────────────────────
+
+  Widget _buildTab(_BillsTab tab, List<Bill> bills, BillsState state) {
+    final colors = LifeFlowScreenTheme.bills(context);
+    final now = DateTime.now();
+    final query = _searchController.text.trim();
+    final searching = query.isNotEmpty;
+
+    final groups = switch (tab) {
+      _BillsTab.upcoming => groupUpcomingBills(bills, now),
+      _BillsTab.overdue => groupOverdueBills(bills, now),
+      _BillsTab.paid => groupPaidBills(bills),
+    };
+
+    final header = <Widget>[
+      if (!searching)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+          child: EntranceMotion(
+            style: EntranceStyle.flip,
+            child: _buildHero(tab, bills, state, now),
+          ),
+        ),
+      _buildSearchBar(),
+      if (_dateFilter != _DateRange.all) _buildDateFilterChip(),
+      _buildBillAccountFilterRow(state.bills),
+      const SizedBox(height: 10),
+    ];
+
+    return RefreshIndicator(
+      onRefresh: _reload,
+      child: CustomScrollView(
+        key: PageStorageKey<String>('bills_${tab.name}'),
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          SliverList(delegate: SliverChildListDelegate(header)),
+          if (bills.isEmpty)
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: Center(child: _buildEmpty(tab, query)),
+            )
+          else
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(
+                16,
+                0,
+                16,
+                24 + navListBottomSpace(context),
+              ),
+              sliver: SliverList.builder(
+                itemCount: groups.length,
+                itemBuilder: (context, index) {
+                  final (title, list) = groups[index];
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: EntranceMotion(
+                      index: index.clamp(0, 4),
+                      child: BillGroupCard(
+                        title: title,
+                        bills: list,
+                        colors: colors,
+                        totalColor: switch (tab) {
+                          _BillsTab.upcoming => null,
+                          _BillsTab.overdue => billToneColor(
+                            context,
+                            BillTone.late,
+                          ),
+                          _BillsTab.paid => billToneColor(
+                            context,
+                            BillTone.paid,
+                          ),
+                        },
+                        rowBuilder: (b) => tab == _BillsTab.paid
+                            ? _buildBillRow(b, state, now)
+                            : SwipeableListItem(
+                                itemName: b.name,
+                                onDelete: () {
+                                  HapticFeedback.mediumImpact();
+                                  _deleteBill(b.id);
+                                },
+                                child: _buildBillRow(b, state, now),
+                              ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHero(
+    _BillsTab tab,
+    List<Bill> bills,
+    BillsState state,
+    DateTime now,
+  ) {
+    final colors = LifeFlowScreenTheme.bills(context);
+    final code = CurrencyService.instance.code;
+    final others = bills.where((b) => b.currency != code).length;
+    final otherNote = others == 0 ? null : '+$others in other currencies';
+    String plural(int n, String one, String many) =>
+        '$n ${n == 1 ? one : many}';
+
+    switch (tab) {
+      case _BillsTab.upcoming:
+        final thisWeek = bills
+            .where((b) => billDaysUntil(b.nextDueDate, now) <= 7)
+            .length;
+        final next = bills.firstOrNull;
+        return BillsHero(
+          label: 'To pay',
+          total: billsTotal(bills, code),
+          currencyCode: code,
+          tone: billToneColor(context, BillTone.soon),
+          colors: colors,
+          facts: [
+            plural(bills.length, 'bill', 'bills'),
+            otherNote ?? '$thisWeek due this week',
+          ],
+          footerIcon: Icons.arrow_forward_rounded,
+          footer: next == null
+              ? null
+              : 'Next: ${next.name} · ${billDueLabel(next, now).$1}',
+        );
+      case _BillsTab.overdue:
+        final oldest = bills.firstOrNull;
+        final lateDays = oldest == null
+            ? 0
+            : -billDaysUntil(oldest.nextDueDate, now);
+        return BillsHero(
+          label: 'Overdue total',
+          total: billsTotal(bills, code),
+          currencyCode: code,
+          tone: billToneColor(context, BillTone.late),
+          colors: colors,
+          facts: [
+            plural(bills.length, 'bill', 'bills'),
+            otherNote ??
+                (oldest == null
+                    ? 'All on time'
+                    : 'oldest ${plural(lateDays, 'day', 'days')} late'),
+          ],
+          footerIcon: oldest == null ? null : Icons.priority_high_rounded,
+          footer: oldest == null
+              ? null
+              : 'Pay ${oldest.name} first · tap ✓ when done',
+        );
+      case _BillsTab.paid:
+        // Includes recurring bills, which go back to "to pay" once paid.
+        final paidThisMonth = state.bills.where((b) {
+          final p = b.lastPaidAt;
+          return p != null && p.year == now.year && p.month == now.month;
+        }).toList();
+        return BillsHero(
+          label: 'Paid in ${DateFormat('MMMM').format(now)}',
+          total: billsTotal(paidThisMonth, code),
+          currencyCode: code,
+          tone: billToneColor(context, BillTone.paid),
+          colors: colors,
+          facts: [
+            plural(paidThisMonth.length, 'payment', 'payments'),
+            ?otherNote,
+          ],
+        );
+    }
+  }
+
+  Widget _buildEmpty(_BillsTab tab, String query) {
+    if (query.isNotEmpty) {
+      return BillsEmptyState(
+        icon: Icons.search_off_rounded,
+        tone: LifeFlowPalette.brandEndOf(context),
+        title: 'No results for "$query"',
+        message: 'Try a bill name, a category or an amount.',
+      );
+    }
+    switch (tab) {
+      case _BillsTab.upcoming:
+        return BillsEmptyState(
+          icon: Icons.event_available_rounded,
+          tone: billToneColor(context, BillTone.soon),
+          title: 'No bills coming up',
+          message: 'Add rent, utilities or subscriptions to get reminded.',
+          onAdd: _addBill,
+        );
+      case _BillsTab.overdue:
+        return BillsEmptyState(
+          icon: Icons.verified_rounded,
+          tone: billToneColor(context, BillTone.paid),
+          title: 'Nothing overdue',
+          message: 'Every bill is on time. Nice work!',
+        );
+      case _BillsTab.paid:
+        return BillsEmptyState(
+          icon: Icons.task_alt_rounded,
+          tone: billToneColor(context, BillTone.paid),
+          title: 'No payment history',
+          message: 'One-time bills you pay show up here.',
+        );
+    }
+  }
+
+  Category? _categoryOf(Bill bill, BillsState state) =>
+      state.categories.where((c) => c.id == bill.categoryId).firstOrNull;
+
+  Color _categoryColor(Bill bill, Category? category) =>
+      categoryColorFor(id: bill.categoryId, colorValue: category?.colorValue);
+
+  Widget _buildBillRow(Bill bill, BillsState state, DateTime now) {
+    final category = _categoryOf(bill, state);
+    final account = bill.accountId == null
+        ? null
+        : _accountCache[bill.accountId];
+    final isPaid = bill.status == BillStatus.paid;
+    return BillRow(
+      bill: bill,
+      now: now,
+      background: LifeFlowScreenTheme.bills(context).card,
+      categoryName: category?.name ?? 'Unknown',
+      categoryIcon: IconPicker.getIcon(category?.iconKey ?? 'receipt'),
+      categoryColor: _categoryColor(bill, category),
+      accountName: account?.name,
+      accountColor: account == null ? null : Color(account.color),
+      showCurrencyCode: bill.currency != CurrencyService.instance.code,
+      onTap: () => _showBillDetails(bill),
+      onLongPress: () {
+        HapticFeedback.mediumImpact();
+        _editBill(bill);
+      },
+      onPay: isPaid ? null : () => _showMarkAsPaidDialog(bill),
+    );
+  }
+
+  // ─── Filters ──────────────────────────────────────────────────────────
 
   DateTimeRange? get _activeDateRange {
     final now = DateTime.now();
@@ -273,93 +484,106 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
   }
 
   String get _dateFilterLabel {
-    switch (_dateFilter) {
-      case _DateRange.all:
-        return 'All Time';
-      case _DateRange.today:
-        return 'Today';
-      case _DateRange.week:
-        return 'This Week';
-      case _DateRange.month:
-        return 'This Month';
-      case _DateRange.lastMonth:
-        return 'Last Month';
-      case _DateRange.custom:
-        final r = _customDateRange;
-        if (r == null) return 'Custom';
-        return '${_formatDate(r.start)} – ${_formatDate(r.end)}';
+    if (_dateFilter == _DateRange.custom) {
+      final r = _customDateRange;
+      if (r == null) return 'Custom';
+      return '${_shortDate(r.start)} – ${_shortDate(r.end)}';
     }
+    return _labelForDateRange(_dateFilter);
   }
 
   String _labelForDateRange(_DateRange r) {
     switch (r) {
       case _DateRange.all:
-        return 'All Time';
+        return 'All time';
       case _DateRange.today:
         return 'Today';
       case _DateRange.week:
-        return 'This Week';
+        return 'This week';
       case _DateRange.month:
-        return 'This Month';
+        return 'This month';
       case _DateRange.lastMonth:
-        return 'Last Month';
+        return 'Last month';
       case _DateRange.custom:
         return 'Custom';
     }
   }
 
+  String _shortDate(DateTime d) => DateFormat('d MMM y').format(d);
+
   void _showDateFilterSheet(BuildContext context) {
+    final brand = LifeFlowPalette.brandEndOf(context);
     showModalBottomSheet(
       context: context,
+      showDragHandle: true,
+      backgroundColor: LifeFlowScreenTheme.bills(context).card,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
       builder: (ctx) => SafeArea(
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
           child: Column(
             mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Filter by Date',
-                  style: Theme.of(context).textTheme.titleLarge),
-              const SizedBox(height: 16),
+              Text(
+                'Show bills due in',
+                style: Theme.of(
+                  context,
+                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Paid bills use the date they were paid.',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 14),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
-                children: _DateRange.values
-                    .where((r) => r != _DateRange.custom)
-                    .map(
-                      (r) => ChoiceChip(
-                        label: Text(_labelForDateRange(r)),
-                        selected: _dateFilter == r,
-                        onSelected: (_) {
-                          setState(() => _dateFilter = r);
-                          Navigator.pop(ctx);
-                        },
+                children: [
+                  for (final r in _DateRange.values.where(
+                    (r) => r != _DateRange.custom,
+                  ))
+                    ChoiceChip(
+                      label: Text(_labelForDateRange(r)),
+                      selected: _dateFilter == r,
+                      showCheckmark: false,
+                      selectedColor: brand.withValues(alpha: 0.16),
+                      labelStyle: TextStyle(
+                        fontWeight: _dateFilter == r
+                            ? FontWeight.w800
+                            : FontWeight.w500,
+                        color: _dateFilter == r ? brand : null,
                       ),
-                    )
-                    .toList(),
+                      onSelected: (_) {
+                        HapticFeedback.selectionClick();
+                        setState(() => _dateFilter = r);
+                        Navigator.pop(ctx);
+                      },
+                    ),
+                ],
               ),
-              const SizedBox(height: 8),
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  icon: const Icon(Icons.calendar_today, size: 18),
-                  label: const Text('Custom Range…'),
-                  onPressed: () async {
-                    Navigator.pop(ctx);
-                    final range = await showDateRangePicker(
-                      context: context,
-                      firstDate: DateTime(2020),
-                      lastDate: DateTime(2030),
-                      initialDateRange: _customDateRange,
-                    );
-                    if (range != null) {
-                      setState(() {
-                        _customDateRange = range;
-                        _dateFilter = _DateRange.custom;
-                      });
-                    }
-                  },
-                ),
+              const SizedBox(height: 14),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.edit_calendar_rounded, size: 18),
+                label: const Text('Pick dates…'),
+                onPressed: () async {
+                  Navigator.pop(ctx);
+                  final range = await showDateRangePicker(
+                    context: context,
+                    firstDate: DateTime(2020),
+                    lastDate: DateTime(2035),
+                    initialDateRange: _customDateRange,
+                  );
+                  if (range != null) {
+                    setState(() {
+                      _customDateRange = range;
+                      _dateFilter = _DateRange.custom;
+                    });
+                  }
+                },
               ),
             ],
           ),
@@ -369,38 +593,44 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
   }
 
   Widget _buildDateFilterChip() {
-    return Container(
-      color: Theme.of(context)
-          .colorScheme
-          .primaryContainer
-          .withValues(alpha: 0.4),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      child: Row(
-        children: [
-          Icon(Icons.date_range,
-              size: 16, color: Theme.of(context).colorScheme.primary),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              _dateFilterLabel,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
+    final brand = LifeFlowPalette.brandEndOf(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
+        decoration: BoxDecoration(
+          color: brand.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: brand.withValues(alpha: 0.25)),
+        ),
+        child: Row(
+          children: [
+            Icon(Icons.date_range_rounded, size: 16, color: brand),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Showing: $_dateFilterLabel',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: brand,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ),
-          ),
-          TextButton(
-            onPressed: () => setState(() {
-              _dateFilter = _DateRange.all;
-              _customDateRange = null;
-            }),
-            style: TextButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              minimumSize: Size.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            TextButton(
+              onPressed: () => setState(() {
+                _dateFilter = _DateRange.all;
+                _customDateRange = null;
+              }),
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+              ),
+              child: const Text('Clear'),
             ),
-            child: const Text('Clear', style: TextStyle(fontSize: 12)),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -413,7 +643,7 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
 
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
       child: Row(
         children: [
           if (_filterAccount != null)
@@ -461,13 +691,14 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
   }
 
   Widget _buildSearchBar() {
+    final colors = LifeFlowScreenTheme.bills(context);
     return AnimatedSize(
       duration: const Duration(milliseconds: 220),
       curve: Curves.easeInOut,
       alignment: Alignment.topCenter,
       child: _searchActive
           ? Padding(
-              padding: const EdgeInsets.fromLTRB(8, 6, 8, 4),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
               child: TextField(
                 controller: _searchController,
                 autofocus: true,
@@ -485,12 +716,26 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
                         )
                       : null,
                   filled: true,
-                  fillColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+                  fillColor: colors.card,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 8),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide.none,
+                    borderSide: BorderSide(
+                      color: Theme.of(context).dividerColor,
+                    ),
                   ),
-                  contentPadding: const EdgeInsets.symmetric(vertical: 0),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(
+                      color: Theme.of(context).dividerColor,
+                    ),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                  ),
                 ),
               ),
             )
@@ -498,491 +743,7 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
     );
   }
 
-  Widget _buildBillsList(List<Bill> bills, BillStatus filterStatus) {
-    if (bills.isEmpty) {
-      return Center(
-        child: Container(
-          margin: const EdgeInsets.all(24),
-          padding: const EdgeInsets.all(24),
-          decoration: BoxDecoration(
-            color: LifeFlowScreenTheme.bills(context).card,
-            borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
-            border: Border.all(color: Theme.of(context).dividerColor, width: 1),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                _getStatusIcon(filterStatus),
-                size: 52,
-                color: Theme.of(context).textTheme.bodySmall?.color,
-              ),
-              const SizedBox(height: 12),
-              Text(
-                _getEmptyMessage(filterStatus),
-                style: Theme.of(context).textTheme.bodyMedium,
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    return RefreshIndicator(
-      onRefresh: () => ref.read(billsProvider.notifier).loadData(),
-      child: ListView.builder(
-        padding: EdgeInsets.fromLTRB(8, 8, 8, 8 + navListBottomSpace(context)),
-        physics: const AlwaysScrollableScrollPhysics(),
-        itemCount: bills.length,
-        itemBuilder: (context, index) {
-          final bill = bills[index];
-
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 4),
-            child: SwipeableListItem(
-              itemName: bill.name,
-              onDelete: () {
-                HapticFeedback.mediumImpact();
-                _deleteBill(bill.id);
-              },
-              child: _buildBillCard(bill),
-            ),
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _buildPaidBillsList(List<Bill> paidBills) {
-    if (paidBills.isEmpty) {
-      return Center(
-        child: Container(
-          margin: const EdgeInsets.all(24),
-          padding: const EdgeInsets.all(24),
-          decoration: BoxDecoration(
-            color: LifeFlowScreenTheme.bills(context).card,
-            borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
-            border: Border.all(color: Theme.of(context).dividerColor, width: 1),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.check_circle,
-                size: 52,
-                color: Theme.of(context).textTheme.bodySmall?.color,
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'No payment history',
-                style: Theme.of(context).textTheme.bodyMedium,
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    return RefreshIndicator(
-      onRefresh: () => ref.read(billsProvider.notifier).loadData(),
-      child: ListView.builder(
-        padding: EdgeInsets.fromLTRB(8, 8, 8, 8 + navListBottomSpace(context)),
-        itemCount: paidBills.length,
-        itemBuilder: (context, index) {
-          final bill = paidBills[index];
-          return _buildPaidBillCard(bill);
-        },
-      ),
-    );
-  }
-
-  Widget _buildPaidBillCard(Bill bill) {
-    final state = ref.watch(billsProvider);
-    final category = state.categories.firstWhere(
-      (c) => c.id == bill.categoryId,
-      orElse: () =>
-          state.categories.isNotEmpty ? state.categories.first : Category()
-            ..id = 0
-            ..name = 'Unknown'
-            ..iconKey = 'help_outline'
-            ..type = CategoryType.money
-            ..isCustom = false
-            ..isFavorite = false
-            ..createdAt = DateTime(2000)
-            ..updatedAt = DateTime(2000)
-            ..isCustom = false,
-    );
-
-    final paidColor = Theme.of(context).brightness == Brightness.dark
-        ? LifeFlowPalette.darkSuccess
-        : LifeFlowPalette.lightSuccess;
-
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-      decoration: BoxDecoration(
-        color: LifeFlowScreenTheme.bills(context).card,
-        borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
-        border: Border.all(color: Theme.of(context).dividerColor, width: 1),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 
-              Theme.of(context).brightness == Brightness.dark ? 0.10 : 0.03,
-            ),
-            blurRadius: 14,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: InkWell(
-        onTap: () => _showBillDetails(bill),
-        onLongPress: () => _showDeleteDialog(bill),
-        borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Row(
-            children: [
-              Container(
-                width: 46,
-                height: 46,
-                decoration: BoxDecoration(
-                  color: paidColor.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Icon(
-                  _getCategoryIcon(category.iconKey),
-                  color: paidColor,
-                  size: 20,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      bill.name,
-                      style: Theme.of(context).textTheme.labelLarge,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      category.name,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                    const SizedBox(height: 6),
-                    Row(
-                      children: [
-                        Icon(Icons.check_circle, size: 12, color: paidColor),
-                        const SizedBox(width: 4),
-                        Expanded(
-                          child: Text(
-                            'Paid: ${bill.lastPaidAt != null ? _formatDate(bill.lastPaidAt!) : "Recently"}',
-                            style: Theme.of(
-                              context,
-                            ).textTheme.bodySmall?.copyWith(color: paidColor),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 12),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _buildCurrencySymbol(bill.currency, false),
-                      const SizedBox(width: 4),
-                      Text(
-                        Currencies.fromCode(
-                          bill.currency,
-                        ).format(bill.amount, showSymbol: false),
-                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                          color: paidColor,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (bill.currency != CurrencyService.instance.code)
-                    Text(
-                      bill.currency,
-                      style: TextStyle(
-                        fontSize: 10,
-                        color: paidColor.withValues(alpha: 0.7),
-                      ),
-                    ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildBillCard(Bill bill) {
-    final state = ref.watch(billsProvider);
-    final category = state.categories.firstWhere(
-      (c) => c.id == bill.categoryId,
-      orElse: () =>
-          state.categories.isNotEmpty ? state.categories.first : Category()
-            ..id = 0
-            ..name = 'Unknown'
-            ..iconKey = 'help_outline'
-            ..type = CategoryType.money
-            ..isCustom = false
-            ..isFavorite = false
-            ..createdAt = DateTime(2000)
-            ..updatedAt = DateTime(2000)
-            ..isCustom = false,
-    );
-
-    final isOverdue = bill.status == BillStatus.overdue;
-    final isPaid = bill.status == BillStatus.paid;
-    final daysUntilDue = bill.nextDueDate.difference(DateTime.now()).inDays;
-
-    final accentColor = isOverdue
-        ? Theme.of(context).colorScheme.error
-        : isPaid
-        ? (Theme.of(context).brightness == Brightness.dark
-              ? LifeFlowPalette.darkSuccess
-              : LifeFlowPalette.lightSuccess)
-        : (Theme.of(context).brightness == Brightness.dark
-              ? LifeFlowPalette.darkWarning
-              : LifeFlowPalette.lightWarning);
-
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-      decoration: BoxDecoration(
-        color: LifeFlowScreenTheme.bills(context).card,
-        borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
-        border: Border.all(color: Theme.of(context).dividerColor, width: 1),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 
-              Theme.of(context).brightness == Brightness.dark ? 0.10 : 0.03,
-            ),
-            blurRadius: 14,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
-        child: Row(
-          children: [
-            Container(width: 4, height: 110, color: accentColor),
-            Expanded(
-              child: InkWell(
-                onTap: () => _showBillDetails(bill),
-                onLongPress: () => _showDeleteDialog(bill),
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 46,
-                        height: 46,
-                        decoration: BoxDecoration(
-                          color: accentColor.withValues(alpha: 0.14),
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: Icon(
-                          _getCategoryIcon(category.iconKey),
-                          color: accentColor,
-                          size: 20,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              bill.name,
-                              style: Theme.of(context).textTheme.labelLarge
-                                  ?.copyWith(
-                                    decoration: isPaid
-                                        ? TextDecoration.lineThrough
-                                        : null,
-                                  ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              category.name,
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
-                            if (bill.accountId != null &&
-                                _accountCache[bill.accountId] != null) ...[
-                              const SizedBox(height: 3),
-                              Row(
-                                children: [
-                                  Icon(
-                                    IconPicker.getIcon(
-                                      _accountCache[bill.accountId]!.iconKey,
-                                    ),
-                                    size: 10,
-                                    color: Color(
-                                      _accountCache[bill.accountId]!.color,
-                                    ).withValues(alpha: 0.85),
-                                  ),
-                                  const SizedBox(width: 3),
-                                  Text(
-                                    _accountCache[bill.accountId]!.name,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodySmall
-                                        ?.copyWith(
-                                          fontSize: 10,
-                                          color: Color(
-                                            _accountCache[bill.accountId]!
-                                                .color,
-                                          ).withValues(alpha: 0.85),
-                                        ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                            const SizedBox(height: 6),
-                            Row(
-                              children: [
-                                Icon(
-                                  Icons.calendar_today,
-                                  size: 12,
-                                  color: isOverdue
-                                      ? accentColor
-                                      : Theme.of(
-                                          context,
-                                        ).textTheme.bodySmall?.color,
-                                ),
-                                const SizedBox(width: 4),
-                                Expanded(
-                                  child: Text(
-                                    isPaid && bill.lastPaidAt != null
-                                        ? 'Paid: ${_formatDate(bill.lastPaidAt!)}'
-                                        : 'Due: ${_formatDate(bill.nextDueDate)}',
-                                    style: Theme.of(context).textTheme.bodySmall
-                                        ?.copyWith(
-                                          color: isOverdue ? accentColor : null,
-                                        ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                                if (!isPaid && daysUntilDue >= 0) ...[
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    '($daysUntilDue ${daysUntilDue == 1 ? 'day' : 'days'})',
-                                    style: Theme.of(context).textTheme.bodySmall
-                                        ?.copyWith(
-                                          color: daysUntilDue <= 3
-                                              ? accentColor
-                                              : Theme.of(
-                                                  context,
-                                                ).textTheme.bodySmall?.color,
-                                        ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                            if (bill.recurrence != BillRecurrence.oneTime)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 6),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 3,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: Theme.of(
-                                      context,
-                                    ).colorScheme.primary.withValues(alpha: 0.10),
-                                    borderRadius: BorderRadius.circular(999),
-                                  ),
-                                  child: Text(
-                                    _getRecurrenceShortName(bill.recurrence),
-                                    style: Theme.of(context).textTheme.bodySmall
-                                        ?.copyWith(
-                                          color: Theme.of(
-                                            context,
-                                          ).colorScheme.primary,
-                                        ),
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              _buildCurrencySymbol(bill.currency, false),
-                              const SizedBox(width: 4),
-                              Text(
-                                Currencies.fromCode(
-                                  bill.currency,
-                                ).format(bill.amount, showSymbol: false),
-                                style: Theme.of(context).textTheme.labelLarge
-                                    ?.copyWith(
-                                      color: accentColor,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                              ),
-                            ],
-                          ),
-                          if (bill.currency != CurrencyService.instance.code)
-                            Text(
-                              bill.currency,
-                              style: TextStyle(
-                                fontSize: 10,
-                                color: accentColor.withValues(alpha: 0.7),
-                              ),
-                            ),
-                          if (!isPaid)
-                            TextButton(
-                              onPressed: () {
-                                HapticFeedback.mediumImpact();
-                                _showMarkAsPaidDialog(bill);
-                              },
-                              style: TextButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                ),
-                                minimumSize: const Size(50, 28),
-                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                foregroundColor: accentColor,
-                              ),
-                              child: const Text(
-                                'Pay',
-                                style: TextStyle(fontSize: 11),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  // ─── Actions ──────────────────────────────────────────────────────────
 
   Future<void> _deleteBill(int id) async {
     final confirm = await showDialog<bool>(
@@ -1008,57 +769,7 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
 
     if (confirm == true) {
       await ref.read(billsProvider.notifier).deleteBill(id);
-    }
-  }
-
-  void _showMarkAsPaidDialog(Bill bill) async {
-    // First show confirmation
-    final shouldMarkPaid = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Mark as Paid'),
-        content: Text(
-          'Mark "${bill.name}" as paid?\n\n'
-          'Amount: ${Currencies.fromCode(bill.currency).format(bill.amount)}',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Mark as Paid'),
-          ),
-        ],
-      ),
-    );
-
-    if (shouldMarkPaid != true) return;
-
-    // Mark bill as paid
-    await ref.read(billsProvider.notifier).markAsPaid(bill.id);
-    await ref.read(dashboardProvider.notifier).loadDashboard();
-
-    if (!mounted) return;
-
-    // 🎯 NEW: Show automation dialog
-    final shouldCreateExpense = await BillToMoneyAutomation.instance
-        .showCreateExpenseDialog(context: context, bill: bill);
-
-    if (shouldCreateExpense && mounted) {
-      // Category is already available from bill.categoryId
-      // Just create the expense using the existing categoryId
-      await BillToMoneyAutomation.instance.createExpenseFromBill(
-        context: context,
-        bill: bill,
-        categoryId: bill.categoryId,
-      );
-
-      // Reload dashboard to show new expense
-      if (mounted) {
-        await ref.read(dashboardProvider.notifier).loadDashboard();
-      }
+      ref.read(dashboardProvider.notifier).loadDashboard();
     }
   }
 
@@ -1089,81 +800,186 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
     );
   }
 
-  void _showBillDetails(Bill bill) {
-    final state = ref.watch(billsProvider);
-    final category = state.categories.firstWhere(
-      (c) => c.id == bill.categoryId,
-      orElse: () =>
-          state.categories.isNotEmpty ? state.categories.first : Category()
-            ..id = 0
-            ..name = 'Unknown'
-            ..iconKey = 'help_outline'
-            ..type = CategoryType.money
-            ..isCustom = false
-            ..isFavorite = false
-            ..createdAt = DateTime(2000)
-            ..updatedAt = DateTime(2000)
-            ..isCustom = false,
+  void _showMarkAsUnpaidDialog(Bill bill) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Mark as Unpaid'),
+        content: Text(
+          'Mark "${bill.name}" as unpaid?\n\n'
+          'This will reset the payment status.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              ref.read(billsProvider.notifier).markAsUnpaid(bill.id);
+              ref.read(dashboardProvider.notifier).loadDashboard();
+              Navigator.pop(context);
+            },
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).brightness == Brightness.dark
+                  ? LifeFlowPalette.darkWarning
+                  : LifeFlowPalette.lightWarning,
+            ),
+            child: const Text('Mark as Unpaid'),
+          ),
+        ],
+      ),
     );
+  }
+
+  void _showMarkAsPaidDialog(Bill bill) async {
+    final shouldMarkPaid = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Mark as Paid'),
+        content: Text(
+          'Mark "${bill.name}" as paid?\n\n'
+          'Amount: ${Currencies.fromCode(bill.currency).format(bill.amount)}',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Mark as Paid'),
+          ),
+        ],
+      ),
+    );
+
+    if (shouldMarkPaid != true) return;
+
+    await ref.read(billsProvider.notifier).markAsPaid(bill.id);
+    await ref.read(dashboardProvider.notifier).loadDashboard();
+
+    if (!mounted) return;
+
+    // Offer to record the payment as an expense.
+    final shouldCreateExpense = await BillToMoneyAutomation.instance
+        .showCreateExpenseDialog(context: context, bill: bill);
+
+    if (shouldCreateExpense && mounted) {
+      await BillToMoneyAutomation.instance.createExpenseFromBill(
+        context: context,
+        bill: bill,
+        categoryId: bill.categoryId,
+      );
+      if (mounted) {
+        await ref.read(dashboardProvider.notifier).loadDashboard();
+      }
+    }
+  }
+
+  // ─── Details pop-up ───────────────────────────────────────────────────
+
+  void _showBillDetails(Bill bill) {
+    final state = ref.read(billsProvider);
+    final category = _categoryOf(bill, state);
+    final account = bill.accountId == null
+        ? null
+        : _accountCache[bill.accountId];
+    final isPaid = bill.status == BillStatus.paid;
+    final recurring = bill.recurrence != BillRecurrence.oneTime;
+    final now = DateTime.now();
+    String full(DateTime d) => DateFormat('EEE, d MMM y').format(d);
 
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: LifeFlowScreenTheme.bills(context).card,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
       builder: (context) => DraggableScrollableSheet(
-        initialChildSize: 0.6,
-        minChildSize: 0.4,
-        maxChildSize: 0.9,
+        initialChildSize: 0.66,
+        minChildSize: 0.3,
+        maxChildSize: 0.92,
         expand: false,
-        builder: (context, scrollController) => SingleChildScrollView(
-          controller: scrollController,
-          child: Container(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  bill.name,
-                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
+        // Details scroll; the buttons stay pinned at the bottom.
+        builder: (context, scrollController) => Column(
+          children: [
+            Expanded(
+              child: SingleChildScrollView(
+                controller: scrollController,
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    EntranceMotion(
+                      style: EntranceStyle.pop,
+                      child: BillDetailHero(
+                        bill: bill,
+                        now: now,
+                        categoryIcon: IconPicker.getIcon(
+                          category?.iconKey ?? 'receipt',
+                        ),
+                        categoryColor: _categoryColor(bill, category),
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    DetailInfoCard(
+                      rows: [
+                        (
+                          Icons.category_outlined,
+                          'Category',
+                          category?.name ?? 'Unknown',
+                        ),
+                        if (!isPaid)
+                          (
+                            Icons.event_rounded,
+                            'Due date',
+                            full(bill.nextDueDate),
+                          ),
+                        (
+                          Icons.autorenew_rounded,
+                          'Repeats',
+                          billRecurrenceName(bill.recurrence),
+                        ),
+                        if (recurring && !isPaid)
+                          (
+                            Icons.redo_rounded,
+                            'After that',
+                            full(
+                              nextBillDueDate(
+                                bill.nextDueDate,
+                                bill.recurrence,
+                              ),
+                            ),
+                          ),
+                        if (account != null)
+                          (Icons.credit_card_rounded, 'Pay from', account.name),
+                        if (bill.lastPaidAt != null)
+                          (
+                            Icons.task_alt_rounded,
+                            'Last paid',
+                            full(bill.lastPaidAt!),
+                          ),
+                        if (bill.currency != CurrencyService.instance.code)
+                          (
+                            Icons.currency_exchange_rounded,
+                            'Currency',
+                            '${bill.currency} · '
+                                '${Currencies.fromCode(bill.currency).name}',
+                          ),
+                      ],
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 16),
-                _DetailRow(
-                  icon: Icons.category,
-                  label: 'Category',
-                  value: category.name,
-                ),
-                _DetailRow(
-                  icon: Icons.attach_money,
-                  label: 'Amount',
-                  value: Currencies.fromCode(bill.currency).format(bill.amount),
-                ),
-                _DetailRow(
-                  icon: Icons.calendar_today,
-                  label: 'Due Date',
-                  value: _formatDate(bill.nextDueDate),
-                ),
-                _DetailRow(
-                  icon: Icons.repeat,
-                  label: 'Recurrence',
-                  value: _getRecurrenceName(bill.recurrence),
-                ),
-                _DetailRow(
-                  icon: Icons.info,
-                  label: 'Status',
-                  value: _getStatusName(bill.status),
-                ),
-                if (bill.lastPaidAt != null)
-                  _DetailRow(
-                    icon: Icons.check_circle,
-                    label: 'Last Paid',
-                    value: _formatDate(bill.lastPaidAt!),
-                  ),
-                const SizedBox(height: 24),
-                SheetActionBar(
+              ),
+            ),
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                child: SheetActionBar(
                   actions: [
                     SheetAction(
                       label: 'Delete',
@@ -1178,22 +994,13 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
                       label: 'Edit',
                       icon: Icons.edit_rounded,
                       // Main action once paid; a tile while still due.
-                      primary: bill.status == BillStatus.paid,
-                      onTap: () async {
+                      primary: isPaid,
+                      onTap: () {
                         Navigator.pop(context);
-                        final result = await Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => AddEditBillScreen(bill: bill),
-                          ),
-                        );
-                        if (result == true) {
-                          ref.read(billsProvider.notifier).loadData();
-                          ref.read(dashboardProvider.notifier).loadDashboard();
-                        }
+                        _editBill(bill);
                       },
                     ),
-                    if (bill.status == BillStatus.paid)
+                    if (isPaid)
                       SheetAction(
                         label: 'Mark unpaid',
                         icon: Icons.replay_rounded,
@@ -1214,166 +1021,10 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
                       ),
                   ],
                 ),
-                const SizedBox(height: 16),
-              ],
+              ),
             ),
-          ),
+          ],
         ),
-      ),
-    );
-  }
-
-  String _getRecurrenceName(BillRecurrence recurrence) {
-    switch (recurrence) {
-      case BillRecurrence.oneTime:
-        return 'One-time';
-      case BillRecurrence.monthly:
-        return 'Monthly';
-      case BillRecurrence.everyTwoMonths:
-        return 'Every 2 Months';
-      case BillRecurrence.everyThreeMonths:
-        return 'Every 3 Months (Quarterly)';
-      case BillRecurrence.everyFourMonths:
-        return 'Every 4 Months';
-      case BillRecurrence.everySixMonths:
-        return 'Every 6 Months (Semi-annually)';
-      case BillRecurrence.yearly:
-        return 'Yearly';
-    }
-  }
-
-  String _getRecurrenceShortName(BillRecurrence recurrence) {
-    switch (recurrence) {
-      case BillRecurrence.oneTime:
-        return 'One-time';
-      case BillRecurrence.monthly:
-        return 'Monthly';
-      case BillRecurrence.everyTwoMonths:
-        return 'Every 2 Mo';
-      case BillRecurrence.everyThreeMonths:
-        return 'Quarterly';
-      case BillRecurrence.everyFourMonths:
-        return 'Every 4 Mo';
-      case BillRecurrence.everySixMonths:
-        return 'Semi-annual';
-      case BillRecurrence.yearly:
-        return 'Yearly';
-    }
-  }
-
-  String _getStatusName(BillStatus status) {
-    switch (status) {
-      case BillStatus.pending:
-        return 'Pending';
-      case BillStatus.paid:
-        return 'Paid';
-      case BillStatus.overdue:
-        return 'Overdue';
-    }
-  }
-
-  String _formatDate(DateTime date) {
-    return '${date.day}/${date.month}/${date.year}';
-  }
-
-  IconData _getStatusIcon(BillStatus status) {
-    switch (status) {
-      case BillStatus.pending:
-        return Icons.access_time;
-      case BillStatus.overdue:
-        return Icons.warning;
-      case BillStatus.paid:
-        return Icons.check_circle;
-    }
-  }
-
-  String _getEmptyMessage(BillStatus status) {
-    switch (status) {
-      case BillStatus.pending:
-        return 'No upcoming bills';
-      case BillStatus.overdue:
-        return 'No overdue bills';
-      case BillStatus.paid:
-        return 'No payment history';
-    }
-  }
-
-  IconData _getCategoryIcon(String? iconKey) {
-    return IconPicker.getIcon(iconKey ?? 'receipt');
-  }
-
-  Widget _buildCurrencySymbol(String currencyCode, bool isOverdue) {
-    final currency = Currencies.fromCode(currencyCode);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    // Use red/orange for overdue, primary for normal
-    final color = isOverdue
-        ? (isDark ? LifeFlowPalette.darkDanger : LifeFlowPalette.lightDanger)
-        : (isDark ? LifeFlowPalette.darkWarning : LifeFlowPalette.lightWarning);
-
-    if (currency.pngAsset != null) {
-      return Image.asset(
-        currency.pngAsset!,
-        width: 14,
-        height: 14,
-        color: color,
-        colorBlendMode: BlendMode.srcIn,
-      );
-    } else {
-      return Text(
-        currency.symbol,
-        style: TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.bold,
-          color: color,
-        ),
-      );
-    }
-  }
-}
-
-class _DetailRow extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final String value;
-
-  const _DetailRow({
-    required this.icon,
-    required this.label,
-    required this.value,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(
-            icon,
-            size: 20,
-            color: Theme.of(context).textTheme.bodySmall?.color,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(label, style: Theme.of(context).textTheme.bodySmall),
-                const SizedBox(height: 4),
-                Text(
-                  value,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
-            ),
-          ),
-        ],
       ),
     );
   }

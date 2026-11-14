@@ -19,6 +19,9 @@ import '../../data/repositories/category_repository.dart';
 import '../../core/utils/error_handler.dart';
 import '../../core/utils/validators.dart';
 import '../../app/theme/lifeflow_theme.dart';
+import '../../core/utils/category_colors.dart';
+import '../../core/widgets/motion.dart';
+import 'widgets/bill_parts.dart';
 
 class AddEditBillScreen extends ConsumerStatefulWidget {
   final Bill? bill;
@@ -50,6 +53,8 @@ class _AddEditBillScreenState extends ConsumerState<AddEditBillScreen> {
     super.initState();
     _loadCategories();
     _loadAccounts();
+    _nameController.addListener(_refreshPreview);
+    _amountController.addListener(_refreshPreview);
 
     if (widget.bill != null) {
       _nameController.text = widget.bill!.name;
@@ -99,8 +104,14 @@ class _AddEditBillScreenState extends ConsumerState<AddEditBillScreen> {
     });
   }
 
+  void _refreshPreview() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
+    _nameController.removeListener(_refreshPreview);
+    _amountController.removeListener(_refreshPreview);
     _nameController.dispose();
     _amountController.dispose();
     super.dispose();
@@ -184,6 +195,32 @@ class _AddEditBillScreenState extends ConsumerState<AddEditBillScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    EntranceMotion(
+                      style: EntranceStyle.flip,
+                      child: BillPreviewCard(
+                        name: _nameController.text.trim(),
+                        amount:
+                            double.tryParse(
+                              _amountController.text.replaceAll(',', ''),
+                            ) ??
+                            0,
+                        currency: _selectedCurrency,
+                        recurrence: _recurrence,
+                        dueDate: _dueDate,
+                        categoryName: _selectedCategory?.name,
+                        categoryIcon: _selectedCategory == null
+                            ? Icons.receipt_long_rounded
+                            : IconPicker.getIcon(_selectedCategory!.iconKey),
+                        categoryColor: _selectedCategory == null
+                            ? billToneColor(context, BillTone.soon)
+                            : categoryColorFor(
+                                id: _selectedCategory!.id,
+                                colorValue: _selectedCategory!.colorValue,
+                              ),
+                        colors: colors,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
                     // Name + amount
                     FormSection(
                       colors: colors,
@@ -200,6 +237,25 @@ class _AddEditBillScreenState extends ConsumerState<AddEditBillScreen> {
                           validator: Validators.billName,
                           autofocus: widget.bill == null,
                         ),
+                        if (!isEdit) ...[
+                          const SizedBox(height: 8),
+                          // One-tap common bill names.
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [
+                              for (final s in kBillNameSuggestions)
+                                ActionChip(
+                                  label: Text(s),
+                                  visualDensity: VisualDensity.compact,
+                                  onPressed: () {
+                                    HapticFeedback.selectionClick();
+                                    _nameController.text = s;
+                                  },
+                                ),
+                            ],
+                          ),
+                        ],
                         const SizedBox(height: 16),
                         _buildAmountFieldWithCurrency(),
                       ],
@@ -329,52 +385,34 @@ class _AddEditBillScreenState extends ConsumerState<AddEditBillScreen> {
     );
   }
 
+  /// Repeat options as chips (all visible at once, one tap to choose).
   Widget _buildRecurrenceDropdown() {
-    return InputDecorator(
-      decoration: const InputDecoration(
-        contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        prefixIcon: Icon(Icons.repeat_rounded),
-      ),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<BillRecurrence>(
-          value: _recurrence,
-          isExpanded: true,
-          icon: const Icon(Icons.arrow_drop_down),
-          items: const [
-            DropdownMenuItem(
-              value: BillRecurrence.oneTime,
-              child: Text('One-time'),
+    final tone = billToneColor(context, BillTone.soon);
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final r in BillRecurrence.values)
+          ChoiceChip(
+            label: Text(billRecurrenceName(r)),
+            selected: _recurrence == r,
+            showCheckmark: false,
+            selectedColor: tone.withValues(alpha: 0.18),
+            labelStyle: TextStyle(
+              fontWeight: _recurrence == r ? FontWeight.w800 : FontWeight.w500,
+              color: _recurrence == r ? tone : null,
             ),
-            DropdownMenuItem(
-              value: BillRecurrence.monthly,
-              child: Text('Monthly'),
+            side: BorderSide(
+              color: _recurrence == r
+                  ? tone.withValues(alpha: 0.5)
+                  : Theme.of(context).dividerColor,
             ),
-            DropdownMenuItem(
-              value: BillRecurrence.everyTwoMonths,
-              child: Text('Every 2 Months'),
-            ),
-            DropdownMenuItem(
-              value: BillRecurrence.everyThreeMonths,
-              child: Text('Every 3 Months (Quarterly)'),
-            ),
-            DropdownMenuItem(
-              value: BillRecurrence.everyFourMonths,
-              child: Text('Every 4 Months'),
-            ),
-            DropdownMenuItem(
-              value: BillRecurrence.everySixMonths,
-              child: Text('Every 6 Months (Semi-annually)'),
-            ),
-            DropdownMenuItem(
-              value: BillRecurrence.yearly,
-              child: Text('Yearly'),
-            ),
-          ],
-          onChanged: (BillRecurrence? value) {
-            if (value != null) setState(() => _recurrence = value);
-          },
-        ),
-      ),
+            onSelected: (_) {
+              HapticFeedback.selectionClick();
+              setState(() => _recurrence = r);
+            },
+          ),
+      ],
     );
   }
 
