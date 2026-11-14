@@ -1,8 +1,15 @@
-import '../../core/branding/app_brand.dart';
-import 'package:package_info_plus/package_info_plus.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:lifeflow/app/theme/lifeflow_theme.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import 'package:share_plus/share_plus.dart';
+
+import '../../core/branding/app_brand.dart';
+import '../../core/config/app_links_config.dart';
+import '../../core/widgets/motion.dart';
+import '../accounts/widgets/account_card.dart' show BankCardSurface;
 import 'privacy_policy_screen.dart';
+import 'support_links.dart';
 import 'terms_of_service_screen.dart';
 
 class AboutScreen extends StatelessWidget {
@@ -10,10 +17,69 @@ class AboutScreen extends StatelessWidget {
 
   static final Future<PackageInfo> _packageInfo = PackageInfo.fromPlatform();
 
+  static const _features = [
+    (
+      Icons.account_balance_wallet_rounded,
+      'Money',
+      'Income, expenses & accounts',
+      Color(0xFF10B981),
+    ),
+    (
+      Icons.receipt_long_rounded,
+      'Bills',
+      'Reminders before due',
+      Color(0xFFF59E0B),
+    ),
+    (
+      Icons.task_alt_rounded,
+      'Tasks',
+      'To-dos with due dates',
+      Color(0xFF8B5CF6),
+    ),
+    (
+      Icons.build_rounded,
+      'Services',
+      'Car, AC, home upkeep',
+      Color(0xFF0EA5E9),
+    ),
+    (
+      Icons.pie_chart_rounded,
+      'Reports',
+      'Where your money goes',
+      Color(0xFFEC4899),
+    ),
+    (
+      Icons.repeat_rounded,
+      'Recurring',
+      'Salary, rent, subscriptions',
+      Color(0xFF6366F1),
+    ),
+  ];
+
+  void _push(BuildContext context, Widget screen) {
+    HapticFeedback.lightImpact();
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
+  }
+
+  Future<void> _share(BuildContext context) async {
+    HapticFeedback.lightImpact();
+    try {
+      await Share.share(
+        AppLinksConfig.getShareMessage(),
+        subject: AppBrand.fullName,
+      );
+    } catch (_) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Unable to share')));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = LifeFlowScreenTheme.services(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent = LifeFlowPalette.brandEndOf(context);
 
     return Scaffold(
       backgroundColor: colors.body,
@@ -24,157 +90,306 @@ class AboutScreen extends StatelessWidget {
         scrolledUnderElevation: 0,
         title: const Text('About LifeFlow'),
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+        children: [
+          EntranceMotion(
+            style: EntranceStyle.flip,
+            child: _AboutHero(packageInfo: _packageInfo),
+          ),
+          const SizedBox(height: 18),
+
+          EntranceMotion(
+            index: 1,
+            child: _SectionLabel('What\'s inside', accent: accent),
+          ),
+          EntranceMotion(
+            index: 2,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                const gap = 10.0;
+                final width = (constraints.maxWidth - gap) / 2;
+                return Wrap(
+                  spacing: gap,
+                  runSpacing: gap,
+                  children: [
+                    for (final f in _features)
+                      SizedBox(
+                        width: width,
+                        child: _FeatureTile(
+                          icon: f.$1,
+                          title: f.$2,
+                          text: f.$3,
+                          color: f.$4,
+                          colors: colors,
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 18),
+
+          EntranceMotion(
+            index: 3,
+            child: _SectionLabel('Built for privacy', accent: accent),
+          ),
+          EntranceMotion(
+            index: 4,
+            child: _ListCard(
+              colors: colors,
+              children: [
+                _InfoRow(
+                  icon: Icons.phone_android_rounded,
+                  title: 'Stays on your phone',
+                  text: 'Your records are never uploaded to our servers.',
+                  accent: accent,
+                ),
+                _InfoRow(
+                  icon: Icons.lock_outline_rounded,
+                  title: 'PIN & fingerprint lock',
+                  text: 'Only you can open your LifeFlow.',
+                  accent: accent,
+                ),
+                _InfoRow(
+                  icon: Icons.money_off_rounded,
+                  title: 'No ads, no selling data',
+                  text: 'We earn from Premium, not from you.',
+                  accent: accent,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 18),
+
+          EntranceMotion(
+            index: 5,
+            child: _SectionLabel('Support', accent: accent),
+          ),
+          EntranceMotion(
+            index: 6,
+            child: _ListCard(
+              colors: colors,
+              children: [
+                _ActionRow(
+                  icon: Icons.mail_outline_rounded,
+                  title: 'Send feedback',
+                  subtitle: kSupportEmail,
+                  accent: accent,
+                  onTap: () => openSupportEmail(context),
+                ),
+                _ActionRow(
+                  icon: Icons.bug_report_outlined,
+                  title: 'Report a bug',
+                  subtitle: 'Tell us what went wrong',
+                  accent: accent,
+                  onTap: () =>
+                      openSupportEmail(context, subject: 'LifeFlow bug report'),
+                ),
+                _ActionRow(
+                  icon: Icons.star_outline_rounded,
+                  title: 'Rate LifeFlow',
+                  subtitle: 'On Google Play',
+                  accent: accent,
+                  onTap: () =>
+                      openExternalLink(context, AppLinksConfig.playStoreUrl),
+                ),
+                _ActionRow(
+                  icon: Icons.share_outlined,
+                  title: 'Share with a friend',
+                  subtitle: 'Send a download link',
+                  accent: accent,
+                  onTap: () => _share(context),
+                ),
+                _ActionRow(
+                  icon: Icons.language_rounded,
+                  title: 'Website',
+                  subtitle: 'watermelon.team',
+                  accent: accent,
+                  onTap: () => openExternalLink(context, kCompanyWebsite),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 18),
+
+          EntranceMotion(
+            index: 7,
+            child: _SectionLabel('Legal', accent: accent),
+          ),
+          EntranceMotion(
+            index: 8,
+            child: _ListCard(
+              colors: colors,
+              children: [
+                _ActionRow(
+                  icon: Icons.shield_outlined,
+                  title: 'Privacy Policy',
+                  subtitle: 'What stays on your phone',
+                  accent: accent,
+                  onTap: () => _push(context, const PrivacyPolicyScreen()),
+                ),
+                _ActionRow(
+                  icon: Icons.gavel_rounded,
+                  title: 'Terms of Service',
+                  subtitle: 'The rules for using LifeFlow',
+                  accent: accent,
+                  onTap: () => _push(context, const TermsOfServiceScreen()),
+                ),
+                _ActionRow(
+                  icon: Icons.description_outlined,
+                  title: 'Open-source licences',
+                  subtitle: 'Libraries LifeFlow is built with',
+                  accent: accent,
+                  onTap: () async {
+                    HapticFeedback.lightImpact();
+                    final info = await _packageInfo;
+                    if (!context.mounted) return;
+                    showLicensePage(
+                      context: context,
+                      applicationName: AppBrand.name,
+                      applicationVersion: info.version,
+                      applicationLegalese:
+                          '© ${DateTime.now().year} WaterMelon',
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 24),
+
+          Text(
+            '© ${DateTime.now().year} WaterMelon. All rights reserved.',
+            style: Theme.of(context).textTheme.bodySmall,
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Made with ❤️ by WaterMelon',
+            style: Theme.of(context).textTheme.bodySmall,
+            textAlign: TextAlign.center,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AboutHero extends StatelessWidget {
+  final Future<PackageInfo> packageInfo;
+
+  const _AboutHero({required this.packageInfo});
+
+  @override
+  Widget build(BuildContext context) {
+    const white70 = Color(0xB3FFFFFF);
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.2,
+      child: BankCardSurface(
+        colors: [
+          LifeFlowPalette.brandStartOf(context),
+          LifeFlowPalette.brandEndOf(context),
+        ],
+        padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
         child: Column(
           children: [
             Container(
+              padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: colors.card,
-                borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
-                border: Border.all(
-                  color: Theme.of(context).dividerColor,
-                  width: 1,
-                ),
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(24),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: isDark ? 0.12 : 0.03),
-                    blurRadius: 14,
-                    offset: const Offset(0, 6),
+                    color: Colors.black.withValues(alpha: 0.18),
+                    blurRadius: 20,
+                    offset: const Offset(0, 8),
                   ),
                 ],
               ),
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  children: [
-                    const LifeFlowBrand(logoSize: 128, nameSize: 28),
-                    const SizedBox(height: 12),
-                    FutureBuilder<PackageInfo>(
-                      future: _packageInfo,
-                      builder: (context, snapshot) {
-                        final package = snapshot.data;
-                        return Text(
-                          package == null
-                              ? (snapshot.hasError
-                                  ? 'Version unavailable'
-                                  : 'Loading version...')
-                              : 'Version ${package.version} (${package.buildNumber})',
-                          style: Theme.of(context).textTheme.bodyMedium,
-                        );
-                      },
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'One app for money, tasks & life',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        fontStyle: FontStyle.italic,
+              child: Image.asset(
+                AppBrand.logoAsset,
+                width: 64,
+                height: 64,
+                excludeFromSemantics: true,
+              ),
+            ),
+            const SizedBox(height: 14),
+            const Text(
+              AppBrand.name,
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 26,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.3,
+              ),
+            ),
+            const Text(
+              AppBrand.byline,
+              style: TextStyle(color: white70, fontSize: 13),
+            ),
+            const SizedBox(height: 10),
+            const Text(
+              'One calm place for your money, bills, tasks and services.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.white, fontSize: 14, height: 1.4),
+            ),
+            const SizedBox(height: 14),
+            FutureBuilder<PackageInfo>(
+              future: packageInfo,
+              builder: (context, snapshot) {
+                final info = snapshot.data;
+                final label = info == null
+                    ? (snapshot.hasError ? 'Version unavailable' : 'Version …')
+                    : 'Version ${info.version} (${info.buildNumber})';
+                return Material(
+                  color: Colors.white.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(20),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(20),
+                    // Copy the version for support emails.
+                    onTap: info == null
+                        ? null
+                        : () async {
+                            HapticFeedback.selectionClick();
+                            await Clipboard.setData(
+                              ClipboardData(text: '${AppBrand.name} $label'),
+                            );
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Version copied')),
+                            );
+                          },
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.verified_rounded,
+                            size: 14,
+                            color: Colors.white,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            label,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            _InfoSectionCard(
-              title: 'About',
-              colors: colors,
-              isDark: isDark,
-              child: Text(
-                'LifeFlow by WaterMelon is your all-in-one personal finance and productivity companion. Track expenses, manage bills, organize tasks, and monitor asset maintenance — all in one privacy-focused app.',
-                style: Theme.of(
-                  context,
-                ).textTheme.bodyMedium?.copyWith(height: 1.6),
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            _InfoSectionCard(
-              title: 'Key Features',
-              colors: colors,
-              isDark: isDark,
-              child: Column(
-                children: const [
-                  _FeatureRow(Icons.attach_money, 'Money Management'),
-                  _FeatureRow(Icons.receipt, 'Bills & Payments'),
-                  _FeatureRow(Icons.task_alt, 'Task Management'),
-                  _FeatureRow(Icons.build, 'Service Tracking'),
-                  _FeatureRow(Icons.repeat, 'Recurring Transactions'),
-                  _FeatureRow(Icons.bar_chart, 'Financial Reports'),
-                  _FeatureRow(Icons.dark_mode, 'Dark Mode'),
-                  _FeatureRow(Icons.lock, 'Privacy & Security'),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            _InfoSectionCard(
-              title: 'Legal',
-              colors: colors,
-              isDark: isDark,
-              child: Column(
-                children: [
-                  _NavTile(
-                    icon: Icons.policy_outlined,
-                    title: 'Privacy Policy',
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => const PrivacyPolicyScreen(),
-                        ),
-                      );
-                    },
                   ),
-                  const SizedBox(height: 8),
-                  _NavTile(
-                    icon: Icons.description_outlined,
-                    title: 'Terms of Service',
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => const TermsOfServiceScreen(),
-                        ),
-                      );
-                    },
-                  ),
-                ],
-              ),
+                );
+              },
             ),
-            const SizedBox(height: 16),
-
-            _InfoSectionCard(
-              title: 'Contact & Support',
-              colors: colors,
-              isDark: isDark,
-              child: Column(
-                children: const [
-                  _ContactRow(Icons.email_outlined, 'support@watermelon.team'),
-                  _ContactRow(
-                    Icons.language_outlined,
-                    'https://watermelon.team/',
-                  ),
-                  _ContactRow(Icons.bug_report_outlined, 'Report a Bug'),
-                  _ContactRow(Icons.star_outline, 'Rate Us'),
-                ],
-              ),
-            ),
-            const SizedBox(height: 20),
-
-            Text(
-              '© ${DateTime.now().year} WaterMelon & LifeFlow. All rights reserved.',
-              style: Theme.of(context).textTheme.bodySmall,
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Made with ❤️ for better financial management',
-              style: Theme.of(context).textTheme.bodySmall,
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 24),
           ],
         ),
       ),
@@ -182,147 +397,239 @@ class AboutScreen extends StatelessWidget {
   }
 }
 
-class _InfoSectionCard extends StatelessWidget {
-  final String title;
-  final Widget child;
-  final LifeFlowScreenColors colors;
-  final bool isDark;
+class _SectionLabel extends StatelessWidget {
+  final String text;
+  final Color accent;
 
-  const _InfoSectionCard({
+  const _SectionLabel(this.text, {required this.accent});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 4, bottom: 10),
+      child: Text(
+        text.toUpperCase(),
+        style: TextStyle(
+          color: accent,
+          fontSize: 12,
+          fontWeight: FontWeight.w800,
+          letterSpacing: 1.1,
+        ),
+      ),
+    );
+  }
+}
+
+class _FeatureTile extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String text;
+  final Color color;
+  final LifeFlowScreenColors colors;
+
+  const _FeatureTile({
+    required this.icon,
     required this.title,
-    required this.child,
+    required this.text,
+    required this.color,
     required this.colors,
-    required this.isDark,
   });
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: colors.card,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: theme.dividerColor),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: Icon(icon, size: 19, color: color),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            title,
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            text,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodySmall,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ListCard extends StatelessWidget {
+  final LifeFlowScreenColors colors;
+  final List<Widget> children;
+
+  const _ListCard({required this.colors, required this.children});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     return Container(
       decoration: BoxDecoration(
         color: colors.card,
         borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
-        border: Border.all(color: Theme.of(context).dividerColor, width: 1),
+        border: Border.all(color: theme.dividerColor),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.12 : 0.03),
+            color: Colors.black.withValues(alpha: isDark ? 0.10 : 0.03),
             blurRadius: 14,
             offset: const Offset(0, 6),
           ),
         ],
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title, style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 12),
-            child,
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          for (var i = 0; i < children.length; i++) ...[
+            if (i > 0)
+              Divider(height: 1, indent: 64, color: theme.dividerColor),
+            children[i],
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _FeatureRow extends StatelessWidget {
-  final IconData icon;
-  final String text;
-
-  const _FeatureRow(this.icon, this.text);
-
-  @override
-  Widget build(BuildContext context) {
-    final primary = Theme.of(context).colorScheme.primary;
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Row(
-        children: [
-          Icon(icon, size: 20, color: primary),
-          const SizedBox(width: 12),
-          Text(text, style: Theme.of(context).textTheme.bodyMedium),
         ],
       ),
     );
   }
 }
 
-class _ContactRow extends StatelessWidget {
-  final IconData icon;
-  final String text;
-
-  const _ContactRow(this.icon, this.text);
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Row(
-        children: [
-          Icon(
-            icon,
-            size: 20,
-            color: Theme.of(context).textTheme.bodySmall?.color,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(text, style: Theme.of(context).textTheme.bodyMedium),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _NavTile extends StatelessWidget {
+class _InfoRow extends StatelessWidget {
   final IconData icon;
   final String title;
-  final VoidCallback onTap;
+  final String text;
+  final Color accent;
 
-  const _NavTile({
+  const _InfoRow({
     required this.icon,
     required this.title,
+    required this.text,
+    required this.accent,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      child: Row(
+        children: [
+          _IconBox(icon: icon, accent: accent),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(text, style: theme.textTheme.bodySmall),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ActionRow extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final Color accent;
+  final VoidCallback onTap;
+
+  const _ActionRow({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.accent,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    final primary = Theme.of(context).colorScheme.primary;
-
+    final theme = Theme.of(context);
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(18),
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surface,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: Theme.of(context).dividerColor, width: 1),
-        ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         child: Row(
           children: [
-            Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                color: primary.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Icon(icon, color: primary, size: 20),
-            ),
-            const SizedBox(width: 12),
+            _IconBox(icon: icon, accent: accent),
+            const SizedBox(width: 14),
             Expanded(
-              child: Text(title, style: Theme.of(context).textTheme.labelLarge),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ],
+              ),
             ),
             Icon(
-              Icons.arrow_forward_ios,
-              size: 16,
-              color: Theme.of(context).textTheme.bodySmall?.color,
+              Icons.chevron_right_rounded,
+              color: theme.textTheme.bodySmall?.color,
             ),
           ],
         ),
       ),
+    );
+  }
+}
+
+class _IconBox extends StatelessWidget {
+  final IconData icon;
+  final Color accent;
+
+  const _IconBox({required this.icon, required this.accent});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 36,
+      height: 36,
+      decoration: BoxDecoration(
+        color: accent.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(11),
+      ),
+      child: Icon(icon, size: 19, color: accent),
     );
   }
 }

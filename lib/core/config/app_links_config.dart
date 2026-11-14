@@ -71,7 +71,6 @@ Track expenses, bills, tasks, services all in one app. Stay organized and never 
 
 Download now:
 Android: $playStoreUrl
-// iOS: $appStoreUrl
 
 #LifeFlow #PersonalFinance #Productivity''';
   }

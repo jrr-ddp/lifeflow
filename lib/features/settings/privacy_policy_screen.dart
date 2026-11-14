@@ -1,280 +1,189 @@
 import 'package:flutter/material.dart';
-import 'package:lifeflow/app/theme/lifeflow_theme.dart';
 
+import 'legal_document_screen.dart';
+import 'support_links.dart';
+
+/// The Privacy Policy. Change [privacyPolicy.updated] whenever the meaning
+/// of the text changes.
 class PrivacyPolicyScreen extends StatelessWidget {
   const PrivacyPolicyScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final colors = LifeFlowScreenTheme.services(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primary = Theme.of(context).colorScheme.primary;
-
-    return Scaffold(
-      backgroundColor: colors.body,
-      appBar: AppBar(
-        backgroundColor: colors.header,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        title: const Text('Privacy Policy'),
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _PolicyHeaderCard(
-              title: 'LifeFlow Privacy Policy',
-              subtitle:
-                  'Last Updated: ${DateTime.now().day}/${DateTime.now().month}/${DateTime.now().year}',
-              colors: colors,
-              isDark: isDark,
-            ),
-            const SizedBox(height: 16),
-
-            _PolicySectionCard(
-              title: 'Introduction',
-              content:
-                  'LifeFlow ("we," "our," or "us") is committed to protecting your privacy. This Privacy Policy explains how we collect, use, disclose, and safeguard your information when you use our mobile application.',
-              colors: colors,
-              isDark: isDark,
-            ),
-            _PolicySectionCard(
-              title: 'Information We Collect',
-              content:
-                  'We collect information that you provide directly to us:\n\n'
-                  '• Financial Data: Income, expenses, bills, and transaction details\n'
-                  '• Personal Data: Categories, notes, and preferences you create\n'
-                  '• Task Data: Tasks, due dates, and completion status\n'
-                  '• Service Records: Asset maintenance history and schedules\n'
-                  '• App Usage: Settings, preferences, and app interactions\n\n'
-                  'All data is stored locally on your device by default.',
-              colors: colors,
-              isDark: isDark,
-            ),
-            _PolicySectionCard(
-              title: 'How We Use Your Information',
-              content:
-                  'We use the information we collect to:\n\n'
-                  '• Provide and maintain the app\'s functionality\n'
-                  '• Track your income, expenses, bills, and tasks\n'
-                  '• Send you notifications and reminders\n'
-                  '• Generate reports and insights\n'
-                  '• Improve and optimize the app experience\n'
-                  '• Provide customer support',
-              colors: colors,
-              isDark: isDark,
-            ),
-            _PolicySectionCard(
-              title: 'Data Storage and Security',
-              content:
-                  '• Local Storage: Your data is stored locally on your device using encrypted database (Isar)\n'
-                  '• App Lock: Optional PIN or biometric protection\n'
-                  '• No Cloud Default: Data stays on your device unless you enable cloud sync (future feature)\n'
-                  '• Encryption: All sensitive data is encrypted at rest\n'
-                  '• No Third-Party Sharing: We do not sell or share your data with third parties',
-              colors: colors,
-              isDark: isDark,
-            ),
-            _PolicySectionCard(
-              title: 'Your Rights',
-              content:
-                  'You have the right to:\n\n'
-                  '• Access your data at any time\n'
-                  '• Export your data (CSV/JSON format)\n'
-                  '• Delete your data (uninstall app removes all data)\n'
-                  '• Opt-out of notifications\n'
-                  '• Control app permissions',
-              colors: colors,
-              isDark: isDark,
-            ),
-            _PolicySectionCard(
-              title: 'Permissions We Request',
-              content:
-                  '• Notifications: To send bill and task reminders\n'
-                  '• Biometric (Optional): For app lock security\n'
-                  '• Microphone (Optional): Only while you tap the mic button to '
-                  'dictate a note, title, or description into a text field. '
-                  'The microphone is never used in the background.\n'
-                  '• Storage (Future): For receipt photo storage\n'
-                  '• Camera (Future): For receipt scanning (OCR feature)\n\n'
-                  'You can manage permissions in your device settings.',
-              colors: colors,
-              isDark: isDark,
-            ),
-            _PolicySectionCard(
-              title: 'Voice Input',
-              content:
-                  'When you use the mic button to dictate text, your speech is '
-                  'converted to text by your device\'s own speech-recognition '
-                  'service:\n\n'
-                  '• On phones that support on-device recognition, the audio '
-                  'never leaves your device.\n'
-                  '• On other phones, the operating system may send the audio '
-                  'to its speech service (e.g. Google or Apple) to transcribe '
-                  'it, under that provider\'s privacy policy. LifeFlow does not '
-                  'choose or control this.\n'
-                  '• LifeFlow only receives the finished text. We do not record, '
-                  'store, or transmit audio ourselves.',
-              colors: colors,
-              isDark: isDark,
-            ),
-            _PolicySectionCard(
-              title: 'Data Retention',
-              content:
-                  '• Your data is retained locally on your device\n'
-                  '• Data persists until you delete it or uninstall the app\n'
-                  '• No automatic data deletion\n'
-                  '• You control your data completely',
-              colors: colors,
-              isDark: isDark,
-            ),
-            _PolicySectionCard(
-              title: 'Children\'s Privacy',
-              content:
-                  'LifeFlow is not intended for children under 13. We do not knowingly collect personal information from children under 13.',
-              colors: colors,
-              isDark: isDark,
-            ),
-            _PolicySectionCard(
-              title: 'Changes to This Policy',
-              content:
-                  'We may update this Privacy Policy from time to time. Changes will be posted within the app, and the "Last Updated" date will be revised.',
-              colors: colors,
-              isDark: isDark,
-            ),
-            _PolicySectionCard(
-              title: 'Contact Us',
-              content:
-                  'If you have questions about this Privacy Policy, please contact us at:\n\n'
-                  'Email: support@watermelon.team\n'
-                  'Website: https://watermelon.team/',
-              colors: colors,
-              isDark: isDark,
-            ),
-            const SizedBox(height: 16),
-
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: primary.withValues(alpha: 0.10),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: primary.withValues(alpha: 0.22),
-                  width: 1,
-                ),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(Icons.shield_outlined, color: primary),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      'LifeFlow is designed with privacy first. Your financial data stays on your device unless you explicitly enable a future sync feature.',
-                      style: Theme.of(
-                        context,
-                      ).textTheme.bodyMedium?.copyWith(height: 1.5),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 24),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      LegalDocumentScreen(document: privacyPolicy);
 }
 
-class _PolicyHeaderCard extends StatelessWidget {
-  final String title;
-  final String subtitle;
-  final LifeFlowScreenColors colors;
-  final bool isDark;
-
-  const _PolicyHeaderCard({
-    required this.title,
-    required this.subtitle,
-    required this.colors,
-    required this.isDark,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
-        border: Border.all(color: Theme.of(context).dividerColor, width: 1),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.12 : 0.03),
-            blurRadius: 14,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              title,
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurface,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _PolicySectionCard extends StatelessWidget {
-  final String title;
-  final String content;
-  final LifeFlowScreenColors colors;
-  final bool isDark;
-
-  const _PolicySectionCard({
-    required this.title,
-    required this.content,
-    required this.colors,
-    required this.isDark,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
-        border: Border.all(color: Theme.of(context).dividerColor, width: 1),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title, style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 8),
-            Text(
-              content,
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.copyWith(height: 1.6),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
+final privacyPolicy = LegalDocument(
+  kicker: 'PRIVACY POLICY',
+  title: 'Privacy Policy',
+  headline: 'Your records stay on your phone',
+  icon: Icons.shield_outlined,
+  updated: DateTime(2026, 11, 14),
+  glance: const [
+    (
+      Icons.phone_android_rounded,
+      'Your money, bills, tasks and services are saved on your phone. We '
+          'have no copy on our servers.',
+    ),
+    (
+      Icons.money_off_rounded,
+      'We never sell your data, and LifeFlow shows no ads.',
+    ),
+    (
+      Icons.bug_report_outlined,
+      'Crash reports and basic usage stats help us fix problems. They '
+          'don\'t include your records.',
+    ),
+    (
+      Icons.lock_outline_rounded,
+      'A PIN (and fingerprint, if you choose) keeps the app private.',
+    ),
+  ],
+  sections: const [
+    LegalSection(
+      icon: Icons.waving_hand_outlined,
+      title: 'Who we are',
+      body: [
+        'LifeFlow is made by WaterMelon ("we", "us"). This policy explains '
+            'what the app keeps on your phone, what leaves your phone and '
+            'why, and the choices you have.',
+      ],
+    ),
+    LegalSection(
+      icon: Icons.phone_android_rounded,
+      title: 'What stays on your phone',
+      body: [
+        'Everything you enter is saved in the app\'s private storage on '
+            'your phone:',
+        '• Money: transactions, accounts (including the last 4 digits if '
+            'you add them), transfers, categories and recurring entries',
+        '• Bills and tasks: titles, amounts, due dates and reminders',
+        '• Services: your assets and their service history',
+        '• Settings: currency, theme, reminders and app lock choices',
+        'Other apps can\'t read this storage, and we don\'t upload it '
+            'anywhere. Your PIN is kept in Android\'s secure storage. The '
+            'records themselves are protected by Android and by the app '
+            'lock, so keep your phone locked too.',
+      ],
+    ),
+    LegalSection(
+      icon: Icons.cloud_upload_outlined,
+      title: 'What leaves your phone',
+      body: [
+        'A small amount of information is sent to services that help us '
+            'run the app:',
+        '• Crash reports (Google Firebase Crashlytics): when something '
+            'goes wrong, the app sends the error details, the app version '
+            'and basic device info such as model and Android version.',
+        '• Usage statistics (Google Firebase Analytics): standard events '
+            'such as app opens and session length, with device info and a '
+            'random app-instance ID.',
+        '• Purchases (Google Play and RevenueCat): if you buy Premium, '
+            'Google Play takes the payment and RevenueCat confirms that '
+            'Premium is active using an anonymous ID. We never see your '
+            'card details.',
+        'We don\'t add your transactions, amounts, notes, account names '
+            'or other records to any of these.',
+      ],
+    ),
+    LegalSection(
+      icon: Icons.mic_none_rounded,
+      title: 'Voice input',
+      body: [
+        'When you tap the mic button to dictate text, your phone\'s own '
+            'speech service turns your voice into text:',
+        '• On phones that support on-device recognition, the audio never '
+            'leaves your phone.',
+        '• On other phones, Android may send the audio to its speech '
+            'service (for example Google) to transcribe it, under that '
+            'provider\'s privacy policy. LifeFlow doesn\'t choose or control '
+            'this.',
+        '• LifeFlow only receives the finished text. We don\'t record, '
+            'store or send audio ourselves.',
+      ],
+    ),
+    LegalSection(
+      icon: Icons.tune_rounded,
+      title: 'How we use information',
+      body: [
+        '• To run the app\'s features and show your reports',
+        '• To show bill, task and service reminders (scheduled on your '
+            'phone)',
+        '• To find and fix crashes',
+        '• To understand which features are used, so we improve the right '
+            'things',
+        '• To check whether Premium is active',
+      ],
+    ),
+    LegalSection(
+      icon: Icons.save_alt_rounded,
+      title: 'Backups and exports',
+      body: [
+        'Backup files (.json) and CSV exports are created on your phone '
+            'only when you ask, and go only where you send or save them.',
+        'These files are not encrypted. Anyone who has the file can read '
+            'it, so keep it somewhere safe and only restore backups you '
+            'trust.',
+      ],
+    ),
+    LegalSection(
+      icon: Icons.verified_user_outlined,
+      title: 'Permissions',
+      body: [
+        '• Notifications: bill, task and service reminders',
+        '• Alarms and reminders: so reminders arrive on time',
+        '• Run at start-up: to set reminders again after the phone '
+            'restarts',
+        '• Fingerprint (optional): to unlock the app',
+        '• Microphone (optional): only while you tap the mic button. '
+            'Never in the background.',
+        '• Internet: crash reports, usage statistics and purchases',
+        'You can change permissions at any time in your phone\'s settings.',
+      ],
+    ),
+    LegalSection(
+      icon: Icons.how_to_reg_outlined,
+      title: 'Your choices',
+      body: [
+        '• View, edit or delete any record in the app',
+        '• Export your data as CSV, or create a full backup',
+        '• Delete everything with Settings → Clear All Data, or by '
+            'uninstalling the app',
+        '• Turn reminders off in Settings or in your phone\'s settings',
+        '• Email us to ask about crash or usage data linked to your device',
+      ],
+    ),
+    LegalSection(
+      icon: Icons.history_rounded,
+      title: 'How long data is kept',
+      body: [
+        'Your records stay on your phone until you delete them or '
+            'uninstall the app. There is no automatic deletion.',
+        'Crash reports and usage statistics are kept by Google for a '
+            'limited time under Firebase\'s retention settings, then '
+            'deleted.',
+      ],
+    ),
+    LegalSection(
+      icon: Icons.child_care_rounded,
+      title: 'Children',
+      body: [
+        'LifeFlow is not meant for children under 13, and we don\'t '
+            'knowingly collect information from them.',
+      ],
+    ),
+    LegalSection(
+      icon: Icons.update_rounded,
+      title: 'Changes to this policy',
+      body: [
+        'If we change this policy, we\'ll update the date at the top. '
+            'Important changes will also be shown in the app.',
+      ],
+    ),
+    LegalSection(
+      icon: Icons.mail_outline_rounded,
+      title: 'Contact us',
+      body: ['Email: $kSupportEmail', 'Website: $kCompanyWebsite'],
+    ),
+  ],
+);

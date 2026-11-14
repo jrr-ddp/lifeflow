@@ -1,288 +1,171 @@
 import 'package:flutter/material.dart';
-import 'package:lifeflow/app/theme/lifeflow_theme.dart';
 
+import 'legal_document_screen.dart';
+import 'support_links.dart';
+
+/// The Terms of Service. Change [termsOfService.updated] whenever the
+/// meaning of the text changes.
 class TermsOfServiceScreen extends StatelessWidget {
   const TermsOfServiceScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final colors = LifeFlowScreenTheme.services(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final warning = Theme.of(context).brightness == Brightness.dark
-        ? LifeFlowPalette.darkWarning
-        : LifeFlowPalette.lightWarning;
-
-    return Scaffold(
-      backgroundColor: colors.body,
-      appBar: AppBar(
-        backgroundColor: colors.header,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        title: const Text('Terms of Service'),
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _TermsHeaderCard(
-              title: 'LifeFlow Terms of Service',
-              subtitle:
-                  'Last Updated: ${DateTime.now().day}/${DateTime.now().month}/${DateTime.now().year}',
-              colors: colors,
-              isDark: isDark,
-            ),
-            const SizedBox(height: 16),
-
-            _TermsSectionCard(
-              title: '1. Acceptance of Terms',
-              content:
-                  'By downloading, installing, or using LifeFlow ("the App"), you agree to be bound by these Terms of Service ("Terms"). If you do not agree to these Terms, do not use the App.',
-              colors: colors,
-            ),
-            _TermsSectionCard(
-              title: '2. Description of Service',
-              content:
-                  'LifeFlow is a personal finance management application that allows you to:\n\n'
-                  '• Track income and expenses\n'
-                  '• Manage bills and payment reminders\n'
-                  '• Organize tasks and to-dos\n'
-                  '• Track service and asset maintenance\n'
-                  '• Generate financial reports\n'
-                  '• Set up recurring transactions\n\n'
-                  'The App is provided "as is" for your personal use.',
-              colors: colors,
-            ),
-            _TermsSectionCard(
-              title: '3. User Responsibilities',
-              content:
-                  'You agree to:\n\n'
-                  '• Provide accurate information\n'
-                  '• Keep your data backup (export regularly)\n'
-                  '• Maintain the security of your device and app lock PIN\n'
-                  '• Use the App in compliance with applicable laws\n'
-                  '• Not use the App for illegal activities\n'
-                  '• Not attempt to reverse engineer or modify the App',
-              colors: colors,
-            ),
-            _TermsSectionCard(
-              title: '4. Data and Privacy',
-              content:
-                  '• Your data is stored locally on your device\n'
-                  '• You are responsible for backing up your data\n'
-                  '• We do not access your financial data\n'
-                  '• See our Privacy Policy for detailed information\n'
-                  '• You own all data you input into the App',
-              colors: colors,
-            ),
-            _TermsSectionCard(
-              title: '5. Intellectual Property',
-              content:
-                  '• The App and its content are owned by LifeFlow\n'
-                  '• You are granted a limited, non-exclusive license to use the App\n'
-                  '• You may not copy, modify, distribute, or sell the App\n'
-                  '• LifeFlow logo and branding are our trademarks',
-              colors: colors,
-            ),
-            _TermsSectionCard(
-              title: '6. Disclaimer of Warranties',
-              content:
-                  'THE APP IS PROVIDED "AS IS" WITHOUT WARRANTIES OF ANY KIND:\n\n'
-                  '• We do not guarantee uninterrupted or error-free service\n'
-                  '• We are not liable for data loss\n'
-                  '• Financial decisions based on the App are your responsibility\n'
-                  '• The App is not a substitute for professional financial advice\n'
-                  '• Calculations and reports are for informational purposes only',
-              colors: colors,
-            ),
-            _TermsSectionCard(
-              title: '7. Limitation of Liability',
-              content:
-                  'TO THE MAXIMUM EXTENT PERMITTED BY LAW:\n\n'
-                  '• We are not liable for any indirect, incidental, or consequential damages\n'
-                  '• Our total liability shall not exceed the amount you paid for the App (if any)\n'
-                  '• We are not responsible for decisions made based on App data\n'
-                  '• You use the App at your own risk',
-              colors: colors,
-            ),
-            _TermsSectionCard(
-              title: '8. Account and Subscription',
-              content:
-                  '• Free Version: Available with local storage\n'
-                  '• Pro Version (Future): May include cloud sync and advanced features\n'
-                  '• Subscription terms will be clearly disclosed\n'
-                  '• You can cancel subscriptions at any time',
-              colors: colors,
-            ),
-            _TermsSectionCard(
-              title: '9. Updates and Modifications',
-              content:
-                  '• We may update the App to fix bugs or add features\n'
-                  '• We may modify these Terms at any time\n'
-                  '• Continued use after changes constitutes acceptance\n'
-                  '• Major changes will be notified within the App',
-              colors: colors,
-            ),
-            _TermsSectionCard(
-              title: '10. Termination',
-              content:
-                  '• You may stop using the App at any time\n'
-                  '• Uninstalling the App removes all local data\n'
-                  '• We reserve the right to discontinue the App\n'
-                  '• These Terms survive termination where applicable',
-              colors: colors,
-            ),
-            _TermsSectionCard(
-              title: '11. Third-Party Services',
-              content:
-                  '• The App may integrate with third-party services (future features)\n'
-                  '• You are responsible for compliance with third-party terms\n'
-                  '• We are not responsible for third-party service issues',
-              colors: colors,
-            ),
-            _TermsSectionCard(
-              title: '12. Geographic Restrictions',
-              content:
-                  '• The App is available worldwide\n'
-                  '• You are responsible for compliance with local laws\n'
-                  '• Some features may not be available in all regions',
-              colors: colors,
-            ),
-            _TermsSectionCard(
-              title: '13. Contact Information',
-              content:
-                  'For questions about these Terms:\n\n'
-                  'Email: support@watermelon.team\n'
-                  'Website: https://watermelon.team/',
-              colors: colors,
-            ),
-            _TermsSectionCard(
-              title: '14. Governing Law',
-              content:
-                  'These Terms shall be governed by and construed in accordance with the laws of the United Arab Emirates, without regard to conflict of law principles.',
-              colors: colors,
-            ),
-            const SizedBox(height: 16),
-
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: warning.withValues(alpha: 0.10),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: warning.withValues(alpha: 0.24),
-                  width: 1,
-                ),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(Icons.info_outline, color: warning),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      'LifeFlow is a personal finance tracking tool. It is not a substitute for professional financial advice. Always consult a qualified financial advisor for important decisions.',
-                      style: Theme.of(
-                        context,
-                      ).textTheme.bodyMedium?.copyWith(height: 1.5),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 24),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      LegalDocumentScreen(document: termsOfService);
 }
 
-class _TermsHeaderCard extends StatelessWidget {
-  final String title;
-  final String subtitle;
-  final LifeFlowScreenColors colors;
-  final bool isDark;
-
-  const _TermsHeaderCard({
-    required this.title,
-    required this.subtitle,
-    required this.colors,
-    required this.isDark,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
-        border: Border.all(color: Theme.of(context).dividerColor, width: 1),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.12 : 0.03),
-            blurRadius: 14,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              title,
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurface,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _TermsSectionCard extends StatelessWidget {
-  final String title;
-  final String content;
-  final LifeFlowScreenColors colors;
-
-  const _TermsSectionCard({
-    required this.title,
-    required this.content,
-    required this.colors,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
-        border: Border.all(color: Theme.of(context).dividerColor, width: 1),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title, style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 8),
-            Text(
-              content,
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.copyWith(height: 1.6),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
+final termsOfService = LegalDocument(
+  kicker: 'TERMS OF SERVICE',
+  title: 'Terms of Service',
+  headline: 'The rules for using LifeFlow',
+  icon: Icons.gavel_rounded,
+  updated: DateTime(2026, 11, 14),
+  glance: const [
+    (
+      Icons.lightbulb_outline_rounded,
+      'LifeFlow helps you track your money and life. It is not financial '
+          'advice.',
+    ),
+    (
+      Icons.backup_outlined,
+      'Your data is yours and lives on your phone. Back it up, because we '
+          'can\'t recover it for you.',
+    ),
+    (
+      Icons.workspace_premium_outlined,
+      'Premium is optional and billed through Google Play. You can cancel '
+          'there at any time.',
+    ),
+    (Icons.balance_rounded, 'The laws of the United Arab Emirates apply.'),
+  ],
+  footnote:
+      'LifeFlow is a personal tracking tool, not a substitute for '
+      'professional financial advice. For important decisions, talk to a '
+      'qualified adviser.',
+  sections: const [
+    LegalSection(
+      icon: Icons.handshake_outlined,
+      title: 'Accepting these terms',
+      body: [
+        'By installing or using LifeFlow ("the App"), made by WaterMelon '
+            '("we", "us"), you agree to these Terms. If you don\'t agree, '
+            'please don\'t use the App.',
+      ],
+    ),
+    LegalSection(
+      icon: Icons.apps_rounded,
+      title: 'What LifeFlow does',
+      body: [
+        '• Track income, expenses, accounts and transfers',
+        '• Manage bills with reminders',
+        '• Organise tasks and to-dos',
+        '• Track services and maintenance for your assets',
+        '• Show reports and set up recurring entries',
+        'The App is for your personal use and is provided "as is".',
+      ],
+    ),
+    LegalSection(
+      icon: Icons.person_outline_rounded,
+      title: 'Your responsibilities',
+      body: [
+        '• Keep your phone and your app PIN secure',
+        '• Back up your data regularly',
+        '• Use the App lawfully',
+        '• Don\'t try to copy, reverse engineer or modify the App',
+      ],
+    ),
+    LegalSection(
+      icon: Icons.folder_shared_outlined,
+      title: 'Your data',
+      body: [
+        '• You own everything you enter in the App',
+        '• It is stored on your phone. We don\'t have a copy, so we can\'t '
+            'restore it if your phone is lost or the App is uninstalled',
+        '• The Privacy Policy explains what information leaves your phone',
+      ],
+    ),
+    LegalSection(
+      icon: Icons.workspace_premium_outlined,
+      title: 'Premium',
+      body: [
+        'LifeFlow is free to use. Premium unlocks extra features and is '
+            'sold as a monthly or yearly subscription, or a one-time '
+            'lifetime purchase.',
+        '• Payment: handled by Google Play with your Google account',
+        '• Renewal: subscriptions renew automatically until you cancel in '
+            'Google Play. Premium stays active until the end of the period '
+            'you paid for',
+        '• Refunds: follow Google Play\'s refund policy',
+        '• Promo codes: may give Premium for a limited time, as stated '
+            'with the code',
+        'Prices are shown in the App before you buy.',
+      ],
+    ),
+    LegalSection(
+      icon: Icons.copyright_rounded,
+      title: 'Ownership',
+      body: [
+        'The App, its design and the LifeFlow name and logo belong to '
+            'WaterMelon. You get a personal, non-exclusive licence to use '
+            'the App. You may not copy, sell or redistribute it.',
+      ],
+    ),
+    LegalSection(
+      icon: Icons.report_gmailerrorred_rounded,
+      title: 'No warranty',
+      body: [
+        'THE APP IS PROVIDED "AS IS", WITHOUT WARRANTIES OF ANY KIND.',
+        '• We don\'t promise the App will always be free of errors',
+        '• Totals, reports and reminders are for information only. Check '
+            'important figures yourself',
+        '• Financial decisions you make are your own responsibility',
+      ],
+    ),
+    LegalSection(
+      icon: Icons.shield_moon_outlined,
+      title: 'Limitation of liability',
+      body: [
+        'TO THE MAXIMUM EXTENT PERMITTED BY LAW:',
+        '• We are not liable for indirect, incidental or consequential '
+            'damages, including lost data or missed payments',
+        '• Our total liability is limited to the amount you paid for the '
+            'App, if any',
+      ],
+    ),
+    LegalSection(
+      icon: Icons.hub_outlined,
+      title: 'Third-party services',
+      body: [
+        'The App uses Google Play (purchases), RevenueCat (Premium status) '
+            'and Google Firebase (crash reports and usage statistics). '
+            'Their own terms apply to those services, and we aren\'t '
+            'responsible for their outages.',
+      ],
+    ),
+    LegalSection(
+      icon: Icons.update_rounded,
+      title: 'Changes and ending use',
+      body: [
+        '• We may update the App and these Terms. We\'ll change the date '
+            'at the top, and important changes will be shown in the App',
+        '• Using the App after a change means you accept the new Terms',
+        '• You can stop using the App at any time. Uninstalling it deletes '
+            'your data from the phone',
+        '• We may stop offering the App. If we do, we\'ll try to give you '
+            'time to export your data',
+      ],
+    ),
+    LegalSection(
+      icon: Icons.balance_rounded,
+      title: 'Governing law',
+      body: [
+        'These Terms are governed by the laws of the United Arab Emirates, '
+            'without regard to conflict-of-law rules.',
+      ],
+    ),
+    LegalSection(
+      icon: Icons.mail_outline_rounded,
+      title: 'Contact us',
+      body: ['Email: $kSupportEmail', 'Website: $kCompanyWebsite'],
+    ),
+  ],
+);

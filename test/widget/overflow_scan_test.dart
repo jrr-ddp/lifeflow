@@ -21,7 +21,11 @@ import 'package:lifeflow/data/models/asset.dart';
 import 'package:lifeflow/features/services/add_edit_asset_screen.dart';
 import 'package:lifeflow/features/services/add_edit_service_screen.dart';
 import 'package:lifeflow/features/services/asset_detail_screen.dart';
+import 'package:lifeflow/features/settings/about_screen.dart';
 import 'package:lifeflow/features/settings/export_data_screen.dart';
+import 'package:lifeflow/features/settings/privacy_policy_screen.dart';
+import 'package:lifeflow/features/settings/terms_of_service_screen.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:lifeflow/services/csv_export_service.dart';
 import 'package:lifeflow/features/services/services_controller.dart';
 import 'package:lifeflow/features/services/services_screen.dart';
@@ -127,6 +131,15 @@ void main() {
     }),
   );
   setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(
+    () => PackageInfo.setMockInitialValues(
+      appName: 'LifeFlow',
+      packageName: 'com.watermelon.lifeflow',
+      version: '1.10.12',
+      buildNumber: '1234',
+      buildSignature: '',
+    ),
+  );
 
   testWidgets('form building blocks do not overflow', (tester) async {
     final found = await _overflows(
@@ -332,6 +345,9 @@ void main() {
       'Add category form': () => testApp(const AddEditCategoryScreen()),
       'Add asset form': () => testApp(const AddEditAssetScreen()),
       'Get started': () => testApp(const LoginScreen()),
+      'About': () => testApp(const AboutScreen()),
+      'Privacy Policy': () => testApp(const PrivacyPolicyScreen()),
+      'Terms of Service': () => testApp(const TermsOfServiceScreen()),
       'Unlock': () => testApp(const PinVerificationScreen()),
       'Create PIN': () => testApp(const PinSetupScreen()),
       'Change PIN': () =>
