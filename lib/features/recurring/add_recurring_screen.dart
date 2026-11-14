@@ -18,6 +18,9 @@ import '../../core/widgets/icon_picker.dart';
 import '../../app/theme/lifeflow_theme.dart';
 import '../../core/utils/error_handler.dart';
 import '../../core/utils/validators.dart';
+import '../../core/utils/category_colors.dart';
+import '../../core/widgets/motion.dart';
+import 'widgets/recurring_preview.dart';
 
 class AddRecurringScreen extends ConsumerStatefulWidget {
   final RecurringTransaction? recurring;
@@ -53,6 +56,9 @@ class _AddRecurringScreenState extends ConsumerState<AddRecurringScreen> {
     super.initState();
     _loadCategories();
     _loadAccounts();
+    // Keep the preview card in step with what is typed.
+    _titleController.addListener(_refreshPreview);
+    _amountController.addListener(_refreshPreview);
 
     if (widget.recurring != null) {
       _titleController.text = widget.recurring!.title;
@@ -121,6 +127,8 @@ class _AddRecurringScreenState extends ConsumerState<AddRecurringScreen> {
 
   @override
   void dispose() {
+    _titleController.removeListener(_refreshPreview);
+    _amountController.removeListener(_refreshPreview);
     _titleController.dispose();
     _amountController.dispose();
     _noteController.dispose();
@@ -226,6 +234,33 @@ class _AddRecurringScreenState extends ConsumerState<AddRecurringScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    EntranceMotion(
+                      style: EntranceStyle.flip,
+                      child: RecurringPreviewCard(
+                        title: _titleController.text.trim(),
+                        amount:
+                            double.tryParse(
+                              _amountController.text.replaceAll(',', ''),
+                            ) ??
+                            0,
+                        currency: _selectedCurrency,
+                        type: _type,
+                        frequency: _frequency,
+                        startDate: _startDate,
+                        categoryName: _selectedCategory?.name,
+                        categoryIcon: _selectedCategory == null
+                            ? Icons.repeat_rounded
+                            : IconPicker.getIcon(_selectedCategory!.iconKey),
+                        categoryColor: _selectedCategory == null
+                            ? typeColor
+                            : categoryColorFor(
+                                id: _selectedCategory!.id,
+                                colorValue: _selectedCategory!.colorValue,
+                              ),
+                        colors: colors,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
                     // Type, title, amount
                     FormSection(
                       colors: colors,
@@ -267,6 +302,23 @@ class _AddRecurringScreenState extends ConsumerState<AddRecurringScreen> {
                             fieldName: 'Title',
                           ),
                         ),
+                        const SizedBox(height: 8),
+                        // One-tap common titles.
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            for (final s in recurringTitleSuggestions(_type))
+                              ActionChip(
+                                label: Text(s),
+                                visualDensity: VisualDensity.compact,
+                                onPressed: () {
+                                  HapticFeedback.selectionClick();
+                                  _titleController.text = s;
+                                },
+                              ),
+                          ],
+                        ),
                         const SizedBox(height: 16),
                         _buildAmountFieldWithCurrency(),
                       ],
@@ -293,31 +345,35 @@ class _AddRecurringScreenState extends ConsumerState<AddRecurringScreen> {
                       icon: Icons.event_repeat_rounded,
                       children: [
                         const FormFieldLabel('Repeats'),
-                        DropdownButtonFormField<RecurringFrequency>(
-                          initialValue: _frequency,
-                          decoration: const InputDecoration(
-                            prefixIcon: Icon(Icons.repeat),
-                            contentPadding: EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 16,
-                            ),
-                          ),
-                          isExpanded: true,
-                          items: RecurringFrequency.values.map((freq) {
-                            return DropdownMenuItem(
-                              value: freq,
-                              child: Text(
-                                _getFrequencyName(freq),
-                                overflow: TextOverflow.ellipsis,
-                                maxLines: 1,
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final freq in RecurringFrequency.values)
+                              ChoiceChip(
+                                label: Text(_getFrequencyName(freq)),
+                                selected: _frequency == freq,
+                                showCheckmark: false,
+                                selectedColor: typeColor.withValues(
+                                  alpha: 0.18,
+                                ),
+                                labelStyle: TextStyle(
+                                  fontWeight: _frequency == freq
+                                      ? FontWeight.w800
+                                      : FontWeight.w500,
+                                  color: _frequency == freq ? typeColor : null,
+                                ),
+                                side: BorderSide(
+                                  color: _frequency == freq
+                                      ? typeColor.withValues(alpha: 0.5)
+                                      : Theme.of(context).dividerColor,
+                                ),
+                                onSelected: (_) {
+                                  HapticFeedback.selectionClick();
+                                  setState(() => _frequency = freq);
+                                },
                               ),
-                            );
-                          }).toList(),
-                          onChanged: (value) {
-                            if (value != null) {
-                              setState(() => _frequency = value);
-                            }
-                          },
+                          ],
                         ),
                         const SizedBox(height: 16),
                         const FormFieldLabel('Start date'),
@@ -473,6 +529,10 @@ class _AddRecurringScreenState extends ConsumerState<AddRecurringScreen> {
         ),
       ),
     );
+  }
+
+  void _refreshPreview() {
+    if (mounted) setState(() {});
   }
 
   String _getFrequencyName(RecurringFrequency frequency) {

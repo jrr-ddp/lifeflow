@@ -18,6 +18,7 @@ import '../../core/widgets/skeleton_widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:lifeflow/app/theme/lifeflow_theme.dart';
 import 'package:lifeflow/core/widgets/module_header.dart';
+import 'package:lifeflow/core/widgets/sheet_actions.dart';
 
 enum _DateRange { all, today, week, month, lastMonth, custom }
 
@@ -1162,77 +1163,57 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
                     value: _formatDate(bill.lastPaidAt!),
                   ),
                 const SizedBox(height: 24),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: () {
-                          HapticFeedback.mediumImpact();
-                          Navigator.pop(context);
-                          _showDeleteDialog(bill);
-                        },
-                        icon: const Icon(Icons.delete),
-                        label: const Text('Delete'),
-                      ),
+                SheetActionBar(
+                  actions: [
+                    SheetAction(
+                      label: 'Delete',
+                      icon: Icons.delete_outline_rounded,
+                      destructive: true,
+                      onTap: () {
+                        Navigator.pop(context);
+                        _showDeleteDialog(bill);
+                      },
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: FilledButton.icon(
-                        onPressed: () async {
-                          Navigator.pop(context);
-                          final result = await Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) =>
-                                  AddEditBillScreen(bill: bill),
-                            ),
-                          );
-                          if (result == true) {
-                            ref.read(billsProvider.notifier).loadData();
-                            ref
-                                .read(dashboardProvider.notifier)
-                                .loadDashboard();
-                          }
-                        },
-                        icon: const Icon(Icons.edit),
-                        label: const Text('Edit'),
-                      ),
+                    SheetAction(
+                      label: 'Edit',
+                      icon: Icons.edit_rounded,
+                      // Main action once paid; a tile while still due.
+                      primary: bill.status == BillStatus.paid,
+                      onTap: () async {
+                        Navigator.pop(context);
+                        final result = await Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => AddEditBillScreen(bill: bill),
+                          ),
+                        );
+                        if (result == true) {
+                          ref.read(billsProvider.notifier).loadData();
+                          ref.read(dashboardProvider.notifier).loadDashboard();
+                        }
+                      },
                     ),
+                    if (bill.status == BillStatus.paid)
+                      SheetAction(
+                        label: 'Mark unpaid',
+                        icon: Icons.replay_rounded,
+                        onTap: () {
+                          Navigator.pop(context);
+                          _showMarkAsUnpaidDialog(bill);
+                        },
+                      )
+                    else
+                      SheetAction(
+                        label: 'Mark paid',
+                        icon: Icons.check_rounded,
+                        primary: true,
+                        onTap: () {
+                          Navigator.pop(context);
+                          _showMarkAsPaidDialog(bill);
+                        },
+                      ),
                   ],
                 ),
-                const SizedBox(height: 12),
-
-                if (bill.status == BillStatus.paid)
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton.icon(
-                      onPressed: () {
-                        Navigator.pop(context);
-                        _showMarkAsUnpaidDialog(bill);
-                      },
-                      icon: const Icon(Icons.replay),
-                      label: const Text('Mark as Unpaid'),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor:
-                            Theme.of(context).brightness == Brightness.dark
-                            ? LifeFlowPalette.darkWarning
-                            : LifeFlowPalette.lightWarning,
-                      ),
-                    ),
-                  )
-                else
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton.icon(
-                      onPressed: () {
-                        HapticFeedback.mediumImpact();
-                        Navigator.pop(context);
-                        _showMarkAsPaidDialog(bill);
-                      },
-                      icon: const Icon(Icons.check),
-                      label: const Text('Mark Paid'),
-                    ),
-                  ),
                 const SizedBox(height: 16),
               ],
             ),

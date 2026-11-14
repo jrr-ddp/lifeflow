@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../app/theme/lifeflow_theme.dart';
+import 'life_button.dart';
 
 /// Building blocks for the add / edit forms, so they share the look of the
 /// redesigned screens: a tinted page, grouped fields on rounded cards, and
@@ -252,25 +253,11 @@ class FormSaveBar extends StatelessWidget {
         top: false,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-          child: SizedBox(
-            height: 52,
-            child: FilledButton.icon(
-              onPressed: loading ? null : onPressed,
-              icon: loading
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : Icon(icon),
-              label: Text(
-                label,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
+          child: LifeButton(
+            label: label,
+            icon: icon,
+            loading: loading,
+            onPressed: onPressed,
           ),
         ),
       ),

@@ -18,6 +18,7 @@ import '../../data/repositories/task_repository.dart';
 import '../dashboard/dashboard_conroller.dart';
 import 'tasks_controller.dart';
 import 'package:lifeflow/core/widgets/module_header.dart';
+import 'package:lifeflow/core/widgets/sheet_actions.dart';
 
 enum _DateRange { all, today, week, month, lastMonth, custom }
 
@@ -1527,90 +1528,58 @@ class _TasksScreenState extends ConsumerState<TasksScreen>
               const SizedBox(height: 24),
 
               // Action buttons
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () {
-                        Navigator.pop(context);
-                        _showDeleteOptions(task);
-                      },
-                      icon: const Icon(Icons.delete),
-                      label: const Text('Delete'),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: FilledButton.icon(
-                      onPressed: () {
-                        Navigator.pop(context);
-                        _showEditOptions(task);
-                      },
-                      icon: const Icon(Icons.edit),
-                      label: const Text('Edit'),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              // Skip / reschedule options — for any active task
-              if (!task.isCompleted) ...[
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    onPressed: () {
+              SheetActionBar(
+                actions: [
+                  SheetAction(
+                    label: 'Delete',
+                    icon: Icons.delete_outline_rounded,
+                    destructive: true,
+                    onTap: () {
                       Navigator.pop(context);
-                      _showSkipOptions(task);
+                      _showDeleteOptions(task);
                     },
-                    icon: const Icon(Icons.skip_next),
-                    label: const Text('Skip / Reschedule'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.orange,
-                      side: const BorderSide(color: Colors.orange),
-                    ),
                   ),
-                ),
-                const SizedBox(height: 8),
-              ],
-              SizedBox(
-                width: double.infinity,
-                child: task.isCompleted
-                    ? OutlinedButton.icon(
-                        onPressed: () {
-                          ref
-                              .read(tasksProvider.notifier)
-                              .toggleComplete(task.id);
-                          ref
-                              .read(dashboardProvider.notifier)
-                              .loadDashboard();
-                          Navigator.pop(context);
-                        },
-                        icon: const Icon(Icons.replay),
-                        label: Text(
-                            task.isReminderOnly ? 'Restore' : 'Mark Incomplete'),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor:
-                              Theme.of(context).brightness == Brightness.dark
-                                  ? LifeFlowPalette.darkWarning
-                                  : LifeFlowPalette.lightWarning,
-                        ),
-                      )
-                    : FilledButton.icon(
-                        onPressed: () {
-                          HapticFeedback.mediumImpact();
-                          ref
-                              .read(tasksProvider.notifier)
-                              .toggleComplete(task.id);
-                          ref
-                              .read(dashboardProvider.notifier)
-                              .loadDashboard();
-                          Navigator.pop(context);
-                        },
-                        icon: const Icon(Icons.check),
-                        label: Text(
-                          task.isReminderOnly ? 'Dismiss Reminder' : 'Complete',
-                        ),
-                      ),
+                  SheetAction(
+                    label: 'Edit',
+                    icon: Icons.edit_rounded,
+                    onTap: () {
+                      Navigator.pop(context);
+                      _showEditOptions(task);
+                    },
+                  ),
+                  if (!task.isCompleted)
+                    SheetAction(
+                      label: 'Skip',
+                      icon: Icons.skip_next_rounded,
+                      onTap: () {
+                        Navigator.pop(context);
+                        _showSkipOptions(task);
+                      },
+                    ),
+                  if (task.isCompleted)
+                    SheetAction(
+                      label: task.isReminderOnly ? 'Restore' : 'Undo done',
+                      icon: Icons.replay_rounded,
+                      onTap: () {
+                        ref.read(tasksProvider.notifier).toggleComplete(task.id);
+                        ref.read(dashboardProvider.notifier).loadDashboard();
+                        Navigator.pop(context);
+                      },
+                    )
+                  else
+                    SheetAction(
+                      label: task.isReminderOnly
+                          ? 'Dismiss reminder'
+                          : 'Mark complete',
+                      icon: Icons.check_rounded,
+                      primary: true,
+                      onTap: () {
+                        ref.read(tasksProvider.notifier).toggleComplete(task.id);
+                        ref.read(dashboardProvider.notifier).loadDashboard();
+                        Navigator.pop(context);
+                      },
+                    ),
+                ],
               ),
               const SizedBox(height: 16),
             ],

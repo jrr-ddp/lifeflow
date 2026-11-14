@@ -42,6 +42,11 @@ class LifeFlowPalette {
   static const Color brandStartDark = Color(0xFF1E3A8A);
   static const Color brandEndDark = Color(0xFF0EA5E9);
 
+  // Buttons: one brand blue across the app (white text stays readable).
+  static const Color buttonLight = Color(0xFF2563EB);
+  static const Color buttonDark = Color(0xFF2563EB);
+  static const Color buttonTextDark = Color(0xFF7DD3FC);
+
   static bool _dark(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark;
 
@@ -270,8 +275,10 @@ class LifeFlowTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: LifeFlowPalette.lightPrimary,
+          backgroundColor: LifeFlowPalette.buttonLight,
           foregroundColor: Colors.white,
+          disabledBackgroundColor: LifeFlowPalette.lightBorder,
+          elevation: 0,
           minimumSize: const Size(48, 48),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
           shape: RoundedRectangleBorder(
@@ -280,14 +287,14 @@ class LifeFlowTheme {
           textStyle: TextStyle(
             fontFamily: _fontFamily,
             fontSize: 15,
-            fontWeight: FontWeight.w600,
+            fontWeight: FontWeight.w700,
           ),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           elevation: 0,
-          backgroundColor: LifeFlowPalette.lightPrimary,
+          backgroundColor: LifeFlowPalette.buttonLight,
           foregroundColor: Colors.white,
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
           shape: RoundedRectangleBorder(
@@ -295,36 +302,39 @@ class LifeFlowTheme {
           ),
           textStyle: TextStyle(
             fontFamily: _fontFamily,
-            fontWeight: FontWeight.w600,
+            fontWeight: FontWeight.w700,
             fontSize: 16,
           ),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: LifeFlowPalette.lightTextPrimary,
-          side: const BorderSide(color: LifeFlowPalette.lightBorder),
+          foregroundColor: LifeFlowPalette.buttonLight,
+          side: BorderSide(
+            color: LifeFlowPalette.buttonLight.withValues(alpha: 0.40),
+            width: 1.3,
+          ),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(buttonRadius),
           ),
           textStyle: TextStyle(
             fontFamily: _fontFamily,
-            fontWeight: FontWeight.w600,
+            fontWeight: FontWeight.w700,
             fontSize: 16,
           ),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor: LifeFlowPalette.lightPrimary,
+          foregroundColor: LifeFlowPalette.buttonLight,
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
           textStyle: TextStyle(
             fontFamily: _fontFamily,
-            fontWeight: FontWeight.w600,
+            fontWeight: FontWeight.w700,
             fontSize: 14,
           ),
         ),
@@ -551,8 +561,10 @@ class LifeFlowTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: LifeFlowPalette.darkPrimary,
-          foregroundColor: LifeFlowPalette.darkScaffold,
+          backgroundColor: LifeFlowPalette.buttonDark,
+          foregroundColor: Colors.white,
+          disabledBackgroundColor: LifeFlowPalette.darkBorder,
+          elevation: 0,
           minimumSize: const Size(48, 48),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
           shape: RoundedRectangleBorder(
@@ -561,51 +573,54 @@ class LifeFlowTheme {
           textStyle: TextStyle(
             fontFamily: _fontFamily,
             fontSize: 15,
-            fontWeight: FontWeight.w600,
+            fontWeight: FontWeight.w700,
           ),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           elevation: 0,
-          backgroundColor: LifeFlowPalette.darkPrimary,
-          foregroundColor: LifeFlowPalette.darkScaffold,
+          backgroundColor: LifeFlowPalette.buttonDark,
+          foregroundColor: Colors.white,
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(buttonRadius),
           ),
           textStyle: TextStyle(
             fontFamily: _fontFamily,
-            fontWeight: FontWeight.w600,
+            fontWeight: FontWeight.w700,
             fontSize: 16,
           ),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: LifeFlowPalette.darkTextPrimary,
-          side: const BorderSide(color: LifeFlowPalette.darkBorder),
+          foregroundColor: LifeFlowPalette.buttonTextDark,
+          side: BorderSide(
+            color: LifeFlowPalette.buttonTextDark.withValues(alpha: 0.40),
+            width: 1.3,
+          ),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(buttonRadius),
           ),
           textStyle: TextStyle(
             fontFamily: _fontFamily,
-            fontWeight: FontWeight.w600,
+            fontWeight: FontWeight.w700,
             fontSize: 16,
           ),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor: LifeFlowPalette.darkPrimary,
+          foregroundColor: LifeFlowPalette.buttonTextDark,
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
           textStyle: TextStyle(
             fontFamily: _fontFamily,
-            fontWeight: FontWeight.w600,
+            fontWeight: FontWeight.w700,
             fontSize: 14,
           ),
         ),

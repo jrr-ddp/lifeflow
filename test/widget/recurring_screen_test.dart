@@ -98,10 +98,10 @@ void main() {
       expect(find.text('Recurring Transactions'), findsOneWidget);
     });
 
-    testWidgets('shows Active and Inactive tabs', (tester) async {
+    testWidgets('shows Active and Paused tabs', (tester) async {
       await _pumpRecurringScreen(tester, state: RecurringState());
       expect(find.text('Active'), findsOneWidget);
-      expect(find.text('Inactive'), findsOneWidget);
+      expect(find.text('Paused'), findsOneWidget);
     });
 
     testWidgets('shows the empty state when there is nothing recurring', (
@@ -144,7 +144,7 @@ void main() {
       expect(find.text('Auto Transactions'), findsOneWidget);
     });
 
-    testWidgets('a paused recurring transaction shows on the Inactive tab', (
+    testWidgets('a paused recurring transaction shows on the Paused tab', (
       tester,
     ) async {
       final paused = makeRecurring(id: 1, title: 'Old Subscription', isActive: false);
@@ -153,7 +153,7 @@ void main() {
         state: RecurringState(recurring: [paused]),
       );
 
-      await tester.tap(find.text('Inactive'));
+      await tester.tap(find.text('Paused'));
       await tester.pumpAndSettle();
 
       expect(find.text('Old Subscription'), findsOneWidget);

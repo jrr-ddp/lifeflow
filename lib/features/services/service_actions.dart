@@ -17,6 +17,7 @@ import 'add_edit_asset_screen.dart';
 import 'add_edit_service_screen.dart';
 import 'service_status.dart';
 import 'services_controller.dart';
+import 'package:lifeflow/core/widgets/sheet_actions.dart';
 
 String formatServiceDate(DateTime d) => DateFormat('d MMM yyyy').format(d);
 
@@ -380,47 +381,33 @@ Future<void> showServiceSheet(
                 Text(service.notes!, style: valueStyle),
               ),
             const SizedBox(height: 14),
-            FilledButton.icon(
-              style: FilledButton.styleFrom(
-                backgroundColor: serviceStateColor(
-                  sheetContext,
-                  ServiceState.ok,
+            SheetActionBar(
+              actions: [
+                SheetAction(
+                  label: 'Delete',
+                  icon: Icons.delete_outline_rounded,
+                  destructive: true,
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    confirmDeleteService(context, ref, service);
+                  },
                 ),
-                minimumSize: const Size.fromHeight(48),
-              ),
-              onPressed: () {
-                Navigator.pop(sheetContext);
-                markServiceDone(context, ref, service, asset?.name ?? '');
-              },
-              icon: const Icon(Icons.check_circle_rounded),
-              label: const Text('Mark done today'),
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () {
-                      Navigator.pop(sheetContext);
-                      openEditService(context, ref, service);
-                    },
-                    icon: const Icon(Icons.edit_outlined),
-                    label: const Text('Edit'),
-                  ),
+                SheetAction(
+                  label: 'Edit',
+                  icon: Icons.edit_rounded,
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    openEditService(context, ref, service);
+                  },
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: theme.colorScheme.error,
-                    ),
-                    onPressed: () {
-                      Navigator.pop(sheetContext);
-                      confirmDeleteService(context, ref, service);
-                    },
-                    icon: const Icon(Icons.delete_outline_rounded),
-                    label: const Text('Delete'),
-                  ),
+                SheetAction(
+                  label: 'Mark done today',
+                  icon: Icons.check_circle_rounded,
+                  primary: true,
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    markServiceDone(context, ref, service, asset?.name ?? '');
+                  },
                 ),
               ],
             ),

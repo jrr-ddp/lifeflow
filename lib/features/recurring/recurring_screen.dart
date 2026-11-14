@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lifeflow/data/models/currency_model.dart';
 import 'package:lifeflow/data/models/transaction.dart';
-import 'package:lifeflow/services/currency_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'recurring_controller.dart';
 import 'add_recurring_screen.dart';
@@ -14,6 +14,16 @@ import '../../data/repositories/category_repository.dart';
 import '../../data/models/category.dart';
 import '../../core/config/premium_config.dart';
 import '../../core/widgets/premium_gate.dart';
+import 'package:lifeflow/core/widgets/sheet_actions.dart';
+import 'package:intl/intl.dart';
+import 'package:lifeflow/core/utils/category_colors.dart';
+import 'package:lifeflow/core/widgets/currency_symbol.dart';
+import 'package:lifeflow/core/widgets/module_tab_bar.dart';
+import 'package:lifeflow/core/widgets/motion.dart';
+import 'package:lifeflow/features/money/recurring_transactions_tab.dart'
+    show recurringFrequencyName;
+import 'package:lifeflow/features/money/widgets/money_list_parts.dart'
+    show moneyTypeColor;
 
 class RecurringScreen extends ConsumerStatefulWidget {
   const RecurringScreen({super.key});
@@ -127,26 +137,21 @@ class _RecurringScreenState extends ConsumerState<RecurringScreen>
             tooltip: 'Generate Due Transactions',
           ),
         ],
-        bottom: TabBar(
+        bottom: ModuleTabBar(
           controller: _tabController,
-          dividerColor: Colors.transparent,
-          labelColor: Theme.of(context).colorScheme.primary,
-          unselectedLabelColor: Theme.of(context).textTheme.bodySmall?.color,
-          indicatorColor: Theme.of(context).colorScheme.primary,
           tabs: [
-            Tab(
-              text: 'Active',
-              icon: Badge(
-                label: Text('${state.activeRecurring.length}'),
-                child: const Icon(Icons.check_circle),
-              ),
+            ModuleTab(
+              icon: Icons.play_circle_outline_rounded,
+              label: 'Active',
+              count: state.activeRecurring.length,
             ),
-            Tab(
-              text: 'Inactive',
-              icon: Badge(
-                label: Text('${state.inactiveRecurring.length}'),
-                child: const Icon(Icons.pause_circle),
-              ),
+            ModuleTab(
+              icon: Icons.pause_circle_outline_rounded,
+              label: 'Paused',
+              count: state.inactiveRecurring.length,
+              color: Theme.of(context).brightness == Brightness.dark
+                  ? LifeFlowPalette.darkWarning
+                  : LifeFlowPalette.lightWarning,
             ),
           ],
         ),
@@ -170,7 +175,9 @@ class _RecurringScreenState extends ConsumerState<RecurringScreen>
           onPressed: () async {
             final result = await Navigator.push(
               context,
-              MaterialPageRoute(builder: (context) => const AddRecurringScreen()),
+              MaterialPageRoute(
+                builder: (context) => const AddRecurringScreen(),
+              ),
             );
 
             if (result == true) {
@@ -223,142 +230,132 @@ class _RecurringScreenState extends ConsumerState<RecurringScreen>
   }
 
   Widget _buildRecurringCard(RecurringTransaction recurring) {
+    final theme = Theme.of(context);
     final category = _categoryCache[recurring.categoryId];
-    final isIncome = recurring.type == TransactionType.income;
+    final tone = moneyTypeColor(context, recurring.type);
+    final catColor = categoryColorFor(
+      id: recurring.categoryId,
+      colorValue: category?.colorValue,
+    );
+    final curr = Currencies.fromCode(recurring.currency);
+    final next = recurring.nextDueDate;
 
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      child: InkWell(
-        onTap: () => _showRecurringDetails(recurring),
-        borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Row(
-            children: [
-              // Icon
-              CircleAvatar(
-                backgroundColor: isIncome
-                    ? Colors.green.withValues(alpha: 0.2)
-                    : Colors.red.withValues(alpha: 0.2),
-                child: Icon(
-                  category != null
-                      ? IconPicker.getIcon(category.iconKey)
-                      : (isIncome ? Icons.add : Icons.remove),
-                  color: isIncome ? Colors.green : Colors.red,
-                  size: 20,
-                ),
-              ),
-              const SizedBox(width: 12),
-
-              // Content
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+      child: Pressable(
+        child: Material(
+          color: LifeFlowScreenTheme.money(context).card,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
+            side: BorderSide(color: theme.dividerColor),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => _showRecurringDetails(recurring),
+            child: AnimatedOpacity(
+              duration: const Duration(milliseconds: 200),
+              opacity: recurring.isActive ? 1 : 0.6,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 12, 6, 12),
+                child: Row(
                   children: [
-                    // Title
-                    Text(
-                      recurring.title,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
+                    Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
+                        color: catColor.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(13),
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                      child: Icon(
+                        category != null
+                            ? IconPicker.getIcon(category.iconKey)
+                            : Icons.repeat_rounded,
+                        color: catColor,
+                        size: 21,
+                      ),
                     ),
-                    const SizedBox(height: 4),
-
-                    // Category
-                    if (category != null)
-                      Text(
-                        category.name,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: Colors.grey,
-                        ),
-                      ),
-                    const SizedBox(height: 4),
-
-                    // Frequency & Next Due (wraps on narrow screens)
-                    Wrap(
-                      spacing: 0,
-                      runSpacing: 4,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.blue.withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Text(
-                            _getFrequencyName(recurring.frequency),
-                            style: const TextStyle(
-                              fontSize: 10,
-                              color: Colors.blue,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        if (recurring.nextDueDate != null)
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
                           Text(
-                            'Next: ${_formatDate(recurring.nextDueDate!)}',
-                            style: const TextStyle(
-                              fontSize: 11,
-                              color: Colors.grey,
+                            recurring.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w800,
                             ),
                           ),
-                      ],
+                          const SizedBox(height: 2),
+                          Text(
+                            [
+                              recurringFrequencyName(recurring.frequency),
+                              if (next != null && recurring.isActive)
+                                'next ${DateFormat('d MMM').format(next)}',
+                              if (!recurring.isActive) 'paused',
+                            ].join(' · '),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall,
+                          ),
+                          const SizedBox(height: 3),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  recurring.type == TransactionType.income
+                                      ? '+'
+                                      : '−',
+                                  style: TextStyle(
+                                    color: tone,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                const SizedBox(width: 2),
+                                CurrencySymbol(
+                                  recurring.currency,
+                                  size: 12,
+                                  color: tone,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                                const SizedBox(width: 3),
+                                Text(
+                                  curr.format(
+                                    recurring.amount,
+                                    showSymbol: false,
+                                  ),
+                                  style: TextStyle(
+                                    color: tone,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Tooltip(
+                      message: recurring.isActive ? 'Pause' : 'Resume',
+                      child: Switch(
+                        value: recurring.isActive,
+                        onChanged: (_) {
+                          HapticFeedback.selectionClick();
+                          ref
+                              .read(recurringProvider.notifier)
+                              .toggleActive(recurring.id);
+                        },
+                      ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: 12),
-
-              // Amount
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _buildCurrencySymbol(recurring.currency, isIncome),
-                      const SizedBox(width: 4),
-                      Text(
-                        Currencies.fromCode(
-                          recurring.currency,
-                        ).format(recurring.amount, showSymbol: false),
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: isIncome ? Colors.green : Colors.red,
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (recurring.currency != CurrencyService.instance.code)
-                    Text(
-                      recurring.currency,
-                      style: TextStyle(
-                        fontSize: 10,
-                        color: (isIncome ? Colors.green : Colors.red)
-                            .withValues(alpha: 0.7),
-                      ),
-                    ),
-                  Switch(
-                    value: recurring.isActive,
-                    onChanged: (value) {
-                      ref
-                          .read(recurringProvider.notifier)
-                          .toggleActive(recurring.id);
-                    },
-                    activeThumbColor: Colors.green,
-                  ),
-                ],
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -438,37 +435,34 @@ class _RecurringScreenState extends ConsumerState<RecurringScreen>
                   value: recurring.isActive ? 'Active' : 'Inactive',
                 ),
                 const SizedBox(height: 24),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: () {
-                          Navigator.pop(context);
-                          _showDeleteDialog(recurring);
-                        },
-                        icon: const Icon(Icons.delete),
-                        label: const Text('Delete'),
-                      ),
+                SheetActionBar(
+                  actions: [
+                    SheetAction(
+                      label: 'Delete',
+                      icon: Icons.delete_outline_rounded,
+                      destructive: true,
+                      onTap: () {
+                        Navigator.pop(context);
+                        _showDeleteDialog(recurring);
+                      },
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: FilledButton.icon(
-                        onPressed: () async {
-                          Navigator.pop(context);
-                          final result = await Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) =>
-                                  AddRecurringScreen(recurring: recurring),
-                            ),
-                          );
-                          if (result == true) {
-                            ref.read(recurringProvider.notifier).loadData();
-                          }
-                        },
-                        icon: const Icon(Icons.edit),
-                        label: const Text('Edit'),
-                      ),
+                    SheetAction(
+                      label: 'Edit',
+                      icon: Icons.edit_rounded,
+                      primary: true,
+                      onTap: () async {
+                        Navigator.pop(context);
+                        final result = await Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) =>
+                                AddRecurringScreen(recurring: recurring),
+                          ),
+                        );
+                        if (result == true) {
+                          ref.read(recurringProvider.notifier).loadData();
+                        }
+                      },
                     ),
                   ],
                 ),
@@ -493,129 +487,124 @@ class _RecurringScreenState extends ConsumerState<RecurringScreen>
               padding: const EdgeInsets.all(24),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    // Icon
-                    Container(
-                      padding: const EdgeInsets.all(20),
-                      decoration: BoxDecoration(
+                children: [
+                  // Icon
+                  Container(
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      color: Theme.of(
+                        context,
+                      ).colorScheme.primary.withValues(alpha: 0.15),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.repeat,
+                      size: 48,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  // Title
+                  Text(
+                    'Auto Transactions',
+                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: isDark ? Colors.white : Colors.black,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  // Description
+                  Text(
+                    'Automatically create transactions on schedule',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: Theme.of(context).textTheme.bodySmall?.color,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  // Use Cases Card
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: Theme.of(
+                        context,
+                      ).colorScheme.primary.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
                         color: Theme.of(
                           context,
-                        ).colorScheme.primary.withValues(alpha: 0.15),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        Icons.repeat,
-                        size: 48,
-                        color: Theme.of(context).colorScheme.primary,
+                        ).colorScheme.primary.withValues(alpha: 0.3),
                       ),
                     ),
-                    const SizedBox(height: 20),
-                    // Title
-                    Text(
-                      'Auto Transactions',
-                      style: Theme.of(context).textTheme.headlineSmall
-                          ?.copyWith(
-                            fontWeight: FontWeight.bold,
-                            color: isDark ? Colors.white : Colors.black,
-                          ),
-                    ),
-                    const SizedBox(height: 8),
-                    // Description
-                    Text(
-                      'Automatically create transactions on schedule',
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: Theme.of(context).textTheme.bodySmall?.color,
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    // Use Cases Card
-                    Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: Theme.of(
-                          context,
-                        ).colorScheme.primary.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: Theme.of(
-                            context,
-                          ).colorScheme.primary.withValues(alpha: 0.3),
-                        ),
-                      ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Icon(
-                                Icons.info_outline,
-                                color: Theme.of(context).colorScheme.primary,
-                                size: 20,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.info_outline,
+                              color: Theme.of(context).colorScheme.primary,
+                              size: 20,
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              'Perfect for:',
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                color: isDark ? Colors.white : Colors.black87,
                               ),
-                              const SizedBox(width: 8),
-                              Text(
-                                'Perfect for:',
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        _UseCaseRow(
+                          icon: Icons.payments,
+                          text: 'Monthly salary',
+                        ),
+                        _UseCaseRow(icon: Icons.coffee, text: 'Daily coffee'),
+                        _UseCaseRow(
+                          icon: Icons.shopping_cart,
+                          text: 'Weekly groceries',
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.receipt_long,
+                              color: Colors.orange,
+                              size: 20,
+                            ),
+                            const SizedBox(width: 8),
+                            Flexible(
+                              // ✅ Changed from regular child
+                              child: Text(
+                                'Not for bills?',
                                 style: TextStyle(
                                   fontWeight: FontWeight.bold,
                                   color: isDark ? Colors.white : Colors.black87,
                                 ),
                               ),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                          _UseCaseRow(
-                            icon: Icons.payments,
-                            text: 'Monthly salary',
-                          ),
-                          _UseCaseRow(icon: Icons.coffee, text: 'Daily coffee'),
-                          _UseCaseRow(
-                            icon: Icons.shopping_cart,
-                            text: 'Weekly groceries',
-                          ),
-                          const SizedBox(height: 12),
-                          Row(
-                            children: [
-                              Icon(
-                                Icons.receipt_long,
-                                color: Colors.orange,
-                                size: 20,
-                              ),
-                              const SizedBox(width: 8),
-                              Flexible(
-                                // ✅ Changed from regular child
-                                child: Text(
-                                  'Not for bills?',
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    color: isDark
-                                        ? Colors.white
-                                        : Colors.black87,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'Use "Bills & Reminders" instead.',
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: Theme.of(
-                                context,
-                              ).textTheme.bodySmall?.color,
                             ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Use "Bills & Reminders" instead.',
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: Theme.of(context).textTheme.bodySmall?.color,
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 16),
-                  ],
-                ),
+                  ),
+                  const SizedBox(height: 16),
+                ],
               ),
             ),
-          );
+          ),
+        );
       },
     );
   }
@@ -706,30 +695,6 @@ class _RecurringScreenState extends ConsumerState<RecurringScreen>
 
   String _formatDate(DateTime date) {
     return '${date.day}/${date.month}/${date.year}';
-  }
-
-  Widget _buildCurrencySymbol(String currencyCode, bool isIncome) {
-    final currency = Currencies.fromCode(currencyCode);
-    final color = isIncome ? Colors.green : Colors.red;
-
-    if (currency.pngAsset != null) {
-      return Image.asset(
-        currency.pngAsset!,
-        width: 14,
-        height: 14,
-        color: color,
-        colorBlendMode: BlendMode.srcIn,
-      );
-    } else {
-      return Text(
-        currency.symbol,
-        style: TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.bold,
-          color: color,
-        ),
-      );
-    }
   }
 }
 
