@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../app/theme/lifeflow_theme.dart';
+import '../../core/widgets/motion.dart';
 
 class DataManagementHelpScreen extends StatelessWidget {
   const DataManagementHelpScreen({super.key});
@@ -21,7 +22,7 @@ class DataManagementHelpScreen extends StatelessWidget {
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
-        children: [
+        children: staggeredEntrances(firstStyle: EntranceStyle.flip, [
           // ══════════════════════════════════════════════════════════════
           // INTRO
           // ══════════════════════════════════════════════════════════════
@@ -282,7 +283,8 @@ class DataManagementHelpScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
                 _FAQItem(
-                  question: 'Some transactions appear twice. How do I clean them up?',
+                  question:
+                      'Some transactions appear twice. How do I clean them up?',
                   answer:
                       'Open Settings → Find duplicates. It groups transactions with the same day, amount, category and note. Copies without an account and extra auto-generated entries are ticked for you; identical purchases you entered yourself are left unticked, because two coffees on the same day can be real. Check each group, then tap Remove. Nothing is deleted until you confirm. Recurring rules also never create the same entry twice on one day.',
                 ),
@@ -291,7 +293,7 @@ class DataManagementHelpScreen extends StatelessWidget {
           ),
 
           const SizedBox(height: 32),
-        ],
+        ]),
       ),
     );
   }
@@ -323,9 +325,7 @@ class _HelpCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: LifeFlowScreenTheme.services(context).card,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: Theme.of(context).dividerColor,
-        ),
+        border: Border.all(color: Theme.of(context).dividerColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -375,9 +375,7 @@ class _QuickReferenceCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: LifeFlowScreenTheme.services(context).card,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: Theme.of(context).dividerColor,
-        ),
+        border: Border.all(color: Theme.of(context).dividerColor),
       ),
       child: Row(
         children: [
@@ -451,9 +449,7 @@ class _FeatureCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: LifeFlowScreenTheme.services(context).card,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: Theme.of(context).dividerColor,
-        ),
+        border: Border.all(color: Theme.of(context).dividerColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -488,7 +484,9 @@ class _FeatureCard extends StatelessWidget {
                           vertical: 2,
                         ),
                         decoration: BoxDecoration(
-                          color: (badgeColor ?? Colors.blue).withValues(alpha: 0.1),
+                          color: (badgeColor ?? Colors.blue).withValues(
+                            alpha: 0.1,
+                          ),
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(
@@ -615,9 +613,7 @@ class _ComparisonTable extends StatelessWidget {
       decoration: BoxDecoration(
         color: LifeFlowScreenTheme.services(context).card,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: Theme.of(context).dividerColor,
-        ),
+        border: Border.all(color: Theme.of(context).dividerColor),
       ),
       child: Column(
         children: [
@@ -694,9 +690,7 @@ class _ComparisonRow extends StatelessWidget {
             ? (isDark ? Colors.grey[800] : Colors.grey[100])
             : Colors.transparent,
         border: Border(
-          bottom: BorderSide(
-            color: Theme.of(context).dividerColor,
-          ),
+          bottom: BorderSide(color: Theme.of(context).dividerColor),
         ),
       ),
       child: Row(

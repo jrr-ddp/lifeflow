@@ -36,6 +36,16 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[?]` needs 
 | 9 | Login / Get Started / Create login / Change PIN / Forgot PIN redesign | [x] | One look for the whole flow: full-screen brand gradient (auth_widgets.dart), PIN dots + banking-style keypad instead of text boxes. Get Started: logo, 3 feature cards, privacy line. Unlock: checks as soon as the PIN length is typed (wrong still counts toward the 5-try / 30 s cooldown), shake on wrong PIN, fingerprint key. PinSetupScreen modes create / reset / change with step dots; create ends with a "Unlock with fingerprint?" step. Fixed: Change PIN jumped to the Dashboard and turned fingerprint off; old PIN pop-up removed. Checked on phone 14 Nov. |
 | 10 | About / Privacy Policy / Terms redesign | [x] | About: brand hero (logo, version pill — tap to copy), "What's inside" tiles, "Built for privacy", working Support rows (feedback / bug email, rate, share, website), Legal + open-source licences. Privacy and Terms share legal_document_screen.dart: hero with fixed "Updated" date and read time, "In short" summary, contents chips that jump to a section, numbered section cards, contact button. Text made accurate: names Firebase Crashlytics / Analytics, RevenueCat, Google Play; dropped the false "encrypted database" claim and future camera/storage permissions; Terms describe Premium (monthly / yearly / lifetime via Google Play). Fixed: date was always today; About contact rows did nothing; share message contained a stray "// iOS:" line. Checked on phone 14 Nov. |
 
+## Phase 1b — Motion + dashboard cards (14 Nov 2026 list)
+
+| # | Item | Status | Notes |
+|---|------|--------|-------|
+| 10a | Settings, Help & Support, Data Management help — motion only | [x] | Motion kit: `staggeredEntrances` (cards arrive one after another, spacers skipped), `EntranceStyle.soft`, `Pressable` (press-down shrink). Items revealed by scrolling now wait at most 2 stagger steps. Settings: cards stagger in (premium card flips), section icon lights up in the brand gradient when open, rows slide in one by one, tiles press down. Help: cards stagger in, FAQ answers fade up when opened. Data Management help: cards stagger in. Checked on phone 14 Nov. |
+| 10b | Dashboard: Help & Support navigation card — redesign + motion | [ ] | |
+| 10c | Dashboard: Income / Expenses / Balance card — redesign | [ ] | Dashboard motion already fine |
+| 10d | Dashboard: Upcoming bills, Today's tasks, Service reminders cards — redesign | [ ] | Same style as 10c |
+| 10e | Remaining redesign + motion pass (list to come) | [ ] | Before Phase 2 |
+
 ## Phase 2 — Features
 
 | # | Item | Status | Notes |

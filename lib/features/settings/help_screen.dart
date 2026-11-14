@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/theme/lifeflow_theme.dart';
+import '../../core/widgets/motion.dart';
 
 /// Help Screen with Data Management and Currency sections
 class HelpScreen extends StatefulWidget {
@@ -51,73 +52,75 @@ class _HelpScreenState extends State<HelpScreen> {
           Expanded(
             child: ListView(
               padding: const EdgeInsets.all(16),
-              children: [
+              children: staggeredEntrances(firstStyle: EntranceStyle.flip, [
                 _buildWelcomeSection(),
                 const SizedBox(height: 24),
 
                 _buildQuickAddSpotlight(context),
                 const SizedBox(height: 24),
 
-          _buildSection(
-            context,
-            icon: Icons.account_balance_wallet,
-            title: 'Money Management',
-            items: [
-              _HelpItem(
-                question: 'How do I add a transaction?',
-                answer:
-                    'Tap the + button on the Money tab, select Income or Expense, enter the amount, choose a category, and save.',
-              ),
-              _HelpItem(
-                question: 'Can I track both personal and business expenses?',
-                answer:
-                    'Yes! When adding a transaction, use the toggle to switch between Personal and Business scope.',
-              ),
-              _HelpItem(
-                question: 'How do I view monthly reports?',
-                answer:
-                    'Go to the Money tab → Reports. You\'ll see charts showing expenses by category and monthly trends.',
-              ),
-              _HelpItem(
-                question: 'How do multi-currency summary cards work?',
-                answer:
-                    'The Money and Dashboard screens show 3 cards for your default currency (Income, Expense, Balance). If you use other currencies, tap the "+ more currencies" button below to see a detailed breakdown of all currencies in an expandable modal.',
-              ),
-              _HelpItem(
-                question: 'What does the expandable currency modal show?',
-                answer:
-                    'When you tap "+ more currencies", you\'ll see 4 sections:\n\n1. Income - All currencies with income\n2. Expense - All currencies with expenses\n3. Balance (Net Position) - Only currencies where you have income\n4. Total Spent (No Income) - Currencies with only expenses (explained with a warning that these have no income)',
-              ),
-              _HelpItem(
-                question:
-                    'What happens when I tap the Income, Expense, or Balance card?',
-                answer:
-                    '''On the Dashboard, the three summary cards are shortcuts:
+                _buildSection(
+                  context,
+                  icon: Icons.account_balance_wallet,
+                  title: 'Money Management',
+                  items: [
+                    _HelpItem(
+                      question: 'How do I add a transaction?',
+                      answer:
+                          'Tap the + button on the Money tab, select Income or Expense, enter the amount, choose a category, and save.',
+                    ),
+                    _HelpItem(
+                      question:
+                          'Can I track both personal and business expenses?',
+                      answer:
+                          'Yes! When adding a transaction, use the toggle to switch between Personal and Business scope.',
+                    ),
+                    _HelpItem(
+                      question: 'How do I view monthly reports?',
+                      answer:
+                          'Go to the Money tab → Reports. You\'ll see charts showing expenses by category and monthly trends.',
+                    ),
+                    _HelpItem(
+                      question: 'How do multi-currency summary cards work?',
+                      answer:
+                          'The Money and Dashboard screens show 3 cards for your default currency (Income, Expense, Balance). If you use other currencies, tap the "+ more currencies" button below to see a detailed breakdown of all currencies in an expandable modal.',
+                    ),
+                    _HelpItem(
+                      question: 'What does the expandable currency modal show?',
+                      answer:
+                          'When you tap "+ more currencies", you\'ll see 4 sections:\n\n1. Income - All currencies with income\n2. Expense - All currencies with expenses\n3. Balance (Net Position) - Only currencies where you have income\n4. Total Spent (No Income) - Currencies with only expenses (explained with a warning that these have no income)',
+                    ),
+                    _HelpItem(
+                      question:
+                          'What happens when I tap the Income, Expense, or Balance card?',
+                      answer:
+                          '''On the Dashboard, the three summary cards are shortcuts:
 
 • Income / Expense — opens a sheet breaking that month down by category, largest first, each with its share of the total. Tap a category to jump to the Money tab showing just those transactions; or use "View all" to open the full list. The month matches the one selected on the Dashboard.
 • Balance — this is the month's income minus expense, so it opens the Money tab → Reports for a fuller picture. (It is not your account balance or net worth — see the Accounts tab for those.)''',
-              ),
-              _HelpItem(
-                question:
-                    'Can I split one transaction across multiple categories?',
-                answer:
-                    'Yes! When adding or editing a transaction, tap "Split" next to Category. Add as many categories as you need and enter an amount for each — the amounts must add up to the total, and a banner shows whether you\'re still short or fully allocated. This is useful when a single payment covers more than one category (for example, part personal / part business), and each category\'s share is counted correctly in Reports, CSV export, and backups.',
-              ),
-              _HelpItem(
-                question: 'Does Copy or Quick Add keep a split transaction\'s categories?',
-                answer:
-                    'Yes — copying a transaction (from the transaction details sheet) or using the "Tap + to repeat" quick-add shortcut carries over its date and, if it was split, its full category breakdown too, not just the total amount.',
-              ),
-              _HelpItem(
-                question:
-                    'I don\'t see my new transaction, or the list is empty — how do I refresh it?',
-                answer:
-                    'Pull down on the transaction list to refresh it — this works even when the list is empty, not just when it already has entries.',
-              ),
-              _HelpItem(
-                question: 'Does LifeFlow suggest text as I type?',
-                answer:
-                    '''Yes. In the note, bill name, and task title/description fields, LifeFlow suggests values you have entered in that same field before.
+                    ),
+                    _HelpItem(
+                      question:
+                          'Can I split one transaction across multiple categories?',
+                      answer:
+                          'Yes! When adding or editing a transaction, tap "Split" next to Category. Add as many categories as you need and enter an amount for each — the amounts must add up to the total, and a banner shows whether you\'re still short or fully allocated. This is useful when a single payment covers more than one category (for example, part personal / part business), and each category\'s share is counted correctly in Reports, CSV export, and backups.',
+                    ),
+                    _HelpItem(
+                      question:
+                          'Does Copy or Quick Add keep a split transaction\'s categories?',
+                      answer:
+                          'Yes — copying a transaction (from the transaction details sheet) or using the "Tap + to repeat" quick-add shortcut carries over its date and, if it was split, its full category breakdown too, not just the total amount.',
+                    ),
+                    _HelpItem(
+                      question:
+                          'I don\'t see my new transaction, or the list is empty — how do I refresh it?',
+                      answer:
+                          'Pull down on the transaction list to refresh it — this works even when the list is empty, not just when it already has entries.',
+                    ),
+                    _HelpItem(
+                      question: 'Does LifeFlow suggest text as I type?',
+                      answer:
+                          '''Yes. In the note, bill name, and task title/description fields, LifeFlow suggests values you have entered in that same field before.
 
 • Suggestions come only from your own past entries — nothing is pre-loaded, and it never mixes fields (bill names will not show up under task titles).
 • It matches anywhere in the text: typing "amazon" finds "Purchased from Amazon".
@@ -125,20 +128,21 @@ class _HelpScreenState extends State<HelpScreen> {
 • Every value you save is added to the list automatically — there is nothing to manage.
 
 It all runs offline from the local database.''',
-              ),
-              _HelpItem(
-                question: 'Can I dictate with my voice instead of typing?',
-                answer:
-                    '''Yes. The note, bill name, and task title/description fields have a mic button. Tap it, speak, and the text is inserted where the cursor is. Tap it again (or just pause) to stop.
+                    ),
+                    _HelpItem(
+                      question:
+                          'Can I dictate with my voice instead of typing?',
+                      answer:
+                          '''Yes. The note, bill name, and task title/description fields have a mic button. Tap it, speak, and the text is inserted where the cursor is. Tap it again (or just pause) to stop.
 
 • The first time, your phone asks for microphone permission.
 • Recognition uses the speech engine built into your phone — on-device where the phone supports it, otherwise the phone routes it through its own speech service. LifeFlow only receives the finished text.
 • If the mic button does not appear, your device does not offer speech recognition.''',
-              ),
-              _HelpItem(
-                question: 'Can I search my transactions?',
-                answer:
-                    '''Yes. Tap the search icon at the top of the Income or Expense list on the Money tab.
+                    ),
+                    _HelpItem(
+                      question: 'Can I search my transactions?',
+                      answer:
+                          '''Yes. Tap the search icon at the top of the Income or Expense list on the Money tab.
 
 Search matches:
 • The category name (for split transactions, any of its categories)
@@ -146,32 +150,32 @@ Search matches:
 • The amount, as typed (e.g. "50" matches 50.00 and 150.00)
 
 It works alongside the Account and Category filters, so you can narrow by account/category and search at the same time.''',
-              ),
-            ],
-          ),
+                    ),
+                  ],
+                ),
 
-          const SizedBox(height: 16),
+                const SizedBox(height: 16),
 
-          // ✅ ENHANCED MULTI-CURRENCY SECTION
-          _buildSection(
-            context,
-            icon: Icons.currency_exchange,
-            iconColor: Colors.green,
-            title: 'Multi-Currency Support',
-            items: [
-              _HelpItem(
-                question: 'How do I change my currency?',
-                answer: '''Step-by-step:
+                // ✅ ENHANCED MULTI-CURRENCY SECTION
+                _buildSection(
+                  context,
+                  icon: Icons.currency_exchange,
+                  iconColor: Colors.green,
+                  title: 'Multi-Currency Support',
+                  items: [
+                    _HelpItem(
+                      question: 'How do I change my currency?',
+                      answer: '''Step-by-step:
 1. Go to Settings → Appearance
 2. Tap on "Currency"
 3. Search or select from 16 supported currencies
 4. Tap to confirm
 
 💡 Your selection becomes the default for all new transactions, bills, and services.''',
-              ),
-              _HelpItem(
-                question: 'Which currencies are supported?',
-                answer: '''LifeFlow supports 16 major currencies:
+                    ),
+                    _HelpItem(
+                      question: 'Which currencies are supported?',
+                      answer: '''LifeFlow supports 16 major currencies:
 
 🌍 Middle East:
 • AED (UAE Dirham) د.إ
@@ -196,10 +200,11 @@ It works alongside the Account and Category filters, so you can narrow by accoun
 • CHF (Swiss Franc) Fr
 
 💡 Each currency displays with its proper symbol and formatting!''',
-              ),
-              _HelpItem(
-                question: 'Can I use different currencies for different items?',
-                answer: '''Yes! LifeFlow supports per-item currency:
+                    ),
+                    _HelpItem(
+                      question:
+                          'Can I use different currencies for different items?',
+                      answer: '''Yes! LifeFlow supports per-item currency:
 
 ✅ Each transaction can have its own currency
 ✅ Each bill can have its own currency
@@ -212,10 +217,10 @@ How it works:
 3. The item will always display in its original currency
 
 💡 Perfect for: International expenses, foreign subscriptions, multi-currency income.''',
-              ),
-              _HelpItem(
-                question: 'How are multi-currency balances calculated?',
-                answer: '''LifeFlow calculates balance per currency:
+                    ),
+                    _HelpItem(
+                      question: 'How are multi-currency balances calculated?',
+                      answer: '''LifeFlow calculates balance per currency:
 
 Balance = ONLY shown for currencies with INCOME
 • If you have AED income: AED balance shown
@@ -227,11 +232,11 @@ Why? Balance represents money you have/owe in currencies you earn.
 Expense-only currencies are shown separately in "Total Spent (No Income)" section with a warning message.
 
 💡 This prevents misleading negative balances for currencies you don't actually earn in.''',
-              ),
-              _HelpItem(
-                question: 'What is "Total Spent (No Income)"?',
-                answer:
-                    '''This section shows currencies where you have ONLY expenses (no income):
+                    ),
+                    _HelpItem(
+                      question: 'What is "Total Spent (No Income)"?',
+                      answer:
+                          '''This section shows currencies where you have ONLY expenses (no income):
 
 Example:
 • You earn in AED only
@@ -245,11 +250,11 @@ Dashboard shows:
 This means you converted your AED to pay these expenses.
 
 💡 Clear separation between actual balance vs foreign spending!''',
-              ),
-              _HelpItem(
-                question: 'Best practices for single-income users',
-                answer:
-                    '''If you earn in ONE currency (e.g., AED) but sometimes spend in others:
+                    ),
+                    _HelpItem(
+                      question: 'Best practices for single-income users',
+                      answer:
+                          '''If you earn in ONE currency (e.g., AED) but sometimes spend in others:
 
 ✅ Option A (Recommended):
 • Enter all expenses in your income currency (AED)
@@ -263,10 +268,10 @@ This means you converted your AED to pay these expenses.
 • Tap "+ more currencies" to see breakdown
 
 💡 Most single-income users prefer Option A for simplicity!''',
-              ),
-              _HelpItem(
-                question: 'Best practices for multi-income users',
-                answer: '''If you earn in MULTIPLE currencies:
+                    ),
+                    _HelpItem(
+                      question: 'Best practices for multi-income users',
+                      answer: '''If you earn in MULTIPLE currencies:
 
 Example:
 • Salary in AED: د.إ 15,000/month
@@ -284,10 +289,10 @@ Dashboard shows:
 ✅ No conversion needed
 
 💡 Perfect for international workers, investors, expats!''',
-              ),
-              _HelpItem(
-                question: 'How do I filter charts by currency?',
-                answer: '''Dashboard Monthly Comparison Chart:
+                    ),
+                    _HelpItem(
+                      question: 'How do I filter charts by currency?',
+                      answer: '''Dashboard Monthly Comparison Chart:
 
 1. Look for the currency dropdown in the filter row
 2. Options shown:
@@ -303,10 +308,12 @@ Reports Screen:
 4. Shows only transactions in selected currency
 
 💡 Easy way to analyze spending per currency!''',
-              ),
-              _HelpItem(
-                question: 'How does the "All currencies" chart option work?',
-                answer: '''When you select "All currencies" in the chart filter:
+                    ),
+                    _HelpItem(
+                      question:
+                          'How does the "All currencies" chart option work?',
+                      answer:
+                          '''When you select "All currencies" in the chart filter:
 
 What it shows:
 • Combined totals from ALL currencies
@@ -322,11 +329,11 @@ Best for:
 ✅ Seeing overall trends
 
 💡 For accurate analysis, use individual currency filters!''',
-              ),
-              _HelpItem(
-                question:
-                    'What happens to existing data when I change default currency?',
-                answer: '''Important to understand:
+                    ),
+                    _HelpItem(
+                      question:
+                          'What happens to existing data when I change default currency?',
+                      answer: '''Important to understand:
 
 ✅ Existing transactions keep their original currency
    Example: Old "AED 100" stays "AED 100"
@@ -338,10 +345,10 @@ Best for:
 ✅ You can still change currency per-transaction
 
 💡 Best Practice: Your data is completely safe. The default currency only affects NEW items, not existing ones.''',
-              ),
-              _HelpItem(
-                question: 'How does currency formatting work?',
-                answer: '''LifeFlow uses locale-specific formatting:
+                    ),
+                    _HelpItem(
+                      question: 'How does currency formatting work?',
+                      answer: '''LifeFlow uses locale-specific formatting:
 
 US/UK Style (USD, GBP, AED, INR):
 • 1,234.56 (comma thousands, period decimal)
@@ -360,10 +367,11 @@ AED Symbol:
 • Colored appropriately (green for income, red for expense)
 
 🎨 The app automatically formats based on your selected currency!''',
-              ),
-              _HelpItem(
-                question: 'Why doesn\'t LifeFlow convert between currencies?',
-                answer: '''By design for accuracy and simplicity:
+                    ),
+                    _HelpItem(
+                      question:
+                          'Why doesn\'t LifeFlow convert between currencies?',
+                      answer: '''By design for accuracy and simplicity:
 
 Reasons:
 • Exchange rates fluctuate constantly
@@ -378,10 +386,11 @@ Alternative:
 3. Add it in your preferred currency
 
 💡 This approach ensures you always see the exact amount you actually paid.''',
-              ),
-              _HelpItem(
-                question: 'Can I change currency for recurring transactions?',
-                answer: '''Yes! Recurring transactions support currency:
+                    ),
+                    _HelpItem(
+                      question:
+                          'Can I change currency for recurring transactions?',
+                      answer: '''Yes! Recurring transactions support currency:
 
 Setting up:
 1. Create/Edit recurring transaction
@@ -400,10 +409,10 @@ Example:
 • Spotify (recurring): €9.99 EUR
 
 💡 Perfect for international subscriptions and multi-currency income!''',
-              ),
-              _HelpItem(
-                question: 'Do bills support multi-currency?',
-                answer: '''Yes! Each bill can have its own currency:
+                    ),
+                    _HelpItem(
+                      question: 'Do bills support multi-currency?',
+                      answer: '''Yes! Each bill can have its own currency:
 
 How it works:
 1. Create/Edit bill
@@ -423,10 +432,10 @@ Example bills:
 • Cloud Storage: €19.99 EUR (yearly)
 
 💡 Automation creates expenses in the correct currency automatically!''',
-              ),
-              _HelpItem(
-                question: 'How does currency work with service costs?',
-                answer: '''Services support optional currency:
+                    ),
+                    _HelpItem(
+                      question: 'How does currency work with service costs?',
+                      answer: '''Services support optional currency:
 
 When adding service cost:
 1. Enter service details
@@ -445,10 +454,10 @@ Example:
 • Software license: €99 EUR
 
 💡 Great for tracking international purchases and services!''',
-              ),
-              _HelpItem(
-                question: 'How do I see all my currencies at once?',
-                answer: '''On Dashboard or Money screens:
+                    ),
+                    _HelpItem(
+                      question: 'How do I see all my currencies at once?',
+                      answer: '''On Dashboard or Money screens:
 
 1. Look at the 3 summary cards (Income/Expense/Balance)
 2. These show your DEFAULT currency
@@ -462,64 +471,65 @@ The modal shows 4 sections:
 💸 Total Spent (No Income) - Expense-only currencies
 
 💡 Quick way to see your complete financial picture across all currencies!''',
-              ),
-            ],
-          ),
+                    ),
+                  ],
+                ),
 
-          const SizedBox(height: 16),
+                const SizedBox(height: 16),
 
-          _buildSection(
-            context,
-            icon: Icons.receipt_long,
-            title: 'Bills & Payments',
-            items: [
-              _HelpItem(
-                question: 'How do bill reminders work?',
-                answer:
-                    'LifeFlow sends notifications 1 day before bills are due and on the due date. Enable notifications in Settings.',
-              ),
-              _HelpItem(
-                question: 'What happens when I mark a bill as paid?',
-                answer:
-                    'The bill moves to "Paid" tab and the next due date is automatically calculated based on recurrence (monthly, yearly, etc.).',
-              ),
-              _HelpItem(
-                question: 'Can I create a bill reminder for expenses?',
-                answer:
-                    'Yes! After marking a bill as paid, you can choose to automatically create an expense transaction.',
-              ),
-              _HelpItem(
-                question: 'How do I choose the right recurrence interval?',
-                answer:
-                    '''The recurrence options are the gap between payments, not how many month names you can count between them.
+                _buildSection(
+                  context,
+                  icon: Icons.receipt_long,
+                  title: 'Bills & Payments',
+                  items: [
+                    _HelpItem(
+                      question: 'How do bill reminders work?',
+                      answer:
+                          'LifeFlow sends notifications 1 day before bills are due and on the due date. Enable notifications in Settings.',
+                    ),
+                    _HelpItem(
+                      question: 'What happens when I mark a bill as paid?',
+                      answer:
+                          'The bill moves to "Paid" tab and the next due date is automatically calculated based on recurrence (monthly, yearly, etc.).',
+                    ),
+                    _HelpItem(
+                      question: 'Can I create a bill reminder for expenses?',
+                      answer:
+                          'Yes! After marking a bill as paid, you can choose to automatically create an expense transaction.',
+                    ),
+                    _HelpItem(
+                      question:
+                          'How do I choose the right recurrence interval?',
+                      answer:
+                          '''The recurrence options are the gap between payments, not how many month names you can count between them.
 
 Example: you paid Rent in June and the next payment should land in September. June → September is 3 months apart, so pick "Every 3 Months (Quarterly)" — NOT "Every 4 Months" (that lands in October).
 
 💡 If you think in cheques/payments per year: 4 payments a year = Every 3 Months. 3 payments a year = Every 4 Months.
 
 The next due date always advances from the bill's scheduled due date (not from when you actually paid), so paying a little early or late doesn't shift the cadence.''',
-              ),
-              _HelpItem(
-                question: 'Can I search my bills?',
-                answer:
-                    '''Yes. Tap the search icon at the top of the Bills tab.
+                    ),
+                    _HelpItem(
+                      question: 'Can I search my bills?',
+                      answer:
+                          '''Yes. Tap the search icon at the top of the Bills tab.
 
 Search matches the bill name, its category, and the amount, as typed. It works alongside the Account filter.''',
-              ),
-            ],
-          ),
+                    ),
+                  ],
+                ),
 
-          const SizedBox(height: 16),
+                const SizedBox(height: 16),
 
-          _buildSection(
-            context,
-            icon: Icons.task_alt,
-            iconColor: Colors.deepPurple,
-            title: 'Tasks',
-            items: [
-              _HelpItem(
-                question: 'How do I create a task?',
-                answer: '''Tap the + button on the Tasks tab:
+                _buildSection(
+                  context,
+                  icon: Icons.task_alt,
+                  iconColor: Colors.deepPurple,
+                  title: 'Tasks',
+                  items: [
+                    _HelpItem(
+                      question: 'How do I create a task?',
+                      answer: '''Tap the + button on the Tasks tab:
 
 1. Enter a title (required)
 2. Add an optional description
@@ -533,11 +543,11 @@ Search matches the bill name, its category, and the amount, as typed. It works a
 10. Tap Save
 
 💡 Tip: Use the Smart Defaults button to pre-fill common reminder times based on the due date.''',
-              ),
-              _HelpItem(
-                question: 'What are task priorities?',
-                answer:
-                    '''Four priority levels control urgency and smart reminder behaviour:
+                    ),
+                    _HelpItem(
+                      question: 'What are task priorities?',
+                      answer:
+                          '''Four priority levels control urgency and smart reminder behaviour:
 
 🟢 Low — routine, no time pressure
 🟠 Medium — should be done on time
@@ -545,11 +555,11 @@ Search matches the bill name, its category, and the amount, as typed. It works a
 🚨 Urgent — critical; automatically adds 3-day, 1-day, and 2-hour reminders via Smart Defaults and displays a red pulsing border on the card
 
 Tasks are sorted by priority within each view so the most important items are always visible first.''',
-              ),
-              _HelpItem(
-                question: 'What are task types?',
-                answer:
-                    '''Task types help you categorise and visually identify tasks:
+                    ),
+                    _HelpItem(
+                      question: 'What are task types?',
+                      answer:
+                          '''Task types help you categorise and visually identify tasks:
 
 👤 Personal — daily life, errands
 💼 Work — professional / job-related
@@ -561,21 +571,21 @@ Tasks are sorted by priority within each view so the most important items are al
 📋 Custom — anything else
 
 Each type shows a unique icon on the task card, and Smart Defaults pre-fills reminder offsets appropriate to that type.''',
-              ),
-              _HelpItem(
-                question: 'What is a Reminder-Only task?',
-                answer:
-                    '''A Reminder-Only task is a pure alert — no action item needed.
+                    ),
+                    _HelpItem(
+                      question: 'What is a Reminder-Only task?',
+                      answer:
+                          '''A Reminder-Only task is a pure alert — no action item needed.
 
 When enabled:
 • The notification shows "🔔 Reminder: [title]" instead of "Task due: [title]"
 • Useful for: medication reminders, meeting alerts, check-ins
 
 Toggle "Reminder Only" when creating or editing a task.''',
-              ),
-              _HelpItem(
-                question: 'How do sub-tasks work?',
-                answer: '''Sub-tasks let you break a task into steps:
+                    ),
+                    _HelpItem(
+                      question: 'How do sub-tasks work?',
+                      answer: '''Sub-tasks let you break a task into steps:
 
 Adding sub-tasks:
 1. In the task editor, scroll to Sub-tasks
@@ -588,10 +598,11 @@ Completing sub-tasks:
 • When you check the last sub-task, LifeFlow asks if you want to mark the whole task as complete
 
 💡 Sub-tasks are reset (titles kept, checkboxes cleared) when a recurring task auto-creates its next occurrence.''',
-              ),
-              _HelpItem(
-                question: 'How do task reminders work?',
-                answer: '''You can set one or more reminder times per task:
+                    ),
+                    _HelpItem(
+                      question: 'How do task reminders work?',
+                      answer:
+                          '''You can set one or more reminder times per task:
 
 Setting reminders:
 1. In the task editor, set a due date
@@ -617,11 +628,11 @@ Default behaviour when no reminder chip is added:
 • If 9 AM has already passed today — notification fires 15 minutes from now
 
 When you change the due date on an existing task, reminder chips are automatically shifted to match the new date.''',
-              ),
-              _HelpItem(
-                question: 'What are the notification intensity levels?',
-                answer:
-                    '''Three levels control how loudly and visibly you are alerted:
+                    ),
+                    _HelpItem(
+                      question: 'What are the notification intensity levels?',
+                      answer:
+                          '''Three levels control how loudly and visibly you are alerted:
 
 🔵 Light
 • Quiet banner in notification shade
@@ -640,11 +651,11 @@ When you change the due date on an existing task, reminder chips are automatical
 • Best for: Urgent tasks, medication, critical deadlines
 
 You can customise the sound for each level in Settings → Notification Sounds → Open.''',
-              ),
-              _HelpItem(
-                question: 'How do recurring tasks work?',
-                answer:
-                    '''Recurring tasks auto-create the next occurrence when you complete or skip one:
+                    ),
+                    _HelpItem(
+                      question: 'How do recurring tasks work?',
+                      answer:
+                          '''Recurring tasks auto-create the next occurrence when you complete or skip one:
 
 Setting up recurrence:
 1. Enable "Recurring" toggle in the task editor
@@ -670,12 +681,12 @@ What happens on skip:
 
 Limits:
 • Recurrences are capped 2 years into the future to prevent runaway creation''',
-              ),
-              _HelpItem(
-                question:
-                    'How do I pause, resume, or delete a whole recurring task series — not just one occurrence?',
-                answer:
-                    '''Tap the repeat icon (🔁) in the Tasks tab's app bar to open "Manage Recurring Tasks". It lists every recurring series as one card each, under Active and Paused tabs.
+                    ),
+                    _HelpItem(
+                      question:
+                          'How do I pause, resume, or delete a whole recurring task series — not just one occurrence?',
+                      answer:
+                          '''Tap the repeat icon (🔁) in the Tasks tab's app bar to open "Manage Recurring Tasks". It lists every recurring series as one card each, under Active and Paused tabs.
 
 From there, per series:
 • Toggle the switch to Pause (stops creating new occurrences — the current one stays, nothing new is generated) or Resume
@@ -685,10 +696,10 @@ From there, per series:
   3. Entire series (including history) — permanently removes every past and upcoming task in the series
 
 The screen also has a "Clean up old duplicates" action (top-right) for removing old, finished duplicate series left behind by a past backup-restore issue — it never touches active recurring tasks.''',
-              ),
-              _HelpItem(
-                question: 'What views are available in the Tasks tab?',
-                answer: '''The Tasks tab has 5 filter views:
+                    ),
+                    _HelpItem(
+                      question: 'What views are available in the Tasks tab?',
+                      answer: '''The Tasks tab has 5 filter views:
 
 📅 Today — tasks due today (incomplete only)
 📆 Upcoming — future tasks beyond today
@@ -697,10 +708,11 @@ The screen also has a "Clean up old duplicates" action (top-right) for removing 
 ✅ Completed — finished tasks sorted by completion date
 
 Switch between views using the filter chips at the top of the Tasks screen.''',
-              ),
-              _HelpItem(
-                question: 'How does the Task Calendar work?',
-                answer: '''The calendar shows tasks plotted on specific dates:
+                    ),
+                    _HelpItem(
+                      question: 'How does the Task Calendar work?',
+                      answer:
+                          '''The calendar shows tasks plotted on specific dates:
 
 Navigation:
 • Tap ‹ › to move one month at a time
@@ -713,10 +725,10 @@ Reading the calendar:
 • Tap a date to see all tasks for that day in a list below
 
 💡 Great for seeing your workload at a glance before scheduling new tasks.''',
-              ),
-              _HelpItem(
-                question: 'How do I mark a task complete?',
-                answer: '''Two ways to complete a task:
+                    ),
+                    _HelpItem(
+                      question: 'How do I mark a task complete?',
+                      answer: '''Two ways to complete a task:
 
 1. Tap the circle checkbox at the left of the task card
 2. Open the task → tap "Complete" (or "Dismiss Reminder" for Reminder-Only)
@@ -725,11 +737,11 @@ When completed:
 • Task moves to the Completed view
 • Any scheduled reminders are automatically cancelled
 • If recurring, the next occurrence is created automatically''',
-              ),
-              _HelpItem(
-                question: 'How do I skip a recurring task?',
-                answer:
-                    '''Skipping lets you say "not doing it today" without breaking the series:
+                    ),
+                    _HelpItem(
+                      question: 'How do I skip a recurring task?',
+                      answer:
+                          '''Skipping lets you say "not doing it today" without breaking the series:
 
 Two ways to skip:
 1. Swipe right on a recurring task card → amber "Skip »" background → release
@@ -746,87 +758,87 @@ In the Completed view, skipped tasks show:
 • Greyed-out title text
 
 💡 Skip is only available on recurring tasks. Non-recurring tasks can be deleted but not skipped.''',
-              ),
-              _HelpItem(
-                question: 'Can I delete tasks?',
-                answer: '''Yes:
+                    ),
+                    _HelpItem(
+                      question: 'Can I delete tasks?',
+                      answer: '''Yes:
 
 • Swipe left on a task card → confirm deletion
 • Or open the task → tap the Delete button
 
 ⚠️ Deletion is permanent. Completed tasks can be found in the Completed view before deletion.''',
-              ),
-              _HelpItem(
-                question: 'Can I search my tasks?',
-                answer:
-                    '''Yes. Tap the search icon at the top of the Tasks tab.
+                    ),
+                    _HelpItem(
+                      question: 'Can I search my tasks?',
+                      answer:
+                          '''Yes. Tap the search icon at the top of the Tasks tab.
 
 Search matches the task title and description, and works within whichever view (Today/Upcoming/Overdue/All/Completed) you currently have selected.''',
-              ),
-            ],
-          ),
+                    ),
+                  ],
+                ),
 
-          const SizedBox(height: 16),
+                const SizedBox(height: 16),
 
-          _buildSection(
-            context,
-            icon: Icons.build_circle,
-            title: 'Services & Assets',
-            items: [
-              _HelpItem(
-                question: 'What are assets?',
-                answer:
-                    'Assets are items you own that need maintenance: cars, home appliances, office equipment. Create an asset first, then add service records.\n\n⭐ The free plan includes 3 assets. Adding a 4th requires Premium (or an active Founding Access trial).',
-              ),
-              _HelpItem(
-                question: 'How do service reminders work?',
-                answer:
-                    'Set an interval (e.g., every 90 days) and LifeFlow will remind you 7 days before service is due.',
-              ),
-              _HelpItem(
-                question:
-                    'What\'s the difference between one-time and recurring services?',
-                answer:
-                    'One-time services (like a repair) are completed once. Recurring services (like oil changes) repeat automatically based on your interval.',
-              ),
-              _HelpItem(
-                question: 'Can I search my assets and services?',
-                answer:
-                    '''Yes. Tap the search icon at the top of the Services tab.
+                _buildSection(
+                  context,
+                  icon: Icons.build_circle,
+                  title: 'Services & Assets',
+                  items: [
+                    _HelpItem(
+                      question: 'What are assets?',
+                      answer:
+                          'Assets are items you own that need maintenance: cars, home appliances, office equipment. Create an asset first, then add service records.\n\n⭐ The free plan includes 3 assets. Adding a 4th requires Premium (or an active Founding Access trial).',
+                    ),
+                    _HelpItem(
+                      question: 'How do service reminders work?',
+                      answer:
+                          'Set an interval (e.g., every 90 days) and LifeFlow will remind you 7 days before service is due.',
+                    ),
+                    _HelpItem(
+                      question:
+                          'What\'s the difference between one-time and recurring services?',
+                      answer:
+                          'One-time services (like a repair) are completed once. Recurring services (like oil changes) repeat automatically based on your interval.',
+                    ),
+                    _HelpItem(
+                      question: 'Can I search my assets and services?',
+                      answer:
+                          '''Yes. Tap the search icon at the top of the Services tab.
 
 Search matches the asset name and the service type (e.g. "oil change"), grouped by asset category as usual.''',
-              ),
-            ],
-          ),
+                    ),
+                  ],
+                ),
 
-          const SizedBox(height: 16),
+                const SizedBox(height: 16),
 
-          _buildSection(
-            context,
-            icon: Icons.repeat,
-            title: 'Recurring Transactions',
-            items: [
-              _HelpItem(
-                question: 'What are recurring transactions?',
-                answer:
-                    'Automatic income or expenses that repeat on a schedule (daily, weekly, monthly, etc.). Perfect for salary, rent, or subscriptions. Go to Money → Recurring tab to create and manage them.\n\n⭐ The free plan includes 5 recurring templates. Adding a 6th requires Premium (or an active Founding Access trial).',
-              ),
-              _HelpItem(
-                question: 'When are recurring transactions created?',
-                answer:
-                    '''LifeFlow automatically generates transactions when their due date arrives — every time you open the app, it checks for any overdue recurring items and creates them.
+                _buildSection(
+                  context,
+                  icon: Icons.repeat,
+                  title: 'Recurring Transactions',
+                  items: [
+                    _HelpItem(
+                      question: 'What are recurring transactions?',
+                      answer:
+                          'Automatic income or expenses that repeat on a schedule (daily, weekly, monthly, etc.). Perfect for salary, rent, or subscriptions. Go to Money → Recurring tab to create and manage them.\n\n⭐ The free plan includes 5 recurring templates. Adding a 6th requires Premium (or an active Founding Access trial).',
+                    ),
+                    _HelpItem(
+                      question: 'When are recurring transactions created?',
+                      answer:
+                          '''LifeFlow automatically generates transactions when their due date arrives — every time you open the app, it checks for any overdue recurring items and creates them.
 
 Each generated transaction links back to its recurring template so you can always trace where it came from.''',
-              ),
-              _HelpItem(
-                question: 'Can I pause a recurring transaction?',
-                answer:
-                    'Yes! Edit the recurring transaction → toggle the "Active" switch off. No new transactions will be generated until you turn it back on. You can also set an end date to automatically stop after a specific date.',
-              ),
-              _HelpItem(
-                question: 'What is "Requires Confirmation"?',
-                answer:
-                    '''For income or expenses that vary each month (like a salary that arrives on different dates or with a different amount), enable "Requires Confirmation":
+                    ),
+                    _HelpItem(
+                      question: 'Can I pause a recurring transaction?',
+                      answer:
+                          'Yes! Edit the recurring transaction → toggle the "Active" switch off. No new transactions will be generated until you turn it back on. You can also set an end date to automatically stop after a specific date.',
+                    ),
+                    _HelpItem(
+                      question: 'What is "Requires Confirmation"?',
+                      answer:
+                          '''For income or expenses that vary each month (like a salary that arrives on different dates or with a different amount), enable "Requires Confirmation":
 
 How to enable:
 1. Create or edit a recurring transaction
@@ -839,10 +851,11 @@ What happens:
 • You review it and either confirm (with the real date, amount, and note) or dismiss it
 
 💡 Perfect for: variable salary, freelance income, irregular expenses that roughly follow a schedule.''',
-              ),
-              _HelpItem(
-                question: 'How do I confirm a pending transaction?',
-                answer: '''When a recurring transaction is pending confirmation:
+                    ),
+                    _HelpItem(
+                      question: 'How do I confirm a pending transaction?',
+                      answer:
+                          '''When a recurring transaction is pending confirmation:
 
 1. Open the Money tab — you'll see a yellow "Awaiting Confirmation" banner
 2. Tap "Confirm" on a pending item to open the confirmation sheet
@@ -855,22 +868,23 @@ Other options in the sheet:
 • Add Extra — opens the full Add Transaction screen for more detail
 
 Once confirmed, the transaction appears in your regular income/expense list and counts toward your totals.''',
-              ),
-              _HelpItem(
-                question: 'Which months show the Awaiting Confirmation banner?',
-                answer:
-                    '''The banner only shows where it's relevant, so it doesn't clutter every month's expense list:
+                    ),
+                    _HelpItem(
+                      question:
+                          'Which months show the Awaiting Confirmation banner?',
+                      answer:
+                          '''The banner only shows where it's relevant, so it doesn't clutter every month's expense list:
 
 • It shows in the month the pending entry is expected in
 • If you're late confirming it, it also keeps showing in today's real current month, so it isn't lost by navigating away
 • If you used Skip / Remind later, it stays hidden everywhere — even in its own month — until the date you picked actually arrives
 
 So switching between past/future months only shows the pending items that actually belong there.''',
-              ),
-              _HelpItem(
-                question: 'What is "Record Now"?',
-                answer:
-                    '''Record Now lets you immediately log a transaction from a recurring template — even before its scheduled due date arrives.
+                    ),
+                    _HelpItem(
+                      question: 'What is "Record Now"?',
+                      answer:
+                          '''Record Now lets you immediately log a transaction from a recurring template — even before its scheduled due date arrives.
 
 How to use:
 1. Go to Money → Recurring tab
@@ -882,22 +896,22 @@ How to use:
 💡 Useful when: Your salary arrives early, you pay a bill ahead of schedule, or you want to record an expense that happened sooner than expected.
 
 Record Now does NOT reset the recurring schedule — the next automatic transaction is still generated on the original due date.''',
-              ),
-            ],
-          ),
+                    ),
+                  ],
+                ),
 
-          const SizedBox(height: 16),
+                const SizedBox(height: 16),
 
-          _buildSection(
-            context,
-            icon: Icons.account_balance_wallet_outlined,
-            iconColor: Colors.teal,
-            title: 'Accounts & Transfers',
-            items: [
-              _HelpItem(
-                question: 'What are accounts in LifeFlow?',
-                answer:
-                    '''Accounts represent real financial containers — your cash wallet, bank accounts, credit cards, savings, or any place where money lives.
+                _buildSection(
+                  context,
+                  icon: Icons.account_balance_wallet_outlined,
+                  iconColor: Colors.teal,
+                  title: 'Accounts & Transfers',
+                  items: [
+                    _HelpItem(
+                      question: 'What are accounts in LifeFlow?',
+                      answer:
+                          '''Accounts represent real financial containers — your cash wallet, bank accounts, credit cards, savings, or any place where money lives.
 
 Every transaction, bill, recurring income, and service expense can be linked to a specific account so you always know where money came from or went to.
 
@@ -906,11 +920,10 @@ Each account has:
 • Its own currency
 • A running balance based on linked transactions
 • An optional committed amount (from pending bills)''',
-              ),
-              _HelpItem(
-                question: 'What account types are available?',
-                answer:
-                    '''LifeFlow supports 5 account types:
+                    ),
+                    _HelpItem(
+                      question: 'What account types are available?',
+                      answer: '''LifeFlow supports 5 account types:
 
 🏦 Bank Account — Checking or salary accounts
 💰 Savings — Dedicated savings pots
@@ -919,11 +932,11 @@ Each account has:
 📱 Wallet — Digital wallets (Apple Pay, Samsung Pay, etc.)
 
 The type affects the icon and label on your transaction history but does not change how balances or transfers work.''',
-              ),
-              _HelpItem(
-                question: 'How do I create an account?',
-                answer:
-                    '''1. Go to Settings → Accounts (or tap Accounts on the dashboard)
+                    ),
+                    _HelpItem(
+                      question: 'How do I create an account?',
+                      answer:
+                          '''1. Go to Settings → Accounts (or tap Accounts on the dashboard)
 2. Tap the + button
 3. Fill in:
    • Name (e.g., "Main Bank", "Wallet")
@@ -936,11 +949,11 @@ The type affects the icon and label on your transaction history but does not cha
 💡 Tip: Set the starting balance accurately — the running balance is calculated from that starting point plus all linked transactions.
 
 ⭐ The free plan includes 2 accounts. Adding a 3rd requires Premium (or an active Founding Access trial).''',
-              ),
-              _HelpItem(
-                question: 'How is my account balance calculated?',
-                answer:
-                    '''Balance = Starting Balance + linked income − linked expenses − transfers out + transfers in
+                    ),
+                    _HelpItem(
+                      question: 'How is my account balance calculated?',
+                      answer:
+                          '''Balance = Starting Balance + linked income − linked expenses − transfers out + transfers in
 
 LifeFlow adds up every income transaction linked to the account, subtracts every expense, then applies any transfers to or from the account. The result is shown as the current balance.
 
@@ -953,11 +966,10 @@ Two things are deliberately left out of the balance:
 The Accounts screen also shows:
 • Committed — the total of pending bills linked to that account (money you owe but haven't paid yet)
 • Available — balance minus committed amount (what you can actually spend)''',
-              ),
-              _HelpItem(
-                question: 'How do I see an account\'s full history?',
-                answer:
-                    '''Two ways from the Accounts screen:
+                    ),
+                    _HelpItem(
+                      question: 'How do I see an account\'s full history?',
+                      answer: '''Two ways from the Accounts screen:
 
 • Tap the balance figure on an account card (it has a small clock icon)
 • Long-press an account card → "View History"
@@ -969,11 +981,12 @@ The history screen lists every movement that touched that account in date order,
 • An opening-balance row, if the account was created with a starting balance
 
 Use the All / In / Out chips to filter. Tap any row to open that transaction or transfer for editing.''',
-              ),
-              _HelpItem(
-                question: 'What is the running balance in account history?',
-                answer:
-                    '''Each row shows the account balance (or amount owed, for a credit card) as it stood right after that movement — labelled "Bal" or "Owed". It is built up from the opening balance, oldest to newest, so the top row always matches the account's current balance.
+                    ),
+                    _HelpItem(
+                      question:
+                          'What is the running balance in account history?',
+                      answer:
+                          '''Each row shows the account balance (or amount owed, for a credit card) as it stood right after that movement — labelled "Bal" or "Owed". It is built up from the opening balance, oldest to newest, so the top row always matches the account's current balance.
 
 Some rows show "—" instead of a running balance and are greyed out. These are movements that don't affect the balance:
 • "Pending" — a recurring transaction you haven't confirmed yet
@@ -981,22 +994,21 @@ Some rows show "—" instead of a running balance and are greyed out. These are 
 • "Not applied to balance" — e.g. income booked against a credit card, which only tracks charges and payments
 
 The header of the screen shows the current balance plus total in and total out for everything listed.''',
-              ),
-              _HelpItem(
-                question: 'What is the default account?',
-                answer:
-                    '''The default account is automatically pre-selected whenever you create a new transaction, bill, recurring transaction, or service record.
+                    ),
+                    _HelpItem(
+                      question: 'What is the default account?',
+                      answer:
+                          '''The default account is automatically pre-selected whenever you create a new transaction, bill, recurring transaction, or service record.
 
 Rules:
 • If you have only ONE account — it is always the implicit default, no setup needed
 • If you have MULTIPLE accounts — go to Settings → Default Account and tap the one you use most
 
 💡 The default account saves you from picking the same account every time you add an entry. You can still change it per-entry if needed.''',
-              ),
-              _HelpItem(
-                question: 'How do I set or change the default account?',
-                answer:
-                    '''Via Settings:
+                    ),
+                    _HelpItem(
+                      question: 'How do I set or change the default account?',
+                      answer: '''Via Settings:
 1. Open Settings
 2. Scroll to App Settings → Default Account
 3. Tap it to open the account picker
@@ -1004,11 +1016,11 @@ Rules:
 5. Tap "No default" to clear the preference
 
 💡 If you only have one account, the setting is not needed — that account is used automatically.''',
-              ),
-              _HelpItem(
-                question: 'How do I link a transaction to an account?',
-                answer:
-                    '''When adding or editing any transaction, bill, recurring transaction, or service:
+                    ),
+                    _HelpItem(
+                      question: 'How do I link a transaction to an account?',
+                      answer:
+                          '''When adding or editing any transaction, bill, recurring transaction, or service:
 
 1. Look for the "Account" dropdown
 2. Select the account the money comes from or goes to
@@ -1019,11 +1031,11 @@ The transaction is now linked. The account balance updates immediately.
 If you previously added transactions without linking them, edit each one and assign the correct account.
 
 💡 The default account is pre-selected automatically so most of the time you won't need to choose manually.''',
-              ),
-              _HelpItem(
-                question: 'What are transfers?',
-                answer:
-                    '''A transfer moves money between two of your own accounts — for example, from a bank account to a cash wallet, or from a savings pot to a current account.
+                    ),
+                    _HelpItem(
+                      question: 'What are transfers?',
+                      answer:
+                          '''A transfer moves money between two of your own accounts — for example, from a bank account to a cash wallet, or from a savings pot to a current account.
 
 Transfers are NOT income or expenses. They don't appear in your income/expense totals. They simply move a balance from one account to another.
 
@@ -1031,11 +1043,10 @@ Example:
 • Withdraw AED 500 from bank → cash wallet
 • Create Transfer: From "Main Bank" → To "Wallet", Amount AED 500
 • Main Bank balance decreases by 500; Wallet increases by 500''',
-              ),
-              _HelpItem(
-                question: 'How do I create a transfer?',
-                answer:
-                    '''1. Open the Accounts screen
+                    ),
+                    _HelpItem(
+                      question: 'How do I create a transfer?',
+                      answer: '''1. Open the Accounts screen
 2. Tap the transfer icon (↔) or the + menu → Transfer
 3. Choose the From account
 4. Choose the To account
@@ -1046,11 +1057,11 @@ Example:
 ⭐ Transfers are a Premium feature. On the free plan or outside your Founding Access trial, tapping the transfer icon takes you to the upgrade screen instead.
 
 ⚠️ Currency mismatch: If the two accounts use different currencies, you'll see a warning. The transfer amount is recorded as-is in each account's currency without automatic conversion — enter the exact amount as it appears in each account.''',
-              ),
-              _HelpItem(
-                question: 'What is net worth?',
-                answer:
-                    '''Net worth is the sum of all your account balances, displayed at the top of the Accounts screen.
+                    ),
+                    _HelpItem(
+                      question: 'What is net worth?',
+                      answer:
+                          '''Net worth is the sum of all your account balances, displayed at the top of the Accounts screen.
 
 If you use multiple currencies, each currency is shown separately:
 • AED: 15,000
@@ -1060,11 +1071,11 @@ If you use multiple currencies, each currency is shown separately:
 LifeFlow does not convert currencies, so net worth is shown per currency to keep the numbers accurate and meaningful.
 
 💡 Net worth grows when your income exceeds your expenses, or when asset values rise.''',
-              ),
-              _HelpItem(
-                question: 'What does "archive" do to an account?',
-                answer:
-                    '''Archiving hides an account from active views without deleting any data.
+                    ),
+                    _HelpItem(
+                      question: 'What does "archive" do to an account?',
+                      answer:
+                          '''Archiving hides an account from active views without deleting any data.
 
 Use archive when:
 • A bank account is closed but you want to keep the transaction history
@@ -1077,22 +1088,22 @@ Archived accounts:
 ❌ Does not count toward active net worth
 
 You can unarchive an account at any time from Settings → Accounts → Archived.''',
-              ),
-              _HelpItem(
-                question: 'Can I delete an account?',
-                answer:
-                    '''Accounts can only be deleted if they have no linked transactions, bills, recurring transactions, or transfers.
+                    ),
+                    _HelpItem(
+                      question: 'Can I delete an account?',
+                      answer:
+                          '''Accounts can only be deleted if they have no linked transactions, bills, recurring transactions, or transfers.
 
 If the account has linked records:
 • Archive it instead (history is preserved)
 • Or reassign all linked records to another account first, then delete
 
 ⚠️ Deletion is permanent. Archiving is the safer option in most cases.''',
-              ),
-              _HelpItem(
-                question: 'Are accounts included in backups?',
-                answer:
-                    '''Yes! When you create a backup (Settings → Data Management → Create Backup), all accounts and transfers are included in the .json file.
+                    ),
+                    _HelpItem(
+                      question: 'Are accounts included in backups?',
+                      answer:
+                          '''Yes! When you create a backup (Settings → Data Management → Create Backup), all accounts and transfers are included in the .json file.
 
 When you restore:
 • Accounts are restored by name
@@ -1100,48 +1111,48 @@ When you restore:
 • All linked transactions, bills, and recurring entries are reconnected to the correct account
 
 💡 No manual re-linking is needed after a restore — everything is reconnected automatically.''',
-              ),
-            ],
-          ),
+                    ),
+                  ],
+                ),
 
-          const SizedBox(height: 16),
+                const SizedBox(height: 16),
 
-          _buildSection(
-            context,
-            icon: Icons.bar_chart,
-            title: 'Reports & Analytics',
-            items: [
-              _HelpItem(
-                question: 'How do I filter reports by currency?',
-                answer:
-                    'On the Reports screen, use the currency dropdown at the top. The pie chart and category breakdown will update to show only transactions in the selected currency.',
-              ),
-              _HelpItem(
-                question: 'What does the monthly comparison chart show?',
-                answer:
-                    'The bar chart on Dashboard shows:\n• Income vs Expense trends\n• Filters: Year, Month range, Personal/Business, Currency\n• Select "All currencies" or individual currencies\n• Compare up to 12 months at once\n\nTap any bar to see details for that month.',
-              ),
-              _HelpItem(
-                question: 'How is savings percentage calculated?',
-                answer:
-                    'Savings % = (Income - Expense) / Income × 100\n\nThis is calculated per currency. Only currencies with income show a savings rate in the summary.',
-              ),
-            ],
-          ),
+                _buildSection(
+                  context,
+                  icon: Icons.bar_chart,
+                  title: 'Reports & Analytics',
+                  items: [
+                    _HelpItem(
+                      question: 'How do I filter reports by currency?',
+                      answer:
+                          'On the Reports screen, use the currency dropdown at the top. The pie chart and category breakdown will update to show only transactions in the selected currency.',
+                    ),
+                    _HelpItem(
+                      question: 'What does the monthly comparison chart show?',
+                      answer:
+                          'The bar chart on Dashboard shows:\n• Income vs Expense trends\n• Filters: Year, Month range, Personal/Business, Currency\n• Select "All currencies" or individual currencies\n• Compare up to 12 months at once\n\nTap any bar to see details for that month.',
+                    ),
+                    _HelpItem(
+                      question: 'How is savings percentage calculated?',
+                      answer:
+                          'Savings % = (Income - Expense) / Income × 100\n\nThis is calculated per currency. Only currencies with income show a savings rate in the summary.',
+                    ),
+                  ],
+                ),
 
-          const SizedBox(height: 16),
+                const SizedBox(height: 16),
 
-          //DATA MANAGEMENT SECTION
-          _buildSection(
-            context,
-            icon: Icons.backup,
-            iconColor: Colors.blue,
-            title: 'Data Management',
-            items: [
-              _HelpItem(
-                question:
-                    'What\'s the difference between Backup and CSV Export?',
-                answer: '''Create Backup (.json file):
+                //DATA MANAGEMENT SECTION
+                _buildSection(
+                  context,
+                  icon: Icons.backup,
+                  iconColor: Colors.blue,
+                  title: 'Data Management',
+                  items: [
+                    _HelpItem(
+                      question:
+                          'What\'s the difference between Backup and CSV Export?',
+                      answer: '''Create Backup (.json file):
 • 100% accurate - preserves everything
 • Best for: Device migration, full restore
 • Includes: All data, settings, payment history, completion status
@@ -1152,20 +1163,20 @@ Export CSV (.csv file):
 • May not preserve: Bill payment history, category favorites, Personal/Business scope
 
 💡 Recommendation: Use "Create Backup" for device changes. Use CSV for Excel work.''',
-              ),
-              _HelpItem(
-                question: 'How do I backup my data?',
-                answer: '''Step-by-step:
+                    ),
+                    _HelpItem(
+                      question: 'How do I backup my data?',
+                      answer: '''Step-by-step:
 1. Go to Settings → Data Management
 2. Tap "Create Backup"
 3. Choose where to save (Google Drive, local storage)
 4. Done! You'll get a .json file
 
 💡 Tip: Create backups before major changes or monthly for safety.''',
-              ),
-              _HelpItem(
-                question: 'How do I restore from backup?',
-                answer: '''Step-by-step:
+                    ),
+                    _HelpItem(
+                      question: 'How do I restore from backup?',
+                      answer: '''Step-by-step:
 1. Settings → Data Management → "Restore Backup"
 2. Select your .json backup file
 3. Choose restore mode:
@@ -1175,10 +1186,11 @@ Export CSV (.csv file):
 5. Tap "Restore" to complete
 
 ⚠️ Important: The app shows you exactly what will be restored before you confirm.''',
-              ),
-              _HelpItem(
-                question: 'What are Backup Reminders?',
-                answer: '''LifeFlow can remind you to create backups regularly:
+                    ),
+                    _HelpItem(
+                      question: 'What are Backup Reminders?',
+                      answer:
+                          '''LifeFlow can remind you to create backups regularly:
 
 Setup:
 • Settings → Data Management → Backup Reminders
@@ -1186,10 +1198,10 @@ Setup:
 • Get notified when it's time to backup
 
 💡 Tip: Enable reminders and set to "Monthly" for peace of mind.''',
-              ),
-              _HelpItem(
-                question: 'How do I export data to Excel?',
-                answer: '''For specific modules:
+                    ),
+                    _HelpItem(
+                      question: 'How do I export data to Excel?',
+                      answer: '''For specific modules:
 1. Settings → "Export Data (CSV)"
 2. Select modules (Transactions, Bills, Tasks, etc.)
 3. Tap Export
@@ -1201,10 +1213,10 @@ For everything at once:
 3. Extract and analyze
 
 💡 Use case: Monthly expense reports, tax preparation, data analysis.''',
-              ),
-              _HelpItem(
-                question: 'Can I import CSV files?',
-                answer: '''Yes, but with caution:
+                    ),
+                    _HelpItem(
+                      question: 'Can I import CSV files?',
+                      answer: '''Yes, but with caution:
 
 Settings → "Import CSV (Advanced)"
 
@@ -1219,10 +1231,10 @@ Like Restore Backup, CSV import checks each row against your existing data first
 ✅ Best Practice: For accurate data migration, use "Restore Backup" instead of CSV import.
 
 💡 When to use CSV import: Moving data from other apps, bulk importing expenses from spreadsheets.''',
-              ),
-              _HelpItem(
-                question: 'What if I lose my data?',
-                answer: '''Prevention:
+                    ),
+                    _HelpItem(
+                      question: 'What if I lose my data?',
+                      answer: '''Prevention:
 1. Enable Backup Reminders (Settings → Data Management)
 2. Save backups to cloud storage (Google Drive, Dropbox)
 3. Create backups before major changes
@@ -1233,43 +1245,44 @@ Recovery:
 • No backup → Unfortunately, local data cannot be recovered
 
 💡 Pro Tip: Save your backup files to cloud storage so they're accessible from any device.''',
-              ),
-            ],
-          ),
+                    ),
+                  ],
+                ),
 
-          const SizedBox(height: 16),
+                const SizedBox(height: 16),
 
-          _buildSection(
-            context,
-            icon: Icons.settings,
-            title: 'Settings & Customization',
-            items: [
-              _HelpItem(
-                question: 'How do I enable dark mode?',
-                answer:
-                    'Settings → Appearance → Theme. Choose Light, Dark, or System Default.',
-              ),
-              _HelpItem(
-                question: 'Can I customize categories?',
-                answer:
-                    'Yes! Settings → Manage Categories. Add custom categories with your own icons and colors.',
-              ),
-              _HelpItem(
-                question: 'How do I change my PIN?',
-                answer:
-                    'Settings → Security → Change PIN. Enter your current PIN, then set a new one.',
-              ),
-              _HelpItem(
-                question: 'Can I unlock LifeFlow with my fingerprint or face instead of a PIN?',
-                answer:
-                    '''Yes. Settings → Security → toggle "Biometric Authentication". You'll be asked to authenticate once to confirm it works, then the app (and Quick Add, if app lock applies to it) will prompt for your device's fingerprint/face unlock instead of the PIN.
+                _buildSection(
+                  context,
+                  icon: Icons.settings,
+                  title: 'Settings & Customization',
+                  items: [
+                    _HelpItem(
+                      question: 'How do I enable dark mode?',
+                      answer:
+                          'Settings → Appearance → Theme. Choose Light, Dark, or System Default.',
+                    ),
+                    _HelpItem(
+                      question: 'Can I customize categories?',
+                      answer:
+                          'Yes! Settings → Manage Categories. Add custom categories with your own icons and colors.',
+                    ),
+                    _HelpItem(
+                      question: 'How do I change my PIN?',
+                      answer:
+                          'Settings → Security → Change PIN. Enter your current PIN, then set a new one.',
+                    ),
+                    _HelpItem(
+                      question:
+                          'Can I unlock LifeFlow with my fingerprint or face instead of a PIN?',
+                      answer:
+                          '''Yes. Settings → Security → toggle "Biometric Authentication". You'll be asked to authenticate once to confirm it works, then the app (and Quick Add, if app lock applies to it) will prompt for your device's fingerprint/face unlock instead of the PIN.
 
 If your device doesn't support biometrics, or none are enrolled, you'll see an error and the toggle stays off. Turning it off falls back to your PIN.''',
-              ),
-              _HelpItem(
-                question: 'When does LifeFlow ask for my PIN?',
-                answer:
-                    '''You stay logged in until you log out yourself, but LifeFlow locks itself to protect your data:
+                    ),
+                    _HelpItem(
+                      question: 'When does LifeFlow ask for my PIN?',
+                      answer:
+                          '''You stay logged in until you log out yourself, but LifeFlow locks itself to protect your data:
 • Every time the app is opened fresh (after it was closed or the phone restarted).
 • When you come back to it after it was in the background or in Recent Apps longer than your Auto-lock setting.
 • When it stays open on screen without being touched for that long (with "Immediately": after 1 minute). It never locks while you are typing.
@@ -1277,25 +1290,25 @@ If your device doesn't support biometrics, or none are enrolled, you'll see an e
 Change the timing in Settings → Security → Auto-lock: Immediately, 30 seconds, 1 minute (default), 5 minutes, 15 minutes, or only when the app restarts. After unlocking you return exactly where you were.
 
 After 5 wrong PINs in a row, PIN entry pauses for 30 seconds.''',
-              ),
-              _HelpItem(
-                question: 'I forgot my PIN. What can I do?',
-                answer:
-                    '''On the PIN screen, tap "Forgot PIN?". LifeFlow asks you to verify with your phone's own screen lock (fingerprint, face, or your phone's PIN/pattern). Once verified, you choose a new PIN. All your data is kept.
+                    ),
+                    _HelpItem(
+                      question: 'I forgot my PIN. What can I do?',
+                      answer:
+                          '''On the PIN screen, tap "Forgot PIN?". LifeFlow asks you to verify with your phone's own screen lock (fingerprint, face, or your phone's PIN/pattern). Once verified, you choose a new PIN. All your data is kept.
 
 If your phone has no screen lock, LifeFlow can't confirm you are the owner. Either set a screen lock in your phone settings and try again (keeps your data), or choose "Erase & start over", which deletes LifeFlow's data on this phone. You can restore a backup file afterwards, which is one more reason to take regular backups.''',
-              ),
-            ],
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: 24),
+
+                _buildContactSection(context),
+
+                const SizedBox(height: 24),
+              ]),
+            ),
           ),
-
-          const SizedBox(height: 24),
-
-          _buildContactSection(context),
-
-          const SizedBox(height: 24),
-        ],
-          ),
-        ),
         ],
       ),
     );
@@ -1326,7 +1339,9 @@ If your phone has no screen lock, LifeFlow can't confirm you are the owner. Eith
                         )
                       : null,
                   filled: true,
-                  fillColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+                  fillColor: Theme.of(
+                    context,
+                  ).colorScheme.surfaceContainerHighest,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
                     borderSide: BorderSide.none,
@@ -1545,12 +1560,12 @@ You'll be asked to turn it on after you've logged a few transactions. Skip it th
     final filtered = query.isEmpty
         ? items
         : items
-            .where(
-              (i) =>
-                  i.question.toLowerCase().contains(query) ||
-                  i.answer.toLowerCase().contains(query),
-            )
-            .toList();
+              .where(
+                (i) =>
+                    i.question.toLowerCase().contains(query) ||
+                    i.answer.toLowerCase().contains(query),
+              )
+              .toList();
     if (filtered.isEmpty) return const SizedBox.shrink();
     return Card(
       color: LifeFlowScreenTheme.services(context).card,
@@ -1604,13 +1619,16 @@ You'll be asked to turn it on after you've logged a few transactions. Skip it th
         style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
       ),
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          child: Text(
-            item.answer,
-            style: Theme.of(
-              context,
-            ).textTheme.bodyMedium?.copyWith(height: 1.6),
+        EntranceMotion(
+          style: EntranceStyle.soft,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: Text(
+              item.answer,
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(height: 1.6),
+            ),
           ),
         ),
       ],
@@ -1619,7 +1637,9 @@ You'll be asked to turn it on after you've logged a few transactions. Skip it th
 
   Widget _buildContactSection(BuildContext context) {
     return Card(
-      color: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.3),
+      color: Theme.of(
+        context,
+      ).colorScheme.primaryContainer.withValues(alpha: 0.3),
       child: Padding(
         padding: const EdgeInsets.all(20),
         child: Column(

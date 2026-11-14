@@ -102,11 +102,58 @@ void main() {
     await tester.pump();
     expect(seen.last, 0, reason: 'still off screen');
 
-    Scrollable.of(
-      tester.element(find.byType(GrowIn)),
-    ).position.jumpTo(1600);
+    Scrollable.of(tester.element(find.byType(GrowIn))).position.jumpTo(1600);
     await tester.pump();
     await tester.pump(); // seen after layout, rebuilt next frame
     expect(seen.last, 1, reason: 'scrolled into view');
+  });
+
+  test('staggeredEntrances wraps cards but leaves spacers alone', () {
+    final out = staggeredEntrances([
+      const Text('a'),
+      const SizedBox(height: 8),
+      const Divider(),
+      const Text('b'),
+    ], firstStyle: EntranceStyle.flip);
+    expect(out[0], isA<EntranceMotion>());
+    expect((out[0] as EntranceMotion).style, EntranceStyle.flip);
+    expect((out[0] as EntranceMotion).index, 0);
+    expect(out[1], isA<SizedBox>());
+    expect(out[2], isA<Divider>());
+    final b = out[3] as EntranceMotion;
+    expect(b.style, EntranceStyle.rise);
+    expect(b.index, 1, reason: 'spacers do not use a stagger step');
+  });
+
+  testWidgets('Pressable shrinks while held and still passes the tap', (
+    tester,
+  ) async {
+    var taps = 0;
+    await tester.pumpWidget(
+      _host(
+        Pressable(
+          child: TextButton(onPressed: () => taps++, child: const Text('Go')),
+        ),
+      ),
+    );
+    double scale() =>
+        tester.widget<AnimatedScale>(find.byType(AnimatedScale)).scale;
+    expect(scale(), 1);
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.text('Go')),
+    );
+    await tester.pump();
+    expect(scale(), lessThan(1));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(scale(), 1);
+    expect(taps, 1);
+  });
+
+  testWidgets('Pressable does nothing when animations are off', (tester) async {
+    await tester.pumpWidget(
+      _host(const Pressable(child: Text('x')), disableAnimations: true),
+    );
+    expect(find.byType(AnimatedScale), findsNothing);
   });
 }

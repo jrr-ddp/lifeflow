@@ -27,6 +27,12 @@ mixin RevealOnScroll<T extends StatefulWidget> on State<T> {
   ScrollableState? _scrollable;
   bool revealed = false;
 
+  /// True when the widget was already on screen when it was first built
+  /// (page load / section opened), false when it came into view by
+  /// scrolling.
+  bool revealedOnLoad = false;
+  bool _attaching = false;
+
   /// How far up from the bottom of the scroll area the widget must come (as
   /// a fraction of its height) before it counts as seen.
   double get revealInset => 0.12;
@@ -53,7 +59,9 @@ mixin RevealOnScroll<T extends StatefulWidget> on State<T> {
     _scrollable = scrollable;
     _position = scrollable.position;
     _position!.addListener(_scheduleCheck);
+    _attaching = true;
     _check();
+    _attaching = false;
   }
 
   bool _checkScheduled = false;
@@ -85,6 +93,7 @@ mixin RevealOnScroll<T extends StatefulWidget> on State<T> {
 
   void _reveal() {
     revealed = true;
+    revealedOnLoad = _attaching || _scrollable == null;
     _position?.removeListener(_scheduleCheck);
     _position = null;
     _scrollable = null;
@@ -153,6 +162,9 @@ enum EntranceStyle {
 
   /// Tip forward like a card flipping up into place.
   flip,
+
+  /// A short, gentle rise — for rows inside a card that just opened.
+  soft,
 }
 
 /// Brings a widget in with [style] when it scrolls into view. [index]
@@ -183,7 +195,10 @@ class _EntranceMotionState extends State<EntranceMotion>
 
   @override
   void onReveal() {
-    final delay = LifeFlowMotion.entranceStagger * widget.index.clamp(0, 8);
+    // Full stagger for what is on screen at load; things scrolled into view
+    // later only wait a step or two, so long pages don't feel slow.
+    final steps = widget.index.clamp(0, revealedOnLoad ? 8 : 2);
+    final delay = LifeFlowMotion.entranceStagger * steps;
     if (delay == Duration.zero) {
       _controller.forward();
     } else {
@@ -235,6 +250,14 @@ class _EntranceMotionState extends State<EntranceMotion>
                 child: child,
               ),
             );
+          case EntranceStyle.soft:
+            return Opacity(
+              opacity: opacity,
+              child: Transform.translate(
+                offset: Offset(0, 14 * (1 - e)),
+                child: child,
+              ),
+            );
           case EntranceStyle.flip:
             return Opacity(
               opacity: opacity,
@@ -272,5 +295,65 @@ class _GrowInState extends State<GrowIn> with RevealOnScroll {
   Widget build(BuildContext context) {
     final p = !LifeFlowMotion.enabled(context) || revealed ? 1.0 : 0.0;
     return widget.builder(context, p);
+  }
+}
+
+/// Wraps each card of a page in an [EntranceMotion], one after another.
+/// Spacers (`SizedBox` / `Divider`) are left as they are and don't use up a
+/// stagger step. The first card uses [firstStyle] (e.g. a hero flip).
+List<Widget> staggeredEntrances(
+  List<Widget> children, {
+  EntranceStyle style = EntranceStyle.rise,
+  EntranceStyle? firstStyle,
+  int startIndex = 0,
+}) {
+  var index = startIndex;
+  return [
+    for (final child in children)
+      if (child is SizedBox || child is Divider)
+        child
+      else
+        EntranceMotion(
+          index: index,
+          style: index++ == startIndex ? (firstStyle ?? style) : style,
+          child: child,
+        ),
+  ];
+}
+
+/// Shrinks its child slightly while a finger is down, like a physical
+/// button. Doesn't take the tap itself, so any InkWell / GestureDetector
+/// inside still works.
+class Pressable extends StatefulWidget {
+  final Widget child;
+  final double pressedScale;
+
+  const Pressable({super.key, required this.child, this.pressedScale = 0.97});
+
+  @override
+  State<Pressable> createState() => _PressableState();
+}
+
+class _PressableState extends State<Pressable> {
+  bool _down = false;
+
+  void _set(bool down) {
+    if (_down != down) setState(() => _down = down);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!LifeFlowMotion.enabled(context)) return widget.child;
+    return Listener(
+      onPointerDown: (_) => _set(true),
+      onPointerUp: (_) => _set(false),
+      onPointerCancel: (_) => _set(false),
+      child: AnimatedScale(
+        scale: _down ? widget.pressedScale : 1,
+        duration: const Duration(milliseconds: 120),
+        curve: Curves.easeOut,
+        child: widget.child,
+      ),
+    );
   }
 }

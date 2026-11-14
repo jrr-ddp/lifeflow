@@ -22,6 +22,8 @@ import 'package:lifeflow/features/services/add_edit_asset_screen.dart';
 import 'package:lifeflow/features/services/add_edit_service_screen.dart';
 import 'package:lifeflow/features/services/asset_detail_screen.dart';
 import 'package:lifeflow/features/settings/about_screen.dart';
+import 'package:lifeflow/features/settings/data_management_help_screen.dart';
+import 'package:lifeflow/features/settings/help_screen.dart';
 import 'package:lifeflow/features/settings/export_data_screen.dart';
 import 'package:lifeflow/features/settings/privacy_policy_screen.dart';
 import 'package:lifeflow/features/settings/terms_of_service_screen.dart';
@@ -346,6 +348,9 @@ void main() {
       'Add asset form': () => testApp(const AddEditAssetScreen()),
       'Get started': () => testApp(const LoginScreen()),
       'About': () => testApp(const AboutScreen()),
+      'Help & Support': () => testApp(const HelpScreen()),
+      'Data management help': () =>
+          testApp(const DataManagementHelpScreen()),
       'Privacy Policy': () => testApp(const PrivacyPolicyScreen()),
       'Terms of Service': () => testApp(const TermsOfServiceScreen()),
       'Unlock': () => testApp(const PinVerificationScreen()),

@@ -13,6 +13,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'package:lifeflow/app/app.dart';
 import 'package:lifeflow/app/theme/lifeflow_theme.dart';
+import 'package:lifeflow/core/widgets/motion.dart';
 import 'package:lifeflow/app/theme/theme_provider.dart';
 import 'package:lifeflow/core/config/app_links_config.dart';
 import 'package:lifeflow/data/repositories/auth_repository.dart';
@@ -1158,7 +1159,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ? const Center(child: CircularProgressIndicator())
           : ListView(
               padding: const EdgeInsets.all(16),
-              children: [
+              children: staggeredEntrances(firstStyle: EntranceStyle.flip, [
                 // ── Premium Status Card ──────────────────────────────────
                 ref
                     .watch(premiumStatusProvider)
@@ -2037,7 +2038,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ),
                 ),
                 const SizedBox(height: 24),
-              ],
+              ]),
             ),
     );
   }
@@ -2177,19 +2178,34 @@ class _SettingsSectionCardState extends State<_SettingsSectionCard> {
                   padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
                   child: Row(
                     children: [
-                      Container(
+                      // Lights up in the brand gradient while open.
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 250),
+                        curve: Curves.easeOut,
                         width: 32,
                         height: 32,
                         decoration: BoxDecoration(
-                          color: theme.colorScheme.primary.withValues(
-                            alpha: 0.12,
-                          ),
+                          gradient: _open
+                              ? LifeFlowPalette.brandGradientOf(context)
+                              : null,
+                          color: _open
+                              ? null
+                              : theme.colorScheme.primary.withValues(
+                                  alpha: 0.12,
+                                ),
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        child: Icon(
-                          icon,
-                          size: 18,
-                          color: theme.colorScheme.primary,
+                        child: AnimatedScale(
+                          scale: _open ? 1.08 : 1,
+                          duration: const Duration(milliseconds: 250),
+                          curve: Curves.easeOutBack,
+                          child: Icon(
+                            icon,
+                            size: 18,
+                            color: _open
+                                ? Colors.white
+                                : theme.colorScheme.primary,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -2229,7 +2245,13 @@ class _SettingsSectionCardState extends State<_SettingsSectionCard> {
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
-                      children: widget.children,
+                      // Rows slide in one by one each time it opens.
+                      children: _collapsible
+                          ? staggeredEntrances(
+                              widget.children,
+                              style: EntranceStyle.soft,
+                            )
+                          : widget.children,
                     ),
                   ),
           ),
@@ -2262,52 +2284,57 @@ class _SettingsTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final accent = iconColor ?? Theme.of(context).colorScheme.primary;
 
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(18),
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surface,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: Theme.of(context).dividerColor, width: 1),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                color: accent.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(14),
+    return Pressable(
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.surface,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: Theme.of(context).dividerColor, width: 1),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(icon, color: accent, size: 20),
               ),
-              child: Icon(icon, color: accent, size: 20),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: Theme.of(
-                      context,
-                    ).textTheme.labelLarge?.copyWith(color: textColor),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
-                ],
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: Theme.of(
+                        context,
+                      ).textTheme.labelLarge?.copyWith(color: textColor),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
               ),
-            ),
-            trailing ??
-                (onTap != null
-                    ? Icon(
-                        Icons.arrow_forward_ios,
-                        size: 16,
-                        color: Theme.of(context).textTheme.bodySmall?.color,
-                      )
-                    : const SizedBox.shrink()),
-          ],
+              trailing ??
+                  (onTap != null
+                      ? Icon(
+                          Icons.arrow_forward_ios,
+                          size: 16,
+                          color: Theme.of(context).textTheme.bodySmall?.color,
+                        )
+                      : const SizedBox.shrink()),
+            ],
+          ),
         ),
       ),
     );
