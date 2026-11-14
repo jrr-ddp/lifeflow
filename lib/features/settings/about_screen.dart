@@ -237,24 +237,6 @@ class AboutScreen extends StatelessWidget {
                   accent: accent,
                   onTap: () => _push(context, const TermsOfServiceScreen()),
                 ),
-                _ActionRow(
-                  icon: Icons.description_outlined,
-                  title: 'Open-source licences',
-                  subtitle: 'Libraries LifeFlow is built with',
-                  accent: accent,
-                  onTap: () async {
-                    HapticFeedback.lightImpact();
-                    final info = await _packageInfo;
-                    if (!context.mounted) return;
-                    showLicensePage(
-                      context: context,
-                      applicationName: AppBrand.name,
-                      applicationVersion: info.version,
-                      applicationLegalese:
-                          '© ${DateTime.now().year} WaterMelon',
-                    );
-                  },
-                ),
               ],
             ),
           ),
@@ -270,6 +252,30 @@ class AboutScreen extends StatelessWidget {
             'Made with ❤️ by WaterMelon',
             style: Theme.of(context).textTheme.bodySmall,
             textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 4),
+          Center(
+            child: TextButton(
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                textStyle: const TextStyle(
+                  fontSize: 12,
+                  decoration: TextDecoration.underline,
+                ),
+              ),
+              onPressed: () async {
+                HapticFeedback.lightImpact();
+                final info = await _packageInfo;
+                if (!context.mounted) return;
+                showLicensePage(
+                  context: context,
+                  applicationName: AppBrand.name,
+                  applicationVersion: info.version,
+                  applicationLegalese: '© ${DateTime.now().year} WaterMelon',
+                );
+              },
+              child: const Text('Open-source licences'),
+            ),
           ),
         ],
       ),
