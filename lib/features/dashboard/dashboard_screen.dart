@@ -11,6 +11,7 @@ import 'package:lifeflow/features/onboarding/currency_onboarding_dialog.dart';
 import 'package:lifeflow/features/onboarding/account_onboarding_dialog.dart';
 import 'package:lifeflow/features/onboarding/daily_reminder_prompt.dart';
 import 'package:lifeflow/features/settings/help_screen.dart';
+import 'package:lifeflow/features/dashboard/widgets/cash_flow_card.dart';
 import 'package:lifeflow/features/dashboard/widgets/help_tip_card.dart';
 import '../../data/local/isar_service.dart';
 import 'package:lifeflow/services/currency_service.dart';
@@ -845,57 +846,15 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
     return Column(
       children: [
-        //  MAIN ROW - 3 cards with default currency (like before)
-        Row(
-          children: [
-            Expanded(
-              child: _buildSummaryCard(
-                index: 0,
-                label: 'Income',
-                amount: defaultIncome,
-                currency: defaultCurrency,
-                subtitle: 'This month',
-                icon: Icons.arrow_downward,
-                bgColor: LifeFlowFeatureColors.incomeCard(context),
-                iconColor: isDark
-                    ? LifeFlowPalette.darkSuccess
-                    : LifeFlowPalette.lightSuccess,
-                onTap: () => _showBreakdownSheet(TransactionType.income),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _buildSummaryCard(
-                index: 1,
-                label: 'Expense',
-                amount: defaultExpense,
-                currency: defaultCurrency,
-                subtitle: 'This month',
-                icon: Icons.arrow_upward,
-                bgColor: LifeFlowFeatureColors.expenseCard(context),
-                iconColor: isDark
-                    ? LifeFlowPalette.darkDanger
-                    : LifeFlowPalette.lightDanger,
-                onTap: () => _showBreakdownSheet(TransactionType.expense),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _buildSummaryCard(
-                index: 2,
-                label: 'Balance',
-                amount: defaultBalance,
-                currency: defaultCurrency,
-                subtitle: 'Available',
-                icon: Icons.account_balance_wallet,
-                bgColor: LifeFlowFeatureColors.balanceCard(context),
-                iconColor: isDark
-                    ? LifeFlowPalette.darkPrimary
-                    : LifeFlowPalette.lightPrimary,
-                onTap: _openMoneyReports,
-              ),
-            ),
-          ],
+        CashFlowCard(
+          currency: defaultCurrency,
+          income: defaultIncome,
+          expense: defaultExpense,
+          balance: defaultBalance,
+          colors: colors,
+          onIncomeTap: () => _showBreakdownSheet(TransactionType.income),
+          onExpenseTap: () => _showBreakdownSheet(TransactionType.expense),
+          onBalanceTap: _openMoneyReports,
         ),
 
         //  OTHER CURRENCIES BUTTON (if exists)
@@ -1131,119 +1090,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   }
 
   //UPDATE: Single currency summary card
-  Widget _buildSummaryCard({
-    int index = 0,
-    required String label,
-    required double amount,
-    required String currency,
-    required String subtitle,
-    required IconData icon,
-    required Color bgColor,
-    required Color iconColor,
-    VoidCallback? onTap,
-  }) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final curr = Currencies.fromCode(currency);
-
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap == null
-          ? null
-          : () {
-              HapticFeedback.lightImpact();
-              onTap();
-            },
-      child: EntranceMotion(
-        index: index,
-        style: EntranceStyle.pop,
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(16, 16, 14, 14),
-          decoration: BoxDecoration(
-            color: Color.alphaBlend(
-              bgColor.withValues(alpha: isDark ? 0.10 : 0.28),
-              Theme.of(context).colorScheme.surface,
-            ),
-            borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
-            border: Border.all(
-              color: iconColor.withValues(alpha: isDark ? 0.28 : 0.18),
-              width: 1,
-            ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: iconColor.withValues(alpha: isDark ? 0.24 : 0.20),
-                ),
-                child: Icon(icon, color: iconColor, size: 20),
-              ),
-              const SizedBox(height: 14),
-              Text(
-                label.toUpperCase(),
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.6,
-                  fontSize: 12,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  if (curr.pngAsset != null)
-                    Image.asset(
-                      curr.pngAsset!,
-                      width: 18,
-                      height: 18,
-                      color: iconColor,
-                      colorBlendMode: BlendMode.srcIn,
-                    )
-                  else
-                    Text(
-                      curr.symbol,
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        color: iconColor,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 18,
-                      ),
-                    ),
-                  const SizedBox(width: 4),
-                  Expanded(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: CountUp(
-                        value: amount,
-                        builder: (context, v) => Text(
-                          curr.format(v, showSymbol: false),
-                          style: Theme.of(context).textTheme.titleLarge
-                              ?.copyWith(
-                                color: iconColor,
-                                fontWeight: FontWeight.w800,
-                                fontSize: 21,
-                                fontFeatures: const [
-                                  FontFeature.tabularFigures(),
-                                ],
-                              ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 3),
-              Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _buildSectionHeader(String title) {
     return Text(title, style: Theme.of(context).textTheme.titleLarge);
   }
