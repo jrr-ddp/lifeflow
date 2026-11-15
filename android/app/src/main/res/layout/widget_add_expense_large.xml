@@ -1,52 +1,77 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Large tier — the user has stretched the widget out, so the mark and
-     label scale up with it instead of floating small in a big empty card. -->
+<!-- Quick Add widget. Three size tiers share this structure (see
+     ExpenseWidgetProvider.pickLayout): brand logo tile, "Quick Add" with
+     what it can add, and a round gradient "+" button. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_add_expense_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/widget_add_expense_background"
+    android:background="@drawable/widget_card_light"
     android:foreground="?android:attr/selectableItemBackground">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:gravity="center"
+        android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingStart="24dp"
-        android:paddingEnd="28dp"
-        android:paddingTop="14dp"
-        android:paddingBottom="14dp">
+        android:paddingStart="18dp"
+        android:paddingEnd="18dp"
+        android:paddingTop="12dp"
+        android:paddingBottom="12dp">
 
+        <!-- Brand mark on a soft tile: same logo as the app icon. -->
         <FrameLayout
             android:layout_width="60dp"
-            android:layout_height="60dp">
+            android:layout_height="60dp"
+            android:background="@drawable/widget_logo_tile">
 
             <ImageView
-                android:layout_width="60dp"
-                android:layout_height="60dp"
-                android:src="@drawable/ic_launcher_foreground"
-                android:scaleType="fitCenter" />
-
-            <ImageView
-                android:layout_width="24dp"
-                android:layout_height="24dp"
-                android:layout_gravity="bottom|end"
-                android:background="@drawable/widget_add_badge_background"
-                android:padding="4dp"
-                android:src="@android:drawable/ic_input_add"
-                android:tint="#FFFFFF" />
+                android:layout_width="46dp"
+                android:layout_height="46dp"
+                android:layout_gravity="center"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_launcher_foreground" />
         </FrameLayout>
 
-        <TextView
-            android:id="@+id/widget_quick_add_label"
-            android:layout_width="wrap_content"
+        <LinearLayout
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_weight="1"
             android:layout_marginStart="16dp"
-            android:text="Quick Add"
-            android:textColor="@color/widget_quick_add_text"
-            android:textStyle="bold"
-            android:textSize="24sp" />
+            android:layout_marginEnd="16dp"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/widget_quick_add_label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:text="Quick Add"
+                android:textColor="@color/widget_quick_add_text"
+                android:textSize="22sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/widget_quick_add_sub"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:text="Expense · Income · Task"
+                android:textColor="@color/widget_quick_add_sub"
+                android:textSize="14sp" />
+        </LinearLayout>
+
+        <!-- Round gradient "+" button. -->
+        <ImageView
+            android:layout_width="54dp"
+            android:layout_height="54dp"
+            android:background="@drawable/widget_plus_button"
+            android:padding="13dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_stat_quick_add" />
 
     </LinearLayout>
 </FrameLayout>

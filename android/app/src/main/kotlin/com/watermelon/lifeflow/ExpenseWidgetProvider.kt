@@ -42,8 +42,12 @@ class ExpenseWidgetProvider : AppWidgetProvider() {
         appWidgetId: Int,
         options: Bundle = appWidgetManager.getAppWidgetOptions(appWidgetId),
     ) {
-        val views = RemoteViews(context.packageName, pickLayout(options))
-        applyTheme(context, views)
+        val layout = pickLayout(options)
+        val views = RemoteViews(context.packageName, layout)
+        // The compact tier has no subtitle — setting a colour on a view the
+        // layout doesn't contain makes the launcher show "Problem loading
+        // widget", so only touch it where it exists.
+        applyTheme(context, views, hasSubtitle = layout != R.layout.widget_add_expense_compact)
 
         val launchIntent = Intent(context, QuickAddActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -64,8 +68,10 @@ class ExpenseWidgetProvider : AppWidgetProvider() {
         val widthDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
         return when {
             widthDp <= 0 -> R.layout.widget_add_expense // size not reported yet
-            widthDp >= 240 -> R.layout.widget_add_expense_large
-            widthDp >= 160 -> R.layout.widget_add_expense
+            // Breakpoints leave room for "Quick Add" next to the logo tile
+            // and the "+" button without the label being cut off.
+            widthDp >= 300 -> R.layout.widget_add_expense_large
+            widthDp >= 200 -> R.layout.widget_add_expense
             else -> R.layout.widget_add_expense_compact
         }
     }
@@ -80,7 +86,7 @@ class ExpenseWidgetProvider : AppWidgetProvider() {
      * SharedPreferences file the Flutter `shared_preferences` plugin writes
      * to and picks explicitly-named (non-qualified) drawables/colors instead.
      */
-    private fun applyTheme(context: Context, views: RemoteViews) {
+    private fun applyTheme(context: Context, views: RemoteViews, hasSubtitle: Boolean) {
         val flutterPrefs = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
         val themeModePref = flutterPrefs.getString("flutter.theme_mode", null)
 
@@ -93,17 +99,25 @@ class ExpenseWidgetProvider : AppWidgetProvider() {
             }
         }
 
-        if (isDark) {
-            views.setInt(R.id.widget_add_expense_root, "setBackgroundResource", R.drawable.widget_card_dark)
+        views.setInt(
+            R.id.widget_add_expense_root,
+            "setBackgroundResource",
+            if (isDark) R.drawable.widget_card_dark else R.drawable.widget_card_light,
+        )
+        views.setTextColor(
+            R.id.widget_quick_add_label,
+            ContextCompat.getColor(
+                context,
+                if (isDark) R.color.widget_quick_add_text_dark else R.color.widget_quick_add_text,
+            ),
+        )
+        if (hasSubtitle) {
             views.setTextColor(
-                R.id.widget_quick_add_label,
-                ContextCompat.getColor(context, R.color.widget_quick_add_text_dark),
-            )
-        } else {
-            views.setInt(R.id.widget_add_expense_root, "setBackgroundResource", R.drawable.widget_add_expense_background)
-            views.setTextColor(
-                R.id.widget_quick_add_label,
-                ContextCompat.getColor(context, R.color.widget_quick_add_text),
+                R.id.widget_quick_add_sub,
+                ContextCompat.getColor(
+                    context,
+                    if (isDark) R.color.widget_quick_add_sub_dark else R.color.widget_quick_add_sub,
+                ),
             )
         }
     }
