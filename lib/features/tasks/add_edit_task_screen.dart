@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
@@ -10,15 +11,21 @@ import '../../core/utils/validators.dart';
 import '../../core/widgets/form_section.dart';
 import '../../core/widgets/smart_text_field.dart';
 import '../../app/theme/lifeflow_theme.dart';
+import '../../core/widgets/motion.dart';
 import 'nlp_task_parser.dart';
 import 'reminder_time_suggestions.dart';
+import 'widgets/task_parts.dart';
 
 // Helper wrapper for mutable sub-task entries in the form
 class _SubTaskEntry {
   final String uid;
   String title;
   bool isCompleted;
-  _SubTaskEntry({required this.uid, required this.title, this.isCompleted = false});
+  _SubTaskEntry({
+    required this.uid,
+    required this.title,
+    this.isCompleted = false,
+  });
 }
 
 class AddEditTaskScreen extends ConsumerStatefulWidget {
@@ -136,11 +143,14 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
     DateTime newDue,
   ) {
     final now = DateTime.now();
-    final shifted = original.map((r) {
-      final offset = oldDue.difference(r); // how far before due date
-      final raw = newDue.subtract(offset);
-      return DateTime(raw.year, raw.month, raw.day, r.hour, r.minute);
-    }).where((dt) => dt.isAfter(now)).toList();
+    final shifted = original
+        .map((r) {
+          final offset = oldDue.difference(r); // how far before due date
+          final raw = newDue.subtract(offset);
+          return DateTime(raw.year, raw.month, raw.day, r.hour, r.minute);
+        })
+        .where((dt) => dt.isAfter(now))
+        .toList();
     shifted.sort();
     return shifted;
   }
@@ -304,6 +314,21 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              EntranceMotion(
+                style: EntranceStyle.flip,
+                child: TaskPreviewCard(
+                  title: _titleController.text.trim(),
+                  type: _taskType,
+                  priority: _priority,
+                  dueDate: _dueDate,
+                  isReminderOnly: _isReminderOnly,
+                  repeat: _isRecurring ? _recurringSummary() : null,
+                  reminders: _reminderTimes.length,
+                  subTasks: _subTasks.length,
+                  colors: colors,
+                ),
+              ),
+              const SizedBox(height: 14),
               // Title, smart suggestions, description
               FormSection(
                 colors: colors,
@@ -366,7 +391,8 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
         labelText: 'Task Title',
         hintText: 'What needs to be done?',
         prefixIcon: Icon(Icons.task_alt),
-        helperText: 'Tip: Type "birthday tomorrow" or "urgent meeting" for smart suggestions',
+        helperText:
+            'Tip: Type "birthday tomorrow" or "urgent meeting" for smart suggestions',
         helperMaxLines: 2,
       ),
       validator: Validators.taskTitle,
@@ -379,25 +405,31 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
     final chips = <Widget>[];
 
     if (r.suggestedDate != null) {
-      chips.add(_nlpChip(
-        Icons.calendar_today,
-        DateFormat('MMM d, yyyy').format(r.suggestedDate!),
-        Colors.blue,
-      ));
+      chips.add(
+        _nlpChip(
+          Icons.calendar_today,
+          DateFormat('MMM d, yyyy').format(r.suggestedDate!),
+          Colors.blue,
+        ),
+      );
     }
     if (r.suggestedType != null) {
-      chips.add(_nlpChip(
-        _typeIcon(r.suggestedType!),
-        _typeName(r.suggestedType!),
-        Colors.green,
-      ));
+      chips.add(
+        _nlpChip(
+          _typeIcon(r.suggestedType!),
+          _typeName(r.suggestedType!),
+          Colors.green,
+        ),
+      );
     }
     if (r.suggestedPriority != null) {
-      chips.add(_nlpChip(
-        Icons.flag,
-        _priorityName(r.suggestedPriority!),
-        _priorityColor(r.suggestedPriority!),
-      ));
+      chips.add(
+        _nlpChip(
+          Icons.flag,
+          _priorityName(r.suggestedPriority!),
+          _priorityColor(r.suggestedPriority!),
+        ),
+      );
     }
     if (r.suggestedReminderOnly == true) {
       chips.add(_nlpChip(Icons.notifications, 'Reminder Only', Colors.orange));
@@ -407,7 +439,9 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
       margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.3),
+        color: Theme.of(
+          context,
+        ).colorScheme.primaryContainer.withValues(alpha: 0.3),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
           color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3),
@@ -508,24 +542,27 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
       runSpacing: 8,
       children: TaskType.values.map((type) {
         final isSelected = _taskType == type;
+        final c = taskTypeColor(type);
         return ChoiceChip(
-          avatar: Icon(
-            _typeIcon(type),
-            size: 16,
-            color: isSelected
-                ? Theme.of(context).colorScheme.onPrimary
-                : Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
+          avatar: Icon(taskTypeIcon(type), size: 16, color: c),
           label: Text(_typeName(type)),
           selected: isSelected,
+          showCheckmark: false,
           onSelected: (_) => setState(() {
+            HapticFeedback.selectionClick();
             _taskType = type;
             _applySmartDefaults();
           }),
-          selectedColor: Theme.of(context).colorScheme.primary,
+          selectedColor: c.withValues(alpha: 0.18),
+          side: BorderSide(
+            color: isSelected
+                ? c.withValues(alpha: 0.5)
+                : Theme.of(context).dividerColor,
+          ),
           labelStyle: TextStyle(
-            color: isSelected ? Theme.of(context).colorScheme.onPrimary : null,
-            fontSize: 12,
+            color: isSelected ? c : null,
+            fontWeight: isSelected ? FontWeight.w800 : FontWeight.w500,
+            fontSize: 12.5,
           ),
         );
       }).toList(),
@@ -536,13 +573,15 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
 
   Widget _buildDueDatePicker() {
     // True when the user has explicitly set a time (non-midnight stored in dueDate).
-    final hasTime = _dueDate != null &&
-        (_dueDate!.hour != 0 || _dueDate!.minute != 0);
+    final hasTime =
+        _dueDate != null && (_dueDate!.hour != 0 || _dueDate!.minute != 0);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const FormFieldLabel('Due date (optional)'),
+        _buildQuickDateChips(hasTime),
+        const SizedBox(height: 10),
         // ── Date row ────────────────────────────────────────────────────────
         ListTile(
           dense: true,
@@ -569,25 +608,7 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
               firstDate: DateTime.now(),
               lastDate: DateTime.now().add(const Duration(days: 3650)),
             );
-            if (date != null) {
-              setState(() {
-                final prevDue = _dueDate;
-                // Preserve any previously set time when changing the date
-                _dueDate = DateTime(
-                  date.year, date.month, date.day,
-                  hasTime ? _dueDate!.hour : 0,
-                  hasTime ? _dueDate!.minute : 0,
-                );
-                if (prevDue != null && _reminderTimes.isNotEmpty) {
-                  // Shift existing reminders to match the new date,
-                  // preserving the same offset (e.g. "1 day before").
-                  _reminderTimes = _shiftReminderTimes(
-                    _reminderTimes, prevDue, _dueDate!);
-                } else {
-                  _applySmartDefaults();
-                }
-              });
-            }
+            if (date != null) _setDueDay(date, hasTime);
           },
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
@@ -607,9 +628,11 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
               hasTime
                   ? 'At ${DateFormat('h:mm a').format(_dueDate!)}'
                   : 'No time set  (reminders default to 9:00 AM)',
-              style: hasTime ? null : Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
+              style: hasTime
+                  ? null
+                  : Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
             ),
             trailing: hasTime
                 ? IconButton(
@@ -617,7 +640,10 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
                     onPressed: () => setState(() {
                       // Strip the time — back to midnight, reminders reset
                       _dueDate = DateTime(
-                          _dueDate!.year, _dueDate!.month, _dueDate!.day);
+                        _dueDate!.year,
+                        _dueDate!.month,
+                        _dueDate!.day,
+                      );
                       _reminderTimes.clear();
                       _applySmartDefaults();
                     }),
@@ -628,13 +654,18 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
               final initial = hasTime
                   ? TimeOfDay(hour: _dueDate!.hour, minute: _dueDate!.minute)
                   : const TimeOfDay(hour: 9, minute: 0);
-              final picked =
-                  await showTimePicker(context: context, initialTime: initial);
+              final picked = await showTimePicker(
+                context: context,
+                initialTime: initial,
+              );
               if (picked != null) {
                 setState(() {
                   _dueDate = DateTime(
-                    _dueDate!.year, _dueDate!.month, _dueDate!.day,
-                    picked.hour, picked.minute,
+                    _dueDate!.year,
+                    _dueDate!.month,
+                    _dueDate!.day,
+                    picked.hour,
+                    picked.minute,
                   );
                   // Recalculate reminders using the new anchor time
                   _reminderTimes.clear();
@@ -648,6 +679,80 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
             ),
           ),
         ],
+      ],
+    );
+  }
+
+  /// Sets the due day, keeping any time already chosen and shifting
+  /// existing reminders by the same amount.
+  void _setDueDay(DateTime date, bool hasTime) {
+    setState(() {
+      final prevDue = _dueDate;
+      _dueDate = DateTime(
+        date.year,
+        date.month,
+        date.day,
+        hasTime ? _dueDate!.hour : 0,
+        hasTime ? _dueDate!.minute : 0,
+      );
+      if (prevDue != null && _reminderTimes.isNotEmpty) {
+        // Shift existing reminders to match the new date,
+        // preserving the same offset (e.g. "1 day before").
+        _reminderTimes = _shiftReminderTimes(
+          _reminderTimes,
+          prevDue,
+          _dueDate!,
+        );
+      } else {
+        _applySmartDefaults();
+      }
+    });
+  }
+
+  /// One-tap days: Today, Tomorrow, This weekend, Next week.
+  Widget _buildQuickDateChips(bool hasTime) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final saturday = today.add(
+      Duration(days: (DateTime.saturday - today.weekday) % 7),
+    );
+    final nextMonday = today.add(Duration(days: 8 - today.weekday));
+    final options = <(String, DateTime)>[
+      ('Today', today),
+      ('Tomorrow', today.add(const Duration(days: 1))),
+      ('Weekend', saturday),
+      ('Next week', nextMonday),
+    ];
+    final brand = LifeFlowPalette.brandEndOf(context);
+    bool same(DateTime a, DateTime? b) =>
+        b != null && a.year == b.year && a.month == b.month && a.day == b.day;
+
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final (label, day) in options)
+          ChoiceChip(
+            label: Text(label),
+            selected: same(day, _dueDate),
+            showCheckmark: false,
+            selectedColor: brand.withValues(alpha: 0.16),
+            side: BorderSide(
+              color: same(day, _dueDate)
+                  ? brand.withValues(alpha: 0.5)
+                  : Theme.of(context).dividerColor,
+            ),
+            labelStyle: TextStyle(
+              fontWeight: same(day, _dueDate)
+                  ? FontWeight.w800
+                  : FontWeight.w500,
+              color: same(day, _dueDate) ? brand : null,
+            ),
+            onSelected: (_) {
+              HapticFeedback.selectionClick();
+              _setDueDay(day, hasTime);
+            },
+          ),
       ],
     );
   }
@@ -694,11 +799,15 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 150),
                   margin: const EdgeInsets.only(right: 6),
-                  padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 10,
+                    horizontal: 6,
+                  ),
                   decoration: BoxDecoration(
                     color: selected
                         ? color.withValues(alpha: 0.15)
-                        : Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                        : Theme.of(context).colorScheme.surfaceContainerHighest
+                              .withValues(alpha: 0.5),
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(
                       color: selected ? color : Theme.of(context).dividerColor,
@@ -722,7 +831,9 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
                       Text(
                         opt.sub,
                         textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 10),
+                        style: Theme.of(
+                          context,
+                        ).textTheme.bodySmall?.copyWith(fontSize: 10),
                       ),
                     ],
                   ),
@@ -758,10 +869,7 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
               ...quickOptions.map((opt) {
                 final alreadyAdded = _reminderTimes.any((r) => r == opt.time);
                 return ActionChip(
-                  avatar: Icon(
-                    alreadyAdded ? Icons.check : opt.icon,
-                    size: 14,
-                  ),
+                  avatar: Icon(alreadyAdded ? Icons.check : opt.icon, size: 14),
                   label: Text(opt.label, style: const TextStyle(fontSize: 12)),
                   backgroundColor: alreadyAdded
                       ? Theme.of(context).colorScheme.primaryContainer
@@ -769,24 +877,26 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
                   onPressed: alreadyAdded
                       ? null
                       : () => setState(() {
-                            _reminderTimes.add(opt.time);
-                            _reminderTimes.sort();
-                          }),
+                          _reminderTimes.add(opt.time);
+                          _reminderTimes.sort();
+                        }),
                 );
               }),
               // Smart defaults button
               if (_dueDate != null)
                 ActionChip(
                   avatar: const Icon(Icons.auto_awesome, size: 14),
-                  label: const Text('Smart defaults',
-                      style: TextStyle(fontSize: 12)),
+                  label: const Text(
+                    'Smart defaults',
+                    style: TextStyle(fontSize: 12),
+                  ),
                   onPressed: () {
                     final suggested =
                         ReminderTimeSuggestions.getSuggestedReminders(
-                      taskType: _taskType,
-                      priority: _priority,
-                      dueDate: _dueDate!,
-                    );
+                          taskType: _taskType,
+                          priority: _priority,
+                          dueDate: _dueDate!,
+                        );
                     setState(() {
                       for (final dt in suggested) {
                         if (!_reminderTimes.any((r) => r == dt)) {
@@ -808,10 +918,7 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
           // Scheduled reminders list
           if (_reminderTimes.isNotEmpty) ...[
             const SizedBox(height: 10),
-            Text(
-              'Scheduled:',
-              style: Theme.of(context).textTheme.labelMedium,
-            ),
+            Text('Scheduled:', style: Theme.of(context).textTheme.labelMedium),
             const SizedBox(height: 6),
             ..._reminderTimes.map(
               (dt) => Padding(
@@ -865,7 +972,11 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
     if (time == null || !mounted) return;
 
     final reminder = DateTime(
-      date.year, date.month, date.day, time.hour, time.minute,
+      date.year,
+      date.month,
+      date.day,
+      time.hour,
+      time.minute,
     );
 
     if (!reminder.isAfter(DateTime.now())) {
@@ -940,9 +1051,7 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
           _isReminderOnly
               ? Icons.notifications_active
               : Icons.notifications_none,
-          color: _isReminderOnly
-              ? Theme.of(context).colorScheme.primary
-              : null,
+          color: _isReminderOnly ? Theme.of(context).colorScheme.primary : null,
         ),
         value: _isReminderOnly,
         onChanged: (val) => setState(() => _isReminderOnly = val),
@@ -990,9 +1099,7 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
         childrenPadding: const EdgeInsets.only(bottom: 12),
         leading: Icon(
           Icons.repeat,
-          color: _isRecurring
-              ? Theme.of(context).colorScheme.primary
-              : null,
+          color: _isRecurring ? Theme.of(context).colorScheme.primary : null,
         ),
         title: const Text(
           'Recurring',
@@ -1011,21 +1118,40 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
           ),
           if (_isRecurring) ...[
             const SizedBox(height: 4),
-            DropdownButtonFormField<RecurrenceType>(
-              initialValue: _recurrenceType,
-              decoration: const InputDecoration(
-                labelText: 'Repeat',
-                isDense: true,
-              ),
-              items: RecurrenceType.values
-                  .map(
-                    (t) => DropdownMenuItem(
-                      value: t,
-                      child: Text(_recurrenceTypeName(t)),
+            const FormFieldLabel('Repeat'),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final t in RecurrenceType.values)
+                  ChoiceChip(
+                    label: Text(_recurrenceTypeName(t)),
+                    selected: _recurrenceType == t,
+                    showCheckmark: false,
+                    selectedColor: LifeFlowPalette.brandEndOf(
+                      context,
+                    ).withValues(alpha: 0.16),
+                    side: BorderSide(
+                      color: _recurrenceType == t
+                          ? LifeFlowPalette.brandEndOf(
+                              context,
+                            ).withValues(alpha: 0.5)
+                          : Theme.of(context).dividerColor,
                     ),
-                  )
-                  .toList(),
-              onChanged: (v) => setState(() => _recurrenceType = v!),
+                    labelStyle: TextStyle(
+                      fontWeight: _recurrenceType == t
+                          ? FontWeight.w800
+                          : FontWeight.w500,
+                      color: _recurrenceType == t
+                          ? LifeFlowPalette.brandEndOf(context)
+                          : null,
+                    ),
+                    onSelected: (_) {
+                      HapticFeedback.selectionClick();
+                      setState(() => _recurrenceType = t);
+                    },
+                  ),
+              ],
             ),
             // Day-of-week multi-selector (only for weekly)
             if (_recurrenceType == RecurrenceType.weekly) ...[
@@ -1041,12 +1167,11 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
                   width: 80,
                   child: TextFormField(
                     initialValue: '$_recurrenceInterval',
-                    decoration: const InputDecoration(
-                      isDense: true,
-                    ),
+                    decoration: const InputDecoration(isDense: true),
                     keyboardType: TextInputType.number,
-                    onChanged: (v) =>
-                        setState(() => _recurrenceInterval = int.tryParse(v) ?? 1),
+                    onChanged: (v) => setState(
+                      () => _recurrenceInterval = int.tryParse(v) ?? 1,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -1079,7 +1204,8 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
                   if (_recurrenceEndDate != null)
                     IconButton(
                       icon: const Icon(Icons.clear, size: 18),
-                      onPressed: () => setState(() => _recurrenceEndDate = null),
+                      onPressed: () =>
+                          setState(() => _recurrenceEndDate = null),
                       tooltip: 'Clear end date',
                     ),
                   const Icon(Icons.calendar_today, size: 18),
@@ -1092,9 +1218,14 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
               onTap: () async {
                 final date = await showDatePicker(
                   context: context,
-                  initialDate: _recurrenceEndDate ??
-                      (_dueDate ?? DateTime.now()).add(const Duration(days: 90)),
-                  firstDate: (_dueDate ?? DateTime.now()).add(const Duration(days: 1)),
+                  initialDate:
+                      _recurrenceEndDate ??
+                      (_dueDate ?? DateTime.now()).add(
+                        const Duration(days: 90),
+                      ),
+                  firstDate: (_dueDate ?? DateTime.now()).add(
+                    const Duration(days: 1),
+                  ),
                   lastDate: DateTime.now().add(const Duration(days: 3650)),
                   helpText: 'Repeat until this date',
                 );
@@ -1121,8 +1252,9 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
                     keyboardType: TextInputType.number,
                     onChanged: (v) => setState(() {
                       final parsed = int.tryParse(v);
-                      _recurrenceMaxOccurrences =
-                          (parsed != null && parsed > 0) ? parsed : null;
+                      _recurrenceMaxOccurrences = (parsed != null && parsed > 0)
+                          ? parsed
+                          : null;
                     }),
                   ),
                 ),
@@ -1192,8 +1324,7 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
                   size: 18,
                   color: Theme.of(context).colorScheme.error,
                 ),
-                onPressed: () =>
-                    setState(() => _subTasks.removeAt(e.key)),
+                onPressed: () => setState(() => _subTasks.removeAt(e.key)),
               ),
             ),
           ),
@@ -1276,10 +1407,12 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
           ..recurrenceEndDate = _recurrenceEndDate
           ..recurrenceMaxOccurrences = _recurrenceMaxOccurrences
           ..subTasks = _subTasks
-              .map((s) => SubTask()
-                ..uid = s.uid
-                ..title = s.title
-                ..isCompleted = s.isCompleted)
+              .map(
+                (s) => SubTask()
+                  ..uid = s.uid
+                  ..title = s.title
+                  ..isCompleted = s.isCompleted,
+              )
               .toList()
           ..isCompleted = true
           ..completedAt = DateTime.now();
@@ -1300,10 +1433,7 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
   Widget _buildSection(String label, Widget child) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        FormFieldLabel(label),
-        child,
-      ],
+      children: [FormFieldLabel(label), child],
     );
   }
 
@@ -1311,60 +1441,97 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
 
   static IconData _typeIcon(TaskType type) {
     switch (type) {
-      case TaskType.personal:    return Icons.person_outline;
-      case TaskType.work:        return Icons.work_outline;
-      case TaskType.shopping:    return Icons.shopping_cart_outlined;
-      case TaskType.health:      return Icons.favorite_outline;
-      case TaskType.birthday:    return Icons.cake_outlined;
-      case TaskType.appointment: return Icons.event_outlined;
-      case TaskType.financial:   return Icons.account_balance_wallet_outlined;
-      case TaskType.custom:      return Icons.label_outline;
+      case TaskType.personal:
+        return Icons.person_outline;
+      case TaskType.work:
+        return Icons.work_outline;
+      case TaskType.shopping:
+        return Icons.shopping_cart_outlined;
+      case TaskType.health:
+        return Icons.favorite_outline;
+      case TaskType.birthday:
+        return Icons.cake_outlined;
+      case TaskType.appointment:
+        return Icons.event_outlined;
+      case TaskType.financial:
+        return Icons.account_balance_wallet_outlined;
+      case TaskType.custom:
+        return Icons.label_outline;
     }
   }
 
   static String _typeName(TaskType type) {
     switch (type) {
-      case TaskType.personal:    return 'Personal';
-      case TaskType.work:        return 'Work';
-      case TaskType.shopping:    return 'Shopping';
-      case TaskType.health:      return 'Health';
-      case TaskType.birthday:    return 'Birthday';
-      case TaskType.appointment: return 'Appointment';
-      case TaskType.financial:   return 'Financial';
-      case TaskType.custom:      return 'Custom';
+      case TaskType.personal:
+        return 'Personal';
+      case TaskType.work:
+        return 'Work';
+      case TaskType.shopping:
+        return 'Shopping';
+      case TaskType.health:
+        return 'Health';
+      case TaskType.birthday:
+        return 'Birthday';
+      case TaskType.appointment:
+        return 'Appointment';
+      case TaskType.financial:
+        return 'Financial';
+      case TaskType.custom:
+        return 'Custom';
     }
   }
 
   IconData _priorityIcon(TaskPriority p) {
     switch (p) {
-      case TaskPriority.low:    return Icons.keyboard_double_arrow_down;
-      case TaskPriority.medium: return Icons.drag_handle;
-      case TaskPriority.high:   return Icons.keyboard_double_arrow_up;
-      case TaskPriority.urgent: return Icons.warning_amber;
+      case TaskPriority.low:
+        return Icons.keyboard_double_arrow_down;
+      case TaskPriority.medium:
+        return Icons.drag_handle;
+      case TaskPriority.high:
+        return Icons.keyboard_double_arrow_up;
+      case TaskPriority.urgent:
+        return Icons.warning_amber;
     }
   }
 
   String _priorityName(TaskPriority p) {
     switch (p) {
-      case TaskPriority.low:    return 'Low';
-      case TaskPriority.medium: return 'Medium';
-      case TaskPriority.high:   return 'High';
-      case TaskPriority.urgent: return 'Urgent';
+      case TaskPriority.low:
+        return 'Low';
+      case TaskPriority.medium:
+        return 'Medium';
+      case TaskPriority.high:
+        return 'High';
+      case TaskPriority.urgent:
+        return 'Urgent';
     }
   }
 
   Color _priorityColor(TaskPriority p) {
     switch (p) {
-      case TaskPriority.low:    return Colors.blueGrey;
-      case TaskPriority.medium: return Colors.orange;
-      case TaskPriority.high:   return Colors.deepOrange;
-      case TaskPriority.urgent: return Colors.red;
+      case TaskPriority.low:
+        return Colors.blueGrey;
+      case TaskPriority.medium:
+        return Colors.orange;
+      case TaskPriority.high:
+        return Colors.deepOrange;
+      case TaskPriority.urgent:
+        return Colors.red;
     }
   }
 
   String _recurringSummary() {
-    if (_recurrenceType == RecurrenceType.weekly && _recurrenceDays.length > 1) {
-      const names = {1: 'Mon', 2: 'Tue', 3: 'Wed', 4: 'Thu', 5: 'Fri', 6: 'Sat', 7: 'Sun'};
+    if (_recurrenceType == RecurrenceType.weekly &&
+        _recurrenceDays.length > 1) {
+      const names = {
+        1: 'Mon',
+        2: 'Tue',
+        3: 'Wed',
+        4: 'Thu',
+        5: 'Fri',
+        6: 'Sat',
+        7: 'Sun',
+      };
       final sorted = [..._recurrenceDays]..sort();
       final dayNames = sorted.map((d) => names[d] ?? '?').join(', ');
       return 'Every $dayNames';
@@ -1374,8 +1541,13 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
 
   Widget _buildDayOfWeekPicker() {
     const days = [
-      (1, 'Mon'), (2, 'Tue'), (3, 'Wed'), (4, 'Thu'),
-      (5, 'Fri'), (6, 'Sat'), (7, 'Sun'),
+      (1, 'Mon'),
+      (2, 'Tue'),
+      (3, 'Wed'),
+      (4, 'Thu'),
+      (5, 'Fri'),
+      (6, 'Sat'),
+      (7, 'Sun'),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1418,7 +1590,8 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
           children: [
             ActionChip(
               label: const Text('Weekdays'),
-              onPressed: () => setState(() => _recurrenceDays = [1, 2, 3, 4, 5]),
+              onPressed: () =>
+                  setState(() => _recurrenceDays = [1, 2, 3, 4, 5]),
             ),
             ActionChip(
               label: const Text('Weekend'),
@@ -1440,22 +1613,31 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
 
   String _recurrenceTypeName(RecurrenceType t) {
     switch (t) {
-      case RecurrenceType.daily:     return 'Daily';
-      case RecurrenceType.weekly:    return 'Weekly';
-      case RecurrenceType.biweekly:  return 'Bi-weekly';
-      case RecurrenceType.monthly:   return 'Monthly';
-      case RecurrenceType.yearly:    return 'Yearly';
+      case RecurrenceType.daily:
+        return 'Daily';
+      case RecurrenceType.weekly:
+        return 'Weekly';
+      case RecurrenceType.biweekly:
+        return 'Bi-weekly';
+      case RecurrenceType.monthly:
+        return 'Monthly';
+      case RecurrenceType.yearly:
+        return 'Yearly';
     }
   }
 
   String _recurrenceLabel() {
     switch (_recurrenceType) {
-      case RecurrenceType.daily:     return _recurrenceInterval == 1 ? 'day' : 'days';
-      case RecurrenceType.weekly:    return _recurrenceInterval == 1 ? 'week' : 'weeks';
-      case RecurrenceType.biweekly:  return _recurrenceInterval == 1 ? '2 weeks' : 'bi-weeks';
-      case RecurrenceType.monthly:   return _recurrenceInterval == 1 ? 'month' : 'months';
-      case RecurrenceType.yearly:    return _recurrenceInterval == 1 ? 'year' : 'years';
+      case RecurrenceType.daily:
+        return _recurrenceInterval == 1 ? 'day' : 'days';
+      case RecurrenceType.weekly:
+        return _recurrenceInterval == 1 ? 'week' : 'weeks';
+      case RecurrenceType.biweekly:
+        return _recurrenceInterval == 1 ? '2 weeks' : 'bi-weeks';
+      case RecurrenceType.monthly:
+        return _recurrenceInterval == 1 ? 'month' : 'months';
+      case RecurrenceType.yearly:
+        return _recurrenceInterval == 1 ? 'year' : 'years';
     }
   }
 }
-

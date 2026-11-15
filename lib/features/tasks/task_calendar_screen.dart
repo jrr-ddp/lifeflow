@@ -1,8 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../app/theme/lifeflow_theme.dart';
+import '../../core/widgets/card_kit.dart';
+import '../../core/widgets/module_header.dart';
+import '../../core/widgets/motion.dart';
+import '../../core/widgets/swipeable_widgets.dart';
 import '../../data/models/task_item.dart';
+import 'widgets/task_parts.dart';
 import '../dashboard/dashboard_conroller.dart';
 import 'add_edit_task_screen.dart';
 import 'recurring_task_delete_sheet.dart';
@@ -207,8 +213,6 @@ class _TaskCalendarScreenState extends ConsumerState<TaskCalendarScreen> {
   @override
   Widget build(BuildContext context) {
     final colors = LifeFlowScreenTheme.tasks(context);
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
 
     return Scaffold(
       backgroundColor: colors.body,
@@ -217,7 +221,14 @@ class _TaskCalendarScreenState extends ConsumerState<TaskCalendarScreen> {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
-        title: const Text('Calendar View'),
+        toolbarHeight: kModuleToolbarHeight,
+        titleSpacing: 0,
+        title: ModuleTitle(
+          icon: Icons.calendar_month_rounded,
+          color: LifeFlowPalette.brandEndOf(context),
+          title: 'Calendar',
+          subtitle: 'Your tasks day by day',
+        ),
       ),
       body: Column(
         children: [
@@ -227,20 +238,9 @@ class _TaskCalendarScreenState extends ConsumerState<TaskCalendarScreen> {
           Expanded(
             flex: 6,
             child: Container(
-              margin: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+              margin: const EdgeInsets.fromLTRB(12, 8, 12, 8),
               padding: const EdgeInsets.only(bottom: 6),
-              decoration: BoxDecoration(
-                color: colors.card,
-                borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
-                border: Border.all(color: theme.dividerColor),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: isDark ? 0.10 : 0.03),
-                    blurRadius: 14,
-                    offset: const Offset(0, 6),
-                  ),
-                ],
-              ),
+              decoration: lifeCardDecoration(context, colors.card),
               child: Column(
                 children: [
                   _buildMonthHeader(),
@@ -269,6 +269,7 @@ class _TaskCalendarScreenState extends ConsumerState<TaskCalendarScreen> {
         children: [
           // ← prev year
           IconButton(
+            visualDensity: VisualDensity.compact,
             icon: const Icon(Icons.keyboard_double_arrow_left, size: 20),
             tooltip: 'Previous year',
             onPressed: () => setState(() {
@@ -282,6 +283,7 @@ class _TaskCalendarScreenState extends ConsumerState<TaskCalendarScreen> {
           ),
           // ← prev month
           IconButton(
+            visualDensity: VisualDensity.compact,
             icon: const Icon(Icons.chevron_left),
             tooltip: 'Previous month',
             onPressed: () => setState(() {
@@ -300,14 +302,15 @@ class _TaskCalendarScreenState extends ConsumerState<TaskCalendarScreen> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
+                  // Shrinks to fit instead of cutting the month name off.
                   Flexible(
-                    child: Text(
-                      DateFormat('MMMM yyyy').format(_focusedMonth),
-                      textAlign: TextAlign.center,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        DateFormat('MMMM yyyy').format(_focusedMonth),
+                        maxLines: 1,
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w800),
                       ),
                     ),
                   ),
@@ -323,6 +326,7 @@ class _TaskCalendarScreenState extends ConsumerState<TaskCalendarScreen> {
           ),
           // next month →
           IconButton(
+            visualDensity: VisualDensity.compact,
             icon: const Icon(Icons.chevron_right),
             tooltip: 'Next month',
             onPressed: () => setState(() {
@@ -336,6 +340,7 @@ class _TaskCalendarScreenState extends ConsumerState<TaskCalendarScreen> {
           ),
           // next year →
           IconButton(
+            visualDensity: VisualDensity.compact,
             icon: const Icon(Icons.keyboard_double_arrow_right, size: 20),
             tooltip: 'Next year',
             onPressed: () => setState(() {
@@ -398,10 +403,10 @@ class _TaskCalendarScreenState extends ConsumerState<TaskCalendarScreen> {
                   d,
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w800,
                     color: d == 'Sat' || d == 'Sun'
-                        ? Theme.of(context).colorScheme.error
-                        : Theme.of(context).colorScheme.onSurface,
+                        ? LifeFlowPalette.brandEndOf(context)
+                        : Theme.of(context).textTheme.bodySmall?.color,
                   ),
                 ),
               ),
@@ -442,93 +447,114 @@ class _TaskCalendarScreenState extends ConsumerState<TaskCalendarScreen> {
                   return const Expanded(child: SizedBox());
                 }
 
-              final date = DateTime(
-                _focusedMonth.year,
-                _focusedMonth.month,
-                dayNum,
-              );
-              final isToday =
-                  date.year == today.year &&
-                  date.month == today.month &&
-                  date.day == today.day;
-              final isSelected =
-                  _selectedDay != null &&
-                  _selectedDay!.year == date.year &&
-                  _selectedDay!.month == date.month &&
-                  _selectedDay!.day == date.day;
-              final dayTasks = monthMap[dayNum] ?? [];
-              final hasOverdue = dayTasks.any(
-                (e) =>
-                    !e.isCompleted &&
-                    date.isBefore(DateTime(today.year, today.month, today.day)),
-              );
-              final hasUrgent = dayTasks.any(
-                (e) =>
-                    e.source.priority == TaskPriority.urgent && !e.isCompleted,
-              );
+                final date = DateTime(
+                  _focusedMonth.year,
+                  _focusedMonth.month,
+                  dayNum,
+                );
+                final isToday =
+                    date.year == today.year &&
+                    date.month == today.month &&
+                    date.day == today.day;
+                final isSelected =
+                    _selectedDay != null &&
+                    _selectedDay!.year == date.year &&
+                    _selectedDay!.month == date.month &&
+                    _selectedDay!.day == date.day;
+                final dayTasks = monthMap[dayNum] ?? [];
+                final hasOverdue = dayTasks.any(
+                  (e) =>
+                      !e.isCompleted &&
+                      date.isBefore(
+                        DateTime(today.year, today.month, today.day),
+                      ),
+                );
+                final brand = LifeFlowPalette.brandEndOf(context);
+                final late = taskToneColor(context, TaskTone.late);
+                // Up to three dots, each in its task type's colour (red when
+                // the day has something overdue).
+                final dotColors = <Color>{
+                  if (hasOverdue) late,
+                  ...dayTasks
+                      .where((e) => !e.isCompleted)
+                      .map((e) => taskTypeColor(e.source.taskType)),
+                  if (dayTasks.isNotEmpty &&
+                      dayTasks.every((e) => e.isCompleted))
+                    taskToneColor(context, TaskTone.done),
+                }.take(3).toList();
 
-              return Expanded(
-                child: GestureDetector(
-                  onTap: () => setState(() => _selectedDay = date),
-                  child: Container(
-                    margin: const EdgeInsets.all(2),
-                    decoration: BoxDecoration(
-                      color: isSelected
-                          ? Theme.of(context).colorScheme.primary
-                          : isToday
-                          ? Theme.of(context).colorScheme.primaryContainer
-                                .withValues(alpha: 0.5)
-                          : null,
-                      borderRadius: BorderRadius.circular(10),
-                      border: isToday && !isSelected
-                          ? Border.all(
-                              color: Theme.of(context).colorScheme.primary,
-                              width: 1.5,
-                            )
-                          : null,
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          '$dayNum',
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(
-                                fontWeight: FontWeight.w600,
-                                color: isSelected
-                                    ? Theme.of(context).colorScheme.onPrimary
-                                    : null,
-                              ),
-                        ),
-                        if (dayTasks.isNotEmpty) ...[
-                          const SizedBox(height: 2),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              _dot(
-                                isSelected
-                                    ? Colors.white
-                                    : hasOverdue
-                                    ? Theme.of(context).colorScheme.error
-                                    : hasUrgent
-                                    ? Colors.red
-                                    : Theme.of(context).colorScheme.primary,
-                              ),
-                              if (dayTasks.length > 1)
-                                _dot(
-                                  isSelected
-                                      ? Colors.white70
-                                      : Theme.of(context).colorScheme.primary
-                                            .withValues(alpha: 0.5),
+                return Expanded(
+                  child: GestureDetector(
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      setState(() => _selectedDay = date);
+                    },
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      margin: const EdgeInsets.all(2),
+                      decoration: BoxDecoration(
+                        gradient: isSelected
+                            ? LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [
+                                  Color.lerp(brand, Colors.white, 0.15)!,
+                                  brand,
+                                ],
+                              )
+                            : null,
+                        color: !isSelected && isToday
+                            ? brand.withValues(alpha: 0.10)
+                            : null,
+                        borderRadius: BorderRadius.circular(12),
+                        border: isToday && !isSelected
+                            ? Border.all(
+                                color: brand.withValues(alpha: 0.6),
+                                width: 1.5,
+                              )
+                            : null,
+                        boxShadow: isSelected
+                            ? [
+                                BoxShadow(
+                                  color: brand.withValues(alpha: 0.3),
+                                  blurRadius: 8,
+                                  offset: const Offset(0, 3),
                                 ),
-                            ],
+                              ]
+                            : null,
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            '$dayNum',
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(
+                                  fontWeight: isToday || isSelected
+                                      ? FontWeight.w800
+                                      : FontWeight.w600,
+                                  color: isSelected
+                                      ? Colors.white
+                                      : isToday
+                                      ? brand
+                                      : null,
+                                ),
                           ),
+                          if (dotColors.isNotEmpty) ...[
+                            const SizedBox(height: 2),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                for (final c in dotColors)
+                                  _dot(isSelected ? Colors.white : c),
+                              ],
+                            ),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
                   ),
-                ),
-              );
+                );
               }),
             ),
           );
@@ -549,71 +575,77 @@ class _TaskCalendarScreenState extends ConsumerState<TaskCalendarScreen> {
   // ── Day task list ─────────────────────────────────────────────────────────
 
   Widget _buildDayTaskList() {
+    final colors = LifeFlowScreenTheme.tasks(context);
     if (_selectedDay == null) {
-      return Center(
-        child: Text(
-          'Tap a day to see tasks',
-          style: Theme.of(context).textTheme.bodyMedium,
-        ),
+      return TasksEmptyState(
+        icon: Icons.touch_app_outlined,
+        tone: LifeFlowPalette.brandEndOf(context),
+        title: 'Pick a day',
+        message: 'Tap a day in the calendar to see its tasks.',
       );
     }
 
     final entries = _selectedEntries;
-    final heading = DateFormat('EEEE, d MMMM yyyy').format(_selectedDay!);
+    final now = DateTime.now();
+    final isToday = DateUtils.isSameDay(_selectedDay, now);
+    final heading = isToday
+        ? 'Today · ${DateFormat('EEEE, d MMMM').format(_selectedDay!)}'
+        : DateFormat('EEEE, d MMMM y').format(_selectedDay!);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    if (entries.isEmpty) {
+      return SingleChildScrollView(
+        child: TasksEmptyState(
+          icon: Icons.event_available_rounded,
+          tone: taskToneColor(context, TaskTone.done),
+          title: 'Nothing planned',
+          message: heading,
+        ),
+      );
+    }
+
+    return ListView(
+      padding: EdgeInsets.fromLTRB(
+        12,
+        0,
+        12,
+        16 + MediaQuery.paddingOf(context).bottom,
+      ),
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
-          child: Row(
-            children: [
-              Text(
-                heading,
-                style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: Theme.of(context).colorScheme.onSurface,
-                ),
-              ),
-              const Spacer(),
-              if (entries.isNotEmpty)
-                Text(
-                  '${entries.length} task${entries.length > 1 ? 's' : ''}',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-            ],
+        EntranceMotion(
+          key: ValueKey(_selectedDay),
+          style: EntranceStyle.soft,
+          child: TaskGroupCard(
+            title: heading,
+            tasks: [for (final e in entries) _entryTask(e)],
+            colors: colors,
+            rowBuilder: (t) {
+              final entry = entries.firstWhere((e) => _entryTask(e) == t);
+              return _buildCalendarTaskTile(entry, t, now);
+            },
           ),
         ),
-        if (entries.isEmpty)
-          Expanded(
-            child: Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.event_available,
-                    size: 40,
-                    color: Theme.of(context).textTheme.bodySmall?.color,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'No tasks this day',
-                    style: Theme.of(context).textTheme.bodyMedium,
-                  ),
-                ],
-              ),
-            ),
-          )
-        else
-          Expanded(
-            child: ListView.builder(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              itemCount: entries.length,
-              itemBuilder: (_, i) => _buildCalendarTaskTile(entries[i]),
-            ),
-          ),
       ],
     );
+  }
+
+  /// One row's task: the real task, or a stand-in on its projected day for
+  /// a future repeat (not stored yet). Cached so rows match their entries.
+  final _entryTasks = Expando<TaskItem>();
+
+  TaskItem _entryTask(_CalendarEntry e) {
+    if (!e.isProjected) return e.source;
+    return _entryTasks[e] ??= TaskItem()
+      ..id = e.source.id
+      ..uid = e.source.uid
+      ..isCompleted = false
+      ..updatedAt = e.source.updatedAt
+      ..title = e.source.title
+      ..taskType = e.source.taskType
+      ..priority = e.source.priority
+      ..isRecurring = true
+      ..isReminderOnly = e.source.isReminderOnly
+      ..dueDate = e.projectedDate
+      ..createdAt = e.source.createdAt;
   }
 
   Future<void> _editTask(TaskItem task) async {
@@ -629,198 +661,37 @@ class _TaskCalendarScreenState extends ConsumerState<TaskCalendarScreen> {
     }
   }
 
-  Widget _buildCalendarTaskTile(_CalendarEntry entry) {
+  Widget _buildCalendarTaskTile(
+    _CalendarEntry entry,
+    TaskItem shown,
+    DateTime now,
+  ) {
     final task = entry.source;
-    final today = DateTime(
-      DateTime.now().year,
-      DateTime.now().month,
-      DateTime.now().day,
+    final colors = LifeFlowScreenTheme.tasks(context);
+    final row = TaskRow(
+      task: shown,
+      now: now,
+      background: colors.card,
+      onTap: () => _editTask(task),
+      onLongPress: () {
+        HapticFeedback.mediumImpact();
+        _editTask(task);
+      },
+      // Future repeats are not stored yet, so they cannot be ticked.
+      onToggle: entry.isProjected
+          ? null
+          : () {
+              ref.read(tasksProvider.notifier).toggleComplete(task.id);
+              ref.read(dashboardProvider.notifier).loadDashboard();
+            },
     );
-    final isOverdue =
-        entry.projectedDate.isBefore(today) &&
-        !entry.isCompleted &&
-        !task.isReminderOnly;
-    final accentColor = isOverdue
-        ? Theme.of(context).colorScheme.error
-        : task.priority == TaskPriority.urgent
-        ? Colors.red
-        : entry.isProjected
-        ? Theme.of(context).colorScheme.secondary
-        : Theme.of(context).colorScheme.primary;
-
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      child: ListTile(
-        leading: task.isReminderOnly
-            ? Icon(Icons.notifications_active, color: accentColor, size: 22)
-            : Icon(
-                entry.isCompleted
-                    ? Icons.check_circle
-                    : entry.isProjected
-                    ? Icons.repeat
-                    : Icons.radio_button_unchecked,
-                color: entry.isCompleted ? Colors.green : accentColor,
-                size: 22,
-              ),
-        title: Text(
-          task.title,
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-            decoration: entry.isCompleted ? TextDecoration.lineThrough : null,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        subtitle: Wrap(
-          spacing: 6,
-          children: [
-            _smallChip(
-              _typeIcon(task.taskType),
-              _typeName(task.taskType),
-              accentColor,
-            ),
-            _smallChip(
-              _priorityIcon(task.priority),
-              _priorityName(task.priority),
-              _priorityColor(task.priority),
-            ),
-            if (task.isRecurring)
-              _smallChip(
-                Icons.repeat,
-                'Recurring',
-                Theme.of(context).colorScheme.tertiary,
-              ),
-            if (entry.isProjected)
-              _smallChip(
-                Icons.schedule,
-                'Upcoming',
-                Theme.of(context).colorScheme.secondary,
-              ),
-          ],
-        ),
-        trailing: PopupMenuButton<String>(
-          icon: const Icon(Icons.more_vert, size: 18),
-          onSelected: (value) {
-            if (value == 'edit') {
-              _editTask(task);
-            } else if (value == 'delete') {
-              showTaskDeleteOptions(context, ref, task);
-            }
-          },
-          itemBuilder: (_) => const [
-            PopupMenuItem(value: 'edit', child: Text('Edit')),
-            PopupMenuItem(value: 'delete', child: Text('Delete')),
-          ],
-        ),
-        onTap: () => _editTask(task),
-      ),
+    return SwipeableListItem(
+      itemName: task.title,
+      onDelete: () {
+        HapticFeedback.mediumImpact();
+        showTaskDeleteOptions(context, ref, task);
+      },
+      child: row,
     );
-  }
-
-  Widget _smallChip(IconData icon, String label, Color color) {
-    return Container(
-      margin: const EdgeInsets.only(top: 4),
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 10, color: color),
-          const SizedBox(width: 3),
-          Text(
-            label,
-            style: TextStyle(
-              color: color,
-              fontSize: 10,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ── Static helpers ────────────────────────────────────────────────────────
-
-  static IconData _typeIcon(TaskType t) {
-    switch (t) {
-      case TaskType.personal:
-        return Icons.person_outline;
-      case TaskType.work:
-        return Icons.work_outline;
-      case TaskType.shopping:
-        return Icons.shopping_cart_outlined;
-      case TaskType.health:
-        return Icons.favorite_outline;
-      case TaskType.birthday:
-        return Icons.cake_outlined;
-      case TaskType.appointment:
-        return Icons.event_outlined;
-      case TaskType.financial:
-        return Icons.account_balance_wallet_outlined;
-      case TaskType.custom:
-        return Icons.label_outline;
-    }
-  }
-
-  static String _typeName(TaskType t) {
-    switch (t) {
-      case TaskType.personal:
-        return 'Personal';
-      case TaskType.work:
-        return 'Work';
-      case TaskType.shopping:
-        return 'Shopping';
-      case TaskType.health:
-        return 'Health';
-      case TaskType.birthday:
-        return 'Birthday';
-      case TaskType.appointment:
-        return 'Appointment';
-      case TaskType.financial:
-        return 'Financial';
-      case TaskType.custom:
-        return 'Custom';
-    }
-  }
-
-  static IconData _priorityIcon(TaskPriority p) {
-    switch (p) {
-      case TaskPriority.low:
-        return Icons.keyboard_double_arrow_down;
-      case TaskPriority.medium:
-        return Icons.drag_handle;
-      case TaskPriority.high:
-        return Icons.keyboard_double_arrow_up;
-      case TaskPriority.urgent:
-        return Icons.warning_amber;
-    }
-  }
-
-  static String _priorityName(TaskPriority p) {
-    switch (p) {
-      case TaskPriority.low:
-        return 'Low';
-      case TaskPriority.medium:
-        return 'Medium';
-      case TaskPriority.high:
-        return 'High';
-      case TaskPriority.urgent:
-        return 'Urgent';
-    }
-  }
-
-  static Color _priorityColor(TaskPriority p) {
-    switch (p) {
-      case TaskPriority.low:
-        return Colors.blueGrey;
-      case TaskPriority.medium:
-        return Colors.orange;
-      case TaskPriority.high:
-        return Colors.deepOrange;
-      case TaskPriority.urgent:
-        return Colors.red;
-    }
   }
 }
