@@ -13,6 +13,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'package:lifeflow/app/app.dart';
 import 'package:lifeflow/app/theme/lifeflow_theme.dart';
+import 'package:lifeflow/core/widgets/life_dialog.dart';
 import 'package:lifeflow/core/widgets/motion.dart';
 import 'package:lifeflow/app/theme/theme_provider.dart';
 import 'package:lifeflow/core/config/app_links_config.dart';
@@ -138,38 +139,28 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Future<void> _chooseAutoLock() async {
-    final selected = await showDialog<int>(
-      context: context,
-      builder: (context) => SimpleDialog(
-        title: const Text('Lock LifeFlow'),
-        children: [
-          RadioGroup<int>(
-            groupValue: _autoLockSeconds,
-            onChanged: (value) => Navigator.pop(context, value),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final entry in AppLockService.timeoutOptions.entries)
-                  RadioListTile<int>(
-                    value: entry.key,
-                    title: Text(entry.value),
-                  ),
-              ],
-            ),
+    final picked = await showLifeChoiceSheet<int>(
+      context,
+      title: 'Lock LifeFlow',
+      subtitle: 'Ask for your PIN again after…',
+      selected: _autoLockSeconds,
+      choices: [
+        for (final entry in AppLockService.timeoutOptions.entries)
+          LifeChoice(
+            value: entry.key,
+            title: entry.value,
+            icon: entry.key == 0
+                ? Icons.lock_rounded
+                : Icons.lock_clock_rounded,
           ),
-          const Padding(
-            padding: EdgeInsets.fromLTRB(24, 8, 24, 0),
-            child: Text(
-              'How long LifeFlow can be away (in the background or Recent '
-              'Apps) or left open without being touched before it asks for '
-              'your PIN again. With "Immediately", an untouched screen locks '
-              'after 1 minute. It always asks when the app is opened fresh.',
-              style: TextStyle(fontSize: 12),
-            ),
-          ),
-        ],
-      ),
+      ],
+      footer:
+          'How long LifeFlow can be away (in the background or Recent '
+          'Apps) or left open without being touched before it asks for '
+          'your PIN again. With "Immediately", an untouched screen locks '
+          'after 1 minute. It always asks when the app is opened fresh.',
     );
+    final selected = picked?.$1;
     if (selected == null || selected == _autoLockSeconds) return;
     await _storage.setAutoLockSeconds(selected);
     if (!mounted) return;
@@ -228,82 +219,37 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       );
       return;
     }
-    await showModalBottomSheet<void>(
-      context: context,
-      builder: (ctx) {
-        return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Default Account',
-                      style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    Text(
-                      'Pre-selected when adding new transactions, bills & services',
-                      style: Theme.of(ctx).textTheme.bodySmall,
-                    ),
-                  ],
-                ),
-              ),
-              const Divider(),
-              ListTile(
-                leading: const Icon(Icons.block_outlined),
-                title: const Text('No default'),
-                trailing: _defaultAccount == null
-                    ? Icon(
-                        Icons.check_circle,
-                        color: Theme.of(ctx).colorScheme.primary,
-                        size: 20,
-                      )
-                    : null,
-                onTap: () async {
-                  Navigator.pop(ctx);
-                  await DefaultAccountService.setDefaultAccountId(null);
-                  if (mounted) setState(() => _defaultAccount = null);
-                },
-              ),
-              ..._settingsAccounts.map((account) {
-                final accentColor = Color(account.color);
-                final isSelected = _defaultAccount?.id == account.id;
-                return ListTile(
-                  leading: CircleAvatar(
-                    backgroundColor: accentColor.withValues(alpha: 0.15),
-                    child: Icon(
-                      IconPicker.getIcon(account.iconKey),
-                      color: accentColor,
-                      size: 18,
-                    ),
-                  ),
-                  title: Text(account.name),
-                  subtitle: Text(account.currency),
-                  trailing: isSelected
-                      ? Icon(
-                          Icons.check_circle,
-                          color: Theme.of(ctx).colorScheme.primary,
-                          size: 20,
-                        )
-                      : null,
-                  onTap: () async {
-                    Navigator.pop(ctx);
-                    await DefaultAccountService.setDefaultAccountId(account.id);
-                    if (mounted) setState(() => _defaultAccount = account);
-                  },
-                );
-              }),
-              const SizedBox(height: 8),
-            ],
+    final picked = await showLifeChoiceSheet<int?>(
+      context,
+      title: 'Default account',
+      subtitle: 'Pre-selected when adding new transactions, bills & services',
+      selected: _defaultAccount?.id,
+      choices: [
+        const LifeChoice(
+          value: null,
+          title: 'No default',
+          subtitle: 'Choose each time',
+          icon: Icons.block_rounded,
+          color: Colors.blueGrey,
+        ),
+        for (final account in _settingsAccounts)
+          LifeChoice(
+            value: account.id,
+            title: account.name,
+            subtitle: account.currency,
+            icon: IconPicker.getIcon(account.iconKey),
+            color: Color(account.color),
           ),
-        );
-      },
+      ],
+    );
+    if (picked == null) return; // dismissed
+    final id = picked.$1;
+    await DefaultAccountService.setDefaultAccountId(id);
+    if (!mounted) return;
+    setState(
+      () => _defaultAccount = id == null
+          ? null
+          : _settingsAccounts.where((a) => a.id == id).firstOrNull,
     );
   }
 
@@ -558,61 +504,36 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
-  void _showClearDataDialog() {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Clear All Data'),
-        content: const Text(
-          'This will permanently delete:\n'
-          '• All transactions & transfers\n'
-          '• All bills & recurring entries\n'
-          '• All tasks & services\n'
-          '• All accounts & assets\n'
-          '• Custom categories\n\n'
-          'App settings (PIN, theme, currency) are kept.\n\n'
-          'This action cannot be undone!',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () async {
-              Navigator.pop(context);
-              await _performClearData();
-            },
-            child: Text(
-              'Delete All',
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
-          ),
-        ],
-      ),
+  Future<void> _showClearDataDialog() async {
+    final ok = await showLifeConfirm(
+      context,
+      icon: Icons.delete_forever_rounded,
+      destructive: true,
+      title: 'Clear all data?',
+      message: 'This permanently deletes:',
+      bullets: const [
+        'All transactions & transfers',
+        'All bills & recurring entries',
+        'All tasks & services',
+        'All accounts & assets',
+        'Custom categories',
+      ],
+      note:
+          'App settings (PIN, theme, currency) are kept. '
+          'This cannot be undone — make a backup first if unsure.',
+      confirmLabel: 'Delete all',
+      confirmIcon: Icons.delete_outline_rounded,
     );
+    if (ok && mounted) await _performClearData();
   }
 
   Future<void> _performClearData() async {
     try {
-      showDialog(
-        context: context,
-        barrierDismissible: false,
-        builder: (context) => const Center(
-          child: Card(
-            child: Padding(
-              padding: EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  CircularProgressIndicator(),
-                  SizedBox(height: 16),
-                  Text('Clearing all data...'),
-                ],
-              ),
-            ),
-          ),
-        ),
+      showLifeProgress(
+        context,
+        icon: Icons.delete_sweep_rounded,
+        tone: LifeTone.danger,
+        title: 'Clearing all data…',
       );
 
       await BackupService.instance.clearAllData();
@@ -648,22 +569,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Future<void> _logout() async {
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Logout'),
-        content: const Text('Are you sure you want to logout?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Logout'),
-          ),
-        ],
-      ),
+    final confirm = await showLifeConfirm(
+      context,
+      icon: Icons.logout_rounded,
+      tone: LifeTone.danger,
+      title: 'Log out?',
+      message:
+          'Your data stays safely on this phone — it will all be here '
+          'when you log back in.',
+      confirmLabel: 'Log out',
+      confirmIcon: Icons.logout_rounded,
     );
 
     if (confirm == true) {
@@ -732,24 +647,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Future<void> _createBackup() async {
     if (_requiresPremium()) return;
     try {
-      showDialog(
-        context: context,
-        barrierDismissible: false,
-        builder: (context) => const Center(
-          child: Card(
-            child: Padding(
-              padding: EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  CircularProgressIndicator(),
-                  SizedBox(height: 16),
-                  Text('Creating backup...'),
-                ],
-              ),
-            ),
-          ),
-        ),
+      showLifeProgress(
+        context,
+        icon: Icons.backup_rounded,
+        title: 'Creating backup…',
       );
 
       await BackupService.instance.createBackup();
@@ -815,47 +716,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Future<void> _performRestore(RestoreMode mode, String filePath) async {
-    String currentProgress = 'Starting restore...';
+    final status = ValueNotifier<String>('Starting restore…');
 
     try {
-      showDialog(
-        context: context,
-        barrierDismissible: false,
-        builder: (dialogContext) => StatefulBuilder(
-          builder: (context, setState) {
-            return AlertDialog(
-              title: const Row(
-                children: [
-                  SizedBox(
-                    width: 24,
-                    height: 24,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
-                  SizedBox(width: 12),
-                  Text('Restoring...'),
-                ],
-              ),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(currentProgress),
-                  const SizedBox(height: 8),
-                  const LinearProgressIndicator(),
-                ],
-              ),
-            );
-          },
-        ),
+      showLifeProgress(
+        context,
+        icon: Icons.restore_rounded,
+        title: 'Restoring…',
+        status: status,
       );
 
       final result = await BackupService.instance.restoreBackup(
         mode: mode,
         filePath: filePath,
-        onProgress: (progress) {
-          currentProgress = progress;
-          debugPrint('📊 Progress: $progress');
-        },
+        onProgress: (progress) => status.value = progress,
       );
 
       if (!mounted) return;
@@ -886,46 +760,24 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           duration: const Duration(seconds: 4),
         ),
       );
+    } finally {
+      status.dispose();
     }
   }
 
   Future<void> _importCsv() async {
-    String currentProgress = '';
+    final status = ValueNotifier<String>('Reading file…');
 
     try {
-      showDialog(
-        context: context,
-        barrierDismissible: false,
-        builder: (context) => StatefulBuilder(
-          builder: (context, setDialogState) => AlertDialog(
-            title: const Row(
-              children: [
-                SizedBox(
-                  width: 24,
-                  height: 24,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-                SizedBox(width: 12),
-                Text('Importing...'),
-              ],
-            ),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(currentProgress),
-                const SizedBox(height: 8),
-                const LinearProgressIndicator(),
-              ],
-            ),
-          ),
-        ),
+      showLifeProgress(
+        context,
+        icon: Icons.upload_file_rounded,
+        title: 'Importing…',
+        status: status,
       );
 
       final imported = await CsvImportService.instance.importFromCsv(
-        onProgress: (progress) {
-          currentProgress = progress;
-        },
+        onProgress: (progress) => status.value = progress,
       );
 
       if (!mounted) return;
@@ -979,164 +831,55 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           duration: const Duration(seconds: 5),
         ),
       );
+    } finally {
+      status.dispose();
     }
   }
 
-  // UPDATED: Warning dialog before CSV import
+  /// Warning before CSV import: what a CSV can't carry over.
   Future<void> _showImportCsvWarning() async {
     HapticFeedback.lightImpact();
 
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Row(
-          children: [
-            Icon(Icons.info_outline, color: Colors.orange),
-            SizedBox(width: 12),
-            Text('CSV Import'),
-          ],
-        ),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'CSV import is designed for Excel analysis and data portability.',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                '⚠️ CSV import may not preserve:',
-                style: TextStyle(fontWeight: FontWeight.w500),
-              ),
-              const SizedBox(height: 8),
-              _buildWarningItem('Bill payment history'),
-              _buildWarningItem('Task completion status'),
-              _buildWarningItem('Category favorites'),
-              _buildWarningItem('Personal/Business scope'),
-              _buildWarningItem('Some date/time details'),
-              const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Colors.blue.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.blue.withValues(alpha: 0.3)),
-                ),
-                child: const Row(
-                  children: [
-                    Icon(Icons.backup, color: Colors.blue, size: 20),
-                    SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'For 100% accurate restore, use "Restore Backup" instead!',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Import Anyway'),
-          ),
-        ],
-      ),
+    final confirm = await showLifeConfirm(
+      context,
+      icon: Icons.upload_file_rounded,
+      tone: LifeTone.warning,
+      title: 'Import from CSV?',
+      message:
+          'CSV is made for Excel and moving data between apps. It may '
+          'not keep:',
+      bullets: const [
+        'Bill payment history',
+        'Task completion status',
+        'Category favourites',
+        'Personal / Business scope',
+        'Some date and time details',
+      ],
+      note: 'For a 100% exact copy, use "Restore Backup" instead.',
+      confirmLabel: 'Import anyway',
+      confirmIcon: Icons.upload_rounded,
     );
 
-    if (confirm == true && mounted) {
+    if (confirm && mounted) {
       _importCsv();
     }
   }
 
-  // UPDATED: Export success dialog with tips
+  /// Shown after the ZIP export finishes.
   void _showExportSuccessDialog() {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Row(
-          children: [
-            Icon(Icons.check_circle, color: Colors.green),
-            SizedBox(width: 12),
-            Text('Export Successful!'),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Data exported successfully!',
-              style: TextStyle(fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 16),
-            const Text(
-              'CSV files are perfect for:',
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
-            ),
-            const SizedBox(height: 8),
-            _buildInfoItem('Excel analysis'),
-            _buildInfoItem('Data portability'),
-            _buildInfoItem('Importing to other apps'),
-            const SizedBox(height: 16),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colors.blue.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: const Text(
-                '💡 For device migration or backup, use "Create Backup" instead for 100% accuracy.',
-                style: TextStyle(fontSize: 12),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          FilledButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Got it'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildWarningItem(String text) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 8, bottom: 4),
-      child: Row(
-        children: [
-          const Icon(Icons.remove, size: 16, color: Colors.orange),
-          const SizedBox(width: 8),
-          Expanded(child: Text(text, style: const TextStyle(fontSize: 13))),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildInfoItem(String text) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 8, bottom: 4),
-      child: Row(
-        children: [
-          const Icon(Icons.check, size: 16, color: Colors.green),
-          const SizedBox(width: 8),
-          Text(text, style: const TextStyle(fontSize: 13)),
-        ],
-      ),
+    showLifeNotice(
+      context,
+      icon: Icons.task_alt_rounded,
+      title: 'Export successful!',
+      message: 'Your data was exported as CSV files. They are great for:',
+      bullets: const [
+        'Excel analysis',
+        'Data portability',
+        'Importing to other apps',
+      ],
+      note:
+          'Moving to a new phone? Use "Create Backup" instead — it keeps '
+          'everything 100% exactly.',
     );
   }
 

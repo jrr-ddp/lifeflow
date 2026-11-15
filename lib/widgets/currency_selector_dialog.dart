@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:lifeflow/app/theme/lifeflow_theme.dart';
 import '../data/models/currency_model.dart';
 import '../services/currency_service.dart';
 
@@ -31,60 +32,104 @@ class _CurrencySelectorState extends State<CurrencySelector> {
       return currency.code.toLowerCase().contains(query) ||
           currency.name.toLowerCase().contains(query);
     }).toList();
+    final theme = Theme.of(context);
+    final brand = LifeFlowPalette.brandEndOf(context);
 
     return Dialog(
+      backgroundColor: theme.colorScheme.surface,
+      surfaceTintColor: Colors.transparent,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 32),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      clipBehavior: Clip.antiAlias,
       child: Container(
-        constraints: const BoxConstraints(maxHeight: 600, maxWidth: 400),
+        constraints: const BoxConstraints(maxHeight: 620, maxWidth: 420),
         child: Column(
           children: [
             // Header
-            Padding(
-              padding: const EdgeInsets.all(16),
+            Container(
+              padding: const EdgeInsets.fromLTRB(18, 18, 8, 14),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    brand.withValues(alpha: 0.10),
+                    brand.withValues(alpha: 0),
+                  ],
+                ),
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
-                      const Icon(Icons.currency_exchange),
+                      Container(
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [
+                              Color.lerp(brand, Colors.white, 0.18)!,
+                              brand,
+                            ],
+                          ),
+                        ),
+                        child: const Icon(
+                          Icons.currency_exchange_rounded,
+                          color: Colors.white,
+                          size: 21,
+                        ),
+                      ),
                       const SizedBox(width: 12),
-                      const Expanded(
+                      Expanded(
                         child: Text(
-                          'Select Currency',
-                          style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold,
+                          'Select currency',
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
                       ),
                       IconButton(
-                        icon: const Icon(Icons.close),
+                        icon: const Icon(Icons.close_rounded),
                         onPressed: () => Navigator.pop(context),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 12),
-                  // Search field
-                  TextField(
-                    controller: _searchController,
-                    decoration: const InputDecoration(
-                      hintText: 'Search currency...',
-                      prefixIcon: Icon(Icons.search),
-                      border: OutlineInputBorder(),
-                      isDense: true,
+                  const SizedBox(height: 14),
+                  Padding(
+                    padding: const EdgeInsets.only(right: 10),
+                    child: TextField(
+                      controller: _searchController,
+                      decoration: InputDecoration(
+                        hintText: 'Search by code or name…',
+                        prefixIcon: const Icon(Icons.search_rounded),
+                        filled: true,
+                        fillColor: theme.colorScheme.onSurface.withValues(
+                          alpha: 0.05,
+                        ),
+                        isDense: true,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide: BorderSide.none,
+                        ),
+                      ),
+                      onChanged: (value) {
+                        setState(() {
+                          _searchQuery = value;
+                        });
+                      },
                     ),
-                    onChanged: (value) {
-                      setState(() {
-                        _searchQuery = value;
-                      });
-                    },
                   ),
                 ],
               ),
             ),
-            const Divider(height: 1),
             // Currency list
             Expanded(
               child: ListView.builder(
+                padding: const EdgeInsets.fromLTRB(10, 0, 10, 12),
                 itemCount: filteredCurrencies.length,
                 itemBuilder: (context, index) {
                   final currency = filteredCurrencies[index];
@@ -123,124 +168,102 @@ class _CurrencyTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primaryColor = Theme.of(context).colorScheme.primary;
+    final primaryColor = LifeFlowPalette.brandEndOf(context);
 
-    return InkWell(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? primaryColor.withValues(alpha: isDark ? 0.2 : 0.1)
-              : null,
-          border: isSelected
-              ? Border(left: BorderSide(color: primaryColor, width: 4))
-              : null,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Material(
+        color: isSelected
+            ? primaryColor.withValues(alpha: isDark ? 0.18 : 0.08)
+            : Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: isSelected
+              ? BorderSide(color: primaryColor.withValues(alpha: 0.5))
+              : BorderSide.none,
         ),
-        child: Row(
-          children: [
-            // Currency symbol container
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                color: primaryColor.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Center(
-                child: currency.pngAsset != null
-                    ? Image.asset(
-                        currency.pngAsset!,
-                        width: 25,
-                        height: 25,
-                        color: primaryColor,
-                        colorBlendMode: BlendMode.srcIn,
-                      )
-                    : Text(
-                        currency.symbol,
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                          color: primaryColor,
-                        ),
-                      ),
-              ),
-            ),
-            const SizedBox(width: 16),
-
-            // Currency info
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    currency.code,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: isSelected ? primaryColor : null,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    currency.name,
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ],
-              ),
-            ),
-
-            // Example format
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+            child: Row(
               children: [
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    if (currency.pngAsset != null)
-                      Image.asset(
-                        currency.pngAsset!,
-                        width: 15,
-                        height: 15,
-                        color: primaryColor,
-                        colorBlendMode: BlendMode.srcIn,
-                      )
-                    else
+                // Currency symbol
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: primaryColor.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                  child: Center(
+                    child: currency.pngAsset != null
+                        ? Image.asset(
+                            currency.pngAsset!,
+                            width: 23,
+                            height: 23,
+                            color: primaryColor,
+                            colorBlendMode: BlendMode.srcIn,
+                          )
+                        : FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Padding(
+                              padding: const EdgeInsets.all(4),
+                              child: Text(
+                                currency.symbol,
+                                style: TextStyle(
+                                  fontSize: 19,
+                                  fontWeight: FontWeight.w800,
+                                  color: primaryColor,
+                                ),
+                              ),
+                            ),
+                          ),
+                  ),
+                ),
+                const SizedBox(width: 14),
+                // Code + name
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
                       Text(
-                        currency.symbol,
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
+                        currency.code,
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w800,
                           color: isSelected ? primaryColor : null,
                         ),
                       ),
-                    const SizedBox(width: 3),
-                    Text(
-                      currency.format(1234.56, showSymbol: false),
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: isSelected ? primaryColor : null,
+                      Text(
+                        currency.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodySmall,
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 2),
+                // Example format
                 Text(
-                  'Example',
+                  currency.format(1234.56, showSymbol: false),
                   style: Theme.of(
                     context,
-                  ).textTheme.bodySmall?.copyWith(fontSize: 10),
+                  ).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(width: 10),
+                Icon(
+                  isSelected
+                      ? Icons.check_circle_rounded
+                      : Icons.radio_button_unchecked_rounded,
+                  color: isSelected
+                      ? primaryColor
+                      : Theme.of(context).dividerColor,
+                  size: 22,
                 ),
               ],
             ),
-
-            // Selected indicator
-            if (isSelected) ...[
-              const SizedBox(width: 12),
-              Icon(Icons.check_circle, color: primaryColor, size: 24),
-            ],
-          ],
+          ),
         ),
       ),
     );

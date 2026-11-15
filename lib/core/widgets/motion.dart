@@ -198,10 +198,18 @@ class EntranceMotion extends StatefulWidget {
 class _EntranceMotionState extends State<EntranceMotion>
     with SingleTickerProviderStateMixin, RevealOnScroll {
   Timer? _timer;
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: LifeFlowMotion.entranceDuration,
-  );
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    // Made now, not lazily: with animations off the build never touches it,
+    // and a controller first created in dispose() looks up a dead tree.
+    _controller = AnimationController(
+      vsync: this,
+      duration: LifeFlowMotion.entranceDuration,
+    );
+    super.initState();
+  }
 
   /// Start the moment any part of the card peeks in at the bottom.
   @override

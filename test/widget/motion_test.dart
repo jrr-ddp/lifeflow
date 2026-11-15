@@ -44,6 +44,21 @@ void main() {
     expect(find.text('1000'), findsOneWidget);
   });
 
+  testWidgets('with animations off a card shows and closes without errors', (
+    tester,
+  ) async {
+    // Built and removed straight away (like a pop-up closed at once).
+    await tester.pumpWidget(
+      _host(
+        const EntranceMotion(child: Text('card')),
+        disableAnimations: true,
+      ),
+    );
+    expect(find.text('card'), findsOneWidget);
+    await tester.pumpWidget(_host(const SizedBox()));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('EntranceMotion fades in and leaves no timers behind', (
     tester,
   ) async {
