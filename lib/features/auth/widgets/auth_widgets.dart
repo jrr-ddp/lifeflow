@@ -2,10 +2,57 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:lifeflow/app/theme/lifeflow_theme.dart';
 
-/// Full-screen brand gradient with soft light circles — the background of
-/// every sign-in / PIN screen, so the whole flow looks like one thing.
+/// Colours of the Get Started / PIN screens for the current theme:
+/// dark = white text on deep navy, light = navy text on soft lavender.
+class AuthColors {
+  final bool dark;
+
+  const AuthColors._(this.dark);
+
+  static AuthColors of(BuildContext context) =>
+      AuthColors._(Theme.of(context).brightness == Brightness.dark);
+
+  /// Main text and icon colour.
+  Color get fg => dark ? Colors.white : const Color(0xFF0F172A);
+
+  /// [fg] at [alpha] — secondary text, borders, key fills.
+  Color fgA(double alpha) => fg.withValues(alpha: alpha);
+
+  /// Muted line (subtitles, hints).
+  Color get muted => dark ? fgA(0.80) : const Color(0xFF475569);
+
+  Color get error => dark ? const Color(0xFFFFD4D4) : const Color(0xFFDC2626);
+
+  /// Background gradient, top → bottom.
+  List<Color> get background => dark
+      ? const [Color(0xFF0B1230), Color(0xFF151C4F), Color(0xFF1D1250)]
+      : const [Color(0xFFF8FAFF), Color(0xFFEEF1FF), Color(0xFFF4ECFF)];
+
+  /// Strength of the coloured glows (softer on light).
+  double get glow => dark ? 1 : 0.5;
+
+  /// Cards and badges on the background.
+  Color get surface => dark ? fgA(0.06) : Colors.white.withValues(alpha: 0.75);
+  Color get surfaceBorder => dark ? fgA(0.12) : const Color(0xFFE2E8F0);
+
+  /// Accent for icons on light surfaces.
+  Color get accent => dark ? Colors.white : const Color(0xFF4F46E5);
+
+  SystemUiOverlayStyle get overlay => dark
+      ? SystemUiOverlayStyle.light.copyWith(
+          statusBarColor: Colors.transparent,
+          systemNavigationBarColor: background.last,
+        )
+      : SystemUiOverlayStyle.dark.copyWith(
+          statusBarColor: Colors.transparent,
+          systemNavigationBarColor: background.last,
+        );
+}
+
+/// Theme-coloured background of every Get Started / PIN screen with soft
+/// glows in the logo's colours (purple, blue, magenta, teal), so the whole
+/// flow looks like one thing. Also sets the status / nav bar to match.
 class AuthBackground extends StatelessWidget {
   final Widget child;
 
@@ -13,59 +60,214 @@ class AuthBackground extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            LifeFlowPalette.brandStartOf(context),
-            LifeFlowPalette.brandEndOf(context),
+    final c = AuthColors.of(context);
+    final g = c.glow;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: c.overlay,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: c.background,
+          ),
+        ),
+        child: Stack(
+          children: [
+            Positioned(
+              right: -130,
+              top: -120,
+              child: _Glow(
+                size: 380,
+                color: const Color(0xFF7C3AED),
+                alpha: 0.45 * g,
+              ),
+            ),
+            Positioned(
+              left: -150,
+              top: 180,
+              child: _Glow(
+                size: 340,
+                color: const Color(0xFF2563EB),
+                alpha: 0.35 * g,
+              ),
+            ),
+            Positioned(
+              right: -120,
+              bottom: 60,
+              child: _Glow(
+                size: 300,
+                color: const Color(0xFFC026D3),
+                alpha: 0.22 * g,
+              ),
+            ),
+            Positioned(
+              left: -110,
+              bottom: -130,
+              child: _Glow(
+                size: 300,
+                color: const Color(0xFF12B5A6),
+                alpha: 0.22 * g,
+              ),
+            ),
+            Positioned.fill(child: child),
           ],
         ),
-      ),
-      child: Stack(
-        children: [
-          const Positioned(
-            right: -90,
-            top: -80,
-            child: _Glow(size: 280, alpha: 0.10),
-          ),
-          const Positioned(
-            left: -110,
-            top: 220,
-            child: _Glow(size: 240, alpha: 0.06),
-          ),
-          const Positioned(
-            right: -60,
-            bottom: -100,
-            child: _Glow(size: 260, alpha: 0.07),
-          ),
-          Positioned.fill(child: child),
-        ],
       ),
     );
   }
 }
 
+/// A soft round light that fades to nothing at its edge (no blur filter, so
+/// it costs nothing to draw).
 class _Glow extends StatelessWidget {
   final double size;
+  final Color color;
   final double alpha;
 
-  const _Glow({required this.size, required this.alpha});
+  const _Glow({required this.size, required this.color, required this.alpha});
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: size,
-    height: size,
-    decoration: BoxDecoration(
-      shape: BoxShape.circle,
-      color: Colors.white.withValues(alpha: alpha),
+  Widget build(BuildContext context) => IgnorePointer(
+    child: Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: RadialGradient(
+          colors: [
+            color.withValues(alpha: alpha),
+            color.withValues(alpha: 0),
+          ],
+        ),
+      ),
     ),
   );
 }
 
-/// Round frosted badge with an icon, used at the top of each auth screen.
+/// The main button of the auth flow: blue → purple gradient, white label,
+/// soft purple glow. Shows a spinner while [loading]. Same in both themes.
+class AuthPrimaryButton extends StatelessWidget {
+  final String label;
+  final IconData? icon;
+  final IconData? trailingIcon;
+  final VoidCallback? onPressed;
+  final bool loading;
+
+  const AuthPrimaryButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.icon,
+    this.trailingIcon,
+    this.loading = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onPressed != null && !loading;
+    final radius = BorderRadius.circular(18);
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: label,
+      excludeSemantics: true,
+      child: Opacity(
+        opacity: onPressed == null && !loading ? 0.6 : 1,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: radius,
+            gradient: const LinearGradient(
+              colors: [Color(0xFF2563EB), Color(0xFF7C3AED)],
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF7C3AED).withValues(alpha: 0.35),
+                blurRadius: 22,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              borderRadius: radius,
+              onTap: enabled
+                  ? () {
+                      HapticFeedback.mediumImpact();
+                      onPressed!();
+                    }
+                  : null,
+              splashColor: Colors.white.withValues(alpha: 0.18),
+              child: SizedBox(
+                height: 56,
+                child: Center(
+                  child: loading
+                      ? const SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.4,
+                            color: Colors.white,
+                          ),
+                        )
+                      : Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (icon != null) ...[
+                              Icon(icon, color: Colors.white, size: 22),
+                              const SizedBox(width: 8),
+                            ],
+                            Flexible(
+                              child: Text(
+                                label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 16.5,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 0.2,
+                                ),
+                              ),
+                            ),
+                            if (trailingIcon != null) ...[
+                              const SizedBox(width: 8),
+                              Icon(trailingIcon, color: Colors.white, size: 20),
+                            ],
+                          ],
+                        ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Plain text button in the theme's text colour ("Not now", "Forgot PIN?").
+class AuthTextButton extends StatelessWidget {
+  final String label;
+  final VoidCallback? onPressed;
+
+  const AuthTextButton({super.key, required this.label, this.onPressed});
+
+  @override
+  Widget build(BuildContext context) {
+    return TextButton(
+      onPressed: onPressed,
+      style: TextButton.styleFrom(
+        foregroundColor: AuthColors.of(context).fg,
+        minimumSize: const Size(0, 48),
+      ),
+      child: Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
+    );
+  }
+}
+
+/// Round badge with an icon, used at the top of each auth screen.
 class AuthIconBadge extends StatelessWidget {
   final IconData icon;
   final double size;
@@ -74,20 +276,31 @@ class AuthIconBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = AuthColors.of(context);
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: Colors.white.withValues(alpha: 0.16),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.30)),
+        color: c.dark ? c.fgA(0.10) : Colors.white,
+        border: Border.all(
+          color: c.dark ? c.fgA(0.22) : const Color(0xFFE0E7FF),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(
+              0xFF7C3AED,
+            ).withValues(alpha: c.dark ? 0.35 : 0.18),
+            blurRadius: 28,
+          ),
+        ],
       ),
-      child: Icon(icon, color: Colors.white, size: size * 0.46),
+      child: Icon(icon, color: c.accent, size: size * 0.46),
     );
   }
 }
 
-/// Title + subtitle in white, centred.
+/// Title + subtitle, centred.
 class AuthHeading extends StatelessWidget {
   final String title;
   final String? subtitle;
@@ -96,13 +309,14 @@ class AuthHeading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = AuthColors.of(context);
     return Column(
       children: [
         Text(
           title,
           textAlign: TextAlign.center,
-          style: const TextStyle(
-            color: Colors.white,
+          style: TextStyle(
+            color: c.fg,
             fontSize: 24,
             fontWeight: FontWeight.w800,
             letterSpacing: -0.3,
@@ -113,11 +327,7 @@ class AuthHeading extends StatelessWidget {
           Text(
             subtitle!,
             textAlign: TextAlign.center,
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.80),
-              fontSize: 14,
-              height: 1.4,
-            ),
+            style: TextStyle(color: c.muted, fontSize: 14, height: 1.4),
           ),
         ],
       ],
@@ -141,6 +351,8 @@ class PinDots extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = AuthColors.of(context);
+    final on = c.dark ? Colors.white : c.accent;
     return Semantics(
       label: '$filled of $slots digits entered',
       excludeSemantics: true,
@@ -164,9 +376,9 @@ class PinDots extends StatelessWidget {
                 height: i < filled ? 16 : 14,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: i < filled ? Colors.white : Colors.transparent,
+                  color: i < filled ? on : Colors.transparent,
                   border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.75),
+                    color: i < filled ? on : c.fgA(c.dark ? 0.75 : 0.35),
                     width: 2,
                   ),
                 ),
@@ -198,17 +410,14 @@ class PinPad extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final fg = AuthColors.of(context).fg;
     Widget digit(String d) => PinKey(
       label: d,
       semanticLabel: d,
       onTap: enabled ? () => onDigit(d) : null,
       child: Text(
         d,
-        style: const TextStyle(
-          color: Colors.white,
-          fontSize: 28,
-          fontWeight: FontWeight.w600,
-        ),
+        style: TextStyle(color: fg, fontSize: 28, fontWeight: FontWeight.w600),
       ),
     );
 
@@ -236,11 +445,7 @@ class PinPad extends StatelessWidget {
               filled: false,
               onTap: enabled ? onDelete : null,
               onLongPress: enabled ? onDelete : null,
-              child: const Icon(
-                Icons.backspace_outlined,
-                color: Colors.white,
-                size: 24,
-              ),
+              child: Icon(Icons.backspace_outlined, color: fg, size: 24),
             ),
           ]),
         ],
@@ -272,6 +477,7 @@ class PinKey extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = AuthColors.of(context);
     return Semantics(
       button: true,
       label: semanticLabel,
@@ -279,10 +485,16 @@ class PinKey extends StatelessWidget {
       child: Opacity(
         opacity: onTap == null ? 0.4 : 1,
         child: Material(
-          color: filled
-              ? Colors.white.withValues(alpha: 0.12)
-              : Colors.transparent,
-          shape: const CircleBorder(),
+          color: !filled
+              ? Colors.transparent
+              : c.dark
+              ? c.fgA(0.12)
+              : Colors.white.withValues(alpha: 0.85),
+          shape: CircleBorder(
+            side: filled && !c.dark
+                ? const BorderSide(color: Color(0xFFE2E8F0))
+                : BorderSide.none,
+          ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: onTap == null
@@ -292,8 +504,8 @@ class PinKey extends StatelessWidget {
                     onTap!();
                   },
             onLongPress: onLongPress,
-            splashColor: Colors.white.withValues(alpha: 0.25),
-            highlightColor: Colors.white.withValues(alpha: 0.10),
+            splashColor: c.fgA(0.20),
+            highlightColor: c.fgA(0.08),
             child: SizedBox(
               width: size,
               height: size,
@@ -306,7 +518,7 @@ class PinKey extends StatelessWidget {
   }
 }
 
-/// A short status line under the dots: error (light red) or hint (white).
+/// A short status line under the dots: error (red) or hint.
 class AuthMessage extends StatelessWidget {
   final String? text;
   final bool isError;
@@ -315,6 +527,7 @@ class AuthMessage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = AuthColors.of(context);
     return SizedBox(
       height: 40,
       child: Center(
@@ -328,9 +541,7 @@ class AuthMessage extends StatelessWidget {
                   textAlign: TextAlign.center,
                   maxLines: 2,
                   style: TextStyle(
-                    color: isError
-                        ? const Color(0xFFFFD4D4)
-                        : Colors.white.withValues(alpha: 0.85),
+                    color: isError ? c.error : c.muted,
                     fontSize: 13.5,
                     fontWeight: isError ? FontWeight.w700 : FontWeight.w500,
                   ),

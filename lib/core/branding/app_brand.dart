@@ -12,6 +12,18 @@ class AppBrand {
   /// The launcher icon itself (drop on its soft gradient), square — clip it
   /// with rounded corners where it's shown as an app tile.
   static const appIconAsset = 'assets/icon/play_store_icon.png';
+
+  /// Logo colours in order: green, teal, blue, purple, magenta.
+  static const rainbow = [
+    Color(0xFF3FBF3F),
+    Color(0xFF12B5A6),
+    Color(0xFF1E88E5),
+    Color(0xFF7B3FE4),
+    Color(0xFFC026D3),
+  ];
+
+  /// Gradient of the "LifeFlow" wordmark in the logo.
+  static const nameGradient = LinearGradient(colors: rainbow);
 }
 
 /// Shared logo and wordmark for splash, welcome and About screens.

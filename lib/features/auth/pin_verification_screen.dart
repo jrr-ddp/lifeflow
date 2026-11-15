@@ -42,6 +42,11 @@ class _PinVerificationScreenState extends State<PinVerificationScreen> {
   bool _loading = false;
   int _failedAttempts = 0;
   bool _biometricEnabled = false;
+
+  /// What the screen shows. Starts as [_View.checking] (nothing but the
+  /// badge) until we know whether fingerprint is on, so the keypad never
+  /// flashes up before the fingerprint prompt.
+  _View _view = _View.checking;
   DateTime? _lockedUntil;
   Timer? _cooldownTimer;
   String? _message;
@@ -66,16 +71,34 @@ class _PinVerificationScreenState extends State<PinVerificationScreen> {
   }
 
   Future<void> _checkBiometric() async {
-    final enabled = await _storage.isBiometricEnabled();
+    var enabled = false;
+    try {
+      // Never leave the user on a blank lock screen if storage is slow.
+      enabled = await _storage.isBiometricEnabled().timeout(
+        const Duration(seconds: 2),
+        onTimeout: () => false,
+      );
+    } catch (_) {
+      // Unknown → PIN.
+    }
     if (!mounted) return;
-    setState(() => _biometricEnabled = enabled);
-    // Open the fingerprint prompt straight away, like banking apps do; the
-    // PIN pad stays available if the user cancels it.
+    setState(() {
+      _biometricEnabled = enabled;
+      _view = enabled ? _View.biometric : _View.pin;
+    });
+    // Like banking apps: with fingerprint on, open the phone's prompt
+    // straight away (it also offers face / phone PIN / pattern) and show
+    // only the fingerprint view behind it. The LifeFlow keypad appears only
+    // if the prompt is cancelled or fails, or the user asks for it.
     if (enabled) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _authenticateWithBiometric();
       });
     }
+  }
+
+  void _showPinPad() {
+    if (mounted && _view != _View.pin) setState(() => _view = _View.pin);
   }
 
   bool get _inCooldown =>
@@ -109,13 +132,22 @@ class _PinVerificationScreenState extends State<PinVerificationScreen> {
   Future<void> _authenticateWithBiometric() async {
     try {
       final result = await _biometric.authenticate();
+      if (!mounted) return;
+      if (result == BiometricAuthResult.success) {
+        HapticFeedback.mediumImpact();
+        setState(() => _view = _View.unlocked);
+        _navigateToMain();
+        return;
+      }
+      // Anything else (cancelled, not recognised, unavailable) → the PIN
+      // pad, with a short reason.
+      _showPinPad();
 
       switch (result) {
         case BiometricAuthResult.success:
-          _navigateToMain();
           break;
-        case BiometricAuthResult.failed:
-          _say('Not recognised. Try again or use your PIN.', error: true);
+        case BiometricAuthResult.failed: // also: cancelled by the user
+          _say('Use your PIN, or tap the fingerprint key to try again.');
           break;
         case BiometricAuthResult.notSupported:
           _say('Fingerprint is not supported on this phone.', error: true);
@@ -138,6 +170,7 @@ class _PinVerificationScreenState extends State<PinVerificationScreen> {
           break;
       }
     } catch (e) {
+      _showPinPad();
       _say('Fingerprint error. Use your PIN.', error: true);
     }
   }
@@ -301,8 +334,14 @@ class _PinVerificationScreenState extends State<PinVerificationScreen> {
       onUnlocked();
       return;
     }
+    // Quick fade straight into the app (no slide of this screen).
     Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute(builder: (context) => const MainNavigation()),
+      PageRouteBuilder<void>(
+        transitionDuration: const Duration(milliseconds: 220),
+        pageBuilder: (_, _, _) => const MainNavigation(),
+        transitionsBuilder: (_, animation, _, child) =>
+            FadeTransition(opacity: animation, child: child),
+      ),
       (route) => false,
     );
   }
@@ -321,25 +360,26 @@ class _PinVerificationScreenState extends State<PinVerificationScreen> {
         ? 'Too many wrong PINs. Try again in $_cooldownSecondsLeft s.'
         : _message;
 
+    final fg = AuthColors.of(context).fg;
     Widget? leftKey;
     if (_pinLength == null) {
       leftKey = PinKey(
         semanticLabel: 'Unlock',
         filled: false,
         onTap: _pin.length >= 4 && !cooldown ? _verifyPin : null,
-        child: const Icon(Icons.check_rounded, color: Colors.white, size: 30),
+        child: Icon(Icons.check_rounded, color: fg, size: 30),
       );
     } else if (_biometricEnabled) {
       leftKey = PinKey(
         semanticLabel: 'Use fingerprint',
         filled: false,
         onTap: _authenticateWithBiometric,
-        child: const Icon(Icons.fingerprint, color: Colors.white, size: 32),
+        child: Icon(Icons.fingerprint, color: fg, size: 32),
       );
     }
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
+      value: AuthColors.of(context).overlay,
       child: Scaffold(
         body: AuthBackground(
           child: SafeArea(
@@ -352,56 +392,11 @@ class _PinVerificationScreenState extends State<PinVerificationScreen> {
                       horizontal: 24,
                       vertical: 16,
                     ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Column(
-                          children: [
-                            const SizedBox(height: 24),
-                            const AuthIconBadge(icon: Icons.lock_rounded),
-                            const SizedBox(height: 18),
-                            const AuthHeading(
-                              title: 'Enter PIN',
-                              subtitle: 'Enter your PIN to unlock LifeFlow',
-                            ),
-                            const SizedBox(height: 28),
-                            PinDots(
-                              filled: _pin.length,
-                              slots:
-                                  _pinLength ??
-                                  (_pin.length < 4 ? 4 : _pin.length),
-                              shakeKey: _shake,
-                            ),
-                            const SizedBox(height: 8),
-                            AuthMessage(
-                              text: message,
-                              isError: _messageIsError || cooldown,
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        Column(
-                          children: [
-                            PinPad(
-                              enabled: !_loading && !cooldown,
-                              onDigit: _onDigit,
-                              onDelete: _onDelete,
-                              leftKey: leftKey,
-                            ),
-                            const SizedBox(height: 8),
-                            TextButton(
-                              onPressed: _loading ? null : _forgotPin,
-                              style: TextButton.styleFrom(
-                                foregroundColor: Colors.white,
-                              ),
-                              child: const Text(
-                                'Forgot PIN?',
-                                style: TextStyle(fontWeight: FontWeight.w700),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 220),
+                      child: _view == _View.pin
+                          ? _pinView(message, cooldown, leftKey)
+                          : _biometricView(),
                     ),
                   ),
                 ),
@@ -412,4 +407,107 @@ class _PinVerificationScreenState extends State<PinVerificationScreen> {
       ),
     );
   }
+
+  /// Shown while we check the settings, while the fingerprint prompt is up,
+  /// and for a moment after it succeeds — never the keypad.
+  Widget _biometricView() {
+    final checking = _view == _View.checking;
+    final unlocked = _view == _View.unlocked;
+    return Column(
+      key: const ValueKey('biometric'),
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Column(
+          children: [
+            const SizedBox(height: 72),
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 200),
+              child: AuthIconBadge(
+                key: ValueKey(unlocked),
+                icon: unlocked
+                    ? Icons.check_rounded
+                    : checking
+                    ? Icons.lock_rounded
+                    : Icons.fingerprint,
+                size: 110,
+              ),
+            ),
+            const SizedBox(height: 24),
+            if (!checking)
+              AuthHeading(
+                title: unlocked ? 'Unlocked' : 'Unlock LifeFlow',
+                subtitle: unlocked
+                    ? null
+                    : 'Use your fingerprint, face or phone screen lock',
+              ),
+          ],
+        ),
+        const SizedBox(height: 32),
+        if (_view == _View.biometric)
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              AuthPrimaryButton(
+                label: 'Unlock',
+                icon: Icons.fingerprint,
+                onPressed: _authenticateWithBiometric,
+              ),
+              const SizedBox(height: 8),
+              AuthTextButton(
+                label: 'Use LifeFlow PIN instead',
+                onPressed: _showPinPad,
+              ),
+            ],
+          )
+        else
+          const SizedBox(height: 112),
+      ],
+    );
+  }
+
+  Widget _pinView(String? message, bool cooldown, Widget? leftKey) {
+    return Column(
+      key: const ValueKey('pin'),
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Column(
+          children: [
+            const SizedBox(height: 24),
+            const AuthIconBadge(icon: Icons.lock_rounded),
+            const SizedBox(height: 18),
+            const AuthHeading(
+              title: 'Enter PIN',
+              subtitle: 'Enter your PIN to unlock LifeFlow',
+            ),
+            const SizedBox(height: 28),
+            PinDots(
+              filled: _pin.length,
+              slots: _pinLength ?? (_pin.length < 4 ? 4 : _pin.length),
+              shakeKey: _shake,
+            ),
+            const SizedBox(height: 8),
+            AuthMessage(text: message, isError: _messageIsError || cooldown),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Column(
+          children: [
+            PinPad(
+              enabled: !_loading && !cooldown,
+              onDigit: _onDigit,
+              onDelete: _onDelete,
+              leftKey: leftKey,
+            ),
+            const SizedBox(height: 8),
+            AuthTextButton(
+              label: 'Forgot PIN?',
+              onPressed: _loading ? null : _forgotPin,
+            ),
+          ],
+        ),
+      ],
+    );
+  }
 }
+
+enum _View { checking, biometric, pin, unlocked }

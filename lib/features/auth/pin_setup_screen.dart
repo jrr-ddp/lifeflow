@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:lifeflow/app/theme/lifeflow_theme.dart';
 
 import '../../services/security/app_lock_service.dart';
 import '../../services/security/biometric_service.dart';
@@ -275,7 +274,7 @@ class _PinSetupScreenState extends State<PinSetupScreen> {
         if (!didPop) _handleBack();
       },
       child: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: SystemUiOverlayStyle.light,
+        value: AuthColors.of(context).overlay,
         child: Scaffold(
           body: AuthBackground(
             child: SafeArea(
@@ -288,7 +287,7 @@ class _PinSetupScreenState extends State<PinSetupScreen> {
                         if (showBack && _step != _Step.biometric)
                           IconButton(
                             tooltip: 'Back',
-                            color: Colors.white,
+                            color: AuthColors.of(context).fg,
                             icon: const Icon(Icons.arrow_back_rounded),
                             onPressed: _handleBack,
                           ),
@@ -354,9 +353,9 @@ class _PinSetupScreenState extends State<PinSetupScreen> {
         onTap: _entry.length >= 4
             ? (_step == _Step.create ? _toConfirm : _checkCurrent)
             : null,
-        child: const Icon(
+        child: Icon(
           Icons.arrow_forward_rounded,
-          color: Colors.white,
+          color: AuthColors.of(context).fg,
           size: 30,
         ),
       );
@@ -415,25 +414,16 @@ class _PinSetupScreenState extends State<PinSetupScreen> {
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            FilledButton.icon(
+            AuthPrimaryButton(
               onPressed: _loading ? null : () => _finishBiometric(true),
-              style: FilledButton.styleFrom(
-                backgroundColor: Colors.white,
-                foregroundColor: LifeFlowPalette.brandStartOf(context),
-                minimumSize: const Size.fromHeight(54),
-                textStyle: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              icon: const Icon(Icons.fingerprint),
-              label: const Text('Use fingerprint'),
+              icon: Icons.fingerprint,
+              label: 'Use fingerprint',
             ),
             const SizedBox(height: 10),
             TextButton(
               onPressed: _loading ? null : () => _finishBiometric(false),
               style: TextButton.styleFrom(
-                foregroundColor: Colors.white,
+                foregroundColor: AuthColors.of(context).fg,
                 minimumSize: const Size.fromHeight(48),
               ),
               child: const Text(
@@ -473,7 +463,7 @@ class _StepDots extends StatelessWidget {
             width: i == index ? 18 : 6,
             height: 6,
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: i <= index ? 0.95 : 0.35),
+              color: AuthColors.of(context).fgA(i <= index ? 0.95 : 0.30),
               borderRadius: BorderRadius.circular(3),
             ),
           ),

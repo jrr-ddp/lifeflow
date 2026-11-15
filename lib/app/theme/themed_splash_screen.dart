@@ -173,7 +173,7 @@ class _ThemedSplashScreenState extends ConsumerState<ThemedSplashScreen>
                     child: ShaderMask(
                       blendMode: BlendMode.srcIn,
                       shaderCallback: (bounds) =>
-                          _nameGradient.createShader(bounds),
+                          AppBrand.nameGradient.createShader(bounds),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -242,19 +242,8 @@ class _ThemedSplashScreenState extends ConsumerState<ThemedSplashScreen>
     );
   }
 
-  /// Same colours as the "LifeFlow" wordmark in the logo.
-  static const _nameGradient = LinearGradient(
-    colors: [
-      Color(0xFF3FBF3F), // green
-      Color(0xFF12B5A6), // teal
-      Color(0xFF1E88E5), // blue
-      Color(0xFF7B3FE4), // purple
-      Color(0xFFC026D3), // magenta
-    ],
-  );
-
   /// One letter of the name. Painted white; the [ShaderMask] around the row
-  /// fills it with [_nameGradient].
+  /// fills it with [AppBrand.nameGradient].
   Widget _letter(String ch, double p) {
     return Opacity(
       opacity: p,
