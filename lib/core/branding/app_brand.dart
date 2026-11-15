@@ -8,6 +8,10 @@ class AppBrand {
   static const byline = 'by WaterMelon';
   static const fullName = 'LifeFlow by WaterMelon';
   static const logoAsset = 'assets/icon/app_icon.png';
+
+  /// The launcher icon itself (drop on its soft gradient), square — clip it
+  /// with rounded corners where it's shown as an app tile.
+  static const appIconAsset = 'assets/icon/play_store_icon.png';
 }
 
 /// Shared logo and wordmark for splash, welcome and About screens.

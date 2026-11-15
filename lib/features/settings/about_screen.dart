@@ -301,24 +301,28 @@ class _AboutHero extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
         child: Column(
           children: [
-            Container(
-              padding: const EdgeInsets.all(10),
+            // The app icon exactly as on the home screen: the drop fills
+            // the tile, no extra white frame around it.
+            DecoratedBox(
               decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(24),
+                borderRadius: BorderRadius.circular(26),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.18),
-                    blurRadius: 20,
-                    offset: const Offset(0, 8),
+                    color: Colors.black.withValues(alpha: 0.22),
+                    blurRadius: 22,
+                    offset: const Offset(0, 10),
                   ),
                 ],
               ),
-              child: Image.asset(
-                AppBrand.logoAsset,
-                width: 64,
-                height: 64,
-                excludeFromSemantics: true,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(26),
+                child: Image.asset(
+                  AppBrand.appIconAsset,
+                  width: 104,
+                  height: 104,
+                  fit: BoxFit.cover,
+                  excludeFromSemantics: true,
+                ),
               ),
             ),
             const SizedBox(height: 14),

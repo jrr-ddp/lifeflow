@@ -128,6 +128,7 @@ flutter:
 
   assets:
     - assets/icon/app_icon.png
+    - assets/icon/play_store_icon.png
     - assets/icon/aed-symbol.png
   # To add assets to your application, add an assets section, like this:
   # assets:
@@ -169,10 +170,11 @@ flutter:
 flutter_launcher_icons:
   android: true
   ios: false
-  image_path: "assets/icon/app_icon.png"
-  adaptive_icon_background: "#4A6FA5"
-  adaptive_icon_foreground: "assets/icon/app_icon.png"
-  adaptive_icon_padding: 10
+  # Sources are built from app_icon.png (drop cropped, centred, enlarged).
+  image_path: "assets/icon/app_icon_legacy.png"
+  adaptive_icon_background: "assets/icon/app_icon_background.png"
+  adaptive_icon_foreground: "assets/icon/app_icon_foreground.png"
+  adaptive_icon_monochrome: "assets/icon/app_icon_monochrome.png"
   remove_alpha_ios: false
   min_sdk_android: 21
 
