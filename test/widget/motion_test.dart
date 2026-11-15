@@ -108,6 +108,117 @@ void main() {
     expect(seen.last, 1, reason: 'scrolled into view');
   });
 
+  testWidgets('a card scrolled into view appears at once, without waiting', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ListView(
+            children: const [
+              SizedBox(height: 2000),
+              // A high index used to mean a wait before it showed.
+              EntranceMotion(index: 6, child: SizedBox(height: 100)),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    tester
+        .state<ScrollableState>(find.byType(Scrollable))
+        .position
+        .jumpTo(1500);
+    await tester.pump(); // laid out on screen
+    await tester.pump(); // seen → starts moving straight away
+    await tester.pump(const Duration(milliseconds: 60));
+    final early = tester.widget<Opacity>(find.byType(Opacity)).opacity;
+    expect(early, greaterThan(0.35), reason: 'never blank while scrolling');
+    await tester.pump(LifeFlowMotion.scrollInDuration);
+    expect(tester.widget<Opacity>(find.byType(Opacity)).opacity, 1);
+  });
+
+  testWidgets('a card that moves into view without scrolling still appears', (
+    tester,
+  ) async {
+    // Like a dashboard / task list whose top part shrinks once data loads:
+    // the card ends up on screen but nobody scrolls.
+    final topHeight = ValueNotifier<double>(3000);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: ValueListenableBuilder<double>(
+              valueListenable: topHeight,
+              builder: (_, h, _) => Column(
+                children: [
+                  SizedBox(height: h),
+                  const EntranceMotion(child: SizedBox(height: 100)),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    expect(
+      tester.widget<Opacity>(find.byType(Opacity)).opacity,
+      0,
+      reason: 'off screen, waiting',
+    );
+
+    topHeight.value = 100; // content above shrinks — no scroll event
+    await tester.pumpAndSettle();
+    expect(tester.widget<Opacity>(find.byType(Opacity)).opacity, 1);
+  });
+
+  testWidgets('a card in a hidden tab waits until the tab is shown', (
+    tester,
+  ) async {
+    // Like the main navigation: all tabs built at start, hidden ones kept
+    // alive in an IndexedStack with animations paused.
+    final tab = ValueNotifier<int>(0);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ValueListenableBuilder<int>(
+          valueListenable: tab,
+          builder: (_, i, _) => IndexedStack(
+            index: i,
+            children: [
+              const Text('dashboard'),
+              ListView(
+                children: const [
+                  EntranceMotion(child: SizedBox(height: 100)),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 2));
+    double opacity() => tester
+        .widget<Opacity>(
+          find.descendant(
+            of: find.byType(EntranceMotion, skipOffstage: false),
+            matching: find.byType(Opacity, skipOffstage: false),
+          ),
+        )
+        .opacity;
+    expect(opacity(), 0, reason: 'hidden tab: nobody would see the motion');
+
+    tab.value = 1;
+    await tester.pump(); // shown → seen → starts
+    await tester.pump(); // first animation frame
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(opacity(), inExclusiveRange(0, 1), reason: 'plays when shown');
+    await tester.pumpAndSettle();
+    expect(opacity(), 1);
+  });
+
   test('staggeredEntrances wraps cards but leaves spacers alone', () {
     final out = staggeredEntrances([
       const Text('a'),

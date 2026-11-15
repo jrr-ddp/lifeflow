@@ -9,9 +9,13 @@ import 'package:flutter/material.dart';
 class LifeFlowMotion {
   LifeFlowMotion._();
 
-  static const countDuration = Duration(milliseconds: 1600);
-  static const entranceDuration = Duration(milliseconds: 750);
-  static const entranceStagger = Duration(milliseconds: 120);
+  static const countDuration = Duration(milliseconds: 1200);
+  static const entranceDuration = Duration(milliseconds: 480);
+  static const entranceStagger = Duration(milliseconds: 70);
+
+  /// Cards that come into view while scrolling: quick and with no wait, so
+  /// a list never looks empty while it moves.
+  static const scrollInDuration = Duration(milliseconds: 220);
   static const chartDuration = Duration(milliseconds: 1400);
   static const curve = Curves.easeOutCubic;
 
@@ -31,7 +35,6 @@ mixin RevealOnScroll<T extends StatefulWidget> on State<T> {
   /// (page load / section opened), false when it came into view by
   /// scrolling.
   bool revealedOnLoad = false;
-  bool _attaching = false;
 
   /// How far up from the bottom of the scroll area the widget must come (as
   /// a fraction of its height) before it counts as seen.
@@ -52,32 +55,39 @@ mixin RevealOnScroll<T extends StatefulWidget> on State<T> {
       return;
     }
     final scrollable = Scrollable.maybeOf(context, axis: Axis.vertical);
-    if (scrollable == null) {
-      _reveal(); // nothing scrolls, so it is already on screen
-      return;
-    }
+    // Nothing scrolls → it is on screen as soon as its tab is shown.
     _scrollable = scrollable;
-    _position = scrollable.position;
-    _position!.addListener(_scheduleCheck);
-    _attaching = true;
+    _position = scrollable?.position;
     _check();
-    _attaching = false;
+    _watchFrames();
   }
 
-  bool _checkScheduled = false;
-
-  // Scroll events arrive before the new layout, so measure after the frame.
-  void _scheduleCheck() {
-    if (_checkScheduled) return;
-    _checkScheduled = true;
+  /// Checks again after every frame until seen. Scrolling is not the only
+  /// way into view: data loading, a card above shrinking or a short list
+  /// that cannot scroll all move things on screen without a scroll event,
+  /// and a scroll-only check left those cards invisible. When nothing
+  /// changes no frames are drawn, so this costs nothing while idle.
+  void _watchFrames() {
+    if (!mounted || revealed) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _checkScheduled = false;
+      if (!mounted || revealed) return;
       _check();
+      _watchFrames();
     });
   }
 
   void _check() {
     if (!mounted || revealed) return;
+    // The main tabs are all built at app start and kept alive while hidden
+    // (IndexedStack marks them not visible). Wait until the tab is shown,
+    // or the motion plays where nobody can see it.
+    if (!TickerMode.valuesOf(context).enabled || !Visibility.of(context)) {
+      return;
+    }
+    if (_scrollable == null) {
+      _reveal();
+      return;
+    }
     final box = context.findRenderObject();
     if (box is! RenderBox || !box.attached || !box.hasSize) return;
     final viewport = _scrollable?.context.findRenderObject();
@@ -93,17 +103,17 @@ mixin RevealOnScroll<T extends StatefulWidget> on State<T> {
 
   void _reveal() {
     revealed = true;
-    revealedOnLoad = _attaching || _scrollable == null;
-    _position?.removeListener(_scheduleCheck);
+    // "On load" (full one-after-another entrance) only while the list is
+    // still at its top — page open, tab first shown, data just loaded.
+    // Lazy lists build cards while the user scrolls; those are already on
+    // screen when they first check and must count as scrolled in.
+    final p = _position;
+    final atTop =
+        p == null || !p.hasPixels || p.pixels <= p.minScrollExtent + 1;
+    revealedOnLoad = atTop;
     _position = null;
     _scrollable = null;
     onReveal();
-  }
-
-  @override
-  void dispose() {
-    _position?.removeListener(_scheduleCheck);
-    super.dispose();
   }
 }
 
@@ -193,11 +203,25 @@ class _EntranceMotionState extends State<EntranceMotion>
     duration: LifeFlowMotion.entranceDuration,
   );
 
+  /// Start the moment any part of the card peeks in at the bottom.
+  @override
+  double get revealInset => 0;
+
+  /// True when this card came into view by scrolling (quick, gentle move).
+  bool _scrolledIn = false;
+
   @override
   void onReveal() {
-    // Full stagger for what is on screen at load; things scrolled into view
-    // later only wait a step or two, so long pages don't feel slow.
-    final steps = widget.index.clamp(0, revealedOnLoad ? 8 : 2);
+    // Things scrolled into view come in at once and fast — waiting made
+    // lists look empty for a moment while scrolling.
+    if (!revealedOnLoad) {
+      _scrolledIn = true;
+      _controller.duration = LifeFlowMotion.scrollInDuration;
+      _controller.forward();
+      return;
+    }
+    // On page load, cards on screen arrive one after another.
+    final steps = widget.index.clamp(0, 8);
     final delay = LifeFlowMotion.entranceStagger * steps;
     if (delay == Duration.zero) {
       _controller.forward();
@@ -225,6 +249,15 @@ class _EntranceMotionState extends State<EntranceMotion>
         final t = _controller.value;
         final e = LifeFlowMotion.curve.transform(t);
         final opacity = Curves.easeOut.transform(t);
+        if (_scrolledIn) {
+          return Opacity(
+            opacity: 0.35 + 0.65 * opacity,
+            child: Transform.translate(
+              offset: Offset(0, 12 * (1 - e)),
+              child: child,
+            ),
+          );
+        }
         switch (widget.style) {
           case EntranceStyle.rise:
             return Opacity(
