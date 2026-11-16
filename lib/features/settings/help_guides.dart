@@ -74,6 +74,7 @@ const _purple = Color(0xFF7C3AED);
 const _sky = Color(0xFF0284C7);
 const _blue = Color(0xFF2563EB);
 const _indigo = Color(0xFF4F46E5);
+const _teal = Color(0xFF0D9488);
 
 // Spots reused across steps.
 const _moneyFab = GuideSpot(0.48, 0.778, 0.475, 0.081, pill: true);
@@ -123,6 +124,83 @@ const List<VisualGuide> visualGuides = [
             'one to add it again.',
         image: 'money_home',
         spots: [GuideSpot(0.075, 0.505, 0.46, 0.067)],
+      ),
+    ],
+  ),
+  VisualGuide(
+    title: 'Accounts & transfers',
+    subtitle: 'Bank, card, cash',
+    icon: Icons.account_balance_rounded,
+    color: _teal,
+    steps: [
+      GuideStep(
+        title: 'Tap "Add Account"',
+        body:
+            'Open My Accounts from the Money tab (the card button at the top) '
+            'or the Dashboard, then tap Add Account.',
+        image: 'accounts_home',
+        spots: [GuideSpot(0.488, 0.877, 0.465, 0.078, pill: true)],
+      ),
+      GuideStep(
+        title: 'Name it and pick a type',
+        body:
+            'Bank account, savings, credit card, cash or wallet. The card at '
+            'the top shows how it will look.',
+        image: 'accounts_add',
+        spots: [
+          GuideSpot(0.095, 0.47, 0.81, 0.079),
+          GuideSpot(0.09, 0.616, 0.68, 0.201),
+        ],
+      ),
+      GuideStep(
+        title: 'Currency and opening balance',
+        body:
+            'Enter what is in the account today. Add the last 4 digits if '
+            'you like — never the full number. Then tap Create Account.',
+        image: 'accounts_add_balance',
+        spots: [
+          GuideSpot(0.095, 0.119, 0.81, 0.068),
+          GuideSpot(0.095, 0.465, 0.81, 0.076),
+        ],
+      ),
+      GuideStep(
+        title: 'Swipe through your accounts',
+        body:
+            'Each account is a card with its balance. Below it you see this '
+            'month\'s money in and out, and where it went.',
+        image: 'accounts_home',
+        spots: [GuideSpot(0.092, 0.408, 0.817, 0.258)],
+      ),
+      GuideStep(
+        title: 'History: every entry, with balance',
+        body:
+            'Tap a card or History. Search by category, note or amount, or '
+            'show only money in or out. Tap any entry to edit it.',
+        image: 'accounts_history',
+        spots: [
+          GuideSpot(0.047, 0.412, 0.906, 0.066, pill: true),
+          GuideSpot(0.055, 0.499, 0.89, 0.059),
+        ],
+      ),
+      GuideStep(
+        title: 'Move money between accounts',
+        body:
+            'Tap Transfer. Tap From or To to change the account, ⇅ to swap '
+            'them, and a quick amount to fill it in. Paying a credit card '
+            'works the same way.',
+        image: 'accounts_transfer',
+        spots: [
+          GuideSpot(0.092, 0.077, 0.817, 0.232),
+          GuideSpot(0.095, 0.553, 0.652, 0.05, pill: true),
+        ],
+      ),
+      GuideStep(
+        title: 'Closed an account? Archive it',
+        body:
+            'Tap ⋯ → Archive Account. Its history is kept. To bring it back, '
+            'tap the box button at the top of My Accounts → Restore.',
+        image: 'accounts_options',
+        spots: [GuideSpot(0.033, 0.792, 0.942, 0.068)],
       ),
     ],
   ),
@@ -374,8 +452,8 @@ const List<VisualGuide> visualGuides = [
     ],
   ),
   VisualGuide(
-    title: 'Back up your data',
-    subtitle: 'Keep it safe',
+    title: 'Back up and restore',
+    subtitle: 'Keep your data safe',
     icon: Icons.backup_rounded,
     color: _red,
     steps: [
