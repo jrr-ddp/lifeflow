@@ -3,6 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/theme/lifeflow_theme.dart';
 import '../../core/widgets/motion.dart';
+import 'help_guides.dart';
 
 /// Help Screen with Data Management and Currency sections
 class HelpScreen extends StatefulWidget {
@@ -55,6 +56,11 @@ class _HelpScreenState extends State<HelpScreen> {
               children: staggeredEntrances(firstStyle: EntranceStyle.flip, [
                 _buildWelcomeSection(),
                 const SizedBox(height: 24),
+
+                if (_searchController.text.isEmpty) ...[
+                  const VisualGuidesStrip(),
+                  const SizedBox(height: 24),
+                ],
 
                 _buildQuickAddSpotlight(context),
                 const SizedBox(height: 24),
@@ -1087,7 +1093,7 @@ Archived accounts:
 ❌ No longer appears in account dropdowns when adding new entries
 ❌ Does not count toward active net worth
 
-You can unarchive an account at any time from Settings → Accounts → Archived.''',
+To restore one, open My Accounts and tap the box icon at the top (it shows how many are archived), then tap Restore. You can also tap Undo right after archiving.''',
                     ),
                     _HelpItem(
                       question: 'Can I delete an account?',

@@ -130,6 +130,9 @@ flutter:
     - assets/icon/app_icon.png
     - assets/icon/play_store_icon.png
     - assets/icon/aed-symbol.png
+    # Help → Visual guides: screenshots made with sample data (no personal
+    # data). Loaded only when a guide is opened.
+    - assets/guides/
   # To add assets to your application, add an assets section, like this:
   # assets:
   #   - images/a_dot_burr.jpeg
