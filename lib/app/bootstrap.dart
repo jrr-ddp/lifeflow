@@ -104,8 +104,14 @@ Future<void> _initializeInBackground() async {
     // Initialize in-app purchases
     await PurchaseService.instance.init();
 
-    // Initialize notifications
-    await NotificationService.instance.initialize();
+    // Initialize notifications. On a brand-new install the permission
+    // prompts wait for the welcome setup's "Reminders" step, which explains
+    // why first; everyone else is asked here as before.
+    final prefs = await SharedPreferences.getInstance();
+    final isNewInstall = prefs.getBool('first_launch') ?? true;
+    await NotificationService.instance.initialize(
+      askPermissions: !isNewInstall,
+    );
 
     // Re-post the Quick Add persistent notification / restart the Back Tap
     // foreground service if the user left them enabled — neither survives

@@ -44,7 +44,10 @@ class NotificationService {
 
   // ── Initialise ─────────────────────────────────────────────────────────────
 
-  Future<void> initialize() async {
+  /// [askPermissions] false skips the Android / iOS permission prompts —
+  /// used on a brand-new install, where the welcome setup asks for them
+  /// later with a short explanation (see [requestPermissions]).
+  Future<void> initialize({bool askPermissions = true}) async {
     if (_initialized) return;
 
     try {
@@ -81,7 +84,7 @@ class NotificationService {
       }
 
       // 3. Request permissions (Android 13+ / iOS)
-      await _requestPermissions();
+      if (askPermissions) await _requestPermissions();
 
       // 4. Fetch alarm sound URI from native (used for 'strong' channel)
       try {
@@ -197,6 +200,9 @@ class NotificationService {
   }
 
   // ── Permissions ────────────────────────────────────────────────────────────
+
+  /// Shows the notification (and exact-alarm) permission prompts now.
+  Future<void> requestPermissions() => _requestPermissions();
 
   Future<void> _requestPermissions() async {
     final androidImpl = _notifications

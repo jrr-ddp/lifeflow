@@ -4,9 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lifeflow/app/theme/lifeflow_theme.dart';
 import 'package:lifeflow/core/widgets/swipeable_widgets.dart';
 import 'package:lifeflow/core/widgets/skeleton_widgets.dart';
-import 'package:lifeflow/features/onboarding/quick_start_dialog.dart';
-import 'package:lifeflow/features/onboarding/currency_onboarding_dialog.dart';
-import 'package:lifeflow/features/onboarding/account_onboarding_dialog.dart';
+import 'package:lifeflow/features/onboarding/welcome_setup_screen.dart';
 import 'package:lifeflow/features/onboarding/daily_reminder_prompt.dart';
 import 'package:lifeflow/features/settings/help_screen.dart';
 import 'package:lifeflow/core/widgets/card_kit.dart';
@@ -86,30 +84,20 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     );
   }
 
+  /// New install: one full-screen welcome setup (currency → first account →
+  /// reminders → done) instead of separate pop-ups. It marks itself done.
   Future<void> _checkFirstLaunch() async {
     final prefs = await SharedPreferences.getInstance();
-    final isFirstLaunch = prefs.getBool('first_launch') ?? true;
-
-    if (isFirstLaunch && mounted) {
-      Future.delayed(const Duration(milliseconds: 800), () async {
-        if (!mounted) return;
-
-        //  STEP 1: Show currency onboarding FIRST
-        await CurrencyOnboardingDialog.showIfNeeded(context);
-
-        if (!mounted) return;
-
-        //  STEP 2: Prompt to set up first account
-        await AccountOnboardingDialog.showIfNeeded(context);
-
-        if (!mounted) return;
-
-        //  STEP 3: Then show quick start guide
-        QuickStartDialog.show(context);
-
-        // Mark first launch as complete
-        prefs.setBool('first_launch', false);
-      });
+    final isFirstLaunch =
+        prefs.getBool(WelcomeSetupScreen.firstLaunchKey) ?? true;
+    if (!isFirstLaunch || !mounted) return;
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    if (!mounted) return;
+    await WelcomeSetupScreen.showIfNeeded(context);
+    if (mounted) {
+      // Totals in the newly chosen currency, and any account just added.
+      ref.read(dashboardProvider.notifier).loadDashboard();
+      ref.read(accountsProvider.notifier).loadData();
     }
   }
 
