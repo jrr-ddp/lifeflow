@@ -894,7 +894,10 @@ class _PromoCodeSectionState extends State<_PromoCodeSection> {
       widget.onActivated();
     } else {
       setState(() {
-        _error = 'Invalid promo code. Please check and try again.';
+        _error = result == PromoActivationResult.alreadyUsed
+            ? 'This code was already used on this phone. '
+                  'Each code works once.'
+            : 'Invalid promo code. Please check and try again.';
         _applying = false;
       });
     }

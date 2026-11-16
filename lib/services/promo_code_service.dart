@@ -15,6 +15,7 @@ class PromoCodeService {
 
   static const _codeKey = 'promo_active_code';
   static const _expiryKey = 'promo_expiry_date';
+  static const _usedKey = 'promo_used_codes';
 
   Future<PromoActivationResult> activate(String raw) async {
     final code = raw.trim().toUpperCase();
@@ -23,6 +24,13 @@ class PromoCodeService {
       return PromoActivationResult.invalid;
     }
     final prefs = await SharedPreferences.getInstance();
+    // Each code works once per phone (16 Nov 2026), so WELCOME30 can't be
+    // typed again every month.
+    final used = prefs.getStringList(_usedKey) ?? const <String>[];
+    if (used.contains(code) || prefs.getString(_codeKey) == code) {
+      return PromoActivationResult.alreadyUsed;
+    }
+    await prefs.setStringList(_usedKey, [...used, code]);
     await prefs.setString(_codeKey, code);
     final expiry = DateTime.now().add(
       Duration(days: days.clamp(1, PremiumConfig.maxPromoDays)),
@@ -36,6 +44,7 @@ class PromoCodeService {
     final prefs = await SharedPreferences.getInstance();
     final code = prefs.getString(_codeKey);
     if (code == null) return false;
+    await _rememberUsed(prefs, code);
     final expiryStr = prefs.getString(_expiryKey);
     if (expiryStr == null) {
       // No expiry = a lifetime code from before 1.2.0. Keep only the ones
@@ -80,10 +89,18 @@ class PromoCodeService {
     return expiryStr != null ? DateTime.tryParse(expiryStr) : null;
   }
 
+  /// Codes activated before 1.2.0 were not on the used list yet.
+  Future<void> _rememberUsed(SharedPreferences prefs, String code) async {
+    final used = prefs.getStringList(_usedKey) ?? const <String>[];
+    if (!used.contains(code)) {
+      await prefs.setStringList(_usedKey, [...used, code]);
+    }
+  }
+
   Future<void> _clear(SharedPreferences prefs) async {
     await prefs.remove(_codeKey);
     await prefs.remove(_expiryKey);
   }
 }
 
-enum PromoActivationResult { success, invalid }
+enum PromoActivationResult { success, invalid, alreadyUsed }

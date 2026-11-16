@@ -65,6 +65,38 @@ void main() {
     });
   });
 
+  group('PromoCodeService one use per phone', () {
+    test('a code cannot be activated again after it expires', () async {
+      await PromoCodeService.instance.activate('WELCOME30');
+      final prefs = await SharedPreferences.getInstance();
+      final past = DateTime.now().subtract(const Duration(days: 1));
+      await prefs.setString('promo_expiry_date', past.toIso8601String());
+      expect(await PromoCodeService.instance.isActive, isFalse);
+      expect(await PromoCodeService.instance.activate('welcome30'),
+          PromoActivationResult.alreadyUsed);
+      expect(await PromoCodeService.instance.isActive, isFalse);
+    });
+
+    test('a different code still works after one expires', () async {
+      await PromoCodeService.instance.activate('WELCOME30');
+      final prefs = await SharedPreferences.getInstance();
+      final past = DateTime.now().subtract(const Duration(days: 1));
+      await prefs.setString('promo_expiry_date', past.toIso8601String());
+      await PromoCodeService.instance.isActive;
+      expect(await PromoCodeService.instance.activate('COMEBACK30'),
+          PromoActivationResult.success);
+    });
+
+    test('a code active from before 1.2.0 is added to the used list', () async {
+      final prefs = await SharedPreferences.getInstance();
+      final later = DateTime.now().add(const Duration(days: 5));
+      await prefs.setString('promo_active_code', 'WELCOME60');
+      await prefs.setString('promo_expiry_date', later.toIso8601String());
+      expect(await PromoCodeService.instance.isActive, isTrue);
+      expect(prefs.getStringList('promo_used_codes'), contains('WELCOME60'));
+    });
+  });
+
   group('PromoCodeService.isActive', () {
     test('false when nothing has been activated', () async {
       expect(await PromoCodeService.instance.isActive, isFalse);
