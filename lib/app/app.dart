@@ -1,4 +1,5 @@
 import '../core/branding/app_brand.dart';
+import '../core/widgets/keyboard_dismiss.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lifeflow/app/theme/themed_splash_screen.dart';
@@ -49,8 +50,11 @@ class LifeFlowApp extends ConsumerWidget {
 
       // Locks the app when it returns from the background after the
       // auto-lock timeout (Settings → Security → Auto-lock).
-      builder: (context, child) =>
-          AppLockObserver(child: child ?? const SizedBox.shrink()),
+      // KeyboardDismiss: tap outside a field to close the keyboard, and let
+      // go of the field when the keyboard is closed some other way.
+      builder: (context, child) => KeyboardDismiss(
+        child: AppLockObserver(child: child ?? const SizedBox.shrink()),
+      ),
 
       onGenerateRoute: (settings) {
         if (settings.name == '/upgrade') {

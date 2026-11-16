@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app/theme/lifeflow_theme.dart';
 import 'app/theme/theme_provider.dart';
+import 'core/widgets/keyboard_dismiss.dart';
 import 'data/local/isar_service.dart';
 import 'features/money/quick_add_screen.dart';
 
@@ -36,6 +37,8 @@ Future<void> _bootstrap() async {
         theme: LifeFlowTheme.lightTheme,
         darkTheme: LifeFlowTheme.darkTheme,
         themeMode: themeMode,
+        builder: (context, child) =>
+            KeyboardDismiss(child: child ?? const SizedBox.shrink()),
         home: const QuickAddScreen(),
       ),
     ),

@@ -85,6 +85,9 @@ class ErrorHandler {
         backgroundColor: Colors.red[700],
         behavior: SnackBarBehavior.floating,
         duration: const Duration(seconds: 4),
+        // A snackbar with an action stays until tapped by default — let it
+        // close on its own after [duration].
+        persist: false,
         action: SnackBarAction(
           label: 'Dismiss',
           textColor: Colors.white,

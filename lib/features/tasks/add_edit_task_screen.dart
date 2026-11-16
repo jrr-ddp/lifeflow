@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -215,15 +216,20 @@ class _AddEditTaskScreenState extends ConsumerState<AddEditTaskScreen> {
       return;
     }
 
-    // Warn (non-blocking) if all saved reminder times are already in the past —
-    // the OS will never fire them and the user won't know why.
-    if (_reminderTimes.isNotEmpty &&
+    // Warn (non-blocking) if all reminder times are already in the past — the
+    // OS will never fire them. Only when the user changed the reminders in
+    // this edit: an old task's long-gone reminders shouldn't nag every time
+    // a subtask is ticked.
+    final original = widget.task?.reminderTimes ?? const <DateTime>[];
+    final remindersChanged = !listEquals(original, _reminderTimes);
+    if (remindersChanged &&
+        _reminderTimes.isNotEmpty &&
         _reminderTimes.every((r) => !r.isAfter(DateTime.now()))) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'All reminders are in the past — no notification will be sent. '
-            'Clear and re-add reminders to fix this.',
+            'Saved. The reminder time has already passed, so no alert will '
+            'ring — pick a later time if you want one.',
           ),
           duration: Duration(seconds: 5),
         ),
