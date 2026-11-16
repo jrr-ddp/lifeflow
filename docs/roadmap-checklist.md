@@ -73,6 +73,8 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[?]` needs 
 |---|------|--------|-------|
 | 11 | Cloud backup to Google Drive (v1) | [ ] | Backup + restore from Drive; on restore ask **Replace** old data or **Merge** (reuse existing restore logic). Not live multi-device sync. |
 | 12 | Double Back Tap — review & improve | [ ] | Already built (`BackTapService.kt`, `BackTapDetector.kt`, Settings → Double Back Tap). Play policy removed `USE_FULL_SCREEN_INTENT`, so from the background it shows a tap-to-open notification; it opens instantly only when LifeFlow is in front. Quick Add already shows over the lock screen. Research: reliability, battery, OEM limits, any Play-safe way to open faster. |
+| 12b | Credit card cycle: statement + due-date reminders, pay card = transfer | [ ] | Request 16 Nov. Per card: reminder on statement (bill) date and before payment due date; reminder opens New Transfer main → card. Check current logic end to end and close loopholes (payment saved as expense = double count, partial payments, archived cards). `Account` already has creditLimit / statementClosingDay / paymentDueDay but no reminder uses them yet. |
+| 12c | Recurring task dates: check the logic | [ ] | Request 16 Nov (screenshot: task "Life Flow Phase 2"). Example: the user's rent cheque task — user will share previous- and current-month dates; reproduce in a test, then fix. |
 
 ## Phase 3 — Last (bigger work)
 

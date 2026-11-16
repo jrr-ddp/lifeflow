@@ -1,6 +1,14 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:lifeflow/core/config/premium_config.dart';
 import 'package:lifeflow/services/promo_code_service.dart';
+
+/// A code saved with no expiry, the way lifetime codes were stored before 1.2.0.
+Future<void> _grandfather(String code) async {
+  final prefs = await SharedPreferences.getInstance();
+  await prefs.setString('promo_active_code', code);
+  await prefs.remove('promo_expiry_date');
+}
 
 void main() {
   setUp(() {
@@ -28,9 +36,22 @@ void main() {
       expect(result, PromoActivationResult.success);
     });
 
-    test('returns success for a valid lifetime code (FOUNDER)', () async {
-      final result = await PromoCodeService.instance.activate('FOUNDER');
-      expect(result, PromoActivationResult.success);
+    test('lifetime codes can no longer be entered (FOUNDER, EARLYBIRD, AMBASSADOR)', () async {
+      for (final code in ['FOUNDER', 'EARLYBIRD', 'AMBASSADOR']) {
+        expect(await PromoCodeService.instance.activate(code),
+            PromoActivationResult.invalid, reason: code);
+      }
+    });
+
+    test('every new activation is timed and at most 90 days', () async {
+      for (final code in PremiumConfig.promoCodes.keys) {
+        SharedPreferences.setMockInitialValues({});
+        await PromoCodeService.instance.activate(code);
+        final expiry = await PromoCodeService.instance.expiryDate;
+        expect(expiry, isNotNull, reason: code);
+        expect(expiry!.difference(DateTime.now()).inDays <= 90, isTrue,
+            reason: code);
+      }
     });
 
     test('activation is case-insensitive — lowercase accepted', () async {
@@ -39,7 +60,7 @@ void main() {
     });
 
     test('activation is case-insensitive — mixed case accepted', () async {
-      final result = await PromoCodeService.instance.activate('Founder');
+      final result = await PromoCodeService.instance.activate('Welcome30');
       expect(result, PromoActivationResult.success);
     });
   });
@@ -49,9 +70,16 @@ void main() {
       expect(await PromoCodeService.instance.isActive, isFalse);
     });
 
-    test('true after activating a lifetime code', () async {
-      await PromoCodeService.instance.activate('FOUNDER');
+    test('lifetime code activated before 1.2.0 keeps working', () async {
+      await _grandfather('FOUNDER');
       expect(await PromoCodeService.instance.isActive, isTrue);
+    });
+
+    test('no-expiry entry for any other code is revoked', () async {
+      await _grandfather('WELCOME30');
+      expect(await PromoCodeService.instance.isActive, isFalse);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('promo_active_code'), isNull);
     });
 
     test('true after activating a timed code that has not expired', () async {
@@ -81,7 +109,7 @@ void main() {
 
   group('PromoCodeService.daysLeft', () {
     test('returns 9999 for a lifetime code', () async {
-      await PromoCodeService.instance.activate('FOUNDER');
+      await _grandfather('FOUNDER');
       expect(await PromoCodeService.instance.daysLeft, 9999);
     });
 
@@ -108,8 +136,8 @@ void main() {
     });
 
     test('returns the activated code', () async {
-      await PromoCodeService.instance.activate('FOUNDER');
-      expect(await PromoCodeService.instance.activeCode, 'FOUNDER');
+      await PromoCodeService.instance.activate('WELCOME60');
+      expect(await PromoCodeService.instance.activeCode, 'WELCOME60');
     });
 
     test('returns uppercased code even when activated with lowercase', () async {
@@ -120,7 +148,7 @@ void main() {
 
   group('PromoCodeService.expiryDate', () {
     test('returns null for lifetime code', () async {
-      await PromoCodeService.instance.activate('FOUNDER');
+      await _grandfather('FOUNDER');
       expect(await PromoCodeService.instance.expiryDate, isNull);
     });
 

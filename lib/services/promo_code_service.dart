@@ -2,8 +2,13 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/config/premium_config.dart';
 
-/// Manages offline promo codes that grant temporary or lifetime premium access.
+/// Manages offline promo codes that grant timed premium access.
 /// Codes are defined in [PremiumConfig.promoCodes] and stored in SharedPreferences.
+///
+/// New activations are always timed (at most [PremiumConfig.maxPromoDays]).
+/// A lifetime code activated before 1.2.0 (see
+/// [PremiumConfig.retiredLifetimeCodes]) keeps working; it just can't be
+/// entered again.
 class PromoCodeService {
   PromoCodeService._();
   static final PromoCodeService instance = PromoCodeService._();
@@ -13,19 +18,17 @@ class PromoCodeService {
 
   Future<PromoActivationResult> activate(String raw) async {
     final code = raw.trim().toUpperCase();
-    if (!PremiumConfig.promoCodes.containsKey(code)) {
+    final days = PremiumConfig.promoCodes[code];
+    if (days == null) {
       return PromoActivationResult.invalid;
     }
-    final days = PremiumConfig.promoCodes[code];
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_codeKey, code);
-    if (days != null) {
-      final expiry = DateTime.now().add(Duration(days: days));
-      await prefs.setString(_expiryKey, expiry.toIso8601String());
-    } else {
-      await prefs.remove(_expiryKey); // null = lifetime, no expiry stored
-    }
-    debugPrint('✅ Promo activated: $code (${days != null ? '$days days' : 'lifetime'})');
+    final expiry = DateTime.now().add(
+      Duration(days: days.clamp(1, PremiumConfig.maxPromoDays)),
+    );
+    await prefs.setString(_expiryKey, expiry.toIso8601String());
+    debugPrint('✅ Promo activated: $code ($days days)');
     return PromoActivationResult.success;
   }
 
@@ -33,23 +36,32 @@ class PromoCodeService {
     final prefs = await SharedPreferences.getInstance();
     final code = prefs.getString(_codeKey);
     if (code == null) return false;
+    final expiryStr = prefs.getString(_expiryKey);
+    if (expiryStr == null) {
+      // No expiry = a lifetime code from before 1.2.0. Keep only the ones
+      // we really gave out; anything else is revoked.
+      if (PremiumConfig.retiredLifetimeCodes.contains(code)) return true;
+      await _clear(prefs);
+      return false;
+    }
     if (!PremiumConfig.promoCodes.containsKey(code)) {
       // Code removed from config in a later version — revoke silently
       await _clear(prefs);
       return false;
     }
-    final expiryStr = prefs.getString(_expiryKey);
-    if (expiryStr == null) return true; // lifetime
-    if (DateTime.now().isBefore(DateTime.parse(expiryStr))) return true;
-    await _clear(prefs); // expired
+    final expiry = DateTime.tryParse(expiryStr);
+    if (expiry != null && DateTime.now().isBefore(expiry)) return true;
+    await _clear(prefs); // expired or unreadable
     return false;
   }
 
   Future<int> get daysLeft async {
     final prefs = await SharedPreferences.getInstance();
     final expiryStr = prefs.getString(_expiryKey);
-    if (expiryStr == null) return 9999; // lifetime
-    final remaining = DateTime.parse(expiryStr).difference(DateTime.now()).inDays + 1;
+    if (expiryStr == null) return 9999; // lifetime (pre-1.2.0)
+    final expiry = DateTime.tryParse(expiryStr);
+    if (expiry == null) return 0;
+    final remaining = expiry.difference(DateTime.now()).inDays + 1;
     return remaining.clamp(0, 9999);
   }
 
@@ -65,7 +77,7 @@ class PromoCodeService {
     if (!await isActive) return null;
     final prefs = await SharedPreferences.getInstance();
     final expiryStr = prefs.getString(_expiryKey);
-    return expiryStr != null ? DateTime.parse(expiryStr) : null;
+    return expiryStr != null ? DateTime.tryParse(expiryStr) : null;
   }
 
   Future<void> _clear(SharedPreferences prefs) async {

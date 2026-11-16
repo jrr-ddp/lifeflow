@@ -33,16 +33,18 @@ void main() {
       expect(PremiumConfig.promoCodes, isNotEmpty);
     });
 
-    test('FOUNDER code grants lifetime access (null days)', () {
-      expect(PremiumConfig.promoCodes['FOUNDER'], isNull);
+    test('no lifetime codes can be entered', () {
+      for (final code in PremiumConfig.retiredLifetimeCodes) {
+        expect(PremiumConfig.promoCodes.containsKey(code), isFalse,
+            reason: code);
+      }
     });
 
-    test('EARLYBIRD code grants lifetime access (null days)', () {
-      expect(PremiumConfig.promoCodes['EARLYBIRD'], isNull);
-    });
-
-    test('AMBASSADOR code grants lifetime access (null days)', () {
-      expect(PremiumConfig.promoCodes['AMBASSADOR'], isNull);
+    test('every code is at most 90 days', () {
+      for (final entry in PremiumConfig.promoCodes.entries) {
+        expect(entry.value <= PremiumConfig.maxPromoDays, isTrue,
+            reason: entry.key);
+      }
     });
 
     test('WELCOME30 code grants 30 days', () {
@@ -57,8 +59,8 @@ void main() {
       expect(PremiumConfig.promoCodes['BLACKFRIDAY'], 60);
     });
 
-    test('STUDENT code grants 180 days', () {
-      expect(PremiumConfig.promoCodes['STUDENT'], 180);
+    test('STUDENT code grants 90 days', () {
+      expect(PremiumConfig.promoCodes['STUDENT'], 90);
     });
 
     test('unknown code is not in map', () {
@@ -67,10 +69,8 @@ void main() {
 
     test('all timed codes have positive day count', () {
       for (final entry in PremiumConfig.promoCodes.entries) {
-        if (entry.value != null) {
-          expect(entry.value! > 0, isTrue,
-              reason: '${entry.key} must have a positive day count');
-        }
+        expect(entry.value > 0, isTrue,
+            reason: '${entry.key} must have a positive day count');
       }
     });
 

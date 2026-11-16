@@ -97,6 +97,14 @@ class PurchaseService {
   bool hasExistingPurchase(CustomerInfo info) =>
       hasPremium(info) || info.activeSubscriptions.isNotEmpty;
 
+  /// Sends purchases made outside the app (a Google Play promo code redeemed
+  /// in the Play Store) to RevenueCat, then returns the fresh status.
+  Future<CustomerInfo> syncStorePurchases() async {
+    await _ensureInitialized();
+    await Purchases.syncPurchases();
+    return getCustomerInfo(forceRefresh: true);
+  }
+
   /// Check again at checkout, even if the paywall displayed an older status.
   Future<void> ensureCanPurchase() async {
     await _ensureInitialized();

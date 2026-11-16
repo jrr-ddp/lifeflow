@@ -27,7 +27,61 @@ class _UpgradeScreenState extends ConsumerState<UpgradeScreen>
   bool _accessCheckFailed = false;
   bool _managing = false;
   bool _purchaseBlocked = false;
+  bool _redeemingPlayCode = false;
   CustomerInfo? _accessInfo;
+
+  /// Google Play promo codes are redeemed in the Play Store, not in the app.
+  /// When the user comes back, sync so Premium shows up straight away.
+  Future<void> _openPlayRedeem() async {
+    _redeemingPlayCode = true;
+    var opened = false;
+    try {
+      opened = await launchUrl(
+        Uri.parse(PremiumConfig.playRedeemUrl),
+        mode: LaunchMode.externalApplication,
+      );
+    } catch (error) {
+      debugPrint('Could not open Play redeem page: $error');
+    }
+    if (!opened) {
+      _redeemingPlayCode = false;
+      if (mounted) {
+        setState(
+          () => _errorMessage =
+              'Open Google Play > your profile > Payments & subscriptions > '
+              'Redeem code.',
+        );
+      }
+    }
+  }
+
+  Future<void> _afterPlayRedeem() async {
+    if (!mounted) return;
+    setState(() {
+      _checkingAccess = true;
+      _accessCheckFailed = false;
+    });
+    try {
+      final info = await PurchaseService.instance.syncStorePurchases();
+      if (!mounted) return;
+      await ref
+          .read(premiumStatusProvider.notifier)
+          .refresh(customerInfo: info);
+      if (!mounted) return;
+      setState(() => _accessInfo = info);
+      if (PurchaseService.instance.hasPremium(info)) {
+        _showSuccessSnackbar(context, message: 'Google Play code applied!');
+        Navigator.pop(context);
+      }
+    } catch (error) {
+      debugPrint('Sync after Play redeem failed: $error');
+      if (mounted) {
+        setState(() => _errorMessage = PurchaseService.messageForError(error));
+      }
+    } finally {
+      if (mounted) setState(() => _checkingAccess = false);
+    }
+  }
 
   @override
   void initState() {
@@ -109,6 +163,11 @@ class _UpgradeScreenState extends ConsumerState<UpgradeScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _redeemingPlayCode) {
+      _redeemingPlayCode = false;
+      _afterPlayRedeem();
+      return;
+    }
     if (state == AppLifecycleState.resumed &&
         !_checkingAccess &&
         !_purchasing &&
@@ -654,6 +713,7 @@ class _UpgradeScreenState extends ConsumerState<UpgradeScreen>
 
                   // ── Promo code ───────────────────────────────────────────
                   _PromoCodeSection(
+                    onRedeemPlay: _openPlayRedeem,
                     onActivated: () async {
                       await ref.read(premiumStatusProvider.notifier).refresh();
                       if (mounted) Navigator.pop(context);
@@ -768,7 +828,11 @@ class _FeatureRow extends StatelessWidget {
 
 class _PromoCodeSection extends StatefulWidget {
   final VoidCallback onActivated;
-  const _PromoCodeSection({required this.onActivated});
+  final VoidCallback onRedeemPlay;
+  const _PromoCodeSection({
+    required this.onActivated,
+    required this.onRedeemPlay,
+  });
 
   @override
   State<_PromoCodeSection> createState() => _PromoCodeSectionState();
@@ -950,6 +1014,15 @@ class _PromoCodeSectionState extends State<_PromoCodeSection> {
                     : const Text('Apply'),
               ),
             ],
+          ),
+          const SizedBox(height: 4),
+          TextButton.icon(
+            onPressed: widget.onRedeemPlay,
+            icon: Icon(Icons.redeem_rounded, size: 18, color: primary),
+            label: Text(
+              'Got a Google Play code? Redeem it in Play Store',
+              style: TextStyle(color: primary, fontSize: 13),
+            ),
           ),
           const SizedBox(height: 8),
         ],

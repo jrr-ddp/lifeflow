@@ -33,8 +33,8 @@
 ///    it's tracked locally, not via a RevenueCat trial on the product
 ///
 /// PROMO CODE STRATEGY:
-/// • FOUNDER/EARLYBIRD: Lifetime for special users
-/// • BETA codes: 90-365 days for testers
+/// • No lifetime codes (removed 16 Nov 2026); one-off gifts → Google Play promo codes
+/// • BETA codes: up to 90 days for testers
 /// • Seasonal: New Year, Ramadan, EID, Black Friday, etc.
 /// • Community: Student, Teacher, Nonprofit discounts
 /// • Growth: Referral and re-engagement codes
@@ -84,52 +84,59 @@ class PremiumConfig {
   static const String monthlyProductId = 'lifeflow_premium_monthly:03';
 
   // ── Promo Codes ────────────────────────────────────────────────────────────
-  // Key = code (compared in UPPERCASE), Value = days of access (null = lifetime).
-  // Add or remove codes here and rebuild — removed codes are auto-revoked on next launch.
-  //
-  // STRATEGY NOTES:
-  // - FOUNDER: Lifetime for special supporters (keep indefinite)
-  // - BETA codes: For testing & early access (90-180 days)
-  // - Seasonal: Limited-time offers (New Year, Ramadan, EID, etc.)
-  // - Community: Student, referral, nonprofit discounts
-  // - Growth: Comeback codes for re-engagement
-  static const Map<String, int?> promoCodes = {
-    // ── CORE: Founder & Beta Programs ──────────────────────────────────────
-    'FOUNDER': null, // Lifetime access for founders/special users
-    'EARLYBIRD': null, // Lifetime for early adopters
+  // Key = code (compared in UPPERCASE), Value = days of access.
+  // Every code is timed and at most [maxPromoDays] (16 Nov 2026: no more
+  // lifetime codes — they sit in the app as plain text, so anyone who guesses
+  // or reads one would get Premium forever). For bigger or one-person offers
+  // use Google Play promo codes (Play Console → Promo codes): single use,
+  // nothing stored in the app, redeemed from the paywall link.
+  // Removed codes are auto-revoked on next launch (see [retiredLifetimeCodes]).
+  static const int maxPromoDays = 90;
+  static const Map<String, int> promoCodes = {
     // ── BETA: Extended Trial for Testers ───────────────────────────────────
-    'LIFEFLOWBETA': 90, // 90-day access (extended from 30 for beta testers)
-    'TESTER90': 180, // 180-day access (extended from 90 for long-term testers)
-    'BETAFAMILY': 365, // 1-year access for beta family/friends
+    'LIFEFLOWBETA': 90,
+    'TESTER90': 90,
+    'BETAFAMILY': 90,
     // ── ENGAGEMENT: Acquisition & Re-engagement ────────────────────────────
-    'WELCOME30': 30, // 30-day welcome for new users
-    'WELCOME60': 60, // 60-day welcome bonus
-    'COMEBACK30': 30, // Re-engagement for churned users
-    'COMEBACK60': 60, // Stronger re-engagement offer
+    'WELCOME30': 30,
+    'WELCOME60': 60,
+    'COMEBACK30': 30,
+    'COMEBACK60': 60,
     // ── SEASONAL: Time-Limited Offers ──────────────────────────────────────
-    'NEWYEAR2026': 30, // New Year special (Jan 1-31)
-    'NEWYEAR2027': 30, // New Year 2027
-    'RAMADAN2026': 30, // Ramadan offer (Mar 1-15, 2026)
-    'EID2026': 30, // Eid celebration (Apr 1-15, 2026)
-    'SUMMER': 30, // Summer offer (Jun-Aug)
-    'BLACKFRIDAY': 60, // Black Friday (Nov 24-Dec 1)
-    'CYBERSUNDAY': 60, // Cyber Sunday (Dec 2-8)
-    'XMAS': 30, // Christmas offer (Dec 20-31)
+    'NEWYEAR2026': 30,
+    'NEWYEAR2027': 30,
+    'RAMADAN2026': 30,
+    'EID2026': 30,
+    'SUMMER': 30,
+    'BLACKFRIDAY': 60,
+    'CYBERSUNDAY': 60,
+    'XMAS': 30,
     // ── COMMUNITY: Special Groups ──────────────────────────────────────────
-    'STUDENT': 180, // 6-month discount for verified students
-    'TEACHER': 180, // 6-month discount for teachers
-    'NONPROFIT': 365, // 1-year discount for nonprofits
-    'FAMILY': 90, // 90 days for family groups
+    'STUDENT': 90,
+    'TEACHER': 90,
+    'NONPROFIT': 90,
+    'FAMILY': 90,
     // ── REFERRAL: Growth Programs ──────────────────────────────────────────
-    'FRIENDREF': 30, // 30-day referral bonus
-    'REFER10PLUS': 60, // 60 days for referring 10+ friends
-    'AMBASSADOR': null, // Lifetime for brand ambassadors
-    // ── SPECIAL: Limited Opportunities ───────────────────────────────────────
-    'BIRTHDAY': 30, // Birthday month discount
-    'ANNIVERSARY': 90, // Anniversary celebration
-    'FEEDBACK': 30, // For user feedback/surveys
-    'SOCIAL': 14, // For social media shares
+    'FRIENDREF': 30,
+    'REFER10PLUS': 60,
+    // ── SPECIAL: Limited Opportunities ─────────────────────────────────────
+    'BIRTHDAY': 30,
+    'ANNIVERSARY': 90,
+    'FEEDBACK': 30,
+    'SOCIAL': 14,
   };
+
+  // Former lifetime codes. They can no longer be entered, but people who
+  // already activated one before 1.2.0 keep their access (not taken away
+  // in an update).
+  static const Set<String> retiredLifetimeCodes = {
+    'FOUNDER',
+    'EARLYBIRD',
+    'AMBASSADOR',
+  };
+
+  // Google Play redeem page (Play promo codes for our products).
+  static const String playRedeemUrl = 'https://play.google.com/redeem';
 
   // ── Premium Features (for display in upgrade screen) ──────────────────────
   // These are displayed in the upgrade/paywall screen to showcase value
