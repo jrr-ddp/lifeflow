@@ -35,9 +35,8 @@
 /// PROMO CODE STRATEGY:
 /// • No lifetime codes (removed 16 Nov 2026); one-off gifts → Google Play promo codes
 /// • BETA codes: up to 90 days for testers
-/// • Seasonal: New Year, Ramadan, EID, Black Friday, etc.
-/// • Community: Student, Teacher, Nonprofit discounts
-/// • Growth: Referral and re-engagement codes
+/// • Seasonal: one code per campaign with a date window (e.g. XMAS2026)
+/// • Always on: WELCOME30, COMEBACK30. See the Promo Codes section for rules
 ///
 /// CONVERSION PSYCHOLOGY:
 /// • Show yearly savings: "Save 50% vs Monthly!"
@@ -84,55 +83,41 @@ class PremiumConfig {
   static const String monthlyProductId = 'lifeflow_premium_monthly:03';
 
   // ── Promo Codes ────────────────────────────────────────────────────────────
-  // Key = code (compared in UPPERCASE), Value = days of access.
-  // Every code is timed and at most [maxPromoDays] (16 Nov 2026: no more
-  // lifetime codes — they sit in the app as plain text, so anyone who guesses
-  // or reads one would get Premium forever). For bigger or one-person offers
-  // use Google Play promo codes (Play Console → Promo codes): single use,
-  // nothing stored in the app, redeemed from the paywall link.
-  // Removed codes are auto-revoked on next launch (see [retiredLifetimeCodes]).
+  // In-app codes: typed on the paywall, checked on the phone (RevenueCat never
+  // sees them). Rules (16 Nov 2026):
+  // • Every code is timed, at most [maxPromoDays]. No lifetime codes — they sit
+  //   in the app as plain text, so anyone could read or guess one.
+  // • Each code works once per phone.
+  // • Seasonal codes only work inside their date window (inclusive, phone's
+  //   local date). Outside it the paywall says "starts on …" / "has ended".
+  // • To stop offering a code, move it to [retiredCodes] — never just delete
+  //   it, or people using it right now lose Premium on update.
+  // • One-person gifts (testers, reviewers, family) → Google Play promo codes
+  //   (Play Console → Promo codes), redeemed from the paywall link.
   static const int maxPromoDays = 90;
-  static const Map<String, int> promoCodes = {
-    // ── BETA: Extended Trial for Testers ───────────────────────────────────
-    'LIFEFLOWBETA': 90,
-    'TESTER90': 90,
-    'BETAFAMILY': 90,
-    // ── ENGAGEMENT: Acquisition & Re-engagement ────────────────────────────
-    'WELCOME30': 30,
-    'WELCOME60': 60,
-    'COMEBACK30': 30,
-    'COMEBACK60': 60,
-    // ── SEASONAL: Time-Limited Offers ──────────────────────────────────────
-    'NEWYEAR2026': 30,
-    'NEWYEAR2027': 30,
-    'RAMADAN2026': 30,
-    'EID2026': 30,
-    'SUMMER': 30,
-    'BLACKFRIDAY': 60,
-    'CYBERSUNDAY': 60,
-    'XMAS': 30,
-    // ── COMMUNITY: Special Groups ──────────────────────────────────────────
-    'STUDENT': 90,
-    'TEACHER': 90,
-    'NONPROFIT': 90,
-    'FAMILY': 90,
-    // ── REFERRAL: Growth Programs ──────────────────────────────────────────
-    'FRIENDREF': 30,
-    'REFER10PLUS': 60,
-    // ── SPECIAL: Limited Opportunities ─────────────────────────────────────
-    'BIRTHDAY': 30,
-    'ANNIVERSARY': 90,
-    'FEEDBACK': 30,
-    'SOCIAL': 14,
+  static const Map<String, PromoOffer> promoCodes = {
+    // Always on
+    'WELCOME30': PromoOffer(30),
+    'COMEBACK30': PromoOffer(30),
+    'LIFEFLOWBETA': PromoOffer(90), // testers
+    // Seasonal campaigns (ads / social posts)
+    'BLACKFRIDAY2026': PromoOffer(30, from: 20261120, until: 20261202),
+    'XMAS2026': PromoOffer(30, from: 20261215, until: 20270105),
+    'NEWYEAR2027': PromoOffer(30, from: 20261226, until: 20270131),
+    'RAMADAN2027': PromoOffer(30, from: 20270201, until: 20270315),
   };
 
-  // Former lifetime codes. They can no longer be entered, but people who
-  // already activated one before 1.2.0 keep their access (not taken away
-  // in an update).
-  static const Set<String> retiredLifetimeCodes = {
-    'FOUNDER',
-    'EARLYBIRD',
-    'AMBASSADOR',
+  // Codes that can no longer be entered. Anyone who activated one before keeps
+  // it until the end date they were given (or for good, for the old lifetime
+  // codes FOUNDER / EARLYBIRD / AMBASSADOR, which were stored without one).
+  static const Set<String> retiredCodes = {
+    'FOUNDER', 'EARLYBIRD', 'AMBASSADOR', //
+    'TESTER90', 'BETAFAMILY', 'WELCOME60', 'COMEBACK60', //
+    'NEWYEAR2026', 'RAMADAN2026', 'EID2026', 'SUMMER', //
+    'BLACKFRIDAY', 'CYBERSUNDAY', 'XMAS', //
+    'STUDENT', 'TEACHER', 'NONPROFIT', 'FAMILY', //
+    'FRIENDREF', 'REFER10PLUS', //
+    'BIRTHDAY', 'ANNIVERSARY', 'FEEDBACK', 'SOCIAL',
   };
 
   // Google Play redeem page (Play promo codes for our products).
@@ -219,4 +204,24 @@ class PremiumFeature {
     required this.description,
     this.category = 'core',
   });
+}
+
+/// One in-app promo code: how many days of Premium it gives and, for
+/// seasonal codes, the dates it can be entered (yyyymmdd, inclusive).
+class PromoOffer {
+  final int days;
+  final int? from;
+  final int? until;
+  const PromoOffer(this.days, {this.from, this.until});
+
+  static int _ymd(DateTime d) => d.year * 10000 + d.month * 100 + d.day;
+
+  static DateTime _date(int ymd) =>
+      DateTime(ymd ~/ 10000, ymd ~/ 100 % 100, ymd % 100);
+
+  bool notStartedOn(DateTime now) => from != null && _ymd(now) < from!;
+  bool endedOn(DateTime now) => until != null && _ymd(now) > until!;
+
+  DateTime? get startDate => from == null ? null : _date(from!);
+  DateTime? get endDate => until == null ? null : _date(until!);
 }

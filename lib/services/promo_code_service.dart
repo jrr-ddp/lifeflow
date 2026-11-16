@@ -2,13 +2,14 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/config/premium_config.dart';
 
-/// Manages offline promo codes that grant timed premium access.
-/// Codes are defined in [PremiumConfig.promoCodes] and stored in SharedPreferences.
+/// Manages in-app promo codes that grant timed premium access.
+/// Codes are defined in [PremiumConfig.promoCodes] and stored in
+/// SharedPreferences (on the phone only — RevenueCat never sees them).
 ///
-/// New activations are always timed (at most [PremiumConfig.maxPromoDays]).
-/// A lifetime code activated before 1.2.0 (see
-/// [PremiumConfig.retiredLifetimeCodes]) keeps working; it just can't be
-/// entered again.
+/// Rules: every activation is timed (at most [PremiumConfig.maxPromoDays]),
+/// each code works once per phone, and seasonal codes only work inside their
+/// date window. A code moved to [PremiumConfig.retiredCodes] can't be entered
+/// any more, but whoever already has it keeps it until its end date.
 class PromoCodeService {
   PromoCodeService._();
   static final PromoCodeService instance = PromoCodeService._();
@@ -17,24 +18,31 @@ class PromoCodeService {
   static const _expiryKey = 'promo_expiry_date';
   static const _usedKey = 'promo_used_codes';
 
-  Future<PromoActivationResult> activate(String raw) async {
-    final code = raw.trim().toUpperCase();
-    final days = PremiumConfig.promoCodes[code];
-    if (days == null) {
+  /// [now] is for tests; the app always uses the current time.
+  Future<PromoActivationResult> activate(String raw, {DateTime? now}) async {
+    final code = raw.replaceAll(RegExp(r'\s'), '').toUpperCase();
+    if (PremiumConfig.retiredCodes.contains(code)) {
+      return PromoActivationResult.ended;
+    }
+    final offer = PremiumConfig.promoCodes[code];
+    if (offer == null) {
       return PromoActivationResult.invalid;
     }
+    final today = now ?? DateTime.now();
+    if (offer.notStartedOn(today)) return PromoActivationResult.notStarted;
+    if (offer.endedOn(today)) return PromoActivationResult.ended;
+
     final prefs = await SharedPreferences.getInstance();
-    // Each code works once per phone (16 Nov 2026), so WELCOME30 can't be
-    // typed again every month.
+    // Each code works once per phone, so WELCOME30 can't be typed again
+    // every month.
     final used = prefs.getStringList(_usedKey) ?? const <String>[];
     if (used.contains(code) || prefs.getString(_codeKey) == code) {
       return PromoActivationResult.alreadyUsed;
     }
     await prefs.setStringList(_usedKey, [...used, code]);
     await prefs.setString(_codeKey, code);
-    final expiry = DateTime.now().add(
-      Duration(days: days.clamp(1, PremiumConfig.maxPromoDays)),
-    );
+    final days = offer.days.clamp(1, PremiumConfig.maxPromoDays);
+    final expiry = today.add(Duration(days: days));
     await prefs.setString(_expiryKey, expiry.toIso8601String());
     debugPrint('✅ Promo activated: $code ($days days)');
     return PromoActivationResult.success;
@@ -45,16 +53,19 @@ class PromoCodeService {
     final code = prefs.getString(_codeKey);
     if (code == null) return false;
     await _rememberUsed(prefs, code);
-    final expiryStr = prefs.getString(_expiryKey);
-    if (expiryStr == null) {
-      // No expiry = a lifetime code from before 1.2.0. Keep only the ones
-      // we really gave out; anything else is revoked.
-      if (PremiumConfig.retiredLifetimeCodes.contains(code)) return true;
+    final known =
+        PremiumConfig.promoCodes.containsKey(code) ||
+        PremiumConfig.retiredCodes.contains(code);
+    if (!known) {
+      // Unknown code (not current, not retired) — revoke silently
       await _clear(prefs);
       return false;
     }
-    if (!PremiumConfig.promoCodes.containsKey(code)) {
-      // Code removed from config in a later version — revoke silently
+    final expiryStr = prefs.getString(_expiryKey);
+    if (expiryStr == null) {
+      // No end date = an old lifetime code from before 1.2.0. Only the
+      // retired lifetime codes were ever stored that way.
+      if (PremiumConfig.retiredCodes.contains(code)) return true;
       await _clear(prefs);
       return false;
     }
@@ -103,4 +114,4 @@ class PromoCodeService {
   }
 }
 
-enum PromoActivationResult { success, invalid, alreadyUsed }
+enum PromoActivationResult { success, invalid, alreadyUsed, notStarted, ended }

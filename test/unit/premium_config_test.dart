@@ -33,49 +33,66 @@ void main() {
       expect(PremiumConfig.promoCodes, isNotEmpty);
     });
 
-    test('no lifetime codes can be entered', () {
-      for (final code in PremiumConfig.retiredLifetimeCodes) {
+    test('no retired code can be entered again', () {
+      for (final code in PremiumConfig.retiredCodes) {
         expect(PremiumConfig.promoCodes.containsKey(code), isFalse,
             reason: code);
       }
     });
 
-    test('every code is at most 90 days', () {
-      for (final entry in PremiumConfig.promoCodes.entries) {
-        expect(entry.value <= PremiumConfig.maxPromoDays, isTrue,
-            reason: entry.key);
+    test('old lifetime codes are retired, not deleted', () {
+      for (final code in ['FOUNDER', 'EARLYBIRD', 'AMBASSADOR']) {
+        expect(PremiumConfig.retiredCodes, contains(code));
       }
     });
 
-    test('WELCOME30 code grants 30 days', () {
-      expect(PremiumConfig.promoCodes['WELCOME30'], 30);
+    test('every code gives 1 to 90 days', () {
+      for (final e in PremiumConfig.promoCodes.entries) {
+        expect(e.value.days > 0 && e.value.days <= PremiumConfig.maxPromoDays,
+            isTrue, reason: e.key);
+      }
     });
 
-    test('LIFEFLOWBETA code grants 90 days', () {
-      expect(PremiumConfig.promoCodes['LIFEFLOWBETA'], 90);
+    test('every date window is a real range (start before end)', () {
+      for (final e in PremiumConfig.promoCodes.entries) {
+        final start = e.value.startDate;
+        final end = e.value.endDate;
+        if (start != null && end != null) {
+          expect(start.isBefore(end), isTrue, reason: e.key);
+        }
+        // yyyymmdd must survive the round trip (no 20261332 typos)
+        if (e.value.from != null) {
+          expect(start!.month, e.value.from! ~/ 100 % 100, reason: e.key);
+          expect(start.day, e.value.from! % 100, reason: e.key);
+        }
+        if (e.value.until != null) {
+          expect(end!.month, e.value.until! ~/ 100 % 100, reason: e.key);
+          expect(end.day, e.value.until! % 100, reason: e.key);
+        }
+      }
     });
 
-    test('BLACKFRIDAY code grants 60 days', () {
-      expect(PremiumConfig.promoCodes['BLACKFRIDAY'], 60);
-    });
-
-    test('STUDENT code grants 90 days', () {
-      expect(PremiumConfig.promoCodes['STUDENT'], 90);
+    test('campaign codes and windows', () {
+      final xmas = PremiumConfig.promoCodes['XMAS2026']!;
+      expect(xmas.days, 30);
+      expect(xmas.notStartedOn(DateTime(2026, 12, 14, 23, 59)), isTrue);
+      expect(xmas.notStartedOn(DateTime(2026, 12, 15)), isFalse);
+      expect(xmas.endedOn(DateTime(2027, 1, 5, 23, 59)), isFalse);
+      expect(xmas.endedOn(DateTime(2027, 1, 6)), isTrue);
+      expect(PremiumConfig.promoCodes['NEWYEAR2027']!.days, 30);
+      expect(PremiumConfig.promoCodes['WELCOME30']!.days, 30);
+      expect(PremiumConfig.promoCodes['WELCOME30']!.from, isNull);
     });
 
     test('unknown code is not in map', () {
       expect(PremiumConfig.promoCodes.containsKey('NOTACODE'), isFalse);
     });
 
-    test('all timed codes have positive day count', () {
-      for (final entry in PremiumConfig.promoCodes.entries) {
-        expect(entry.value > 0, isTrue,
-            reason: '${entry.key} must have a positive day count');
-      }
-    });
-
     test('codes are stored in UPPERCASE keys', () {
-      for (final key in PremiumConfig.promoCodes.keys) {
+      for (final key in [
+        ...PremiumConfig.promoCodes.keys,
+        ...PremiumConfig.retiredCodes,
+      ]) {
         expect(key, equals(key.toUpperCase()),
             reason: 'Promo key "$key" must be UPPERCASE');
       }

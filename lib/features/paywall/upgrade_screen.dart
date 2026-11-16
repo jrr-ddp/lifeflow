@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:purchases_flutter/purchases_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../app/theme/lifeflow_theme.dart';
@@ -873,7 +874,7 @@ class _PromoCodeSectionState extends State<_PromoCodeSection> {
   }
 
   Future<void> _apply() async {
-    final code = _controller.text.trim().toUpperCase();
+    final code = _controller.text.replaceAll(RegExp(r'\s'), '').toUpperCase();
     if (code.isEmpty) {
       return;
     }
@@ -894,12 +895,27 @@ class _PromoCodeSectionState extends State<_PromoCodeSection> {
       widget.onActivated();
     } else {
       setState(() {
-        _error = result == PromoActivationResult.alreadyUsed
-            ? 'This code was already used on this phone. '
-                  'Each code works once.'
-            : 'Invalid promo code. Please check and try again.';
+        _error = _messageFor(result, code);
         _applying = false;
       });
+    }
+  }
+
+  String _messageFor(PromoActivationResult result, String code) {
+    final start = PremiumConfig.promoCodes[code]?.startDate;
+    switch (result) {
+      case PromoActivationResult.alreadyUsed:
+        return 'This code was already used on this phone. '
+            'Each code works once.';
+      case PromoActivationResult.notStarted:
+        return start == null
+            ? 'This offer has not started yet.'
+            : 'This offer starts on ${DateFormat('d MMM yyyy').format(start)}.';
+      case PromoActivationResult.ended:
+        return 'This offer has ended.';
+      case PromoActivationResult.invalid:
+      case PromoActivationResult.success:
+        return 'Invalid promo code. Please check and try again.';
     }
   }
 

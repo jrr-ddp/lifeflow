@@ -3,11 +3,29 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:lifeflow/core/config/premium_config.dart';
 import 'package:lifeflow/services/promo_code_service.dart';
 
+final _svc = PromoCodeService.instance;
+
 /// A code saved with no expiry, the way lifetime codes were stored before 1.2.0.
 Future<void> _grandfather(String code) async {
   final prefs = await SharedPreferences.getInstance();
   await prefs.setString('promo_active_code', code);
   await prefs.remove('promo_expiry_date');
+}
+
+/// A code activated earlier that is still running for [daysLeft] more days.
+Future<void> _activeFromBefore(String code, int daysLeft) async {
+  final prefs = await SharedPreferences.getInstance();
+  await prefs.setString('promo_active_code', code);
+  await prefs.setString(
+    'promo_expiry_date',
+    DateTime.now().add(Duration(days: daysLeft)).toIso8601String(),
+  );
+}
+
+Future<void> _expireNow() async {
+  final prefs = await SharedPreferences.getInstance();
+  final past = DateTime.now().subtract(const Duration(days: 1));
+  await prefs.setString('promo_expiry_date', past.toIso8601String());
 }
 
 void main() {
@@ -16,179 +34,179 @@ void main() {
   });
 
   group('PromoCodeService.activate', () {
-    test('returns invalid for completely unknown code', () async {
-      final result = await PromoCodeService.instance.activate('NOTAVALIDCODE');
-      expect(result, PromoActivationResult.invalid);
-    });
-
-    test('returns invalid for empty string', () async {
-      final result = await PromoCodeService.instance.activate('');
-      expect(result, PromoActivationResult.invalid);
-    });
-
-    test('returns invalid for whitespace-only input', () async {
-      final result = await PromoCodeService.instance.activate('   ');
-      expect(result, PromoActivationResult.invalid);
-    });
-
-    test('returns success for a valid timed code (WELCOME30)', () async {
-      final result = await PromoCodeService.instance.activate('WELCOME30');
-      expect(result, PromoActivationResult.success);
-    });
-
-    test('lifetime codes can no longer be entered (FOUNDER, EARLYBIRD, AMBASSADOR)', () async {
-      for (final code in ['FOUNDER', 'EARLYBIRD', 'AMBASSADOR']) {
-        expect(await PromoCodeService.instance.activate(code),
-            PromoActivationResult.invalid, reason: code);
+    test('returns invalid for unknown, empty and blank input', () async {
+      for (final raw in ['NOTAVALIDCODE', '', '   ']) {
+        expect(
+          await _svc.activate(raw),
+          PromoActivationResult.invalid,
+          reason: raw,
+        );
       }
     });
 
-    test('every new activation is timed and at most 90 days', () async {
-      for (final code in PremiumConfig.promoCodes.keys) {
+    test('returns success for an always-on code (WELCOME30)', () async {
+      expect(await _svc.activate('WELCOME30'), PromoActivationResult.success);
+    });
+
+    test('activation is case-insensitive', () async {
+      expect(await _svc.activate('welcome30'), PromoActivationResult.success);
+      SharedPreferences.setMockInitialValues({});
+      expect(await _svc.activate('Comeback30'), PromoActivationResult.success);
+    });
+
+    test('spaces inside a typed code are ignored ("Xmas 2026")', () async {
+      expect(
+        await _svc.activate(' Xmas 2026 ', now: DateTime(2026, 12, 20)),
+        PromoActivationResult.success,
+      );
+      expect(await _svc.activeCode, 'XMAS2026');
+    });
+
+    test('retired codes say "ended" (FOUNDER, STUDENT, old XMAS)', () async {
+      for (final code in ['FOUNDER', 'founder', 'STUDENT', 'XMAS']) {
+        expect(
+          await _svc.activate(code),
+          PromoActivationResult.ended,
+          reason: code,
+        );
+      }
+      expect(await _svc.isActive, isFalse);
+    });
+
+    test('every code gives its days inside its window, at most 90', () async {
+      for (final e in PremiumConfig.promoCodes.entries) {
         SharedPreferences.setMockInitialValues({});
-        await PromoCodeService.instance.activate(code);
-        final expiry = await PromoCodeService.instance.expiryDate;
-        expect(expiry, isNotNull, reason: code);
-        expect(expiry!.difference(DateTime.now()).inDays <= 90, isTrue,
-            reason: code);
+        final now = e.value.startDate ?? DateTime(2026, 11, 16);
+        expect(
+          await _svc.activate(e.key, now: now),
+          PromoActivationResult.success,
+          reason: e.key,
+        );
+        final prefs = await SharedPreferences.getInstance();
+        final expiry = DateTime.parse(prefs.getString('promo_expiry_date')!);
+        final days = expiry.difference(now).inDays;
+        expect(days, e.value.days, reason: e.key);
+        expect(days <= 90, isTrue, reason: e.key);
       }
-    });
-
-    test('activation is case-insensitive — lowercase accepted', () async {
-      final result = await PromoCodeService.instance.activate('welcome30');
-      expect(result, PromoActivationResult.success);
-    });
-
-    test('activation is case-insensitive — mixed case accepted', () async {
-      final result = await PromoCodeService.instance.activate('Welcome30');
-      expect(result, PromoActivationResult.success);
     });
   });
 
-  group('PromoCodeService one use per phone', () {
-    test('a code cannot be activated again after it expires', () async {
-      await PromoCodeService.instance.activate('WELCOME30');
+  group('Seasonal date windows', () {
+    test('XMAS2026 before 15 Dec: not started, nothing saved', () async {
+      expect(
+        await _svc.activate('XMAS2026', now: DateTime(2026, 12, 14, 22)),
+        PromoActivationResult.notStarted,
+      );
       final prefs = await SharedPreferences.getInstance();
-      final past = DateTime.now().subtract(const Duration(days: 1));
-      await prefs.setString('promo_expiry_date', past.toIso8601String());
-      expect(await PromoCodeService.instance.isActive, isFalse);
-      expect(await PromoCodeService.instance.activate('welcome30'),
-          PromoActivationResult.alreadyUsed);
-      expect(await PromoCodeService.instance.isActive, isFalse);
+      expect(prefs.getString('promo_active_code'), isNull);
+      expect(prefs.getStringList('promo_used_codes'), isNull);
+    });
+
+    test('XMAS2026 works on the first and last day', () async {
+      expect(
+        await _svc.activate('XMAS2026', now: DateTime(2026, 12, 15, 0, 1)),
+        PromoActivationResult.success,
+      );
+      SharedPreferences.setMockInitialValues({});
+      expect(
+        await _svc.activate('XMAS2026', now: DateTime(2027, 1, 5, 23, 59)),
+        PromoActivationResult.success,
+      );
+    });
+
+    test('XMAS2026 after 5 Jan: ended', () async {
+      expect(
+        await _svc.activate('XMAS2026', now: DateTime(2027, 1, 6)),
+        PromoActivationResult.ended,
+      );
+    });
+
+    test('a not-started code can still be used once it starts', () async {
+      await _svc.activate('NEWYEAR2027', now: DateTime(2026, 12, 1));
+      expect(
+        await _svc.activate('NEWYEAR2027', now: DateTime(2026, 12, 26)),
+        PromoActivationResult.success,
+      );
+    });
+  });
+
+  group('One use per phone', () {
+    test('a code cannot be activated again after it expires', () async {
+      await _svc.activate('WELCOME30');
+      await _expireNow();
+      expect(await _svc.isActive, isFalse);
+      expect(
+        await _svc.activate('welcome30'),
+        PromoActivationResult.alreadyUsed,
+      );
+      expect(await _svc.isActive, isFalse);
     });
 
     test('a different code still works after one expires', () async {
-      await PromoCodeService.instance.activate('WELCOME30');
-      final prefs = await SharedPreferences.getInstance();
-      final past = DateTime.now().subtract(const Duration(days: 1));
-      await prefs.setString('promo_expiry_date', past.toIso8601String());
-      await PromoCodeService.instance.isActive;
-      expect(await PromoCodeService.instance.activate('COMEBACK30'),
-          PromoActivationResult.success);
+      await _svc.activate('WELCOME30');
+      await _expireNow();
+      await _svc.isActive;
+      expect(await _svc.activate('COMEBACK30'), PromoActivationResult.success);
     });
 
-    test('a code active from before 1.2.0 is added to the used list', () async {
+    test('a code active from before 1.2.0 goes on the used list', () async {
+      await _activeFromBefore('WELCOME30', 5);
+      expect(await _svc.isActive, isTrue);
       final prefs = await SharedPreferences.getInstance();
-      final later = DateTime.now().add(const Duration(days: 5));
-      await prefs.setString('promo_active_code', 'WELCOME60');
-      await prefs.setString('promo_expiry_date', later.toIso8601String());
-      expect(await PromoCodeService.instance.isActive, isTrue);
-      expect(prefs.getStringList('promo_used_codes'), contains('WELCOME60'));
+      expect(prefs.getStringList('promo_used_codes'), contains('WELCOME30'));
     });
   });
 
-  group('PromoCodeService.isActive', () {
-    test('false when nothing has been activated', () async {
-      expect(await PromoCodeService.instance.isActive, isFalse);
-    });
-
-    test('lifetime code activated before 1.2.0 keeps working', () async {
+  group('Codes people already have (update must not take them away)', () {
+    test('old lifetime code keeps working', () async {
       await _grandfather('FOUNDER');
-      expect(await PromoCodeService.instance.isActive, isTrue);
+      expect(await _svc.isActive, isTrue);
+      expect(await _svc.daysLeft, 9999);
+      expect(await _svc.expiryDate, isNull);
     });
 
-    test('no-expiry entry for any other code is revoked', () async {
+    test('retired timed code keeps working until its end date', () async {
+      await _activeFromBefore('BETAFAMILY', 200);
+      expect(await _svc.isActive, isTrue);
+      expect(await _svc.activeCode, 'BETAFAMILY');
+    });
+
+    test('retired timed code stops after its end date', () async {
+      await _activeFromBefore('STUDENT', 3);
+      await _expireNow();
+      expect(await _svc.isActive, isFalse);
+    });
+
+    test('no-end-date entry for a non-lifetime code is revoked', () async {
       await _grandfather('WELCOME30');
-      expect(await PromoCodeService.instance.isActive, isFalse);
+      expect(await _svc.isActive, isFalse);
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getString('promo_active_code'), isNull);
     });
 
-    test('true after activating a timed code that has not expired', () async {
-      await PromoCodeService.instance.activate('WELCOME30');
-      expect(await PromoCodeService.instance.isActive, isTrue);
-    });
-
-    test('false after an expired timed code (manually injected past date)', () async {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('promo_active_code', 'WELCOME30');
-      final yesterday = DateTime.now().subtract(const Duration(days: 1));
-      await prefs.setString('promo_expiry_date', yesterday.toIso8601String());
-
-      expect(await PromoCodeService.instance.isActive, isFalse);
-    });
-
-    test('false after code is expired — prefs are cleaned up', () async {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('promo_active_code', 'WELCOME30');
-      final yesterday = DateTime.now().subtract(const Duration(days: 1));
-      await prefs.setString('promo_expiry_date', yesterday.toIso8601String());
-
-      await PromoCodeService.instance.isActive; // triggers cleanup
-      expect(prefs.getString('promo_active_code'), isNull);
+    test('a code that is neither current nor retired is revoked', () async {
+      await _activeFromBefore('MADEUPCODE', 10);
+      expect(await _svc.isActive, isFalse);
     });
   });
 
-  group('PromoCodeService.daysLeft', () {
-    test('returns 9999 for a lifetime code', () async {
-      await _grandfather('FOUNDER');
-      expect(await PromoCodeService.instance.daysLeft, 9999);
+  group('Status', () {
+    test('nothing active by default', () async {
+      expect(await _svc.isActive, isFalse);
+      expect(await _svc.activeCode, isNull);
     });
 
-    test('returns approx 30 for WELCOME30 (activated now)', () async {
-      await PromoCodeService.instance.activate('WELCOME30');
-      final days = await PromoCodeService.instance.daysLeft;
-      // daysLeft = inDays + 1, so fresh activation yields 30 or 31
+    test('daysLeft is about 30 for WELCOME30', () async {
+      await _svc.activate('WELCOME30');
+      final days = await _svc.daysLeft;
       expect(days, greaterThanOrEqualTo(30));
       expect(days, lessThanOrEqualTo(31));
     });
 
-    test('returns approx 90 for LIFEFLOWBETA (activated now)', () async {
-      await PromoCodeService.instance.activate('LIFEFLOWBETA');
-      final days = await PromoCodeService.instance.daysLeft;
-      // daysLeft = inDays + 1, so fresh activation yields 90 or 91
-      expect(days, greaterThanOrEqualTo(90));
-      expect(days, lessThanOrEqualTo(91));
-    });
-  });
-
-  group('PromoCodeService.activeCode', () {
-    test('returns null when no code is active', () async {
-      expect(await PromoCodeService.instance.activeCode, isNull);
-    });
-
-    test('returns the activated code', () async {
-      await PromoCodeService.instance.activate('WELCOME60');
-      expect(await PromoCodeService.instance.activeCode, 'WELCOME60');
-    });
-
-    test('returns uppercased code even when activated with lowercase', () async {
-      await PromoCodeService.instance.activate('welcome30');
-      expect(await PromoCodeService.instance.activeCode, 'WELCOME30');
-    });
-  });
-
-  group('PromoCodeService.expiryDate', () {
-    test('returns null for lifetime code', () async {
-      await _grandfather('FOUNDER');
-      expect(await PromoCodeService.instance.expiryDate, isNull);
-    });
-
-    test('returns a future date for timed code', () async {
-      await PromoCodeService.instance.activate('WELCOME30');
-      final expiry = await PromoCodeService.instance.expiryDate;
-      expect(expiry, isNotNull);
-      expect(expiry!.isAfter(DateTime.now()), isTrue);
+    test('activeCode is upper-cased; expiryDate is in the future', () async {
+      await _svc.activate('welcome30');
+      expect(await _svc.activeCode, 'WELCOME30');
+      expect((await _svc.expiryDate)!.isAfter(DateTime.now()), isTrue);
     });
   });
 }
