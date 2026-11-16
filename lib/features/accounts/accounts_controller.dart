@@ -6,6 +6,11 @@ class AccountsState {
   final List<Account> accounts;
   final Map<int, double> balances;
   final Map<int, double> committedAmounts;
+
+  /// Archived accounts — hidden from the cards, totals and pickers, but kept
+  /// with all their history so they can be restored. Their balances are in
+  /// [balances] too.
+  final List<Account> archived;
   final bool isLoading;
   final String? error;
 
@@ -13,6 +18,7 @@ class AccountsState {
     this.accounts = const [],
     this.balances = const {},
     this.committedAmounts = const {},
+    this.archived = const [],
     this.isLoading = false,
     this.error,
   });
@@ -21,6 +27,7 @@ class AccountsState {
     List<Account>? accounts,
     Map<int, double>? balances,
     Map<int, double>? committedAmounts,
+    List<Account>? archived,
     bool? isLoading,
     String? error,
   }) {
@@ -28,6 +35,7 @@ class AccountsState {
       accounts: accounts ?? this.accounts,
       balances: balances ?? this.balances,
       committedAmounts: committedAmounts ?? this.committedAmounts,
+      archived: archived ?? this.archived,
       isLoading: isLoading ?? this.isLoading,
       error: error,
     );
@@ -44,8 +52,9 @@ class AccountsState {
     for (final account in accounts) {
       final cur = account.currency;
       final balance = balances[account.id] ?? 0;
-      final contribution =
-          account.type == AccountType.creditCard ? -balance : balance;
+      final contribution = account.type == AccountType.creditCard
+          ? -balance
+          : balance;
       result[cur] = (result[cur] ?? 0) + contribution;
     }
     return result;
@@ -100,8 +109,8 @@ class AccountsState {
 
 class AccountsController extends StateNotifier<AccountsState> {
   AccountsController({AccountRepository? accountRepo})
-      : _repo = accountRepo ?? AccountRepository(),
-        super(const AccountsState());
+    : _repo = accountRepo ?? AccountRepository(),
+      super(const AccountsState());
 
   final AccountRepository _repo;
 
@@ -111,10 +120,18 @@ class AccountsController extends StateNotifier<AccountsState> {
       final accounts = await _repo.getAll();
       final balances = await _repo.getAllBalances();
       final committed = await _repo.getAllCommittedAmounts();
+      final archived = (await _repo.getAllIncludingArchived())
+          .where((a) => a.isArchived)
+          .toList();
+      final allBalances = {...balances};
+      for (final a in archived) {
+        allBalances[a.id] = await _repo.getBalance(a.id);
+      }
       state = state.copyWith(
         accounts: accounts,
-        balances: balances,
+        balances: allBalances,
         committedAmounts: committed,
+        archived: archived,
         isLoading: false,
       );
     } catch (e) {
@@ -125,6 +142,16 @@ class AccountsController extends StateNotifier<AccountsState> {
   Future<void> archive(int id) async {
     try {
       await _repo.archive(id);
+      await loadData();
+    } catch (e) {
+      state = state.copyWith(error: e.toString());
+    }
+  }
+
+  /// Brings an archived account back to the active list.
+  Future<void> unarchive(int id) async {
+    try {
+      await _repo.unarchive(id);
       await loadData();
     } catch (e) {
       state = state.copyWith(error: e.toString());

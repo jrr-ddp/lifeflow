@@ -120,6 +120,8 @@ class FakeAccountsController extends AccountsController {
   @override
   Future<void> archive(int id) async {}
   @override
+  Future<void> unarchive(int id) async {}
+  @override
   Future<bool> deleteIfEmpty(int id) async => true;
 }
 

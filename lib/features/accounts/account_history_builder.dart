@@ -27,6 +27,7 @@ List<AccountHistoryEntry> buildAccountHistory({
   required List<Transfer> transfersIn,
   required Map<int, String> accountNamesById,
   required Map<int, String> categoryNamesById,
+  Map<int, ({String iconKey, int? colorValue})> categoryStylesById = const {},
 }) {
   final isCard = account.type == AccountType.creditCard;
   final accountCurrency = account.currency;
@@ -68,9 +69,7 @@ List<AccountHistoryEntry> buildAccountHistory({
     entries.add(
       AccountHistoryEntry(
         date: t.date,
-        kind: isIncome
-            ? AccountHistoryKind.income
-            : AccountHistoryKind.expense,
+        kind: isIncome ? AccountHistoryKind.income : AccountHistoryKind.expense,
         source: AccountHistorySource.transaction,
         sourceId: t.id,
         title: title,
@@ -81,6 +80,9 @@ List<AccountHistoryEntry> buildAccountHistory({
         signedDelta: counted ? delta : 0,
         countedInBalance: counted,
         exclusion: exclusion,
+        categoryId: t.categoryId,
+        categoryIconKey: categoryStylesById[t.categoryId]?.iconKey,
+        categoryColorValue: categoryStylesById[t.categoryId]?.colorValue,
       ),
     );
   }

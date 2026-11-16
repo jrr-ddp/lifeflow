@@ -10,6 +10,7 @@ import 'package:lifeflow/core/utils/category_colors.dart';
 import 'package:lifeflow/core/widgets/icon_picker.dart';
 import 'package:lifeflow/core/widgets/lifeflow_fab.dart';
 import 'package:lifeflow/core/widgets/currency_symbol.dart';
+import 'package:lifeflow/core/widgets/life_dialog.dart';
 import 'package:lifeflow/core/widgets/motion.dart';
 import 'package:lifeflow/core/widgets/premium_gate.dart';
 import 'package:lifeflow/data/models/account.dart';
@@ -19,6 +20,7 @@ import 'account_month_summary.dart';
 import 'accounts_controller.dart';
 import 'add_edit_account_screen.dart';
 import 'add_transfer_screen.dart';
+import 'archived_accounts_screen.dart';
 import 'widgets/account_card.dart';
 
 class AccountsScreen extends ConsumerStatefulWidget {
@@ -72,6 +74,15 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
         scrolledUnderElevation: 0,
         title: const Text('My Accounts'),
         actions: [
+          if (state.archived.isNotEmpty)
+            IconButton(
+              tooltip: 'Archived accounts',
+              onPressed: () => _openArchived(context),
+              icon: Badge.count(
+                count: state.archived.length,
+                child: const Icon(Icons.inventory_2_outlined),
+              ),
+            ),
           IconButton(
             icon: const Icon(Icons.swap_horiz),
             tooltip: 'New Transfer',
@@ -314,6 +325,51 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
     if (mounted) _reload();
   }
 
+  Future<void> _openArchived(BuildContext context) async {
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(builder: (_) => const ArchivedAccountsScreen()),
+    );
+    if (mounted) _reload();
+  }
+
+  Future<void> _archive(BuildContext context, Account account) async {
+    final ok = await showLifeConfirm(
+      context,
+      icon: Icons.inventory_2_outlined,
+      tone: LifeTone.warning,
+      title: 'Archive ${account.name}?',
+      message: 'It will be hidden from your cards, totals and account lists.',
+      bullets: const [
+        'All its transactions and transfers are kept',
+        'You can restore it anytime from Archived accounts '
+            '(the box icon at the top)',
+      ],
+      confirmLabel: 'Archive',
+      confirmIcon: Icons.inventory_2_outlined,
+    );
+    if (!ok || !mounted) return;
+    final notifier = ref.read(accountsProvider.notifier);
+    await notifier.archive(account.id);
+    if (!context.mounted) return;
+    setState(() => _page = 0);
+    if (_pager.hasClients) _pager.jumpToPage(0);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('${account.name} archived'),
+          duration: const Duration(seconds: 5),
+          // With an action a snackbar stays until tapped by default.
+          persist: false,
+          action: SnackBarAction(
+            label: 'Undo',
+            onPressed: () => notifier.unarchive(account.id),
+          ),
+        ),
+      );
+  }
+
   Future<void> _openTransfer(
     BuildContext context, {
     Account? fromAccount,
@@ -385,13 +441,11 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
               leading: const Icon(Icons.archive_outlined),
               title: const Text('Archive Account'),
               subtitle: const Text(
-                'Hidden from active list — all data is preserved',
+                'Hidden from active list — all data is kept, restore anytime',
               ),
-              onTap: () async {
+              onTap: () {
                 Navigator.pop(ctx);
-                await ref.read(accountsProvider.notifier).archive(account.id);
-                if (!mounted) return;
-                context.showSuccess('Account archived');
+                _archive(context, account);
               },
             ),
             ListTile(
@@ -469,6 +523,17 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
               icon: const Icon(Icons.add),
               label: const Text('Add Your First Account'),
             ),
+            if (ref.watch(accountsProvider).archived.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              TextButton.icon(
+                onPressed: () => _openArchived(context),
+                icon: const Icon(Icons.inventory_2_outlined),
+                label: Text(
+                  'View archived accounts '
+                  '(${ref.watch(accountsProvider).archived.length})',
+                ),
+              ),
+            ],
           ],
         ),
       ),

@@ -29,7 +29,40 @@ void main() {
 
   setUp(() {
     mockRepo = MockAccountRepository();
+    when(
+      () => mockRepo.getAllIncludingArchived(),
+    ).thenAnswer((_) async => []);
     controller = AccountsController(accountRepo: mockRepo);
+  });
+
+  group('AccountsController archived accounts', () {
+    test('loads archived accounts with their balances', () async {
+      final old = _makeAccount(id: 9)..isArchived = true;
+      when(() => mockRepo.getAll()).thenAnswer((_) async => []);
+      when(() => mockRepo.getAllBalances()).thenAnswer((_) async => {});
+      when(() => mockRepo.getAllCommittedAmounts()).thenAnswer((_) async => {});
+      when(
+        () => mockRepo.getAllIncludingArchived(),
+      ).thenAnswer((_) async => [old, _makeAccount(id: 1)]);
+      when(() => mockRepo.getBalance(9)).thenAnswer((_) async => 120.0);
+
+      await controller.loadData();
+
+      expect(controller.state.archived.map((a) => a.id), [9]);
+      expect(controller.state.balances[9], 120.0);
+    });
+
+    test('unarchive restores and reloads', () async {
+      when(() => mockRepo.unarchive(9)).thenAnswer((_) async {});
+      when(() => mockRepo.getAll()).thenAnswer((_) async => []);
+      when(() => mockRepo.getAllBalances()).thenAnswer((_) async => {});
+      when(() => mockRepo.getAllCommittedAmounts()).thenAnswer((_) async => {});
+
+      await controller.unarchive(9);
+
+      verify(() => mockRepo.unarchive(9)).called(1);
+      verify(() => mockRepo.getAll()).called(1);
+    });
   });
 
   // ── loadData ──────────────────────────────────────────────────────────────────

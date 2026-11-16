@@ -262,6 +262,10 @@ class AccountRepository {
       transfersIn: transfersIn,
       accountNamesById: accountNameById,
       categoryNamesById: categoryNameById,
+      categoryStylesById: {
+        for (final Category c in allCats)
+          c.id: (iconKey: c.iconKey, colorValue: c.colorValue),
+      },
     );
   }
 }

@@ -42,7 +42,16 @@ class AccountHistoryEntry {
     this.counterpartyName,
     this.exclusion,
     this.runningBalance,
+    this.categoryId,
+    this.categoryIconKey,
+    this.categoryColorValue,
   });
+
+  /// The (primary) category of a transaction row — null for transfers and
+  /// the opening row. Used only to draw the row's icon and colour.
+  final int? categoryId;
+  final String? categoryIconKey;
+  final int? categoryColorValue;
 
   final DateTime date;
   final AccountHistoryKind kind;

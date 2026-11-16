@@ -4,7 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import 'package:lifeflow/app/theme/lifeflow_theme.dart';
+import 'package:lifeflow/core/utils/category_colors.dart';
 import 'package:lifeflow/core/widgets/currency_symbol.dart';
+import 'package:lifeflow/core/widgets/form_section.dart';
+import 'package:lifeflow/core/widgets/icon_picker.dart';
 import 'package:lifeflow/data/models/account.dart';
 import 'package:lifeflow/data/models/currency_model.dart';
 import 'package:lifeflow/data/repositories/transaction_repository.dart';
@@ -16,12 +19,13 @@ import 'account_history_entry.dart';
 import 'accounts_controller.dart';
 import 'add_edit_account_screen.dart';
 import 'add_transfer_screen.dart';
+import 'widgets/account_card.dart';
 
 enum _HistoryFilter { all, inflow, outflow }
 
 /// Time-ordered list of every transaction and transfer leg that touched one
-/// account, with a running balance. Reached from the account long-press menu
-/// and by tapping an account's balance on the Accounts screen.
+/// account, with a running balance. Reached from the account card, the
+/// History button and the account options sheet.
 class AccountHistoryScreen extends ConsumerStatefulWidget {
   const AccountHistoryScreen({super.key, required this.account});
 
@@ -34,13 +38,22 @@ class AccountHistoryScreen extends ConsumerStatefulWidget {
 
 class _AccountHistoryScreenState extends ConsumerState<AccountHistoryScreen> {
   _HistoryFilter _filter = _HistoryFilter.all;
+  final _search = TextEditingController();
+  String _query = '';
 
-  bool get _isCard => widget.account.type == AccountType.creditCard;
+  Account get _account => widget.account;
+  bool get _isCard => _account.type == AccountType.creditCard;
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final colors = LifeFlowScreenTheme.accounts(context);
-    final async = ref.watch(accountHistoryProvider(widget.account.id));
+    final async = ref.watch(accountHistoryProvider(_account.id));
 
     return Scaffold(
       backgroundColor: colors.body,
@@ -49,22 +62,9 @@ class _AccountHistoryScreenState extends ConsumerState<AccountHistoryScreen> {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              widget.account.name,
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-              overflow: TextOverflow.ellipsis,
-            ),
-            Text(
-              'History',
-              style: TextStyle(
-                fontSize: 12,
-                color: Theme.of(context).textTheme.bodySmall?.color,
-              ),
-            ),
-          ],
+        title: Text(
+          '${_account.name} · History',
+          overflow: TextOverflow.ellipsis,
         ),
       ),
       body: async.when(
@@ -72,8 +72,10 @@ class _AccountHistoryScreenState extends ConsumerState<AccountHistoryScreen> {
         error: (e, _) => Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
-            child: Text('Could not load history.\n$e',
-                textAlign: TextAlign.center),
+            child: Text(
+              'Could not load history.\n$e',
+              textAlign: TextAlign.center,
+            ),
           ),
         ),
         data: (entries) => _buildContent(context, colors, entries),
@@ -86,421 +88,287 @@ class _AccountHistoryScreenState extends ConsumerState<AccountHistoryScreen> {
     LifeFlowScreenColors colors,
     List<AccountHistoryEntry> entries,
   ) {
-    // Totals are always computed from the full list, not the current filter.
+    // Totals always come from the full list, not the current filter.
     double totalIn = 0;
     double totalOut = 0;
     for (final e in entries) {
-      if (e.kind == AccountHistoryKind.opening) continue;
-      if (!e.countedInBalance) continue;
+      if (e.kind == AccountHistoryKind.opening || !e.countedInBalance) {
+        continue;
+      }
       if (e.isInflow) {
         totalIn += e.amount;
       } else {
         totalOut += e.amount;
       }
     }
-    final current = entries
-            .firstWhere(
-              (e) => e.runningBalance != null,
-              orElse: () => AccountHistoryEntry(
-                date: DateTime.now(),
-                kind: AccountHistoryKind.opening,
-                source: AccountHistorySource.opening,
-                sourceId: -1,
-                title: '',
-                currency: widget.account.currency,
-                amount: 0,
-                isInflow: true,
-                signedDelta: 0,
-                countedInBalance: true,
-                runningBalance: _isCard ? 0 : widget.account.initialBalance,
-              ),
-            )
-            .runningBalance ??
-        (_isCard ? 0 : widget.account.initialBalance);
+    final current =
+        entries
+            .where((e) => e.runningBalance != null)
+            .firstOrNull
+            ?.runningBalance ??
+        (_isCard ? 0.0 : _account.initialBalance);
 
-    final filtered = entries.where(_matchesFilter).toList();
+    final filtered = entries.where(_matches).toList();
 
     return RefreshIndicator(
       onRefresh: () async =>
-          ref.invalidate(accountHistoryProvider(widget.account.id)),
+          ref.invalidate(accountHistoryProvider(_account.id)),
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
         children: [
-          _buildSummary(context, colors, current, totalIn, totalOut),
-          const SizedBox(height: 16),
-          _buildFilterChips(context),
-          const SizedBox(height: 8),
-          if (filtered.isEmpty)
-            _buildEmpty(context)
-          else
-            ..._buildGroupedRows(context, colors, filtered),
-        ],
-      ),
-    );
-  }
-
-  bool _matchesFilter(AccountHistoryEntry e) {
-    switch (_filter) {
-      case _HistoryFilter.all:
-        return true;
-      case _HistoryFilter.inflow:
-        return e.kind != AccountHistoryKind.opening && e.isInflow;
-      case _HistoryFilter.outflow:
-        return e.kind != AccountHistoryKind.opening && !e.isInflow;
-    }
-  }
-
-  // ─── Summary card ────────────────────────────────────────────────────────
-
-  Widget _buildSummary(
-    BuildContext context,
-    LifeFlowScreenColors colors,
-    double current,
-    double totalIn,
-    double totalOut,
-  ) {
-    final cur = Currencies.fromCode(widget.account.currency);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
-        border: Border.all(color: Theme.of(context).dividerColor),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.12 : 0.04),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
+          _Header(
+            account: _account,
+            current: current,
+            totalIn: totalIn,
+            totalOut: totalOut,
+            count: entries
+                .where((e) => e.kind != AccountHistoryKind.opening)
+                .length,
           ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            _isCard ? 'Currently owed' : 'Current balance',
-            style: Theme.of(context).textTheme.bodySmall,
+          const SizedBox(height: 16),
+          _SearchBox(
+            controller: _search,
+            colors: colors,
+            onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
+          ),
+          const SizedBox(height: 10),
+          FormToggle<_HistoryFilter>(
+            colors: colors,
+            selected: _filter,
+            onChanged: (f) {
+              HapticFeedback.selectionClick();
+              setState(() => _filter = f);
+            },
+            options: [
+              const FormToggleOption(
+                value: _HistoryFilter.all,
+                label: 'All',
+                icon: Icons.list_rounded,
+              ),
+              FormToggleOption(
+                value: _HistoryFilter.inflow,
+                label: _isCard ? 'Payments' : 'In',
+                icon: Icons.south_west_rounded,
+                color: _inColor(context),
+              ),
+              FormToggleOption(
+                value: _HistoryFilter.outflow,
+                label: _isCard ? 'Charges' : 'Out',
+                icon: Icons.north_east_rounded,
+                color: _outColor(context),
+              ),
+            ],
           ),
           const SizedBox(height: 4),
-          MoneyText(
-            widget.account.currency,
-            current,
-            signed: true,
-            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: _figureColor(context, current),
-                ),
-          ),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              Expanded(
-                child: _summaryStat(
-                  context,
-                  label: 'Total in',
-                  value: totalIn,
-                  currency: cur,
-                  color: isDark
-                      ? LifeFlowPalette.darkSuccess
-                      : LifeFlowPalette.lightSuccess,
-                  icon: Icons.south_west,
-                ),
-              ),
-              Container(width: 1, height: 34, color: Theme.of(context).dividerColor),
-              Expanded(
-                child: _summaryStat(
-                  context,
-                  label: 'Total out',
-                  value: totalOut,
-                  currency: cur,
-                  color: isDark
-                      ? LifeFlowPalette.darkDanger
-                      : LifeFlowPalette.lightDanger,
-                  icon: Icons.north_east,
-                ),
-              ),
-            ],
-          ),
+          if (filtered.isEmpty)
+            _buildEmpty(context, hasAny: entries.isNotEmpty)
+          else
+            ..._buildMonths(context, colors, filtered),
         ],
       ),
     );
   }
 
-  Widget _summaryStat(
-    BuildContext context, {
-    required String label,
-    required double value,
-    required Currency currency,
-    required Color color,
-    required IconData icon,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(icon, size: 13, color: color),
-              const SizedBox(width: 4),
-              Text(label, style: Theme.of(context).textTheme.bodySmall),
-            ],
-          ),
-          const SizedBox(height: 2),
-          MoneyText(
-            currency.code,
-            value,
-            style: Theme.of(context)
-                .textTheme
-                .titleSmall
-                ?.copyWith(fontWeight: FontWeight.w600, color: color),
-          ),
-        ],
-      ),
-    );
+  bool _matches(AccountHistoryEntry e) {
+    final byFilter = switch (_filter) {
+      _HistoryFilter.all => true,
+      _HistoryFilter.inflow =>
+        e.kind != AccountHistoryKind.opening && e.isInflow,
+      _HistoryFilter.outflow =>
+        e.kind != AccountHistoryKind.opening && !e.isInflow,
+    };
+    if (!byFilter) return false;
+    if (_query.isEmpty) return true;
+    final haystack = [
+      e.title,
+      e.note ?? '',
+      e.counterpartyName ?? '',
+      e.amount.toStringAsFixed(2),
+    ].join(' ').toLowerCase();
+    return haystack.contains(_query);
   }
 
-  Color? _figureColor(BuildContext context, double figure) {
-    if (_isCard && figure > 0) return Theme.of(context).colorScheme.error;
-    if (!_isCard && figure < 0) return Theme.of(context).colorScheme.error;
-    return null;
-  }
+  Color _inColor(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark
+      ? LifeFlowPalette.darkSuccess
+      : LifeFlowPalette.lightSuccess;
 
-  // ─── Filter chips ───────────────────────────────────────────────────────
+  Color _outColor(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark
+      ? LifeFlowPalette.darkDanger
+      : LifeFlowPalette.lightDanger;
 
-  Widget _buildFilterChips(BuildContext context) {
-    Widget chip(String label, _HistoryFilter value) {
-      final selected = _filter == value;
-      return Padding(
-        padding: const EdgeInsets.only(right: 8),
-        child: ChoiceChip(
-          label: Text(label),
-          selected: selected,
-          onSelected: (_) {
-            HapticFeedback.selectionClick();
-            setState(() => _filter = value);
-          },
-        ),
-      );
-    }
+  // ─── Month groups ───────────────────────────────────────────────────────
 
-    return Row(
-      children: [
-        chip('All', _HistoryFilter.all),
-        chip('In', _HistoryFilter.inflow),
-        chip('Out', _HistoryFilter.outflow),
-      ],
-    );
-  }
-
-  // ─── Rows ───────────────────────────────────────────────────────────────
-
-  List<Widget> _buildGroupedRows(
+  List<Widget> _buildMonths(
     BuildContext context,
     LifeFlowScreenColors colors,
     List<AccountHistoryEntry> entries,
   ) {
-    final rows = <Widget>[];
-    String? currentGroup;
-    final groupFmt = DateFormat('MMMM yyyy');
-
+    final groups = <String, List<AccountHistoryEntry>>{};
+    final fmt = DateFormat('MMMM yyyy');
     for (final e in entries) {
-      final group = e.kind == AccountHistoryKind.opening
+      final key = e.kind == AccountHistoryKind.opening
           ? 'Opening'
-          : groupFmt.format(e.date);
-      if (group != currentGroup) {
-        currentGroup = group;
-        rows.add(Padding(
-          padding: const EdgeInsets.fromLTRB(4, 16, 4, 8),
-          child: Text(
-            group,
-            style: Theme.of(context)
-                .textTheme
-                .labelMedium
-                ?.copyWith(fontWeight: FontWeight.w700),
-          ),
-        ));
-      }
-      rows.add(_buildRow(context, colors, e));
+          : fmt.format(e.date);
+      (groups[key] ??= []).add(e);
     }
-    return rows;
-  }
 
-  Widget _buildRow(
-    BuildContext context,
-    LifeFlowScreenColors colors,
-    AccountHistoryEntry e,
-  ) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accent = _rowAccent(context, e);
-    final cur = Currencies.fromCode(e.currency);
-    final muted = Theme.of(context).textTheme.bodySmall?.color;
+    double sum(List<AccountHistoryEntry> items, {required bool inflow}) => items
+        .where((e) => e.countedInBalance && e.isInflow == inflow)
+        .fold(0.0, (s, e) => s + e.amount);
 
-    final tile = Container(
-      margin: const EdgeInsets.only(top: 6),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
-        border: Border.all(color: Theme.of(context).dividerColor),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.10 : 0.03),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Material(
-        type: MaterialType.transparency,
-        child: ListTile(
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-        onTap: () => _openEntry(e),
-        leading: Container(
-          width: 40,
-          height: 40,
+    return [
+      for (final MapEntry(key: month, value: items) in groups.entries) ...[
+        _MonthHeader(
+          title: month,
+          currency: _account.currency,
+          moneyIn: month == 'Opening' ? 0 : sum(items, inflow: true),
+          moneyOut: month == 'Opening' ? 0 : sum(items, inflow: false),
+          inColor: _inColor(context),
+          outColor: _outColor(context),
+        ),
+        Container(
+          clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
-            color: accent.withValues(alpha: 0.14),
-            borderRadius: BorderRadius.circular(12),
+            color: colors.card,
+            borderRadius: BorderRadius.circular(LifeFlowTheme.radius),
+            border: Border.all(color: Theme.of(context).dividerColor),
           ),
-          child: Icon(_rowIcon(e), color: accent, size: 20),
-        ),
-        title: Text(
-          e.title,
-          style: Theme.of(context).textTheme.labelLarge,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SizedBox(height: 2),
-            Text(
-              DateFormat('d MMM yyyy').format(e.date),
-              style: Theme.of(context).textTheme.bodySmall,
+          child: Material(
+            type: MaterialType.transparency,
+            child: Column(
+              children: [
+                for (var i = 0; i < items.length; i++) ...[
+                  if (i > 0)
+                    Divider(
+                      height: 1,
+                      indent: 64,
+                      color: Theme.of(context).dividerColor,
+                    ),
+                  _buildRow(context, items[i]),
+                ],
+              ],
             ),
-            if (e.note != null) ...[
-              const SizedBox(height: 1),
-              Text(
-                e.note!,
-                style: Theme.of(context).textTheme.bodySmall,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ],
-            if (!e.countedInBalance) ...[
-              const SizedBox(height: 4),
-              _excludedPill(context, e.exclusion),
-            ],
-          ],
+          ),
         ),
-        trailing: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.end,
-          mainAxisSize: MainAxisSize.min,
+      ],
+    ];
+  }
+
+  Widget _buildRow(BuildContext context, AccountHistoryEntry e) {
+    final theme = Theme.of(context);
+    final muted = theme.textTheme.bodySmall?.color;
+    final isOpening = e.kind == AccountHistoryKind.opening;
+    final amountColor = isOpening
+        ? muted
+        : (e.isInflow ? _inColor(context) : _outColor(context));
+
+    // Icon: the category for transactions, the account colour for transfers.
+    final Color badge;
+    final IconData icon;
+    if (e.categoryId != null) {
+      badge = categoryColorFor(
+        id: e.categoryId!,
+        colorValue: e.categoryColorValue,
+      );
+      icon = e.categoryIconKey != null
+          ? IconPicker.getIcon(e.categoryIconKey!)
+          : (e.isInflow ? Icons.south_west_rounded : Icons.north_east_rounded);
+    } else if (e.isTransfer) {
+      badge = Color(_account.color);
+      icon = e.kind == AccountHistoryKind.transferIn
+          ? Icons.call_received_rounded
+          : Icons.call_made_rounded;
+    } else {
+      badge = muted ?? Colors.grey;
+      icon = Icons.flag_outlined;
+    }
+
+    final subtitle = [
+      if (isOpening)
+        'Added ${DateFormat('d MMM yyyy').format(e.date)}'
+      else
+        DateFormat('EEE, d MMM').format(e.date),
+      if (e.note != null) e.note!,
+    ].join(' · ');
+
+    final sign = isOpening ? '' : (e.isInflow ? '+' : '−');
+    final amountStyle = theme.textTheme.bodyMedium?.copyWith(
+      fontWeight: FontWeight.w800,
+      color: amountColor,
+    );
+
+    final row = InkWell(
+      onTap: () => _openEntry(e),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 12, 14, 12),
+        child: Row(
           children: [
-            Text(
-              _directionLabel(e),
-              style: TextStyle(
-                fontSize: 9,
-                letterSpacing: 0.5,
-                fontWeight: FontWeight.w700,
-                color: muted,
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: badge.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(12),
               ),
+              child: Icon(icon, color: badge, size: 20),
             ),
-            const SizedBox(height: 2),
-            MoneyText(
-              e.currency,
-              e.amount,
-              style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: e.kind == AccountHistoryKind.opening ? muted : accent,
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    e.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall,
+                  ),
+                  if (!e.countedInBalance) ...[
+                    const SizedBox(height: 4),
+                    _ExcludedPill(reason: e.exclusion),
+                  ],
+                ],
+              ),
             ),
-            const SizedBox(height: 2),
-            Text(
-              e.runningBalance != null
-                  ? '${_isCard ? 'Owed' : 'Bal'} '
-                      '${cur.format(e.runningBalance!, showSymbol: false)}'
-                  : '—',
-              style: TextStyle(fontSize: 10, color: muted),
+            const SizedBox(width: 10),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (sign.isNotEmpty) Text(sign, style: amountStyle),
+                    MoneyText(e.currency, e.amount, style: amountStyle),
+                  ],
+                ),
+                if (e.runningBalance != null) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    '${_isCard ? 'Owed' : 'Bal'} '
+                    '${Currencies.fromCode(_account.currency).format(e.runningBalance!, showSymbol: false)}',
+                    style: theme.textTheme.bodySmall?.copyWith(fontSize: 11),
+                  ),
+                ],
+              ],
             ),
           ],
         ),
       ),
-      ),
     );
 
-    return e.countedInBalance ? tile : Opacity(opacity: 0.55, child: tile);
-  }
-
-  Widget _excludedPill(BuildContext context, AccountHistoryExclusion? reason) {
-    final text = switch (reason) {
-      AccountHistoryExclusion.pending => 'Pending — not in balance',
-      AccountHistoryExclusion.otherCurrency => 'Other currency — not in balance',
-      AccountHistoryExclusion.notApplicable => 'Not applied to balance',
-      null => 'Not in balance',
-    };
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: Theme.of(context).dividerColor),
-      ),
-      child: Text(
-        text,
-        style: TextStyle(
-          fontSize: 10,
-          color: Theme.of(context).textTheme.bodySmall?.color,
-        ),
-      ),
-    );
-  }
-
-  Color _rowAccent(BuildContext context, AccountHistoryEntry e) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    if (e.kind == AccountHistoryKind.opening) {
-      return Theme.of(context).textTheme.bodySmall?.color ?? Colors.grey;
-    }
-    if (e.isInflow) {
-      return isDark
-          ? LifeFlowPalette.darkSuccess
-          : LifeFlowPalette.lightSuccess;
-    }
-    return isDark ? LifeFlowPalette.darkDanger : LifeFlowPalette.lightDanger;
-  }
-
-  IconData _rowIcon(AccountHistoryEntry e) {
-    switch (e.kind) {
-      case AccountHistoryKind.opening:
-        return Icons.flag_outlined;
-      case AccountHistoryKind.income:
-        return Icons.arrow_downward;
-      case AccountHistoryKind.expense:
-        return Icons.arrow_upward;
-      case AccountHistoryKind.transferIn:
-        return Icons.call_received;
-      case AccountHistoryKind.transferOut:
-        return Icons.call_made;
-    }
-  }
-
-  String _directionLabel(AccountHistoryEntry e) {
-    switch (e.kind) {
-      case AccountHistoryKind.opening:
-        return 'START';
-      case AccountHistoryKind.income:
-        return 'IN';
-      case AccountHistoryKind.expense:
-        return _isCard ? 'CHARGE' : 'OUT';
-      case AccountHistoryKind.transferIn:
-        return _isCard ? 'PAYMENT' : 'IN';
-      case AccountHistoryKind.transferOut:
-        return 'OUT';
-    }
+    return e.countedInBalance ? row : Opacity(opacity: 0.6, child: row);
   }
 
   // ─── Navigation ─────────────────────────────────────────────────────────
@@ -514,80 +382,394 @@ class _AccountHistoryScreenState extends ConsumerState<AccountHistoryScreen> {
         changed = await Navigator.push<bool>(
           context,
           MaterialPageRoute(
-            builder: (_) => AddEditAccountScreen(account: widget.account),
+            builder: (_) => AddEditAccountScreen(account: _account),
           ),
         );
-        break;
       case AccountHistorySource.transaction:
         final txn = await TransactionRepository().getById(e.sourceId);
         if (!mounted) return;
-        if (txn == null) {
-          _notFound('transaction');
-          return;
-        }
+        if (txn == null) return _notFound('transaction');
         changed = await Navigator.push<bool>(
           context,
           MaterialPageRoute(
             builder: (_) => AddTransactionScreen(transaction: txn),
           ),
         );
-        break;
       case AccountHistorySource.transfer:
         final tr = await TransferRepository().getById(e.sourceId);
         if (!mounted) return;
-        if (tr == null) {
-          _notFound('transfer');
-          return;
-        }
+        if (tr == null) return _notFound('transfer');
         changed = await Navigator.push<bool>(
           context,
           MaterialPageRoute(builder: (_) => AddTransferScreen(transfer: tr)),
         );
-        break;
     }
 
     if (changed == true && mounted) {
-      ref.invalidate(accountHistoryProvider(widget.account.id));
+      ref.invalidate(accountHistoryProvider(_account.id));
       ref.read(accountsProvider.notifier).loadData();
     }
   }
 
   void _notFound(String what) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('This $what no longer exists.')),
-    );
-    ref.invalidate(accountHistoryProvider(widget.account.id));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('This $what no longer exists.')));
+    ref.invalidate(accountHistoryProvider(_account.id));
   }
 
-  // ─── Empty state ────────────────────────────────────────────────────────
-
-  Widget _buildEmpty(BuildContext context) {
+  Widget _buildEmpty(BuildContext context, {required bool hasAny}) {
+    final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.only(top: 64),
+      padding: const EdgeInsets.only(top: 48),
       child: Column(
         children: [
           Icon(
-            Icons.receipt_long_outlined,
+            hasAny ? Icons.search_off_rounded : Icons.receipt_long_outlined,
             size: 56,
-            color: Theme.of(context)
-                .colorScheme
-                .primary
-                .withValues(alpha: 0.35),
+            color: theme.colorScheme.primary.withValues(alpha: 0.35),
           ),
           const SizedBox(height: 12),
           Text(
-            _filter == _HistoryFilter.all
-                ? 'No activity yet'
-                : 'Nothing matches this filter',
-            style: Theme.of(context).textTheme.titleMedium,
+            hasAny ? 'Nothing matches' : 'No activity yet',
+            style: theme.textTheme.titleMedium,
           ),
           const SizedBox(height: 4),
           Text(
-            'Transactions and transfers for this account will show here.',
+            hasAny
+                ? 'Try another word or filter.'
+                : 'Transactions and transfers for this account will show '
+                      'here.',
             textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodySmall,
+            style: theme.textTheme.bodySmall,
           ),
         ],
+      ),
+    );
+  }
+}
+
+// ─── Header in the account's colour ─────────────────────────────────────────
+
+class _Header extends StatelessWidget {
+  final Account account;
+  final double current;
+  final double totalIn;
+  final double totalOut;
+  final int count;
+
+  const _Header({
+    required this.account,
+    required this.current,
+    required this.totalIn,
+    required this.totalOut,
+    required this.count,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final base = Color(account.color);
+    final isCard = account.type == AccountType.creditCard;
+    const white70 = Color(0xB3FFFFFF);
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(LifeFlowTheme.radius + 4),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [base, Color.lerp(base, Colors.black, 0.38)!],
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: base.withValues(alpha: 0.30),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  IconPicker.getIcon(account.iconKey),
+                  color: Colors.white,
+                  size: 19,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      account.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 15,
+                      ),
+                    ),
+                    Text(
+                      '${accountTypeLabel(account.type)} · $count '
+                      '${count == 1 ? 'entry' : 'entries'}',
+                      style: const TextStyle(color: white70, fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Text(
+            isCard ? 'Currently owed' : 'Current balance',
+            style: const TextStyle(color: white70, fontSize: 12),
+          ),
+          const SizedBox(height: 2),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: MoneyText(
+              account.currency,
+              current,
+              signed: true,
+              animate: true,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 28,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: _HeaderStat(
+                  label: isCard ? 'Payments' : 'Money in',
+                  icon: Icons.south_west_rounded,
+                  currency: account.currency,
+                  value: totalIn,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _HeaderStat(
+                  label: isCard ? 'Charges' : 'Money out',
+                  icon: Icons.north_east_rounded,
+                  currency: account.currency,
+                  value: totalOut,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HeaderStat extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final String currency;
+  final double value;
+
+  const _HeaderStat({
+    required this.label,
+    required this.icon,
+    required this.currency,
+    required this.value,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(10, 8, 10, 9),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 13, color: Colors.white),
+              const SizedBox(width: 4),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Color(0xD9FFFFFF),
+                    fontSize: 11.5,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 2),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: MoneyText(
+              currency,
+              value,
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w700,
+                fontSize: 15,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ─── Small parts ────────────────────────────────────────────────────────────
+
+class _SearchBox extends StatelessWidget {
+  final TextEditingController controller;
+  final LifeFlowScreenColors colors;
+  final ValueChanged<String> onChanged;
+
+  const _SearchBox({
+    required this.controller,
+    required this.colors,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      controller: controller,
+      onChanged: onChanged,
+      textInputAction: TextInputAction.search,
+      decoration: InputDecoration(
+        hintText: 'Search category, note or amount',
+        prefixIcon: const Icon(Icons.search_rounded),
+        suffixIcon: ValueListenableBuilder<TextEditingValue>(
+          valueListenable: controller,
+          builder: (context, v, _) => v.text.isEmpty
+              ? const SizedBox.shrink()
+              : IconButton(
+                  tooltip: 'Clear',
+                  icon: const Icon(Icons.close_rounded),
+                  onPressed: () {
+                    controller.clear();
+                    onChanged('');
+                  },
+                ),
+        ),
+        filled: true,
+        fillColor: colors.card,
+        isDense: true,
+        contentPadding: const EdgeInsets.symmetric(vertical: 12),
+      ),
+    );
+  }
+}
+
+class _MonthHeader extends StatelessWidget {
+  final String title;
+  final String currency;
+  final double moneyIn;
+  final double moneyOut;
+  final Color inColor;
+  final Color outColor;
+
+  const _MonthHeader({
+    required this.title,
+    required this.currency,
+    required this.moneyIn,
+    required this.moneyOut,
+    required this.inColor,
+    required this.outColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final small = theme.textTheme.bodySmall?.copyWith(
+      fontWeight: FontWeight.w700,
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              title,
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+          if (moneyIn > 0) ...[
+            Text('+', style: small?.copyWith(color: inColor)),
+            MoneyText(
+              currency,
+              moneyIn,
+              decimals: 0,
+              style: small?.copyWith(color: inColor),
+            ),
+          ],
+          if (moneyIn > 0 && moneyOut > 0) const SizedBox(width: 10),
+          if (moneyOut > 0) ...[
+            Text('−', style: small?.copyWith(color: outColor)),
+            MoneyText(
+              currency,
+              moneyOut,
+              decimals: 0,
+              style: small?.copyWith(color: outColor),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _ExcludedPill extends StatelessWidget {
+  final AccountHistoryExclusion? reason;
+
+  const _ExcludedPill({required this.reason});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final text = switch (reason) {
+      AccountHistoryExclusion.pending => 'Pending — not in balance',
+      AccountHistoryExclusion.otherCurrency =>
+        'Other currency — not in balance',
+      AccountHistoryExclusion.notApplicable => 'Not applied to balance',
+      null => 'Not in balance',
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        text,
+        style: theme.textTheme.bodySmall?.copyWith(fontSize: 10.5),
       ),
     );
   }

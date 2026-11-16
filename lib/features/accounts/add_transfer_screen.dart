@@ -8,7 +8,10 @@ import 'package:lifeflow/widgets/currency_selector_dialog.dart';
 import '../../core/text_suggestions/suggestion_providers.dart';
 import '../../core/utils/error_handler.dart';
 import '../../core/utils/validators.dart';
+import '../../core/widgets/currency_symbol.dart';
 import '../../core/widgets/form_section.dart';
+import '../../core/widgets/life_dialog.dart';
+import 'widgets/account_card.dart';
 import '../../core/widgets/icon_picker.dart';
 import '../../app/theme/lifeflow_theme.dart';
 import '../../core/widgets/smart_text_field.dart';
@@ -43,9 +46,16 @@ class _AddTransferScreenState extends ConsumerState<AddTransferScreen> {
   bool _loading = false;
   bool _loadingAccounts = true;
 
+  /// Current balance (amount owed, for cards) per account id — for the
+  /// quick-amount buttons and the "after this transfer" preview.
+  Map<int, double> _balances = {};
+
+  bool get _isEdit => widget.transfer != null;
+
   @override
   void initState() {
     super.initState();
+    _amountController.addListener(() => setState(() {}));
     _currency = CurrencyService.instance.code;
     if (widget.transfer != null) {
       _amountController.text = widget.transfer!.amount.toStringAsFixed(2);
@@ -58,7 +68,23 @@ class _AddTransferScreenState extends ConsumerState<AddTransferScreen> {
 
   Future<void> _loadAccounts() async {
     try {
-      final accounts = await AccountRepository().getAll();
+      final repo = AccountRepository();
+      final accounts = await repo.getAll();
+      // Editing an old transfer: keep its accounts selectable even if one
+      // of them has since been archived.
+      final t = widget.transfer;
+      if (t != null) {
+        for (final id in {t.fromAccountId, t.toAccountId}) {
+          if (accounts.any((a) => a.id == id)) continue;
+          final archived = await repo.getById(id);
+          if (archived != null) accounts.add(archived);
+        }
+      }
+      final balances = <int, double>{
+        for (final a in accounts) a.id: await repo.getBalance(a.id),
+      };
+      if (!mounted) return;
+      _balances = balances;
       setState(() {
         _accounts = accounts;
         _loadingAccounts = false;
@@ -209,51 +235,7 @@ class _AddTransferScreenState extends ConsumerState<AddTransferScreen> {
                       colors: colors,
                       title: 'Accounts',
                       icon: Icons.swap_horiz_rounded,
-                      children: [
-                        _buildTransferFlowHeader(context),
-                        const SizedBox(height: 16),
-                        _buildAccountDropdown(
-                          label: 'From Account',
-                          value: _fromAccount,
-                          onChanged: (a) {
-                            setState(() {
-                              _fromAccount = a;
-                              if (_toAccount?.id == a?.id) {
-                                _toAccount = null;
-                              }
-                            });
-                          },
-                          excludeId: _toAccount?.id,
-                        ),
-                        const SizedBox(height: 8),
-                        Center(
-                          child: IconButton.filledTonal(
-                            onPressed: () {
-                              setState(() {
-                                final tmp = _fromAccount;
-                                _fromAccount = _toAccount;
-                                _toAccount = tmp;
-                              });
-                            },
-                            icon: const Icon(Icons.swap_vert),
-                            tooltip: 'Swap accounts',
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        _buildAccountDropdown(
-                          label: 'To Account',
-                          value: _toAccount,
-                          onChanged: (a) {
-                            setState(() {
-                              _toAccount = a;
-                              if (_fromAccount?.id == a?.id) {
-                                _fromAccount = null;
-                              }
-                            });
-                          },
-                          excludeId: _fromAccount?.id,
-                        ),
-                      ],
+                      children: [_buildAccountsFlow(context)],
                     ),
 
                     // ── Amount + date ──────────────────────────────────
@@ -263,6 +245,8 @@ class _AddTransferScreenState extends ConsumerState<AddTransferScreen> {
                       icon: Icons.payments_outlined,
                       children: [
                         _buildAmountField(context),
+                        ..._buildQuickAmounts(context),
+                        ..._buildPreview(context, colors),
                         const SizedBox(height: 16),
                         const FormFieldLabel('Date'),
                         FormPickerTile(
@@ -307,7 +291,9 @@ class _AddTransferScreenState extends ConsumerState<AddTransferScreen> {
     );
   }
 
-  Widget _buildTransferFlowHeader(BuildContext context) {
+  // ─── From → To ──────────────────────────────────────────────────────────
+
+  Widget _buildAccountsFlow(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final currencyMismatch =
         _fromAccount != null &&
@@ -317,27 +303,52 @@ class _AddTransferScreenState extends ConsumerState<AddTransferScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: colorScheme.primary.withValues(alpha: 0.06),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: currencyMismatch
-                  ? colorScheme.error.withValues(alpha: 0.5)
-                  : colorScheme.primary.withValues(alpha: 0.15),
+        Stack(
+          alignment: Alignment.centerRight,
+          children: [
+            Column(
+              children: [
+                _AccountTile(
+                  label: 'From',
+                  account: _fromAccount,
+                  balance: _balances[_fromAccount?.id],
+                  onTap: () => _pickAccount(from: true),
+                ),
+                const SizedBox(height: 10),
+                _AccountTile(
+                  label: 'To',
+                  account: _toAccount,
+                  balance: _balances[_toAccount?.id],
+                  onTap: () => _pickAccount(from: false),
+                ),
+              ],
             ),
-          ),
-          child: Row(
-            children: [
-              Expanded(child: _buildAccountChip(context, _fromAccount, 'From')),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: Icon(Icons.arrow_forward, color: colorScheme.primary),
+            Padding(
+              padding: const EdgeInsets.only(right: 40),
+              child: Material(
+                color: colorScheme.surface,
+                shape: CircleBorder(
+                  side: BorderSide(color: Theme.of(context).dividerColor),
+                ),
+                elevation: 2,
+                child: IconButton(
+                  tooltip: 'Swap accounts',
+                  icon: Icon(
+                    Icons.swap_vert_rounded,
+                    color: colorScheme.primary,
+                  ),
+                  onPressed: () {
+                    HapticFeedback.selectionClick();
+                    setState(() {
+                      final tmp = _fromAccount;
+                      _fromAccount = _toAccount;
+                      _toAccount = tmp;
+                    });
+                  },
+                ),
               ),
-              Expanded(child: _buildAccountChip(context, _toAccount, 'To')),
-            ],
-          ),
+            ),
+          ],
         ),
         if (currencyMismatch) ...[
           const SizedBox(height: 8),
@@ -370,111 +381,168 @@ class _AddTransferScreenState extends ConsumerState<AddTransferScreen> {
     );
   }
 
-  Widget _buildAccountChip(
-    BuildContext context,
-    Account? account,
-    String placeholder,
-  ) {
-    if (account == null) {
-      return Container(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        decoration: BoxDecoration(
-          border: Border.all(color: Theme.of(context).dividerColor),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Text(
-          placeholder,
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
-      );
-    }
-    final accentColor = Color(account.color);
-    return Container(
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: accentColor.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: accentColor.withValues(alpha: 0.25)),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            IconPicker.getIcon(account.iconKey),
-            color: accentColor,
-            size: 20,
-          ),
-          const SizedBox(height: 4),
-          Text(
-            account.name,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: accentColor,
+  Future<void> _pickAccount({required bool from}) async {
+    HapticFeedback.selectionClick();
+    final other = from ? _toAccount : _fromAccount;
+    final current = from ? _fromAccount : _toAccount;
+    final picked = await showLifeChoiceSheet<int>(
+      context,
+      title: from ? 'Transfer from' : 'Transfer to',
+      selected: current?.id,
+      choices: [
+        for (final a in _accounts)
+          if (a.id != other?.id)
+            LifeChoice(
+              value: a.id,
+              title: a.name,
+              subtitle:
+                  '${accountTypeLabel(a.type)} · '
+                  '${a.type == AccountType.creditCard ? 'owed ' : ''}'
+                  '${Currencies.fromCode(a.currency).format(_balances[a.id] ?? 0)}',
+              icon: IconPicker.getIcon(a.iconKey),
+              color: Color(a.color),
             ),
-            textAlign: TextAlign.center,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+      ],
+    );
+    final id = picked?.$1;
+    if (id == null || !mounted) return;
+    final account = _accounts.firstWhere((a) => a.id == id);
+    setState(() => from ? _fromAccount = account : _toAccount = account);
+  }
+
+  // ─── Quick amounts + preview ────────────────────────────────────────────
+
+  List<Widget> _buildQuickAmounts(BuildContext context) {
+    if (_isEdit || _fromAccount == null || _toAccount == null) return [];
+    final chips = <(String, double)>[];
+    final to = _toAccount!;
+    final from = _fromAccount!;
+    final owed = _balances[to.id] ?? 0;
+    if (to.type == AccountType.creditCard && owed > 0) {
+      chips.add(('Pay full card', owed));
+    }
+    final available = _balances[from.id] ?? 0;
+    if (from.type != AccountType.creditCard && available > 0) {
+      chips.add(('Whole balance', available));
+    }
+    if (chips.isEmpty) return [];
+
+    final cur = Currencies.fromCode(from.currency);
+    return [
+      const SizedBox(height: 10),
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final (label, value) in chips)
+            ActionChip(
+              avatar: const Icon(Icons.bolt_rounded, size: 16),
+              label: Text('$label · ${cur.format(value)}'),
+              onPressed: () {
+                HapticFeedback.selectionClick();
+                _amountController.text = value.toStringAsFixed(2);
+              },
+            ),
+        ],
+      ),
+    ];
+  }
+
+  /// "After this transfer" — new balances of both accounts. Uses the same
+  /// rules as the balance itself: money into a card lowers what is owed,
+  /// money out of a card is not counted.
+  List<Widget> _buildPreview(
+    BuildContext context,
+    LifeFlowScreenColors colors,
+  ) {
+    final amount = double.tryParse(_amountController.text) ?? 0;
+    final from = _fromAccount;
+    final to = _toAccount;
+    if (_isEdit || amount <= 0 || from == null || to == null) return [];
+    if (from.currency != to.currency) return [];
+
+    (String, double) after(Account a, {required bool incoming}) {
+      final bal = _balances[a.id] ?? 0;
+      if (a.type == AccountType.creditCard) {
+        return ('owed', incoming ? bal - amount : bal);
+      }
+      return ('balance', incoming ? bal + amount : bal - amount);
+    }
+
+    final theme = Theme.of(context);
+    final f = after(from, incoming: false);
+    final t = after(to, incoming: true);
+    final overdraw =
+        from.type != AccountType.creditCard && f.$2 < 0 && f.$2 < -0.004;
+
+    Widget line(Account a, (String, double) v) => Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Row(
+        children: [
+          Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(
+              color: Color(a.color),
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              a.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodySmall,
+            ),
+          ),
+          Text('${v.$1} ', style: theme.textTheme.bodySmall),
+          MoneyText(
+            a.currency,
+            v.$2,
+            signed: true,
+            style: theme.textTheme.bodySmall?.copyWith(
+              fontWeight: FontWeight.w800,
+              color: theme.textTheme.bodyMedium?.color,
+            ),
           ),
         ],
       ),
     );
-  }
 
-  Widget _buildAccountDropdown({
-    required String label,
-    required Account? value,
-    required void Function(Account?) onChanged,
-    int? excludeId,
-  }) {
-    final available = _accounts.where((a) => a.id != excludeId).toList();
-
-    return InputDecorator(
-      decoration: InputDecoration(
-        labelText: label,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      ),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<Account>(
-          value: value,
-          isExpanded: true,
-          hint: const Text('Select account'),
-          items: available.map((account) {
-            final accentColor = Color(account.color);
-            return DropdownMenuItem<Account>(
-              value: account,
-              child: Row(
-                children: [
-                  Container(
-                    width: 28,
-                    height: 28,
-                    decoration: BoxDecoration(
-                      color: accentColor.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Icon(
-                      IconPicker.getIcon(account.iconKey),
-                      color: accentColor,
-                      size: 16,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      account.name,
-                      style: const TextStyle(fontSize: 15),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
+    return [
+      const SizedBox(height: 12),
+      Container(
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.primary.withValues(alpha: 0.06),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'After this transfer',
+              style: theme.textTheme.labelMedium?.copyWith(
+                fontWeight: FontWeight.w700,
               ),
-            );
-          }).toList(),
-          onChanged: onChanged,
+            ),
+            line(from, f),
+            line(to, t),
+            if (overdraw) ...[
+              const SizedBox(height: 8),
+              Text(
+                '${from.name} will go below zero.',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.error,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ],
         ),
       ),
-    );
+    ];
   }
 
   Widget _buildAmountField(BuildContext context) {
@@ -576,6 +644,156 @@ class _AddTransferScreenState extends ConsumerState<AddTransferScreen> {
               style: Theme.of(context).textTheme.bodyMedium,
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One side of the transfer, drawn as a small card in the account's own
+/// colour (like My Accounts). Tap to choose a different account.
+class _AccountTile extends StatelessWidget {
+  final String label;
+  final Account? account;
+  final double? balance;
+  final VoidCallback onTap;
+
+  const _AccountTile({
+    required this.label,
+    required this.account,
+    required this.balance,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final a = account;
+    final theme = Theme.of(context);
+
+    if (a == null) {
+      return Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(18),
+          child: Container(
+            height: 78,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: theme.dividerColor, width: 1.5),
+            ),
+            child: Text(
+              '$label · Choose account',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    final base = Color(a.color);
+    final isCard = a.type == AccountType.creditCard;
+    const white70 = Color(0xB3FFFFFF);
+
+    return Semantics(
+      button: true,
+      label: '$label ${a.name}. Tap to change',
+      child: Material(
+        color: Colors.transparent,
+        child: Ink(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [base, Color.lerp(base, Colors.black, 0.35)!],
+            ),
+          ),
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(18),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+              child: Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.18),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(
+                      IconPicker.getIcon(a.iconKey),
+                      color: Colors.white,
+                      size: 21,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          label.toUpperCase(),
+                          style: const TextStyle(
+                            color: white70,
+                            fontSize: 10.5,
+                            letterSpacing: 1,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        Text(
+                          a.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        if (balance != null)
+                          Row(
+                            children: [
+                              Text(
+                                isCard ? 'Owed ' : 'Balance ',
+                                style: const TextStyle(
+                                  color: white70,
+                                  fontSize: 12,
+                                ),
+                              ),
+                              Flexible(
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerLeft,
+                                  child: MoneyText(
+                                    a.currency,
+                                    balance!,
+                                    signed: true,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                      ],
+                    ),
+                  ),
+                  // Room for the swap button that sits over the gap.
+                  const SizedBox(width: 56),
+                  const Icon(Icons.expand_more_rounded, color: white70),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );
