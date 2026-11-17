@@ -5,6 +5,7 @@ import 'package:purchases_flutter/purchases_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../app/theme/lifeflow_theme.dart';
 import '../../core/config/premium_config.dart';
+import '../../core/widgets/life_dialog.dart';
 import '../../providers/premium_status_provider.dart';
 import '../../services/promo_code_service.dart';
 import '../../services/purchase_service.dart';
@@ -28,36 +29,49 @@ class _UpgradeScreenState extends ConsumerState<UpgradeScreen>
   bool _accessCheckFailed = false;
   bool _managing = false;
   bool _purchaseBlocked = false;
-  bool _redeemingPlayCode = false;
   CustomerInfo? _accessInfo;
 
-  /// Google Play promo codes are redeemed in the Play Store, not in the app.
-  /// When the user comes back, sync so Premium shows up straight away.
+  /// Google Play promo codes for an app's own products can't be redeemed on
+  /// the web, and Play doesn't let another app open its Redeem screen (the
+  /// link bounces to the browser: "That code didn't work … redeem it in that
+  /// app"). They work in Google Play's purchase window: payment method →
+  /// Redeem code. So guide the user there.
   Future<void> _openPlayRedeem() async {
-    _redeemingPlayCode = true;
-    var opened = false;
-    try {
-      opened = await launchUrl(
-        Uri.parse(PremiumConfig.playRedeemUrl),
-        mode: LaunchMode.externalApplication,
-      );
-    } catch (error) {
-      debugPrint('Could not open Play redeem page: $error');
-    }
-    if (!opened) {
-      _redeemingPlayCode = false;
-      if (mounted) {
-        setState(
-          () => _errorMessage =
-              'Open Google Play > your profile > Payments & subscriptions > '
-              'Redeem code.',
-        );
-      }
-    }
+    final lifetime = _products
+        .where((p) => p.identifier == PremiumConfig.lifetimeProductId)
+        .firstOrNull;
+    final go = await showLifeConfirm(
+      context,
+      icon: Icons.redeem_rounded,
+      title: 'Redeem a Google Play code',
+      message:
+          'Google Play codes are entered in Google Play\'s own '
+          'payment window. You won\'t be charged.',
+      bullets: const [
+        'Tap Continue below (the code is for Lifetime).',
+        'In the Google Play window, tap the payment method (under the price).',
+        'Choose Redeem code, enter your code, then confirm.',
+      ],
+      note:
+          'Or in the Play Store app: your profile → Payments & '
+          'subscriptions → Redeem code. Then come back and tap Refresh '
+          'purchase status.',
+      confirmLabel: lifetime == null ? 'Got it' : 'Continue',
+      confirmIcon: lifetime == null ? null : Icons.arrow_forward_rounded,
+      cancelLabel: 'Not now',
+    );
+    if (!go || lifetime == null || !mounted) return;
+    setState(() => _selectedProductId = lifetime.identifier);
+    await _purchase();
   }
 
-  Future<void> _afterPlayRedeem() async {
+  /// Refresh purchase status: also picks up a code redeemed in the Play
+  /// Store app (sync), and says plainly what it found.
+  Future<void> _syncFromStore() async {
     if (!mounted) return;
+    final before = _accessInfo;
+    final hadStorePremium =
+        before != null && PurchaseService.instance.hasPremium(before);
     setState(() {
       _checkingAccess = true;
       _accessCheckFailed = false;
@@ -69,15 +83,37 @@ class _UpgradeScreenState extends ConsumerState<UpgradeScreen>
           .read(premiumStatusProvider.notifier)
           .refresh(customerInfo: info);
       if (!mounted) return;
-      setState(() => _accessInfo = info);
-      if (PurchaseService.instance.hasPremium(info)) {
-        _showSuccessSnackbar(context, message: 'Google Play code applied!');
+      final service = PurchaseService.instance;
+      setState(() {
+        _accessInfo = info;
+        _purchaseBlocked =
+            !service.hasPremium(info) && info.activeSubscriptions.isNotEmpty;
+      });
+      final hasPremium = service.hasPremium(info);
+      if (hasPremium && !hadStorePremium) {
+        _showSuccessSnackbar(context, message: 'Premium is now active!');
         Navigator.pop(context);
+        return;
       }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 6),
+          persist: false,
+          content: Text(
+            hasPremium
+                ? 'Premium is already active on this Google account.'
+                : 'No Google Play purchase or code found for this Google '
+                      'account yet.',
+          ),
+        ),
+      );
     } catch (error) {
-      debugPrint('Sync after Play redeem failed: $error');
+      debugPrint('Purchase sync failed: $error');
       if (mounted) {
-        setState(() => _errorMessage = PurchaseService.messageForError(error));
+        setState(() {
+          _accessCheckFailed = true;
+          _errorMessage = PurchaseService.messageForError(error);
+        });
       }
     } finally {
       if (mounted) setState(() => _checkingAccess = false);
@@ -164,11 +200,6 @@ class _UpgradeScreenState extends ConsumerState<UpgradeScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && _redeemingPlayCode) {
-      _redeemingPlayCode = false;
-      _afterPlayRedeem();
-      return;
-    }
     if (state == AppLifecycleState.resumed &&
         !_checkingAccess &&
         !_purchasing &&
@@ -308,9 +339,13 @@ class _UpgradeScreenState extends ConsumerState<UpgradeScreen>
           _purchaseBlocked =
               !PurchaseService.instance.hasPremium(error.customerInfo) &&
               error.customerInfo.activeSubscriptions.isNotEmpty;
+          // With Premium active, the "… Premium is active" title already
+          // says it; a red error on top only confuses.
           _errorMessage =
-              'You already have an active purchase. '
-              'Manage your existing subscription instead.';
+              PurchaseService.instance.hasPremium(error.customerInfo)
+              ? null
+              : 'You already have an active purchase. '
+                    'Manage your existing subscription instead.';
         });
       }
     } catch (error) {
@@ -400,6 +435,15 @@ class _UpgradeScreenState extends ConsumerState<UpgradeScreen>
             .active[PremiumConfig.premiumEntitlementId]
             ?.productIdentifier ==
         PremiumConfig.lifetimeProductId;
+    // Bought or redeemed through Google Play (not a local trial / in-app code).
+    final info = _accessInfo;
+    final storePremium =
+        info != null && PurchaseService.instance.hasPremium(info);
+    // Lifetime owners only need "Manage subscriptions" if an old monthly /
+    // yearly plan is still renewing.
+    final showManage =
+        hasPaidAccess &&
+        (!lifetimeActive || (info?.activeSubscriptions.isNotEmpty ?? false));
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final primaryColor = isDark
         ? LifeFlowPalette.darkPrimary
@@ -618,7 +662,9 @@ class _UpgradeScreenState extends ConsumerState<UpgradeScreen>
                           : _retryBilling,
                       child: const Text('Refresh plans and status'),
                     ),
-                  if (hasPaidAccess)
+                  if (hasPaidAccess && !showManage)
+                    const SizedBox.shrink()
+                  else if (hasPaidAccess)
                     FilledButton.icon(
                       onPressed: (_managing || _purchasing || _restoring)
                           ? null
@@ -689,7 +735,7 @@ class _UpgradeScreenState extends ConsumerState<UpgradeScreen>
                             _restoring ||
                             _managing)
                         ? null
-                        : _checkAccess,
+                        : _syncFromStore,
                     child: const Text('Refresh purchase status'),
                   ),
                   const SizedBox(height: 12),
@@ -712,14 +758,17 @@ class _UpgradeScreenState extends ConsumerState<UpgradeScreen>
                     ),
                   ),
 
-                  // ── Promo code ───────────────────────────────────────────
-                  _PromoCodeSection(
-                    onRedeemPlay: _openPlayRedeem,
-                    onActivated: () async {
-                      await ref.read(premiumStatusProvider.notifier).refresh();
-                      if (mounted) Navigator.pop(context);
-                    },
-                  ),
+                  // ── Promo code (not needed once Google Play gave Premium) ─
+                  if (!storePremium)
+                    _PromoCodeSection(
+                      onRedeemPlay: _openPlayRedeem,
+                      onActivated: () async {
+                        await ref
+                            .read(premiumStatusProvider.notifier)
+                            .refresh();
+                        if (mounted) Navigator.pop(context);
+                      },
+                    ),
 
                   const SizedBox(height: 20),
 
@@ -1039,7 +1088,7 @@ class _PromoCodeSectionState extends State<_PromoCodeSection> {
             onPressed: widget.onRedeemPlay,
             icon: Icon(Icons.redeem_rounded, size: 18, color: primary),
             label: Text(
-              'Got a Google Play code? Redeem it in Play Store',
+              'Got a Google Play code? Here\'s how to use it',
               style: TextStyle(color: primary, fontSize: 13),
             ),
           ),

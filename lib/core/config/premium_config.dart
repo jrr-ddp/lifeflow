@@ -93,6 +93,8 @@ class PremiumConfig {
   // • To stop offering a code, move it to [retiredCodes] — never just delete
   //   it, or people using it right now lose Premium on update.
   // • One-person gifts (testers, reviewers, family) → Google Play promo codes
+  //   (redeemed in Google Play's payment window → Redeem code; Play won't open
+  //   its Redeem screen from another app, and the web page refuses app codes)
   //   (Play Console → Promo codes), redeemed from the paywall link.
   static const int maxPromoDays = 90;
   static const Map<String, PromoOffer> promoCodes = {
@@ -119,9 +121,6 @@ class PremiumConfig {
     'FRIENDREF', 'REFER10PLUS', //
     'BIRTHDAY', 'ANNIVERSARY', 'FEEDBACK', 'SOCIAL',
   };
-
-  // Google Play redeem page (Play promo codes for our products).
-  static const String playRedeemUrl = 'https://play.google.com/redeem';
 
   // ── Premium Features (for display in upgrade screen) ──────────────────────
   // These are displayed in the upgrade/paywall screen to showcase value
