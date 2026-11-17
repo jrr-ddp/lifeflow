@@ -84,8 +84,13 @@ class _PinSetupScreenState extends State<PinSetupScreen> {
 
   // ─── Keypad ───────────────────────────────────────────────────────────────
 
+  /// New PINs are 4 digits, so the 4th digit moves on by itself (no arrow).
+  /// Older 5–6 digit PINs still unlock and can still be typed as "current".
+  static const _newPinLength = 4;
+
   void _onDigit(String d) {
-    if (_loading || _entry.length >= 6) return;
+    final max = _step == _Step.current ? 6 : _newPinLength;
+    if (_loading || _entry.length >= max) return;
     setState(() {
       _entry += d;
       if (_messageIsError) _message = null;
@@ -96,7 +101,7 @@ class _PinSetupScreenState extends State<PinSetupScreen> {
           _checkCurrent();
         }
       case _Step.create:
-        if (_entry.length == 6) _toConfirm();
+        if (_entry.length == _newPinLength) _toConfirm();
       case _Step.confirm:
         if (_entry.length == _newPin.length) _checkConfirm();
       case _Step.biometric:
@@ -130,10 +135,7 @@ class _PinSetupScreenState extends State<PinSetupScreen> {
   }
 
   void _toConfirm() {
-    if (_entry.length < 4) {
-      _say('Use 4 to 6 digits', error: true);
-      return;
-    }
+    if (_entry.length != _newPinLength) return;
     HapticFeedback.selectionClick();
     setState(() {
       _newPin = _entry;
@@ -242,8 +244,8 @@ class _PinSetupScreenState extends State<PinSetupScreen> {
             PinSetupMode.change => 'Choose a new PIN',
           },
           subtitle: widget.mode == PinSetupMode.reset
-              ? 'Identity verified — your data is safe. Pick 4 to 6 digits.'
-              : 'Pick 4 to 6 digits. You will use it to open LifeFlow.',
+              ? 'Identity verified — your data is safe. Pick 4 digits.'
+              : 'Pick 4 digits. You will use them to open LifeFlow.',
         );
       case _Step.confirm:
         return (
@@ -341,18 +343,16 @@ class _PinSetupScreenState extends State<PinSetupScreen> {
       _Step.confirm => _newPin.length,
       _Step.current =>
         _currentLength ?? (_entry.length < 4 ? 4 : _entry.length),
-      _ => _entry.length < 4 ? 4 : _entry.length,
+      _ => _newPinLength,
     };
 
+    // Only needed if the current PIN's length could not be read.
     Widget? leftKey;
-    if (_step == _Step.create ||
-        (_step == _Step.current && _currentLength == null)) {
+    if (_step == _Step.current && _currentLength == null) {
       leftKey = PinKey(
         semanticLabel: 'Continue',
         filled: false,
-        onTap: _entry.length >= 4
-            ? (_step == _Step.create ? _toConfirm : _checkCurrent)
-            : null,
+        onTap: _entry.length >= 4 ? _checkCurrent : null,
         child: Icon(
           Icons.arrow_forward_rounded,
           color: AuthColors.of(context).fg,
@@ -374,14 +374,7 @@ class _PinSetupScreenState extends State<PinSetupScreen> {
             const SizedBox(height: 28),
             PinDots(filled: _entry.length, slots: slots, shakeKey: _shake),
             const SizedBox(height: 8),
-            AuthMessage(
-              text:
-                  _message ??
-                  (_step == _Step.create && _entry.length >= 4
-                      ? 'Tap → to continue, or add more digits'
-                      : null),
-              isError: _messageIsError,
-            ),
+            AuthMessage(text: _message, isError: _messageIsError),
           ],
         ),
         const SizedBox(height: 12),

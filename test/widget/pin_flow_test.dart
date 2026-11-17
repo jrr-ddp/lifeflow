@@ -109,10 +109,9 @@ void main() {
       await type(tester, '1234');
       expect(find.text('Choose a new PIN'), findsOneWidget);
 
-      await type(tester, '5678');
-      await tester.tap(find.bySemanticsLabel('Continue'));
-      await tester.pumpAndSettle();
+      await type(tester, '5678'); // 4th digit moves on by itself
       expect(find.text('Confirm your PIN'), findsOneWidget);
+      expect(find.bySemanticsLabel('Continue'), findsNothing);
 
       await type(tester, '5678');
       expect(find.byType(PinSetupScreen), findsNothing); // popped back
@@ -133,8 +132,6 @@ void main() {
       await openChange(tester);
       await type(tester, '1234');
       await type(tester, '5678');
-      await tester.tap(find.bySemanticsLabel('Continue'));
-      await tester.pumpAndSettle();
       await type(tester, '5679');
 
       expect(find.text('Choose a new PIN'), findsOneWidget);
