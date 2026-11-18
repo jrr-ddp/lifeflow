@@ -309,7 +309,12 @@ class AccountCardFace extends StatelessWidget {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Text(
-                                _isCredit ? 'Owed' : 'Balance',
+                                // An overpaid card is in credit.
+                                !_isCredit
+                                    ? 'Balance'
+                                    : balance! < 0
+                                    ? 'Credit'
+                                    : 'Owed',
                                 style: const TextStyle(
                                   color: white70,
                                   fontSize: 10.5,
@@ -321,7 +326,7 @@ class AccountCardFace extends StatelessWidget {
                                 alignment: Alignment.centerRight,
                                 child: MoneyText(
                                   currency,
-                                  balance!,
+                                  _isCredit ? balance!.abs() : balance!,
                                   signed: !_isCredit,
                                   style: const TextStyle(
                                     color: Colors.white,

@@ -76,8 +76,8 @@ class _AddEditAccountScreenState extends ConsumerState<AddEditAccountScreen> {
       _currency = account.currency;
       _color = account.color;
       _iconKey = account.iconKey;
-      if (account.type != AccountType.creditCard &&
-          account.initialBalance != 0) {
+      // Opening balance, or for a card: the amount already owed.
+      if (account.initialBalance != 0) {
         _initialBalanceController.text = account.initialBalance.toStringAsFixed(
           2,
         );
@@ -142,14 +142,13 @@ class _AddEditAccountScreenState extends ConsumerState<AddEditAccountScreen> {
             : _digitsController.text.trim()
         ..updatedAt = DateTime.now();
 
-      if (_type != AccountType.creditCard) {
         account.initialBalance =
             double.tryParse(_initialBalanceController.text) ?? 0;
+      if (_type != AccountType.creditCard) {
         account.creditLimit = null;
         account.statementClosingDay = null;
         account.paymentDueDay = null;
       } else {
-        account.initialBalance = 0;
         account.creditLimit = _creditLimitController.text.trim().isEmpty
             ? null
             : double.tryParse(_creditLimitController.text);
@@ -321,32 +320,42 @@ class _AddEditAccountScreenState extends ConsumerState<AddEditAccountScreen> {
                     ? Icons.credit_card_outlined
                     : Icons.account_balance_wallet_outlined,
                 children: [
-                  if (!isCreditCard)
-                    TextFormField(
-                      controller: _initialBalanceController,
-                      decoration: const InputDecoration(
-                        labelText: 'Opening Balance',
-                        hintText: '0.00',
-                        helperText: 'Current balance when you add this account',
-                        prefixIcon: Icon(Icons.account_balance_outlined),
+                  TextFormField(
+                    controller: _initialBalanceController,
+                    decoration: InputDecoration(
+                      labelText: isCreditCard
+                          ? 'Amount already owed'
+                          : 'Opening Balance',
+                      hintText: '0.00',
+                      helperText: isCreditCard
+                          ? 'What the card owes today (0 if fully paid)'
+                          : 'Current balance when you add this account',
+                      prefixIcon: Icon(
+                        isCreditCard
+                            ? Icons.receipt_long_outlined
+                            : Icons.account_balance_outlined,
                       ),
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      inputFormatters: [
-                        FilteringTextInputFormatter.allow(
-                          RegExp(r'^\d*\.?\d*'),
-                        ),
-                      ],
-                      validator: (v) {
-                        if (v == null || v.trim().isEmpty) return null;
-                        final d = double.tryParse(v);
-                        if (d == null) return 'Enter a valid number';
-                        if (d < 0) return 'Balance cannot be negative';
-                        return null;
-                      },
                     ),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    inputFormatters: [
+                      FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
+                    ],
+                    validator: (v) {
+                      if (v == null || v.trim().isEmpty) return null;
+                      final d = double.tryParse(v);
+                      if (d == null) return 'Enter a valid number';
+                      if (d < 0) {
+                        return isCreditCard
+                            ? 'Amount cannot be negative'
+                            : 'Balance cannot be negative';
+                      }
+                      return null;
+                    },
+                  ),
                   if (isCreditCard) ...[
+                    const SizedBox(height: 16),
                     TextFormField(
                       controller: _creditLimitController,
                       decoration: const InputDecoration(

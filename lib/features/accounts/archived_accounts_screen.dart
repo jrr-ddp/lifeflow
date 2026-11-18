@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'account_balance.dart';
 
 import 'package:lifeflow/app/theme/lifeflow_theme.dart';
 import 'package:lifeflow/core/config/premium_config.dart';
@@ -183,12 +184,12 @@ class _ArchivedTile extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text(
-                    isCard ? 'Owed' : 'Balance',
+                    isCard ? cardBalanceLabel(balance).$1 : 'Balance',
                     style: theme.textTheme.bodySmall,
                   ),
                   MoneyText(
                     account.currency,
-                    balance,
+                    isCard ? cardBalanceLabel(balance).$2 : balance,
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w800,
                     ),

@@ -19,6 +19,7 @@ import '../../data/models/account.dart';
 import '../../data/models/transfer.dart';
 import '../../data/repositories/account_repository.dart';
 import '../../data/repositories/transfer_repository.dart';
+import 'account_balance.dart';
 
 class AddTransferScreen extends ConsumerStatefulWidget {
   /// Pre-select this as the "from" account when opening the screen.
@@ -395,10 +396,12 @@ class _AddTransferScreenState extends ConsumerState<AddTransferScreen> {
             LifeChoice(
               value: a.id,
               title: a.name,
-              subtitle:
-                  '${accountTypeLabel(a.type)} · '
-                  '${a.type == AccountType.creditCard ? 'owed ' : ''}'
-                  '${Currencies.fromCode(a.currency).format(_balances[a.id] ?? 0)}',
+              subtitle: a.type == AccountType.creditCard
+                  ? '${accountTypeLabel(a.type)} · '
+                        '${cardBalanceLabel(_balances[a.id] ?? 0).$1.toLowerCase()} '
+                        '${Currencies.fromCode(a.currency).format(cardBalanceLabel(_balances[a.id] ?? 0).$2)}'
+                  : '${accountTypeLabel(a.type)} · '
+                        '${Currencies.fromCode(a.currency).format(_balances[a.id] ?? 0)}',
               icon: IconPicker.getIcon(a.iconKey),
               color: Color(a.color),
             ),
@@ -450,7 +453,7 @@ class _AddTransferScreenState extends ConsumerState<AddTransferScreen> {
 
   /// "After this transfer" — new balances of both accounts. Uses the same
   /// rules as the balance itself: money into a card lowers what is owed,
-  /// money out of a card is not counted.
+  /// money out of a card (cash) raises it.
   List<Widget> _buildPreview(
     BuildContext context,
     LifeFlowScreenColors colors,
@@ -464,7 +467,10 @@ class _AddTransferScreenState extends ConsumerState<AddTransferScreen> {
     (String, double) after(Account a, {required bool incoming}) {
       final bal = _balances[a.id] ?? 0;
       if (a.type == AccountType.creditCard) {
-        return ('owed', incoming ? bal - amount : bal);
+        final (label, shown) = cardBalanceLabel(
+          incoming ? bal - amount : bal + amount,
+        );
+        return (label.toLowerCase(), shown);
       }
       return ('balance', incoming ? bal + amount : bal - amount);
     }
@@ -500,7 +506,7 @@ class _AddTransferScreenState extends ConsumerState<AddTransferScreen> {
           MoneyText(
             a.currency,
             v.$2,
-            signed: true,
+            signed: v.$1 == 'balance',
             style: theme.textTheme.bodySmall?.copyWith(
               fontWeight: FontWeight.w800,
               color: theme.textTheme.bodyMedium?.color,
@@ -760,7 +766,9 @@ class _AccountTile extends StatelessWidget {
                           Row(
                             children: [
                               Text(
-                                isCard ? 'Owed ' : 'Balance ',
+                                isCard
+                                    ? '${cardBalanceLabel(balance!).$1} '
+                                    : 'Balance ',
                                 style: const TextStyle(
                                   color: white70,
                                   fontSize: 12,
@@ -772,8 +780,10 @@ class _AccountTile extends StatelessWidget {
                                   alignment: Alignment.centerLeft,
                                   child: MoneyText(
                                     a.currency,
-                                    balance!,
-                                    signed: true,
+                                    isCard
+                                        ? cardBalanceLabel(balance!).$2
+                                        : balance!,
+                                    signed: !isCard,
                                     style: const TextStyle(
                                       color: Colors.white,
                                       fontSize: 12,

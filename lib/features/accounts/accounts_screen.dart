@@ -712,7 +712,7 @@ class _AccountDetails extends StatelessWidget {
                 const SizedBox(height: 16),
                 _ProgressBlock(
                   label: 'Credit used',
-                  share: balance / limit,
+                  share: (balance / limit).clamp(0.0, 1.0),
                   color: balance / limit > 0.8 ? expense : accent,
                   footer: Row(
                     children: [

@@ -60,12 +60,25 @@ class AccountsState {
     return result;
   }
 
+  /// A card in credit (overpaid) counts as money you have, not as debt.
+  double _assetPart(Account a) {
+    final b = balances[a.id] ?? 0;
+    if (a.type != AccountType.creditCard) return b;
+    return b < 0 ? -b : 0;
+  }
+
+  double _debtPart(Account a) {
+    final b = balances[a.id] ?? 0;
+    if (a.type != AccountType.creditCard) return 0;
+    return b > 0 ? b : 0;
+  }
+
   Map<String, double> get totalAssetsByCurrency {
     final result = <String, double>{};
     for (final account in accounts) {
-      if (account.type != AccountType.creditCard) {
+      if (account.type != AccountType.creditCard || _assetPart(account) > 0) {
         final cur = account.currency;
-        result[cur] = (result[cur] ?? 0) + (balances[account.id] ?? 0);
+        result[cur] = (result[cur] ?? 0) + _assetPart(account);
       }
     }
     return result;
@@ -76,7 +89,7 @@ class AccountsState {
     for (final account in accounts) {
       if (account.type == AccountType.creditCard) {
         final cur = account.currency;
-        result[cur] = (result[cur] ?? 0) + (balances[account.id] ?? 0);
+        result[cur] = (result[cur] ?? 0) + _debtPart(account);
       }
     }
     return result;
@@ -84,25 +97,11 @@ class AccountsState {
 
   // ── Single-currency convenience (only meaningful when !isMultiCurrency) ───
 
-  double get totalAssets {
-    double total = 0;
-    for (final account in accounts) {
-      if (account.type != AccountType.creditCard) {
-        total += balances[account.id] ?? 0;
-      }
-    }
-    return total;
-  }
+  double get totalAssets =>
+      accounts.fold(0.0, (sum, account) => sum + _assetPart(account));
 
-  double get totalDebt {
-    double total = 0;
-    for (final account in accounts) {
-      if (account.type == AccountType.creditCard) {
-        total += balances[account.id] ?? 0;
-      }
-    }
-    return total;
-  }
+  double get totalDebt =>
+      accounts.fold(0.0, (sum, account) => sum + _debtPart(account));
 
   double get netWorth => totalAssets - totalDebt;
 }

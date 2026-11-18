@@ -368,7 +368,7 @@ void main() {
       expect(firstCharge.runningBalance, closeTo(200, 0.001));
     });
 
-    test('income on a card is listed but not applied to owed', () {
+    test('income on a card (refund/cashback) lowers what is owed', () {
       final card = _account(id: 3, type: AccountType.creditCard);
       final entries = _build(
         card,
@@ -382,12 +382,12 @@ void main() {
           ),
         ],
       );
-      expect(entries.single.countedInBalance, isFalse);
-      expect(entries.single.exclusion, AccountHistoryExclusion.notApplicable);
-      expect(entries.single.runningBalance, isNull);
+      expect(entries.single.countedInBalance, isTrue);
+      expect(entries.single.exclusion, isNull);
+      expect(entries.single.runningBalance, -75); // in credit
     });
 
-    test('an outgoing transfer from a card is not applied to owed', () {
+    test('an outgoing transfer from a card (cash) raises what is owed', () {
       final card = _account(id: 3, type: AccountType.creditCard);
       final entries = _build(
         card,
@@ -401,8 +401,9 @@ void main() {
           ),
         ],
       );
-      expect(entries.single.countedInBalance, isFalse);
-      expect(entries.single.exclusion, AccountHistoryExclusion.notApplicable);
+      expect(entries.single.countedInBalance, isTrue);
+      expect(entries.single.runningBalance, 40);
+      expect(entries.single.title, 'Cash to Main Bank');
     });
   });
 

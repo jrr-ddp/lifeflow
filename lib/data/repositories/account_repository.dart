@@ -2,6 +2,7 @@ import 'package:isar_community/isar.dart';
 import 'package:lifeflow/data/models/transfer.dart';
 import 'package:uuid/uuid.dart';
 import '../local/isar_service.dart';
+import '../../features/accounts/account_balance.dart';
 import '../../features/accounts/account_history_builder.dart';
 import '../../features/accounts/account_history_entry.dart';
 import '../models/account.dart';
@@ -97,82 +98,30 @@ class AccountRepository {
 
   // ─── Balance calculation ─────────────────────────────────────────────────
 
-  /// Returns the current balance for an account.
+  /// Returns the current balance for an account (rules in
+  /// [computeAccountBalance]).
   ///
-  /// For credit cards: positive = amount currently owed to the card.
-  /// For all other types: positive = available balance.
+  /// For credit cards: the amount owed; below zero = in credit (overpaid).
+  /// For all other types: the available balance.
   Future<double> getBalance(int id) async {
     final account = await getById(id);
     if (account == null) return 0;
-
-    return account.type == AccountType.creditCard
-        ? _calcCreditCardOwed(account)
-        : _calcRegularBalance(account);
-  }
-
-  Future<double> _calcRegularBalance(Account account) async {
     final isar = IsarService.db;
-
-    final transactions = await isar.transactions
-        .filter()
-        .accountIdEqualTo(account.id)
-        .findAll();
-
-    final transfersOut = await isar.transfers
-        .filter()
-        .fromAccountIdEqualTo(account.id)
-        .findAll();
-
-    final transfersIn = await isar.transfers
-        .filter()
-        .toAccountIdEqualTo(account.id)
-        .findAll();
-
-    double balance = account.initialBalance;
-
-    for (final txn in transactions) {
-      if (txn.isPending) continue;
-      // Only count transactions whose currency matches the account currency.
-      // Mismatched-currency transactions are skipped until exchange rates land.
-      if (txn.currency != account.currency) continue;
-      balance += txn.type == TransactionType.income ? txn.amount : -txn.amount;
-    }
-
-    for (final t in transfersOut) {
-      balance -= t.amount;
-    }
-    for (final t in transfersIn) {
-      balance += t.amount;
-    }
-
-    return balance;
-  }
-
-  Future<double> _calcCreditCardOwed(Account account) async {
-    final isar = IsarService.db;
-
-    final expenses = await isar.transactions
-        .filter()
-        .accountIdEqualTo(account.id)
-        .typeEqualTo(TransactionType.expense)
-        .findAll();
-
-    final payments = await isar.transfers
-        .filter()
-        .toAccountIdEqualTo(account.id)
-        .findAll();
-
-    double owed = 0;
-    for (final txn in expenses) {
-      if (!txn.isPending && txn.currency == account.currency) {
-        owed += txn.amount;
-      }
-    }
-    for (final t in payments) {
-      owed -= t.amount;
-    }
-
-    return owed < 0 ? 0 : owed;
+    return computeAccountBalance(
+      account: account,
+      transactions: await isar.transactions
+          .filter()
+          .accountIdEqualTo(account.id)
+          .findAll(),
+      transfersOut: await isar.transfers
+          .filter()
+          .fromAccountIdEqualTo(account.id)
+          .findAll(),
+      transfersIn: await isar.transfers
+          .filter()
+          .toAccountIdEqualTo(account.id)
+          .findAll(),
+    );
   }
 
   /// Total unpaid bill amounts linked to this account due within the next 30 days.

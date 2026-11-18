@@ -1,6 +1,7 @@
 import '../../data/models/account.dart';
 import '../../data/models/transaction.dart';
 import '../../data/models/transfer.dart';
+import 'account_balance.dart';
 import 'account_history_entry.dart';
 
 String? _cleanNote(String? raw) {
@@ -12,14 +13,13 @@ String? _cleanNote(String? raw) {
 /// is directly unit-testable. [AccountRepository.getAccountHistory] fetches the
 /// rows from Isar and delegates here.
 ///
-/// Returns newest-first, with the synthetic opening-balance row (non-card
-/// accounts with a non-zero initial balance) always last. Running balance is
-/// accumulated oldest-first from the opening balance (`0` for credit cards,
-/// where the figure is "amount owed") and follows the same inclusion rules as
-/// `getBalance`: pending and currency-mismatched transactions — and movements
-/// the balance formula ignores for the account type (income or an outgoing
-/// transfer on a credit card) — are still listed and flagged, but excluded
-/// from the running total and left without a `runningBalance`.
+/// Returns newest-first, with the synthetic opening row (any account with a
+/// non-zero initial balance; "Already owed when added" on a card) always
+/// last. Running balance is accumulated oldest-first from the initial balance
+/// (for a card: the amount owed) using [computeAccountBalance]'s rules:
+/// pending and currency-mismatched transactions are still listed and
+/// flagged, but excluded from the running total and left without a
+/// `runningBalance`.
 List<AccountHistoryEntry> buildAccountHistory({
   required Account account,
   required List<Transaction> transactions,
@@ -44,9 +44,6 @@ List<AccountHistoryEntry> buildAccountHistory({
       exclusion = AccountHistoryExclusion.pending;
     } else if (mismatch) {
       exclusion = AccountHistoryExclusion.otherCurrency;
-    } else if (isCard && isIncome) {
-      // _calcCreditCardOwed only looks at expenses.
-      exclusion = AccountHistoryExclusion.notApplicable;
     }
     final counted = exclusion == null;
 
@@ -58,13 +55,13 @@ List<AccountHistoryEntry> buildAccountHistory({
 
     // Effect on the running figure.
     //   asset account : +income / −expense
-    //   credit card   : an expense (charge) increases the amount owed
-    final double delta;
-    if (isCard) {
-      delta = t.amount; // only reached when counted → always an expense
-    } else {
-      delta = isIncome ? t.amount : -t.amount;
-    }
+    //   credit card   : a purchase raises the amount owed, a refund or
+    //                   cashback lowers it
+    final delta = cardOrAccountDelta(
+      isCard: isCard,
+      inflow: isIncome,
+      amount: t.amount,
+    );
 
     entries.add(
       AccountHistoryEntry(
@@ -89,23 +86,26 @@ List<AccountHistoryEntry> buildAccountHistory({
 
   // ── Transfers out (this account is the source) ──────────────────────────
   for (final tr in transfersOut) {
-    // _calcCreditCardOwed ignores outgoing transfers from a card.
-    final exclusion = isCard ? AccountHistoryExclusion.notApplicable : null;
-    final counted = exclusion == null;
+    // From a card this is a cash withdrawal: it raises the amount owed.
     entries.add(
       AccountHistoryEntry(
         date: tr.date,
         kind: AccountHistoryKind.transferOut,
         source: AccountHistorySource.transfer,
         sourceId: tr.id,
-        title: 'Transfer to ${accountNamesById[tr.toAccountId] ?? 'account'}',
+        title: isCard
+            ? 'Cash to ${accountNamesById[tr.toAccountId] ?? 'account'}'
+            : 'Transfer to ${accountNamesById[tr.toAccountId] ?? 'account'}',
         note: _cleanNote(tr.note),
         currency: tr.currency,
         amount: tr.amount,
         isInflow: false,
-        signedDelta: counted ? -tr.amount : 0,
-        countedInBalance: counted,
-        exclusion: exclusion,
+        signedDelta: cardOrAccountDelta(
+          isCard: isCard,
+          inflow: false,
+          amount: tr.amount,
+        ),
+        countedInBalance: true,
         counterpartyAccountId: tr.toAccountId,
         counterpartyName: accountNamesById[tr.toAccountId],
       ),
@@ -143,12 +143,10 @@ List<AccountHistoryEntry> buildAccountHistory({
     return a.sourceId.compareTo(b.sourceId);
   });
 
-  // Running figure is a true ledger: for a card it is the amount owed and may
-  // briefly go negative if the card is overpaid (a credit balance).
-  // getBalance() clamps that final figure to zero; the history does not, so
-  // the two agree in every normal case and the ledger stays honest in the
-  // overpaid edge case.
-  final openingBalance = isCard ? 0.0 : account.initialBalance;
+  // Running figure follows computeAccountBalance exactly: for a card it is
+  // the amount owed (below zero = in credit), starting from what was
+  // already owed when the card was added.
+  final openingBalance = account.initialBalance;
   var running = openingBalance;
   for (final e in entries) {
     if (!e.countedInBalance) continue;
@@ -160,17 +158,20 @@ List<AccountHistoryEntry> buildAccountHistory({
   final result = entries.reversed.toList();
 
   // Opening row goes last (it is the oldest point in time).
-  if (!isCard && account.initialBalance != 0) {
+  if (account.initialBalance != 0) {
     result.add(
       AccountHistoryEntry(
         date: account.createdAt,
         kind: AccountHistoryKind.opening,
         source: AccountHistorySource.opening,
         sourceId: 0,
-        title: 'Opening balance',
+        title: isCard ? 'Already owed when added' : 'Opening balance',
         currency: accountCurrency,
         amount: account.initialBalance.abs(),
-        isInflow: account.initialBalance >= 0,
+        // For a card, an amount already owed is money out.
+        isInflow: isCard
+            ? account.initialBalance < 0
+            : account.initialBalance >= 0,
         signedDelta: 0,
         countedInBalance: true,
         runningBalance: openingBalance,

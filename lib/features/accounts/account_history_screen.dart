@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'account_balance.dart';
 
 import 'package:lifeflow/app/theme/lifeflow_theme.dart';
 import 'package:lifeflow/core/utils/category_colors.dart';
@@ -106,7 +107,7 @@ class _AccountHistoryScreenState extends ConsumerState<AccountHistoryScreen> {
             .where((e) => e.runningBalance != null)
             .firstOrNull
             ?.runningBalance ??
-        (_isCard ? 0.0 : _account.initialBalance);
+        _account.initialBalance;
 
     final filtered = entries.where(_matches).toList();
 
@@ -356,8 +357,11 @@ class _AccountHistoryScreenState extends ConsumerState<AccountHistoryScreen> {
                 if (e.runningBalance != null) ...[
                   const SizedBox(height: 2),
                   Text(
-                    '${_isCard ? 'Owed' : 'Bal'} '
-                    '${Currencies.fromCode(_account.currency).format(e.runningBalance!, showSymbol: false)}',
+                    _isCard
+                        ? '${cardBalanceLabel(e.runningBalance!).$1} '
+                              '${Currencies.fromCode(_account.currency).format(cardBalanceLabel(e.runningBalance!).$2, showSymbol: false)}'
+                        : 'Bal '
+                              '${Currencies.fromCode(_account.currency).format(e.runningBalance!, showSymbol: false)}',
                     style: theme.textTheme.bodySmall?.copyWith(fontSize: 11),
                   ),
                 ],
@@ -534,7 +538,11 @@ class _Header extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           Text(
-            isCard ? 'Currently owed' : 'Current balance',
+            !isCard
+                ? 'Current balance'
+                : current < 0
+                ? 'In credit'
+                : 'Currently owed',
             style: const TextStyle(color: white70, fontSize: 12),
           ),
           const SizedBox(height: 2),
@@ -543,8 +551,8 @@ class _Header extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: MoneyText(
               account.currency,
-              current,
-              signed: true,
+              isCard ? cardBalanceLabel(current).$2 : current,
+              signed: !isCard,
               animate: true,
               style: const TextStyle(
                 color: Colors.white,
