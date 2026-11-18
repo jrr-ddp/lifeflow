@@ -76,6 +76,7 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[?]` needs 
 | 12b | Credit card cycle: statement + due-date reminders, pay card = transfer | [ ] | Request 16 Nov. Per card: reminder on statement (bill) date and before payment due date; reminder opens New Transfer main → card. Check current logic end to end and close loopholes (payment saved as expense = double count, partial payments, archived cards). `Account` already has creditLimit / statementClosingDay / paymentDueDay but no reminder uses them yet. |
 | 12c | Recurring task dates: check the logic | [ ] | Request 16 Nov (screenshot: task "Life Flow Phase 2"). Example: the user's rent cheque task — user will share previous- and current-month dates; reproduce in a test, then fix. |
 | 12d | Foldable and tablet layouts | [ ] | Request 18 Nov: on fold/tab the phone layout just stretches (big icons, wide cards). Limit content width, two columns on wide screens. 1.2.0+19 already caps text at 1.3× and added the Play in-app update prompt. |
+| 12e | Family sharing: several people, several phones, one household (was 18) | [?] | Moved into Phase 2 on 18 Nov — "a major thing". Owner signs in (email/phone) and invites family by email; each member sees all modules or only chosen ones (e.g. Money only); entries sync between phones. Needs sign-in + cloud database + sync + offline + conflict rules + roles. Decided 18 Nov: owner must sign in with email (Google sign-in or email+password) — the household and its cloud copy belong to that email; members may use Google, email or phone OTP; edit/view rights come from the owner's per-module settings, not from the sign-in method. Premium includes owner + 1 member (same price, e.g. husband + wife); each further member needs their own Premium. Plan name: **LifeFlow Family** (agreed 18 Nov). Removed member: loses access at once; everything they added stays in the household and the others keep seeing it ("Added by X · left"). Each bank/card account in Accounts can be shared or kept private by its owner. When creating a household the owner chooses: share all existing data, choose accounts, or start fresh. Item 11 (Drive backup) stays separate for single users. Build in steps: sign-in + own-phone sync → invite + shared Money/Bills → per-module access + "added by" → shared Tasks with "assigned to". |
 
 ## Phase 3 — Last (bigger work)
 
@@ -92,7 +93,7 @@ Status key: `[ ]` not started · `[~]` in progress · `[x]` done · `[?]` needs 
 |---|------|--------|-------|
 | 16 | Auto entries from Google Pay / Samsung Pay / Apple Pay | [?] | Feasibility + Play policy check (notification access) |
 | 17 | SMS parsing for bank transactions | [?] | Play restricts SMS permissions heavily — likely needs notification-listener or share-to-app approach instead |
-| 18 | Shared household: one account, several users on several phones | [?] | e.g. husband + wife. Needs a server (real sync, accounts, conflict handling) — big change |
+| 18 | Shared household | → | Moved to Phase 2 as 12e (18 Nov) |
 | 19 | Hide app content in Recent Apps / block screenshots (FLAG_SECURE) | [?] | Deferred by request |
 
 ---
