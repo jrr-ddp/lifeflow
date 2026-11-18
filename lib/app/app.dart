@@ -52,8 +52,14 @@ class LifeFlowApp extends ConsumerWidget {
       // auto-lock timeout (Settings → Security → Auto-lock).
       // KeyboardDismiss: tap outside a field to close the keyboard, and let
       // go of the field when the keyboard is closed some other way.
-      builder: (context, child) => KeyboardDismiss(
-        child: AppLockObserver(child: child ?? const SizedBox.shrink()),
+      // Text grows with the phone's font size, but at most 1.3×: Android's
+      // largest setting is about 2×, which squeezes names to "Fo…" and
+      // wraps dates on small phones. Screens are tested up to 1.5×.
+      builder: (context, child) => MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.3,
+        child: KeyboardDismiss(
+          child: AppLockObserver(child: child ?? const SizedBox.shrink()),
+        ),
       ),
 
       onGenerateRoute: (settings) {
@@ -84,18 +90,20 @@ class LifeFlowApp extends ConsumerWidget {
           // Logged in: the user stays logged in, but the app is locked on
           // every start. Ask for the PIN (or to create one, if setup was
           // interrupted) before showing any data.
-          return ref.watch(pinSetupProvider).when(
-            data: (hasPin) {
-              if (!hasPin) return const PinSetupScreen();
-              if (!AppLockService.instance.sessionUnlocked) {
-                return const PinVerificationScreen();
-              }
-              return const MainNavigation();
-            },
-            loading: () => const ThemedSplashScreen(),
-            // Fail closed: never show data if the PIN state can't be read.
-            error: (_, _) => const PinVerificationScreen(),
-          );
+          return ref
+              .watch(pinSetupProvider)
+              .when(
+                data: (hasPin) {
+                  if (!hasPin) return const PinSetupScreen();
+                  if (!AppLockService.instance.sessionUnlocked) {
+                    return const PinVerificationScreen();
+                  }
+                  return const MainNavigation();
+                },
+                loading: () => const ThemedSplashScreen(),
+                // Fail closed: never show data if the PIN state can't be read.
+                error: (_, _) => const PinVerificationScreen(),
+              );
         },
 
         //  CRITICAL: Show splash while loading auth status

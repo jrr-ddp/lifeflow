@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/widgets/floating_nav_bar.dart';
+import '../services/app_update_service.dart';
 import 'dashboard/dashboard_screen.dart';
 import 'money/money_screen.dart';
 import 'bills/bills_screen.dart';
@@ -51,6 +52,15 @@ class _MainNavigationState extends ConsumerState<MainNavigation> {
       label: 'Services',
     ),
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    // Once the app is open (after unlock), offer a waiting Play update.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) AppUpdateService.instance.checkAndPrompt(context);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
