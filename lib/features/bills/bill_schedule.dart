@@ -57,6 +57,99 @@ DateTime nextBillDueDate(DateTime scheduledDueDate, BillRecurrence recurrence) {
   return addMonthsClamped(scheduledDueDate, recurrenceMonths(recurrence));
 }
 
+/// How often a repeat happens in a year ("4 times a year"), so "Every 3
+/// months" isn't mistaken for "every 4 months" when paying 4 cheques a year.
+/// Null for one-time bills.
+String? billTimesPerYear(BillRecurrence recurrence) {
+  final months = recurrenceMonths(recurrence);
+  if (months == 0) return null;
+  final times = 12 ~/ months;
+  return switch (times) {
+    1 => 'once a year',
+    2 => 'twice a year',
+    _ => '$times times a year',
+  };
+}
+
+/// The next [count] due dates after [dueDate] (empty for one-time bills).
+List<DateTime> upcomingBillDueDates(
+  DateTime dueDate,
+  BillRecurrence recurrence, {
+  int count = 3,
+}) {
+  final months = recurrenceMonths(recurrence);
+  if (months == 0) return const [];
+  return [
+    for (var i = 1; i <= count; i++) addMonthsClamped(dueDate, months * i),
+  ];
+}
+
+/// Most payments kept per bill (about 8 years of monthly payments).
+const maxBillPayments = 100;
+
+/// A bill's payments, newest first. Bills paid before payment history
+/// existed (before 1.3) only remember `lastPaidAt`; that one payment is
+/// shown for the due date just before the current one.
+List<BillPayment> billPaymentHistory(Bill bill) {
+  if (bill.payments.isNotEmpty) {
+    final list = [...bill.payments];
+    list.sort(
+      (a, b) =>
+          (b.paidAt ?? DateTime(2000)).compareTo(a.paidAt ?? DateTime(2000)),
+    );
+    return list;
+  }
+  final last = bill.lastPaidAt;
+  // A paid one-time bill without a paid date (some old backups) still
+  // shows once in the Paid tab.
+  if (last == null && bill.status != BillStatus.paid) return const [];
+  final oneTime = bill.recurrence == BillRecurrence.oneTime;
+  return [
+    BillPayment(
+      dueDate: oneTime
+          ? bill.dueDate
+          : previousBillDueDate(bill.nextDueDate, bill.recurrence),
+      paidAt: last,
+      amount: bill.amount,
+    ),
+  ];
+}
+
+/// One row per payment for the Paid tab: a copy of the bill showing that
+/// payment's due date, paid date and amount. The copy keeps the bill's id,
+/// so tapping it opens the real bill.
+List<Bill> billPaymentRows(Iterable<Bill> bills) {
+  final rows = <Bill>[];
+  for (final bill in bills) {
+    for (final p in billPaymentHistory(bill)) {
+      final due = p.dueDate ?? bill.nextDueDate;
+      rows.add(
+        Bill()
+          ..id = bill.id
+          ..uid = bill.uid
+          ..name = bill.name
+          ..amount = p.amount ?? bill.amount
+          ..currency = bill.currency
+          ..categoryId = bill.categoryId
+          ..accountId = bill.accountId
+          ..dueDate = due
+          ..nextDueDate = due
+          ..recurrence = bill.recurrence
+          ..status = BillStatus.paid
+          ..lastPaidAt = p.paidAt
+          ..createdAt = bill.createdAt
+          ..updatedAt = bill.updatedAt,
+      );
+    }
+  }
+  rows.sort(
+    (a, b) => (b.lastPaidAt ?? DateTime(2000)).compareTo(
+      a.lastPaidAt ?? DateTime(2000),
+    ),
+  );
+  return rows;
+}
+
 /// The previous due date for a recurring bill — one cycle back from
 /// [currentDueDate]. Used to undo a "mark as paid".
 DateTime previousBillDueDate(

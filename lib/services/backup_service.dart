@@ -692,7 +692,28 @@ class BackupService {
       'status': b.status.name,
       'lastPaidAt': b.lastPaidAt?.toIso8601String(),
       'accountName': accountName,
+      'payments': [
+        for (final p in b.payments)
+          {
+            'dueDate': p.dueDate?.toIso8601String(),
+            'paidAt': p.paidAt?.toIso8601String(),
+            'amount': p.amount,
+          },
+      ],
     };
+  }
+
+  /// Payment history from a backup; older backups have none.
+  static List<BillPayment> _billPaymentsFromJson(dynamic raw) {
+    if (raw is! List) return [];
+    return [
+      for (final p in raw.whereType<Map>())
+        BillPayment(
+          dueDate: DateTime.tryParse(p['dueDate']?.toString() ?? ''),
+          paidAt: DateTime.tryParse(p['paidAt']?.toString() ?? ''),
+          amount: (p['amount'] as num?)?.toDouble(),
+        ),
+    ];
   }
 
   // Map<String, dynamic> _billToJson(Bill b) => {
@@ -942,6 +963,7 @@ class BackupService {
       ..lastPaidAt = json['lastPaidAt'] != null
           ? DateTime.parse(json['lastPaidAt'])
           : null
+      ..payments = _billPaymentsFromJson(json['payments'])
       ..accountId = accountName != null ? _accountNameToId[accountName] : null
       ..createdAt = DateTime.now()
       ..updatedAt = DateTime.now();

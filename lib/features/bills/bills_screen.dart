@@ -363,8 +363,8 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
               : 'Pay ${oldest.name} first · tap ✓ when done',
         );
       case _BillsTab.paid:
-        // Includes recurring bills, which go back to "to pay" once paid.
-        final paidThisMonth = state.bills.where((b) {
+        // Every payment this month, including repeating bills.
+        final paidThisMonth = state.paidBills.where((b) {
           final p = b.lastPaidAt;
           return p != null && p.year == now.year && p.month == now.month;
         }).toList();
@@ -412,10 +412,13 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
           icon: Icons.task_alt_rounded,
           tone: billToneColor(context, BillTone.paid),
           title: 'No payment history',
-          message: 'One-time bills you pay show up here.',
+          message: 'Every bill you mark as paid shows up here.',
         );
     }
   }
+
+  Bill _realBill(Bill bill, BillsState state) =>
+      state.bills.where((b) => b.id == bill.id).firstOrNull ?? bill;
 
   Category? _categoryOf(Bill bill, BillsState state) =>
       state.categories.where((c) => c.id == bill.categoryId).firstOrNull;
@@ -439,10 +442,13 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
       accountName: account?.name,
       accountColor: account == null ? null : Color(account.color),
       showCurrencyCode: bill.currency != CurrencyService.instance.code,
-      onTap: () => _showBillDetails(bill),
+      // Paid-tab rows are copies (one per payment): open the real bill.
+      onTap: () => isPaid
+          ? _showBillDetails(_realBill(bill, state), payment: bill)
+          : _showBillDetails(bill),
       onLongPress: () {
         HapticFeedback.mediumImpact();
-        _editBill(bill);
+        _editBill(_realBill(bill, state));
       },
       onPay: isPaid ? null : () => _showMarkAsPaidDialog(bill),
     );
@@ -778,7 +784,10 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Delete Bill'),
-        content: Text('Are you sure you want to delete "${bill.name}"?'),
+        content: Text(
+          'Are you sure you want to delete "${bill.name}"?'
+          '${bill.recurrence == BillRecurrence.oneTime ? '' : '\n\nThe bill and all its payments are deleted. To take back one payment, use Mark unpaid.'}',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
@@ -801,13 +810,20 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
   }
 
   void _showMarkAsUnpaidDialog(Bill bill) {
+    final recurring = bill.recurrence != BillRecurrence.oneTime;
+    final undoDate = DateFormat(
+      'd MMM y',
+    ).format(previousBillDueDate(bill.nextDueDate, bill.recurrence));
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Mark as Unpaid'),
+        title: Text(recurring ? 'Undo last payment' : 'Mark as Unpaid'),
         content: Text(
-          'Mark "${bill.name}" as unpaid?\n\n'
-          'This will reset the payment status.',
+          recurring
+              ? 'Undo the last payment of "${bill.name}"?\n\n'
+                    'It goes back to due $undoDate.'
+              : 'Mark "${bill.name}" as unpaid?\n\n'
+                    'This will reset the payment status.',
         ),
         actions: [
           TextButton(
@@ -825,7 +841,53 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
                   ? LifeFlowPalette.darkWarning
                   : LifeFlowPalette.lightWarning,
             ),
-            child: const Text('Mark as Unpaid'),
+            child: Text(recurring ? 'Undo payment' : 'Mark as Unpaid'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Mark one payment from the Paid tab as unpaid. [payment] is its row.
+  void _showUndoPaymentDialog(Bill bill, Bill payment) {
+    final history = bill.payments;
+    final latest = history.isEmpty || history.last.paidAt == payment.lastPaidAt;
+    final recurring = bill.recurrence != BillRecurrence.oneTime;
+    final forDate = DateFormat('d MMM y').format(payment.nextDueDate);
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Mark as unpaid'),
+        content: Text(
+          !recurring
+              ? 'Mark "${bill.name}" as unpaid?\n\n'
+                    'It goes back to the bills to pay.'
+              : latest
+              ? 'Mark the $forDate payment of "${bill.name}" as unpaid?\n\n'
+                    'The bill goes back to due $forDate.'
+              : 'Remove the $forDate payment of "${bill.name}" from the '
+                    'history?\n\nLater payments stay, so the next due date '
+                    'does not change.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              ref
+                  .read(billsProvider.notifier)
+                  .removePayment(bill.id, payment.lastPaidAt);
+              ref.read(dashboardProvider.notifier).loadDashboard();
+              Navigator.pop(context);
+            },
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).brightness == Brightness.dark
+                  ? LifeFlowPalette.darkWarning
+                  : LifeFlowPalette.lightWarning,
+            ),
+            child: Text(latest ? 'Mark as unpaid' : 'Remove payment'),
           ),
         ],
       ),
@@ -879,16 +941,21 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
 
   // ─── Details pop-up ───────────────────────────────────────────────────
 
-  void _showBillDetails(Bill bill) {
+  /// [payment]: opened from a Paid-tab row — shows that payment and offers
+  /// "Mark unpaid" for it, even though a repeating bill itself is already
+  /// waiting for its next due date.
+  void _showBillDetails(Bill bill, {Bill? payment}) {
     final state = ref.read(billsProvider);
     final category = _categoryOf(bill, state);
     final account = bill.accountId == null
         ? null
         : _accountCache[bill.accountId];
-    final isPaid = bill.status == BillStatus.paid;
+    final isPaid = payment != null || bill.status == BillStatus.paid;
     final recurring = bill.recurrence != BillRecurrence.oneTime;
     final now = DateTime.now();
     String full(DateTime d) => DateFormat('EEE, d MMM y').format(d);
+    String short(DateTime d) => DateFormat('d MMM y').format(d);
+    final history = billPaymentHistory(bill);
 
     showModalBottomSheet(
       context: context,
@@ -916,7 +983,7 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
                     EntranceMotion(
                       style: EntranceStyle.pop,
                       child: BillDetailHero(
-                        bill: bill,
+                        bill: payment ?? bill,
                         now: now,
                         categoryIcon: IconPicker.getIcon(
                           category?.iconKey ?? 'receipt',
@@ -932,7 +999,19 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
                           'Category',
                           category?.name ?? 'Unknown',
                         ),
-                        if (!isPaid)
+                        if (payment != null) ...[
+                          (
+                            Icons.event_rounded,
+                            'Payment for',
+                            full(payment.nextDueDate),
+                          ),
+                          if (payment.lastPaidAt != null)
+                            (
+                              Icons.task_alt_rounded,
+                              'Paid on',
+                              full(payment.lastPaidAt!),
+                            ),
+                        ] else if (!isPaid)
                           (
                             Icons.event_rounded,
                             'Due date',
@@ -941,7 +1020,10 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
                         (
                           Icons.autorenew_rounded,
                           'Repeats',
-                          billRecurrenceName(bill.recurrence),
+                          [
+                            billRecurrenceName(bill.recurrence),
+                            ?billTimesPerYear(bill.recurrence),
+                          ].join(' · '),
                         ),
                         if (recurring && !isPaid)
                           (
@@ -956,12 +1038,6 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
                           ),
                         if (account != null)
                           (Icons.credit_card_rounded, 'Pay from', account.name),
-                        if (bill.lastPaidAt != null)
-                          (
-                            Icons.task_alt_rounded,
-                            'Last paid',
-                            full(bill.lastPaidAt!),
-                          ),
                         if (bill.currency != CurrencyService.instance.code)
                           (
                             Icons.currency_exchange_rounded,
@@ -971,6 +1047,51 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
                           ),
                       ],
                     ),
+                    if (history.isNotEmpty) ...[
+                      const SizedBox(height: 18),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              history.length == 1
+                                  ? 'Payment'
+                                  : 'Payments (${history.length})',
+                              style: Theme.of(context).textTheme.titleSmall
+                                  ?.copyWith(fontWeight: FontWeight.w800),
+                            ),
+                          ),
+                          if (recurring)
+                            TextButton.icon(
+                              onPressed: () {
+                                Navigator.pop(context);
+                                _showMarkAsUnpaidDialog(bill);
+                              },
+                              icon: const Icon(Icons.undo_rounded, size: 18),
+                              label: const Text('Undo last'),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      DetailInfoCard(
+                        rows: [
+                          for (final p in history.take(12))
+                            (
+                              Icons.task_alt_rounded,
+                              p.dueDate == null
+                                  ? 'Payment'
+                                  : 'For ${short(p.dueDate!)}',
+                              [
+                                if (p.paidAt != null)
+                                  'Paid ${short(p.paidAt!)}',
+                                if (p.amount != null && p.amount != bill.amount)
+                                  Currencies.fromCode(
+                                    bill.currency,
+                                  ).format(p.amount!),
+                              ].join(' · '),
+                            ),
+                        ],
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -1006,7 +1127,9 @@ class _BillsScreenState extends ConsumerState<BillsScreen>
                         icon: Icons.replay_rounded,
                         onTap: () {
                           Navigator.pop(context);
-                          _showMarkAsUnpaidDialog(bill);
+                          payment != null
+                              ? _showUndoPaymentDialog(bill, payment)
+                              : _showMarkAsUnpaidDialog(bill);
                         },
                       )
                     else

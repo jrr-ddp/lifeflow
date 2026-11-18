@@ -87,8 +87,18 @@ class BillRepository {
     final bill = await getById(id);
     if (bill == null) return;
 
-    // Record the payment
-    bill.lastPaidAt = DateTime.now();
+    // Record the payment, and which due date it was for.
+    final now = DateTime.now();
+    bill.lastPaidAt = now;
+    bill.payments = [
+      ...bill.payments,
+      BillPayment(dueDate: bill.nextDueDate, paidAt: now, amount: bill.amount),
+    ];
+    if (bill.payments.length > maxBillPayments) {
+      bill.payments = bill.payments.sublist(
+        bill.payments.length - maxBillPayments,
+      );
+    }
 
     // Cancel current notification
     await NotificationService.instance.cancelNotification(id);
@@ -119,9 +129,12 @@ class BillRepository {
     final bill = await getById(id);
     if (bill == null) return;
 
-    // Reset payment status
+    // Reset payment status and drop the latest payment from the history.
     bill.status = BillStatus.pending;
-    bill.lastPaidAt = null;
+    if (bill.payments.isNotEmpty) {
+      bill.payments = bill.payments.sublist(0, bill.payments.length - 1);
+    }
+    bill.lastPaidAt = bill.payments.isEmpty ? null : bill.payments.last.paidAt;
 
     // Restore the previous due date based on recurrence
     if (bill.recurrence == BillRecurrence.oneTime) {
@@ -141,6 +154,25 @@ class BillRepository {
     if (bill.nextDueDate.isAfter(DateTime.now())) {
       await NotificationService.instance.scheduleBillReminder(bill);
     }
+  }
+
+  /// Takes back the payment made at [paidAt]. The latest payment is a full
+  /// "mark as unpaid" (the bill goes back to that due date); an older one is
+  /// only removed from the history, because later payments still stand.
+  Future<void> removePayment(int id, DateTime? paidAt) async {
+    final bill = await getById(id);
+    if (bill == null) return;
+    if (bill.payments.isEmpty) return markAsUnpaid(id); // pre-1.3 payment
+    final index = bill.payments.lastIndexWhere((p) => p.paidAt == paidAt);
+    if (index < 0) return;
+    if (index == bill.payments.length - 1) return markAsUnpaid(id);
+
+    bill.payments = [...bill.payments]..removeAt(index);
+    bill.updatedAt = DateTime.now();
+    final isar = IsarService.db;
+    await isar.writeTxn(() async {
+      await isar.bills.put(bill);
+    });
   }
 
   Future<void> delete(int id) async {

@@ -21,6 +21,7 @@ import '../../core/utils/validators.dart';
 import '../../app/theme/lifeflow_theme.dart';
 import '../../core/utils/category_colors.dart';
 import '../../core/widgets/motion.dart';
+import 'bill_schedule.dart';
 import 'widgets/bill_parts.dart';
 
 class AddEditBillScreen extends ConsumerStatefulWidget {
@@ -394,7 +395,25 @@ class _AddEditBillScreenState extends ConsumerState<AddEditBillScreen> {
       children: [
         for (final r in BillRecurrence.values)
           ChoiceChip(
-            label: Text(billRecurrenceName(r)),
+            // "Every 3 months" + "4 times a year", so 4 cheques a year
+            // isn't set as every 4 months.
+            label: billTimesPerYear(r) == null
+                ? Text(billRecurrenceName(r))
+                : Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(billRecurrenceName(r)),
+                      Text(
+                        billTimesPerYear(r)!,
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: _recurrence == r
+                              ? tone
+                              : Theme.of(context).textTheme.bodySmall?.color,
+                        ),
+                      ),
+                    ],
+                  ),
             selected: _recurrence == r,
             showCheckmark: false,
             selectedColor: tone.withValues(alpha: 0.18),

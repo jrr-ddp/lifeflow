@@ -27,21 +27,28 @@ const BillSchema = CollectionSchema(
     r'n': PropertySchema(id: 7, name: r'n', type: IsarType.string),
     r'nd': PropertySchema(id: 8, name: r'nd', type: IsarType.dateTime),
     r'ni': PropertySchema(id: 9, name: r'ni', type: IsarType.long),
-    r'r': PropertySchema(
+    r'ph': PropertySchema(
       id: 10,
+      name: r'ph',
+      type: IsarType.objectList,
+
+      target: r'BillPayment',
+    ),
+    r'r': PropertySchema(
+      id: 11,
       name: r'r',
       type: IsarType.byte,
       enumMap: _BillrecurrenceEnumValueMap,
     ),
-    r'ra': PropertySchema(id: 11, name: r'ra', type: IsarType.dateTime),
+    r'ra': PropertySchema(id: 12, name: r'ra', type: IsarType.dateTime),
     r's': PropertySchema(
-      id: 12,
+      id: 13,
       name: r's',
       type: IsarType.byte,
       enumMap: _BillstatusEnumValueMap,
     ),
-    r'u': PropertySchema(id: 13, name: r'u', type: IsarType.string),
-    r'ua': PropertySchema(id: 14, name: r'ua', type: IsarType.dateTime),
+    r'u': PropertySchema(id: 14, name: r'u', type: IsarType.string),
+    r'ua': PropertySchema(id: 15, name: r'ua', type: IsarType.dateTime),
   },
 
   estimateSize: _billEstimateSize,
@@ -169,7 +176,7 @@ const BillSchema = CollectionSchema(
     ),
   },
   links: {},
-  embeddedSchemas: {},
+  embeddedSchemas: {r'BillPayment': BillPaymentSchema},
 
   getId: _billGetId,
   getLinks: _billGetLinks,
@@ -185,6 +192,14 @@ int _billEstimateSize(
   var bytesCount = offsets.last;
   bytesCount += 3 + object.currency.length * 3;
   bytesCount += 3 + object.name.length * 3;
+  bytesCount += 3 + object.payments.length * 3;
+  {
+    final offsets = allOffsets[BillPayment]!;
+    for (var i = 0; i < object.payments.length; i++) {
+      final value = object.payments[i];
+      bytesCount += BillPaymentSchema.estimateSize(value, offsets, allOffsets);
+    }
+  }
   bytesCount += 3 + object.uid.length * 3;
   return bytesCount;
 }
@@ -205,11 +220,17 @@ void _billSerialize(
   writer.writeString(offsets[7], object.name);
   writer.writeDateTime(offsets[8], object.nextDueDate);
   writer.writeLong(offsets[9], object.notificationId);
-  writer.writeByte(offsets[10], object.recurrence.index);
-  writer.writeDateTime(offsets[11], object.remindAt);
-  writer.writeByte(offsets[12], object.status.index);
-  writer.writeString(offsets[13], object.uid);
-  writer.writeDateTime(offsets[14], object.updatedAt);
+  writer.writeObjectList<BillPayment>(
+    offsets[10],
+    allOffsets,
+    BillPaymentSchema.serialize,
+    object.payments,
+  );
+  writer.writeByte(offsets[11], object.recurrence.index);
+  writer.writeDateTime(offsets[12], object.remindAt);
+  writer.writeByte(offsets[13], object.status.index);
+  writer.writeString(offsets[14], object.uid);
+  writer.writeDateTime(offsets[15], object.updatedAt);
 }
 
 Bill _billDeserialize(
@@ -230,15 +251,23 @@ Bill _billDeserialize(
   object.name = reader.readString(offsets[7]);
   object.nextDueDate = reader.readDateTime(offsets[8]);
   object.notificationId = reader.readLongOrNull(offsets[9]);
+  object.payments =
+      reader.readObjectList<BillPayment>(
+        offsets[10],
+        BillPaymentSchema.deserialize,
+        allOffsets,
+        BillPayment(),
+      ) ??
+      [];
   object.recurrence =
-      _BillrecurrenceValueEnumMap[reader.readByteOrNull(offsets[10])] ??
+      _BillrecurrenceValueEnumMap[reader.readByteOrNull(offsets[11])] ??
       BillRecurrence.oneTime;
-  object.remindAt = reader.readDateTimeOrNull(offsets[11]);
+  object.remindAt = reader.readDateTimeOrNull(offsets[12]);
   object.status =
-      _BillstatusValueEnumMap[reader.readByteOrNull(offsets[12])] ??
+      _BillstatusValueEnumMap[reader.readByteOrNull(offsets[13])] ??
       BillStatus.pending;
-  object.uid = reader.readString(offsets[13]);
-  object.updatedAt = reader.readDateTime(offsets[14]);
+  object.uid = reader.readString(offsets[14]);
+  object.updatedAt = reader.readDateTime(offsets[15]);
   return object;
 }
 
@@ -270,18 +299,27 @@ P _billDeserializeProp<P>(
     case 9:
       return (reader.readLongOrNull(offset)) as P;
     case 10:
+      return (reader.readObjectList<BillPayment>(
+                offset,
+                BillPaymentSchema.deserialize,
+                allOffsets,
+                BillPayment(),
+              ) ??
+              [])
+          as P;
+    case 11:
       return (_BillrecurrenceValueEnumMap[reader.readByteOrNull(offset)] ??
               BillRecurrence.oneTime)
           as P;
-    case 11:
-      return (reader.readDateTimeOrNull(offset)) as P;
     case 12:
+      return (reader.readDateTimeOrNull(offset)) as P;
+    case 13:
       return (_BillstatusValueEnumMap[reader.readByteOrNull(offset)] ??
               BillStatus.pending)
           as P;
-    case 13:
-      return (reader.readString(offset)) as P;
     case 14:
+      return (reader.readString(offset)) as P;
+    case 15:
       return (reader.readDateTime(offset)) as P;
     default:
       throw IsarError('Unknown property with id $propertyId');
@@ -2332,6 +2370,55 @@ extension BillQueryFilter on QueryBuilder<Bill, Bill, QFilterCondition> {
     });
   }
 
+  QueryBuilder<Bill, Bill, QAfterFilterCondition> paymentsLengthEqualTo(
+    int length,
+  ) {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(r'ph', length, true, length, true);
+    });
+  }
+
+  QueryBuilder<Bill, Bill, QAfterFilterCondition> paymentsIsEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(r'ph', 0, true, 0, true);
+    });
+  }
+
+  QueryBuilder<Bill, Bill, QAfterFilterCondition> paymentsIsNotEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(r'ph', 0, false, 999999, true);
+    });
+  }
+
+  QueryBuilder<Bill, Bill, QAfterFilterCondition> paymentsLengthLessThan(
+    int length, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(r'ph', 0, true, length, include);
+    });
+  }
+
+  QueryBuilder<Bill, Bill, QAfterFilterCondition> paymentsLengthGreaterThan(
+    int length, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(r'ph', length, include, 999999, true);
+    });
+  }
+
+  QueryBuilder<Bill, Bill, QAfterFilterCondition> paymentsLengthBetween(
+    int lower,
+    int upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.listLength(r'ph', lower, includeLower, upper, includeUpper);
+    });
+  }
+
   QueryBuilder<Bill, Bill, QAfterFilterCondition> recurrenceEqualTo(
     BillRecurrence value,
   ) {
@@ -2731,7 +2818,15 @@ extension BillQueryFilter on QueryBuilder<Bill, Bill, QFilterCondition> {
   }
 }
 
-extension BillQueryObject on QueryBuilder<Bill, Bill, QFilterCondition> {}
+extension BillQueryObject on QueryBuilder<Bill, Bill, QFilterCondition> {
+  QueryBuilder<Bill, Bill, QAfterFilterCondition> paymentsElement(
+    FilterQuery<BillPayment> q,
+  ) {
+    return QueryBuilder.apply(this, (query) {
+      return query.object(q, r'ph');
+    });
+  }
+}
 
 extension BillQueryLinks on QueryBuilder<Bill, Bill, QFilterCondition> {}
 
@@ -3276,6 +3371,12 @@ extension BillQueryProperty on QueryBuilder<Bill, Bill, QQueryProperty> {
     });
   }
 
+  QueryBuilder<Bill, List<BillPayment>, QQueryOperations> paymentsProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'ph');
+    });
+  }
+
   QueryBuilder<Bill, BillRecurrence, QQueryOperations> recurrenceProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'r');
@@ -3306,3 +3407,319 @@ extension BillQueryProperty on QueryBuilder<Bill, Bill, QQueryProperty> {
     });
   }
 }
+
+// **************************************************************************
+// IsarEmbeddedGenerator
+// **************************************************************************
+
+// coverage:ignore-file
+// ignore_for_file: duplicate_ignore, non_constant_identifier_names, constant_identifier_names, invalid_use_of_protected_member, unnecessary_cast, prefer_const_constructors, lines_longer_than_80_chars, require_trailing_commas, inference_failure_on_function_invocation, unnecessary_parenthesis, unnecessary_raw_strings, unnecessary_null_checks, join_return_with_assignment, prefer_final_locals, avoid_js_rounded_ints, avoid_positional_boolean_parameters, always_specify_types
+
+const BillPaymentSchema = Schema(
+  name: r'BillPayment',
+  id: -5084785367837299832,
+  properties: {
+    r'a': PropertySchema(id: 0, name: r'a', type: IsarType.double),
+    r'd': PropertySchema(id: 1, name: r'd', type: IsarType.dateTime),
+    r'p': PropertySchema(id: 2, name: r'p', type: IsarType.dateTime),
+  },
+
+  estimateSize: _billPaymentEstimateSize,
+  serialize: _billPaymentSerialize,
+  deserialize: _billPaymentDeserialize,
+  deserializeProp: _billPaymentDeserializeProp,
+);
+
+int _billPaymentEstimateSize(
+  BillPayment object,
+  List<int> offsets,
+  Map<Type, List<int>> allOffsets,
+) {
+  var bytesCount = offsets.last;
+  return bytesCount;
+}
+
+void _billPaymentSerialize(
+  BillPayment object,
+  IsarWriter writer,
+  List<int> offsets,
+  Map<Type, List<int>> allOffsets,
+) {
+  writer.writeDouble(offsets[0], object.amount);
+  writer.writeDateTime(offsets[1], object.dueDate);
+  writer.writeDateTime(offsets[2], object.paidAt);
+}
+
+BillPayment _billPaymentDeserialize(
+  Id id,
+  IsarReader reader,
+  List<int> offsets,
+  Map<Type, List<int>> allOffsets,
+) {
+  final object = BillPayment(
+    amount: reader.readDoubleOrNull(offsets[0]),
+    dueDate: reader.readDateTimeOrNull(offsets[1]),
+    paidAt: reader.readDateTimeOrNull(offsets[2]),
+  );
+  return object;
+}
+
+P _billPaymentDeserializeProp<P>(
+  IsarReader reader,
+  int propertyId,
+  int offset,
+  Map<Type, List<int>> allOffsets,
+) {
+  switch (propertyId) {
+    case 0:
+      return (reader.readDoubleOrNull(offset)) as P;
+    case 1:
+      return (reader.readDateTimeOrNull(offset)) as P;
+    case 2:
+      return (reader.readDateTimeOrNull(offset)) as P;
+    default:
+      throw IsarError('Unknown property with id $propertyId');
+  }
+}
+
+extension BillPaymentQueryFilter
+    on QueryBuilder<BillPayment, BillPayment, QFilterCondition> {
+  QueryBuilder<BillPayment, BillPayment, QAfterFilterCondition> amountIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNull(property: r'a'),
+      );
+    });
+  }
+
+  QueryBuilder<BillPayment, BillPayment, QAfterFilterCondition>
+  amountIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNotNull(property: r'a'),
+      );
+    });
+  }
+
+  QueryBuilder<BillPayment, BillPayment, QAfterFilterCondition> amountEqualTo(
+    double? value, {
+    double epsilon = Query.epsilon,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'a', value: value, epsilon: epsilon),
+      );
+    });
+  }
+
+  QueryBuilder<BillPayment, BillPayment, QAfterFilterCondition>
+  amountGreaterThan(
+    double? value, {
+    bool include = false,
+    double epsilon = Query.epsilon,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'a',
+          value: value,
+
+          epsilon: epsilon,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<BillPayment, BillPayment, QAfterFilterCondition> amountLessThan(
+    double? value, {
+    bool include = false,
+    double epsilon = Query.epsilon,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'a',
+          value: value,
+
+          epsilon: epsilon,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<BillPayment, BillPayment, QAfterFilterCondition> amountBetween(
+    double? lower,
+    double? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+    double epsilon = Query.epsilon,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'a',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+
+          epsilon: epsilon,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<BillPayment, BillPayment, QAfterFilterCondition>
+  dueDateIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNull(property: r'd'),
+      );
+    });
+  }
+
+  QueryBuilder<BillPayment, BillPayment, QAfterFilterCondition>
+  dueDateIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNotNull(property: r'd'),
+      );
+    });
+  }
+
+  QueryBuilder<BillPayment, BillPayment, QAfterFilterCondition> dueDateEqualTo(
+    DateTime? value,
+  ) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'd', value: value),
+      );
+    });
+  }
+
+  QueryBuilder<BillPayment, BillPayment, QAfterFilterCondition>
+  dueDateGreaterThan(DateTime? value, {bool include = false}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'd',
+          value: value,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<BillPayment, BillPayment, QAfterFilterCondition> dueDateLessThan(
+    DateTime? value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'd',
+          value: value,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<BillPayment, BillPayment, QAfterFilterCondition> dueDateBetween(
+    DateTime? lower,
+    DateTime? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'd',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<BillPayment, BillPayment, QAfterFilterCondition> paidAtIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNull(property: r'p'),
+      );
+    });
+  }
+
+  QueryBuilder<BillPayment, BillPayment, QAfterFilterCondition>
+  paidAtIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNotNull(property: r'p'),
+      );
+    });
+  }
+
+  QueryBuilder<BillPayment, BillPayment, QAfterFilterCondition> paidAtEqualTo(
+    DateTime? value,
+  ) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'p', value: value),
+      );
+    });
+  }
+
+  QueryBuilder<BillPayment, BillPayment, QAfterFilterCondition>
+  paidAtGreaterThan(DateTime? value, {bool include = false}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'p',
+          value: value,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<BillPayment, BillPayment, QAfterFilterCondition> paidAtLessThan(
+    DateTime? value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'p',
+          value: value,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<BillPayment, BillPayment, QAfterFilterCondition> paidAtBetween(
+    DateTime? lower,
+    DateTime? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'p',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+        ),
+      );
+    });
+  }
+}
+
+extension BillPaymentQueryObject
+    on QueryBuilder<BillPayment, BillPayment, QFilterCondition> {}

@@ -3,6 +3,7 @@ import '../../data/repositories/bill_repository.dart';
 import '../../data/repositories/category_repository.dart';
 import '../../data/models/bill.dart';
 import '../../data/models/category.dart';
+import 'bill_schedule.dart';
 
 class BillsState {
   final List<Bill> bills;
@@ -54,13 +55,9 @@ class BillsState {
     }).toList()..sort((a, b) => a.nextDueDate.compareTo(b.nextDueDate));
   }
 
-  List<Bill> get paidBills {
-    return bills.where((b) => b.status == BillStatus.paid).toList()..sort(
-      (a, b) => (b.lastPaidAt ?? DateTime(2000)).compareTo(
-        a.lastPaidAt ?? DateTime(2000),
-      ),
-    );
-  }
+  /// One row per payment, newest first, including every payment of a
+  /// repeating bill (which itself moves on to its next due date).
+  List<Bill> get paidBills => billPaymentRows(bills);
 }
 
 class BillsController extends StateNotifier<BillsState> {
@@ -125,6 +122,17 @@ class BillsController extends StateNotifier<BillsState> {
   Future<void> markAsUnpaid(int id) async {
     try {
       await _billRepo.markAsUnpaid(id);
+      await loadData();
+    } catch (e) {
+      state = state.copyWith(error: e.toString());
+    }
+  }
+
+  /// Takes back one payment from the Paid tab (see
+  /// [BillRepository.removePayment]).
+  Future<void> removePayment(int id, DateTime? paidAt) async {
+    try {
+      await _billRepo.removePayment(id, paidAt);
       await loadData();
     } catch (e) {
       state = state.copyWith(error: e.toString());

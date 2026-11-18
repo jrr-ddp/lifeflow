@@ -529,7 +529,11 @@ class BillRow extends StatelessWidget {
                           child: Text(
                             [
                               categoryName,
-                              if (recurring)
+                              // A payment row in the Paid tab says which
+                              // due date it paid ("for 10 Sep").
+                              if (recurring && bill.status == BillStatus.paid)
+                                'for ${DateFormat('d MMM y').format(bill.nextDueDate)}'
+                              else if (recurring)
                                 billRecurrenceShort(bill.recurrence),
                             ].join(' · '),
                             maxLines: 1,
@@ -998,8 +1002,9 @@ class BillPreviewCard extends StatelessWidget {
                 if (recurrence != BillRecurrence.oneTime)
                   _Pill(
                     icon: Icons.autorenew_rounded,
+                    // The next 3 dates, so a wrong repeat is easy to spot.
                     text:
-                        'Then ${DateFormat('d MMM y').format(nextBillDueDate(dueDate, recurrence))}',
+                        'Then ${upcomingBillDueDates(dueDate, recurrence).map((d) => DateFormat('d MMM y').format(d)).join(', ')}',
                   ),
               ],
             ),

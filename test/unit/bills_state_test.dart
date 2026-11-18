@@ -8,7 +8,8 @@ Bill _makeBill({
   DateTime? lastPaidAt,
 }) {
   final bill = Bill()
-    ..uid = 'uid-${DateTime.now().microsecondsSinceEpoch}-${nextDueDate.millisecondsSinceEpoch}'
+    ..uid =
+        'uid-${DateTime.now().microsecondsSinceEpoch}-${nextDueDate.millisecondsSinceEpoch}'
     ..name = 'Test Bill'
     ..amount = 100
     ..currency = 'AED'
@@ -32,7 +33,10 @@ void main() {
   // ── upcomingBills ────────────────────────────────────────────────────────────
   group('BillsState.upcomingBills', () {
     test('includes pending bill due today', () {
-      final bill = _makeBill(status: BillStatus.pending, nextDueDate: todayOnly);
+      final bill = _makeBill(
+        status: BillStatus.pending,
+        nextDueDate: todayOnly,
+      );
       final state = BillsState(bills: [bill]);
       expect(state.upcomingBills, contains(bill));
     });
@@ -44,7 +48,10 @@ void main() {
     });
 
     test('excludes overdue bill from upcoming', () {
-      final bill = _makeBill(status: BillStatus.overdue, nextDueDate: yesterday);
+      final bill = _makeBill(
+        status: BillStatus.overdue,
+        nextDueDate: yesterday,
+      );
       final state = BillsState(bills: [bill]);
       expect(state.upcomingBills, isEmpty);
     });
@@ -60,7 +67,10 @@ void main() {
     });
 
     test('sorts upcoming bills by due date ascending', () {
-      final bill1 = _makeBill(status: BillStatus.pending, nextDueDate: tomorrow);
+      final bill1 = _makeBill(
+        status: BillStatus.pending,
+        nextDueDate: tomorrow,
+      );
       final bill2 = _makeBill(
         status: BillStatus.pending,
         nextDueDate: tomorrow.add(const Duration(days: 5)),
@@ -73,13 +83,19 @@ void main() {
   // ── overdueBills ─────────────────────────────────────────────────────────────
   group('BillsState.overdueBills', () {
     test('includes bill with overdue status', () {
-      final bill = _makeBill(status: BillStatus.overdue, nextDueDate: yesterday);
+      final bill = _makeBill(
+        status: BillStatus.overdue,
+        nextDueDate: yesterday,
+      );
       final state = BillsState(bills: [bill]);
       expect(state.overdueBills, contains(bill));
     });
 
     test('includes pending bill past due date', () {
-      final bill = _makeBill(status: BillStatus.pending, nextDueDate: yesterday);
+      final bill = _makeBill(
+        status: BillStatus.pending,
+        nextDueDate: yesterday,
+      );
       final state = BillsState(bills: [bill]);
       expect(state.overdueBills, contains(bill));
     });
@@ -110,10 +126,11 @@ void main() {
         lastPaidAt: today,
       );
       final state = BillsState(bills: [bill]);
-      expect(state.paidBills, contains(bill));
+      expect(state.paidBills.single.uid, bill.uid);
+      expect(state.paidBills.single.lastPaidAt, today);
     });
 
-    test('excludes pending bills', () {
+    test('excludes bills never paid', () {
       final bill = _makeBill(status: BillStatus.pending, nextDueDate: tomorrow);
       final state = BillsState(bills: [bill]);
       expect(state.paidBills, isEmpty);
@@ -131,7 +148,39 @@ void main() {
         lastPaidAt: today,
       );
       final state = BillsState(bills: [bill1, bill2]);
-      expect(state.paidBills.first, bill2);
+      expect(state.paidBills.first.uid, bill2.uid);
+    });
+
+    test('every payment of a repeating bill gets its own row', () {
+      final rent =
+          _makeBill(
+              status: BillStatus.pending,
+              nextDueDate: DateTime(2026, 12, 10),
+            )
+            ..recurrence = BillRecurrence.everyThreeMonths
+            ..amount = 12705
+            ..payments = [
+              BillPayment(
+                dueDate: DateTime(2026, 6, 10),
+                paidAt: DateTime(2026, 6, 9),
+                amount: 12705,
+              ),
+              BillPayment(
+                dueDate: DateTime(2026, 9, 10),
+                paidAt: DateTime(2026, 9, 10),
+                amount: 12705,
+              ),
+            ];
+      final rows = BillsState(bills: [rent]).paidBills;
+      expect(rows.map((r) => r.nextDueDate), [
+        DateTime(2026, 9, 10),
+        DateTime(2026, 6, 10),
+      ]);
+      expect(rows.every((r) => r.status == BillStatus.paid), isTrue);
+      expect(rows.every((r) => r.id == rent.id), isTrue);
+      // The bill itself still waits for its December cheque.
+      expect(rent.status, BillStatus.pending);
+      expect(rent.nextDueDate, DateTime(2026, 12, 10));
     });
   });
 

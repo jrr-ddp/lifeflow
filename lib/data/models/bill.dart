@@ -61,6 +61,13 @@ class Bill {
   @Name('lp')
   DateTime? lastPaidAt;
 
+  /// Every "Mark as paid", oldest first: which due date was paid, when, and
+  /// how much. Recurring bills move on to their next date after paying, so
+  /// this is the only record of earlier payments (Paid tab, bill details).
+  /// Bills saved before 1.3 have an empty list; see `billPaymentHistory`.
+  @Name('ph')
+  List<BillPayment> payments = [];
+
   /// Account this bill is paid from (optional)
   @Index()
   @Name('aid')
@@ -78,4 +85,21 @@ class Bill {
   @Index()
   @Name('ua')
   late DateTime updatedAt;
+}
+
+/// One payment of a bill.
+@embedded
+class BillPayment {
+  BillPayment({this.dueDate, this.paidAt, this.amount});
+
+  /// The due date this payment was for (e.g. the 10 Sep rent cheque).
+  @Name('d')
+  DateTime? dueDate;
+
+  /// When it was marked as paid.
+  @Name('p')
+  DateTime? paidAt;
+
+  @Name('a')
+  double? amount;
 }
