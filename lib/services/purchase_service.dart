@@ -107,7 +107,7 @@ class PurchaseService {
   /// in the Play Store) to RevenueCat, then returns the fresh status.
   Future<CustomerInfo> syncStorePurchases() async {
     await _ensureInitialized();
-    await Purchases.syncPurchases();
+    await Purchases.syncPurchasesForResult();
     return getCustomerInfo(forceRefresh: true);
   }
 
@@ -116,7 +116,7 @@ class PurchaseService {
     await _ensureInitialized();
     // Re-link current store purchases after a reinstall/new anonymous ID.
     // This is a user-initiated checkout check, not automatic restore prompts.
-    await Purchases.syncPurchases();
+    await Purchases.syncPurchasesForResult();
     final info = await getCustomerInfo(forceRefresh: true);
     if (hasExistingPurchase(info)) {
       throw ActivePremiumPurchaseException(info);
