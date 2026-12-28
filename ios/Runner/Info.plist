@@ -5,7 +5,7 @@
 		<key>CFBundleDevelopmentRegion</key>
 		<string>$(DEVELOPMENT_LANGUAGE)</string>
 		<key>CFBundleDisplayName</key>
-		<string>Lifeflow</string>
+		<string>LifeFlow</string>
 		<key>CFBundleExecutable</key>
 		<string>$(EXECUTABLE_NAME)</string>
 		<key>CFBundleIdentifier</key>
@@ -31,15 +31,6 @@
 		<key>UISupportedInterfaceOrientations</key>
 		<array>
 			<string>UIInterfaceOrientationPortrait</string>
-			<string>UIInterfaceOrientationLandscapeLeft</string>
-			<string>UIInterfaceOrientationLandscapeRight</string>
-		</array>
-		<key>UISupportedInterfaceOrientations~ipad</key>
-		<array>
-			<string>UIInterfaceOrientationPortrait</string>
-			<string>UIInterfaceOrientationPortraitUpsideDown</string>
-			<string>UIInterfaceOrientationLandscapeLeft</string>
-			<string>UIInterfaceOrientationLandscapeRight</string>
 		</array>
 		<key>CADisableMinimumFrameDurationOnPhone</key>
 		<true/>
@@ -51,6 +42,10 @@
 		<string>LifeFlow uses the microphone only while you tap the mic button to dictate a note, title, or description into a text field.</string>
 		<key>NSSpeechRecognitionUsageDescription</key>
 		<string>LifeFlow uses speech recognition to turn what you dictate into text for notes, titles, and descriptions. Recognition runs on your device where supported.</string>
+		<key>NSPhotoLibraryUsageDescription</key>
+		<string>LifeFlow only opens your photo library if you choose a photo or file from it to import.</string>
+		<key>NSAppleMusicUsageDescription</key>
+		<string>LifeFlow only opens your media library if you choose a file from it to import.</string>
 		<key>UIStatusBarHidden</key>
 		<false/>
 	</dict>

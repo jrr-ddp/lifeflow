@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:purchases_flutter/purchases_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/config/premium_config.dart';
+import '../core/platform/platform_info.dart';
 
 /// Prevents opening checkout when this customer already owns active access.
 class ActivePremiumPurchaseException implements Exception {
@@ -55,16 +56,8 @@ class PurchaseService {
 
   Future<void> _initialize() async {
     try {
-      await Purchases.setLogLevel(kDebugMode ? LogLevel.debug : LogLevel.error);
-
-      final config = PurchasesConfiguration(
-        defaultTargetPlatform == TargetPlatform.android
-            ? PremiumConfig.revenueCatAndroidKey
-            : PremiumConfig.revenueCatIosKey,
-      );
-      await Purchases.configure(config);
-
-      // Record trial start date on very first launch
+      // Record trial start date on very first launch. Done before the store
+      // setup so the free trial starts even when the store is unavailable.
       final prefs = await SharedPreferences.getInstance();
       if (!prefs.containsKey(PremiumConfig.trialStartKey)) {
         await prefs.setString(
@@ -73,6 +66,19 @@ class PurchaseService {
         );
         debugPrint('✅ Premium trial started');
       }
+
+      final apiKey = defaultTargetPlatform == TargetPlatform.android
+          ? PremiumConfig.revenueCatAndroidKey
+          : PremiumConfig.revenueCatIosKey;
+      if (apiKey.isEmpty) {
+        // No key for this platform yet: leave purchases unavailable rather
+        // than configuring the store SDK with an empty key.
+        debugPrint('⚠️ PurchaseService: no RevenueCat key for this platform');
+        return;
+      }
+
+      await Purchases.setLogLevel(kDebugMode ? LogLevel.debug : LogLevel.error);
+      await Purchases.configure(PurchasesConfiguration(apiKey));
 
       _initialized = true;
       debugPrint('✅ PurchaseService initialized');
@@ -205,11 +211,13 @@ class PurchaseService {
         return 'Could not connect to the store. Check your internet connection '
             'and try again.';
       case PurchasesErrorCode.productNotAvailableForPurchaseError:
-        return 'This plan is unavailable for your Google Play account right '
+        return 'This plan is unavailable for your '
+            '${PlatformInfo.isIOS ? 'Apple ID' : 'Google Play account'} right '
             'now. Refresh plans and try again later.';
       case PurchasesErrorCode.paymentPendingError:
-        return 'Your payment is pending. Complete it in Google Play, then '
-            'refresh purchase status. Do not start another purchase.';
+        return 'Your payment is pending. Complete it in '
+            '${PlatformInfo.storeName}, then refresh purchase status. Do not '
+            'start another purchase.';
       case PurchasesErrorCode.productAlreadyPurchasedError:
         return 'This purchase is already owned. Use Restore previous purchase '
             'to refresh your access.';

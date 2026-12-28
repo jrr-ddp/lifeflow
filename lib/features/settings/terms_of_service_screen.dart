@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../../core/platform/platform_info.dart';
 import 'legal_document_screen.dart';
 import 'support_links.dart';
+
+bool get _ios => PlatformInfo.isIOS;
 
 /// The Terms of Service. Change [termsOfService.updated] whenever the
 /// meaning of the text changes.
@@ -19,30 +22,35 @@ final termsOfService = LegalDocument(
   headline: 'The rules for using LifeFlow',
   icon: Icons.gavel_rounded,
   updated: DateTime(2026, 11, 14),
-  glance: const [
-    (
+  // Not const: the store name follows the phone (an iPhone build must not
+  // mention Google Play).
+  glance: [
+    const (
       Icons.lightbulb_outline_rounded,
       'LifeFlow helps you track your money and life. It is not financial '
           'advice.',
     ),
-    (
+    const (
       Icons.backup_outlined,
       'Your data is yours and lives on your phone. Back it up, because we '
           'can\'t recover it for you.',
     ),
     (
       Icons.workspace_premium_outlined,
-      'Premium is optional and billed through Google Play. You can cancel '
-          'there at any time.',
+      'Premium is optional and billed through ${PlatformInfo.storeName}. '
+          'You can cancel there at any time.',
     ),
-    (Icons.balance_rounded, 'The laws of the United Arab Emirates apply.'),
+    const (
+      Icons.balance_rounded,
+      'The laws of the United Arab Emirates apply.',
+    ),
   ],
   footnote:
       'LifeFlow is a personal tracking tool, not a substitute for '
       'professional financial advice. For important decisions, talk to a '
       'qualified adviser.',
-  sections: const [
-    LegalSection(
+  sections: [
+    const LegalSection(
       icon: Icons.handshake_outlined,
       title: 'Accepting these terms',
       body: [
@@ -90,11 +98,16 @@ final termsOfService = LegalDocument(
         'LifeFlow is free to use. Premium unlocks extra features and is '
             'sold as a monthly or yearly subscription, or a one-time '
             'lifetime purchase.',
-        '• Payment: handled by Google Play with your Google account',
+        _ios
+            ? '• Payment: handled by Apple through the App Store with your '
+                  'Apple ID'
+            : '• Payment: handled by Google Play with your Google account',
         '• Renewal: subscriptions renew automatically until you cancel in '
-            'Google Play. Premium stays active until the end of the period '
-            'you paid for',
-        '• Refunds: follow Google Play\'s refund policy',
+            '${PlatformInfo.storeName}. Premium stays active until the end '
+            'of the period you paid for',
+        _ios
+            ? '• Refunds: requested from Apple, under Apple\'s refund policy'
+            : '• Refunds: follow Google Play\'s refund policy',
         '• Promo codes: may give Premium for a limited time, as stated '
             'with the code',
         'Prices are shown in the App before you buy.',
@@ -135,7 +148,8 @@ final termsOfService = LegalDocument(
       icon: Icons.hub_outlined,
       title: 'Third-party services',
       body: [
-        'The App uses Google Play (purchases), RevenueCat (Premium status) '
+        'The App uses ${_ios ? 'the Apple App Store' : 'Google Play'} '
+            '(purchases), RevenueCat (Premium status) '
             'and Google Firebase (crash reports and usage statistics). '
             'Their own terms apply to those services, and we aren\'t '
             'responsible for their outages.',

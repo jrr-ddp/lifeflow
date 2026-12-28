@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/platform/platform_info.dart';
 import '../../core/widgets/life_button.dart';
 
 /// Step-by-step visual guides for Help & Support. Each step shows a real
@@ -55,14 +56,24 @@ class VisualGuide {
   final Color color;
   final List<GuideStep> steps;
 
+  /// Shows an Android-only feature (home-screen widget) on Android
+  /// screenshots, so iPhone doesn't list it.
+  final bool androidOnly;
+
   const VisualGuide({
     required this.title,
     required this.subtitle,
     required this.icon,
     required this.color,
     required this.steps,
+    this.androidOnly = false,
   });
 }
+
+/// The guides for the phone the app is running on.
+List<VisualGuide> get platformVisualGuides => PlatformInfo.hasAndroidShortcuts
+    ? visualGuides
+    : visualGuides.where((g) => !g.androidOnly).toList();
 
 /// Width ÷ height of every guide screenshot (600 × 1197).
 const double guideImageAspect = 600 / 1197;
@@ -333,7 +344,8 @@ const List<VisualGuide> visualGuides = [
       ),
       GuideStep(
         title: 'Then tap "Add Service"',
-        body: 'A service is anything that needs doing again: oil change, '
+        body:
+            'A service is anything that needs doing again: oil change, '
             'AC cleaning, pest control…',
         image: 'services_home',
         spots: [_servicesFab],
@@ -373,6 +385,7 @@ const List<VisualGuide> visualGuides = [
     subtitle: 'Add without opening',
     icon: Icons.widgets_rounded,
     color: _blue,
+    androidOnly: true,
     steps: [
       GuideStep(
         title: 'Add the Quick Add widget',
@@ -496,6 +509,7 @@ class VisualGuidesStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final guides = platformVisualGuides;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -532,9 +546,9 @@ class VisualGuidesStrip extends StatelessWidget {
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             clipBehavior: Clip.none,
-            itemCount: visualGuides.length,
+            itemCount: guides.length,
             separatorBuilder: (_, _) => const SizedBox(width: 10),
-            itemBuilder: (context, i) => _GuideCard(guide: visualGuides[i]),
+            itemBuilder: (context, i) => _GuideCard(guide: guides[i]),
           ),
         ),
       ],
@@ -782,7 +796,9 @@ class _StepPage extends StatelessWidget {
             // The screenshot, as tall as the room allows.
             SizedBox(
               height: (constraints.maxHeight * 0.66).clamp(260.0, 560.0),
-              child: Center(child: _Screenshot(step: step, color: color)),
+              child: Center(
+                child: _Screenshot(step: step, color: color),
+              ),
             ),
             const SizedBox(height: 18),
             Container(
@@ -873,9 +889,8 @@ class _Screenshot extends StatelessWidget {
                       cacheWidth: (w * MediaQuery.devicePixelRatioOf(context))
                           .round()
                           .clamp(1, 600),
-                      errorBuilder: (_, _, _) => const ColoredBox(
-                        color: Color(0xFFE2E8F0),
-                      ),
+                      errorBuilder: (_, _, _) =>
+                          const ColoredBox(color: Color(0xFFE2E8F0)),
                     ),
                     for (final s in step.spots)
                       Positioned(
@@ -959,9 +974,7 @@ class _RingState extends State<_Ring> with SingleTickerProviderStateMixin {
                 return Container(
                   margin: EdgeInsets.all(8 * (1 - t)),
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(
-                      widget.radius + 8 * t,
-                    ),
+                    borderRadius: BorderRadius.circular(widget.radius + 8 * t),
                     border: Border.all(
                       color: ring.withValues(alpha: (1 - t) * 0.8),
                       width: 2,

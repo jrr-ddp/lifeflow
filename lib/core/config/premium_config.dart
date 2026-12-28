@@ -1,3 +1,5 @@
+import '../platform/platform_info.dart';
+
 /// Central configuration for Premium/Free tier limits and product IDs.
 /// Change the limits here — they automatically apply across all screens.
 ///
@@ -69,18 +71,24 @@ class PremiumConfig {
   // ── RevenueCat ─────────────────────────────────────────────────────────────
   // Replace these with your actual keys from app.revenuecat.com
   static const String revenueCatAndroidKey = 'goog_VaEjyIGaVrxsjGvsTXFARLTJANr';
-  // Android-only for now — fill this in once iOS development starts.
+  // RevenueCat → Project → Apps → LifeFlow (App Store) → Public API key.
+  // Empty = purchases are unavailable on iPhone (the app still runs).
   static const String revenueCatIosKey = '';
 
   // The entitlement identifier you create in RevenueCat dashboard
   static const String premiumEntitlementId = 'premium';
 
   // ── Product IDs ────────────────────────────────────────────────────────────
-  // Must match exactly what you create in Google Play Console / App Store Connect
+  // Must match exactly what you create in Google Play Console / App Store
+  // Connect. Google Play names a subscription by "id:base-plan"; Apple
+  // product IDs can't contain ":", so the App Store has its own IDs.
   static const String lifetimeProductId = 'lifeflow_premium_lifetime';
-  static const String yearlyProductId =
-      'lifeflow_premium_yearly:03'; // base plan 03 = 12-month billing
-  static const String monthlyProductId = 'lifeflow_premium_monthly:03';
+  static String get yearlyProductId => PlatformInfo.isIOS
+      ? 'lifeflow_premium_yearly'
+      : 'lifeflow_premium_yearly:03'; // base plan 03 = 12-month billing
+  static String get monthlyProductId => PlatformInfo.isIOS
+      ? 'lifeflow_premium_monthly'
+      : 'lifeflow_premium_monthly:03';
 
   // ── Promo Codes ────────────────────────────────────────────────────────────
   // In-app codes: typed on the paywall, checked on the phone (RevenueCat never

@@ -13,6 +13,7 @@ import 'package:uuid/uuid.dart';
 import 'package:lifeflow/firebase_options.dart';
 import 'package:lifeflow/services/backup_reminder_service.dart';
 import 'package:lifeflow/services/currency_service.dart';
+import '../core/platform/platform_info.dart';
 import '../data/local/isar_service.dart';
 import '../data/repositories/category_repository.dart';
 import '../services/notifications/notification_service.dart';
@@ -115,9 +116,11 @@ Future<void> _initializeInBackground() async {
 
     // Re-post the Quick Add persistent notification / restart the Back Tap
     // foreground service if the user left them enabled — neither survives
-    // an app process kill / device reboot on its own.
-    await _restoreQuickAddNotification();
-    await _restoreBackTapService();
+    // an app process kill / device reboot on its own. Android only.
+    if (PlatformInfo.hasAndroidShortcuts) {
+      await _restoreQuickAddNotification();
+      await _restoreBackTapService();
+    }
 
     // // ADD THESE 3 LINES:
     // final prefs = await SharedPreferences.getInstance();

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/theme/lifeflow_theme.dart';
+import '../../core/platform/platform_info.dart';
 import '../../core/widgets/motion.dart';
 import 'help_guides.dart';
 
@@ -62,8 +63,12 @@ class _HelpScreenState extends State<HelpScreen> {
                   const SizedBox(height: 24),
                 ],
 
-                _buildQuickAddSpotlight(context),
-                const SizedBox(height: 24),
+                // The widget, tile, notification and back-tap shortcuts
+                // exist on Android only.
+                if (PlatformInfo.hasAndroidShortcuts) ...[
+                  _buildQuickAddSpotlight(context),
+                  const SizedBox(height: 24),
+                ],
 
                 _buildSection(
                   context,

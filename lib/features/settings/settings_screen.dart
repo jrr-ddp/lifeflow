@@ -17,6 +17,7 @@ import 'package:lifeflow/core/widgets/life_dialog.dart';
 import 'package:lifeflow/core/widgets/motion.dart';
 import 'package:lifeflow/app/theme/theme_provider.dart';
 import 'package:lifeflow/core/config/app_links_config.dart';
+import 'package:lifeflow/core/platform/platform_info.dart';
 import 'package:lifeflow/data/repositories/auth_repository.dart';
 import 'package:lifeflow/features/auth/login_screen.dart';
 import 'package:lifeflow/features/auth/pin_setup_screen.dart';
@@ -358,7 +359,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     HapticFeedback.lightImpact();
 
     await Clipboard.setData(
-      const ClipboardData(text: AppLinksConfig.websiteUrl),
+      ClipboardData(text: AppLinksConfig.currentStoreUrl),
     );
 
     if (!mounted) return;
@@ -384,8 +385,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
     // Detect platform and open appropriate store
     final Uri storeUrl;
-    if (Theme.of(context).platform == TargetPlatform.iOS) {
-      storeUrl = Uri.parse(AppLinksConfig.appStoreUrl);
+    if (PlatformInfo.isIOS) {
+      storeUrl = Uri.parse(AppLinksConfig.appStoreReviewUrl);
     } else {
       storeUrl = Uri.parse(AppLinksConfig.playStoreUrl);
     }
@@ -1412,17 +1413,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         child: const Text('Test'),
                       ),
                     ),
-                    _SettingsTile(
-                      icon: Icons.music_note_outlined,
-                      title: 'Notification Sounds',
-                      subtitle:
-                          'Customise sounds per channel in system settings',
-                      trailing: ElevatedButton(
-                        onPressed: () => NotificationService.instance
-                            .openNotificationSettings(),
-                        child: const Text('Open'),
+                    // Per-channel sounds are an Android system setting.
+                    if (PlatformInfo.hasAndroidShortcuts)
+                      _SettingsTile(
+                        icon: Icons.music_note_outlined,
+                        title: 'Notification Sounds',
+                        subtitle:
+                            'Customise sounds per channel in system settings',
+                        trailing: ElevatedButton(
+                          onPressed: () => NotificationService.instance
+                              .openNotificationSettings(),
+                          child: const Text('Open'),
+                        ),
                       ),
-                    ),
                     // REPLACE the _SettingsTile with a simpler standalone ListTile:
                     // ListTile(
                     //   leading: Container(
@@ -1583,35 +1586,40 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         await _saveBool(_serviceReminderKey, value);
                       },
                     ),
-                    const SizedBox(height: 8),
-                    _SettingsSwitchTile(
-                      icon: Icons.bolt_outlined,
-                      title: 'Quick Add Notification',
-                      subtitle: _backTapEnabled
-                          ? 'Required while Double Back Tap is on'
-                          : 'Persistent shortcut in your notification shade',
-                      value: QuickAddNotificationCoupling.displayedValue(
-                        userPreference: _quickAddNotification,
-                        backTapEnabled: _backTapEnabled,
+                    // Quick Add notification and Double Back Tap run on
+                    // Android code only; on iPhone the switches would do
+                    // nothing.
+                    if (PlatformInfo.hasAndroidShortcuts) ...[
+                      const SizedBox(height: 8),
+                      _SettingsSwitchTile(
+                        icon: Icons.bolt_outlined,
+                        title: 'Quick Add Notification',
+                        subtitle: _backTapEnabled
+                            ? 'Required while Double Back Tap is on'
+                            : 'Persistent shortcut in your notification shade',
+                        value: QuickAddNotificationCoupling.displayedValue(
+                          userPreference: _quickAddNotification,
+                          backTapEnabled: _backTapEnabled,
+                        ),
+                        onChanged:
+                            QuickAddNotificationCoupling.isEditable(
+                              backTapEnabled: _backTapEnabled,
+                            )
+                            ? _toggleQuickAddNotification
+                            : null,
                       ),
-                      onChanged:
-                          QuickAddNotificationCoupling.isEditable(
-                            backTapEnabled: _backTapEnabled,
-                          )
-                          ? _toggleQuickAddNotification
-                          : null,
-                    ),
-                    const SizedBox(height: 8),
-                    _SettingsSwitchTile(
-                      icon: Icons.vibration,
-                      title: 'Double Back Tap',
-                      subtitle:
-                          'Double-tap the back of your phone to open Quick '
-                          'Add from anywhere — even locked. Uses extra '
-                          'battery while enabled.',
-                      value: _backTapEnabled,
-                      onChanged: _toggleBackTap,
-                    ),
+                      const SizedBox(height: 8),
+                      _SettingsSwitchTile(
+                        icon: Icons.vibration,
+                        title: 'Double Back Tap',
+                        subtitle:
+                            'Double-tap the back of your phone to open Quick '
+                            'Add from anywhere — even locked. Uses extra '
+                            'battery while enabled.',
+                        value: _backTapEnabled,
+                        onChanged: _toggleBackTap,
+                      ),
+                    ],
                     const SizedBox(height: 8),
                     _SettingsSwitchTile(
                       icon: Icons.event_repeat_outlined,
@@ -1640,49 +1648,53 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 // ══════════════════════════════════════════════════════════════
                 // SHARE APP SECTION
                 // ══════════════════════════════════════════════════════════════
-                _SettingsSectionCard(
-                  title: 'Share LifeFlow',
-                  colors: colors,
-                  isDark: isDark,
-                  children: [
-                    _SettingsTile(
-                      icon: Icons.share,
-                      title: 'Share App',
-                      subtitle: 'Recommend LifeFlow to friends & family',
-                      iconColor: isDark
-                          ? LifeFlowPalette.darkPrimary
-                          : LifeFlowPalette.lightPrimary,
-                      onTap: _shareApp,
-                    ),
-                    const SizedBox(height: 8),
-                    _SettingsTile(
-                      icon: Icons.copy,
-                      title: 'Copy Link',
-                      subtitle: 'Copy app link to clipboard',
-                      iconColor: Colors.teal,
-                      onTap: _copyAppLink,
-                    ),
-                    const SizedBox(height: 8),
-                    _SettingsTile(
-                      icon: Icons.star_rate,
-                      title: 'Rate Us',
-                      subtitle: 'Love LifeFlow? Give us 5 stars!',
-                      iconColor: Colors.amber,
-                      trailing: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.star, color: Colors.amber, size: 16),
-                          Icon(Icons.star, color: Colors.amber, size: 16),
-                          Icon(Icons.star, color: Colors.amber, size: 16),
-                          Icon(Icons.star, color: Colors.amber, size: 16),
-                          Icon(Icons.star, color: Colors.amber, size: 16),
-                        ],
+                // Hidden on iPhone until the App Store ID is known: the
+                // links would open a store page that doesn't exist yet.
+                if (AppLinksConfig.canLinkToStore) ...[
+                  _SettingsSectionCard(
+                    title: 'Share LifeFlow',
+                    colors: colors,
+                    isDark: isDark,
+                    children: [
+                      _SettingsTile(
+                        icon: Icons.share,
+                        title: 'Share App',
+                        subtitle: 'Recommend LifeFlow to friends & family',
+                        iconColor: isDark
+                            ? LifeFlowPalette.darkPrimary
+                            : LifeFlowPalette.lightPrimary,
+                        onTap: _shareApp,
                       ),
-                      onTap: _rateApp,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
+                      const SizedBox(height: 8),
+                      _SettingsTile(
+                        icon: Icons.copy,
+                        title: 'Copy Link',
+                        subtitle: 'Copy app link to clipboard',
+                        iconColor: Colors.teal,
+                        onTap: _copyAppLink,
+                      ),
+                      const SizedBox(height: 8),
+                      _SettingsTile(
+                        icon: Icons.star_rate,
+                        title: 'Rate Us',
+                        subtitle: 'Love LifeFlow? Give us 5 stars!',
+                        iconColor: Colors.amber,
+                        trailing: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.star, color: Colors.amber, size: 16),
+                            Icon(Icons.star, color: Colors.amber, size: 16),
+                            Icon(Icons.star, color: Colors.amber, size: 16),
+                            Icon(Icons.star, color: Colors.amber, size: 16),
+                            Icon(Icons.star, color: Colors.amber, size: 16),
+                          ],
+                        ),
+                        onTap: _rateApp,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                ],
                 _SettingsSectionCard(
                   title: 'Support & About',
                   colors: colors,

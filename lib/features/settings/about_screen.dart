@@ -6,6 +6,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../core/branding/app_brand.dart';
 import '../../core/config/app_links_config.dart';
+import '../../core/platform/platform_info.dart';
 import '../../core/widgets/motion.dart';
 import '../accounts/widgets/account_card.dart' show BankCardSurface;
 import 'privacy_policy_screen.dart';
@@ -187,21 +188,31 @@ class AboutScreen extends StatelessWidget {
                   onTap: () =>
                       openSupportEmail(context, subject: 'LifeFlow bug report'),
                 ),
-                _ActionRow(
-                  icon: Icons.star_outline_rounded,
-                  title: 'Rate LifeFlow',
-                  subtitle: 'On Google Play',
-                  accent: accent,
-                  onTap: () =>
-                      openExternalLink(context, AppLinksConfig.playStoreUrl),
-                ),
-                _ActionRow(
-                  icon: Icons.share_outlined,
-                  title: 'Share with a friend',
-                  subtitle: 'Send a download link',
-                  accent: accent,
-                  onTap: () => _share(context),
-                ),
+                // On iPhone these wait for the App Store ID (see
+                // AppLinksConfig.canLinkToStore).
+                if (AppLinksConfig.canLinkToStore) ...[
+                  _ActionRow(
+                    icon: Icons.star_outline_rounded,
+                    title: 'Rate LifeFlow',
+                    subtitle: PlatformInfo.isIOS
+                        ? 'On the App Store'
+                        : 'On Google Play',
+                    accent: accent,
+                    onTap: () => openExternalLink(
+                      context,
+                      PlatformInfo.isIOS
+                          ? AppLinksConfig.appStoreReviewUrl
+                          : AppLinksConfig.playStoreUrl,
+                    ),
+                  ),
+                  _ActionRow(
+                    icon: Icons.share_outlined,
+                    title: 'Share with a friend',
+                    subtitle: 'Send a download link',
+                    accent: accent,
+                    onTap: () => _share(context),
+                  ),
+                ],
                 _ActionRow(
                   icon: Icons.language_rounded,
                   title: 'Website',

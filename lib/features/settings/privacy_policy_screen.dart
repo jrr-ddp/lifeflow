@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../../core/platform/platform_info.dart';
 import 'legal_document_screen.dart';
 import 'support_links.dart';
+
+bool get _ios => PlatformInfo.isIOS;
 
 /// The Privacy Policy. Change [privacyPolicy.updated] whenever the meaning
 /// of the text changes.
@@ -39,8 +42,10 @@ final privacyPolicy = LegalDocument(
       'A PIN (and fingerprint, if you choose) keeps the app private.',
     ),
   ],
-  sections: const [
-    LegalSection(
+  // Not const: a few lines name the phone's own system and store (an iPhone
+  // build must not mention Android or Google Play).
+  sections: [
+    const LegalSection(
       icon: Icons.waving_hand_outlined,
       title: 'Who we are',
       body: [
@@ -61,8 +66,8 @@ final privacyPolicy = LegalDocument(
         '• Services: your assets and their service history',
         '• Settings: currency, theme, reminders and app lock choices',
         'Other apps can\'t read this storage, and we don\'t upload it '
-            'anywhere. Your PIN is kept in Android\'s secure storage. The '
-            'records themselves are protected by Android and by the app '
+            'anywhere. Your PIN is kept in ${_ios ? 'the iPhone Keychain' : 'Android\'s secure storage'}. The '
+            'records themselves are protected by ${_ios ? 'iOS' : 'Android'} and by the app '
             'lock, so keep your phone locked too.',
       ],
     ),
@@ -74,14 +79,19 @@ final privacyPolicy = LegalDocument(
             'run the app:',
         '• Crash reports (Google Firebase Crashlytics): when something '
             'goes wrong, the app sends the error details, the app version '
-            'and basic device info such as model and Android version.',
+            'and basic device info such as model and ${_ios ? 'iOS' : 'Android'} version.',
         '• Usage statistics (Google Firebase Analytics): standard events '
             'such as app opens and session length, with device info and a '
             'random app-instance ID.',
-        '• Purchases (Google Play and RevenueCat): if you buy Premium, '
-            'Google Play takes the payment and RevenueCat confirms that '
-            'Premium is active using an anonymous ID. We never see your '
-            'card details.',
+        _ios
+            ? '• Purchases (Apple App Store and RevenueCat): if you buy '
+                  'Premium, Apple takes the payment and RevenueCat confirms '
+                  'that Premium is active using an anonymous ID. We never see '
+                  'your card details.'
+            : '• Purchases (Google Play and RevenueCat): if you buy Premium, '
+                  'Google Play takes the payment and RevenueCat confirms that '
+                  'Premium is active using an anonymous ID. We never see your '
+                  'card details.',
         'We don\'t add your transactions, amounts, notes, account names '
             'or other records to any of these.',
       ],
@@ -94,10 +104,14 @@ final privacyPolicy = LegalDocument(
             'speech service turns your voice into text:',
         '• On phones that support on-device recognition, the audio never '
             'leaves your phone.',
-        '• On other phones, Android may send the audio to its speech '
-            'service (for example Google) to transcribe it, under that '
-            'provider\'s privacy policy. LifeFlow doesn\'t choose or control '
-            'this.',
+        _ios
+            ? '• Otherwise, iOS may send the audio to Apple\'s speech '
+                  'service to transcribe it, under Apple\'s privacy policy. '
+                  'LifeFlow doesn\'t choose or control this.'
+            : '• On other phones, Android may send the audio to its speech '
+                  'service (for example Google) to transcribe it, under that '
+                  'provider\'s privacy policy. LifeFlow doesn\'t choose or control '
+                  'this.',
         '• LifeFlow only receives the finished text. We don\'t record, '
             'store or send audio ourselves.',
       ],

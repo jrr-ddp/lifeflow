@@ -5,10 +5,13 @@ import 'package:purchases_flutter/purchases_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../app/theme/lifeflow_theme.dart';
 import '../../core/config/premium_config.dart';
+import '../../core/platform/platform_info.dart';
 import '../../core/widgets/life_dialog.dart';
 import '../../providers/premium_status_provider.dart';
 import '../../services/promo_code_service.dart';
 import '../../services/purchase_service.dart';
+import '../settings/privacy_policy_screen.dart';
+import '../settings/terms_of_service_screen.dart';
 
 class UpgradeScreen extends ConsumerStatefulWidget {
   const UpgradeScreen({super.key});
@@ -100,10 +103,14 @@ class _UpgradeScreenState extends ConsumerState<UpgradeScreen>
           duration: const Duration(seconds: 6),
           persist: false,
           content: Text(
-            hasPremium
-                ? 'Premium is already active on this Google account.'
-                : 'No Google Play purchase or code found for this Google '
-                      'account yet.',
+            PlatformInfo.isIOS
+                ? (hasPremium
+                      ? 'Premium is already active on this Apple ID.'
+                      : 'No App Store purchase found for this Apple ID yet.')
+                : (hasPremium
+                      ? 'Premium is already active on this Google account.'
+                      : 'No Google Play purchase or code found for this Google '
+                            'account yet.'),
           ),
         ),
       );
@@ -260,23 +267,15 @@ class _UpgradeScreenState extends ConsumerState<UpgradeScreen>
     try {
       // Open the full list so users with existing overlapping subscriptions
       // can review and cancel each one. Launching never cancels anything.
-      final uri = Uri.parse(
-        'https://play.google.com/store/account/subscriptions',
-      );
+      final uri = Uri.parse(PlatformInfo.manageSubscriptionsUrl);
       final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
       if (!opened && mounted) {
-        setState(
-          () => _errorMessage =
-              'Open Google Play > Payments & subscriptions > Subscriptions.',
-        );
+        setState(() => _errorMessage = PlatformInfo.manageSubscriptionsSteps);
       }
     } catch (error) {
       debugPrint('Could not open subscription management: $error');
       if (mounted) {
-        setState(
-          () => _errorMessage =
-              'Open Google Play > Payments & subscriptions > Subscriptions.',
-        );
+        setState(() => _errorMessage = PlatformInfo.manageSubscriptionsSteps);
       }
     } finally {
       if (mounted) {
@@ -570,9 +569,9 @@ class _UpgradeScreenState extends ConsumerState<UpgradeScreen>
                       lifetimeActive
                           ? 'No additional purchase is needed. If you previously '
                                 'subscribed monthly or yearly, review those subscriptions '
-                                'in Google Play to prevent further renewals.'
+                                'in ${PlatformInfo.storeName} to prevent further renewals.'
                           : 'No additional purchase is needed. Manage your '
-                                'subscription in Google Play. To buy another plan, '
+                                'subscription in ${PlatformInfo.storeName}. To buy another plan, '
                                 'cancel the current subscription and wait until it expires.',
                     ),
                   ] else ...[
@@ -759,7 +758,10 @@ class _UpgradeScreenState extends ConsumerState<UpgradeScreen>
                   ),
 
                   // ── Promo code (not needed once Google Play gave Premium) ─
-                  if (!storePremium)
+                  // Not on iPhone: Apple doesn't allow unlocking paid
+                  // features with the app's own codes (App Review 3.1.1).
+                  // App Store Offer Codes are redeemed in Apple's own sheet.
+                  if (!storePremium && !PlatformInfo.isIOS)
                     _PromoCodeSection(
                       onRedeemPlay: _openPlayRedeem,
                       onActivated: () async {
@@ -774,10 +776,18 @@ class _UpgradeScreenState extends ConsumerState<UpgradeScreen>
 
                   // ── Legal ────────────────────────────────────────────────
                   Text(
-                    'Payment will be charged to your account at confirmation. '
-                    'Subscriptions renew automatically unless cancelled at least '
-                    '24 hours before the end of the current period. '
-                    'Manage or cancel subscriptions in your account settings.',
+                    PlatformInfo.isIOS
+                        ? 'Payment will be charged to your Apple ID account at '
+                              'confirmation of purchase. Subscriptions renew '
+                              'automatically unless cancelled at least 24 hours '
+                              'before the end of the current period. Your account '
+                              'will be charged for renewal within 24 hours before '
+                              'the end of the current period. Manage or cancel '
+                              'subscriptions in your App Store account settings.'
+                        : 'Payment will be charged to your account at confirmation. '
+                              'Subscriptions renew automatically unless cancelled at least '
+                              '24 hours before the end of the current period. '
+                              'Manage or cancel subscriptions in your account settings.',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: Theme.of(
                         context,
@@ -785,6 +795,9 @@ class _UpgradeScreenState extends ConsumerState<UpgradeScreen>
                     ),
                     textAlign: TextAlign.center,
                   ),
+                  // Apple requires working Terms of Use and Privacy Policy
+                  // links in the purchase screen for subscriptions (3.1.2).
+                  if (PlatformInfo.isIOS) const _LegalLinks(),
 
                   const SizedBox(height: 32),
                 ],
@@ -798,6 +811,41 @@ class _UpgradeScreenState extends ConsumerState<UpgradeScreen>
 }
 
 // ── Sub-widgets ─────────────────────────────────────────────────────────────
+
+/// "Terms of Use · Privacy Policy" under the purchase legal text.
+class _LegalLinks extends StatelessWidget {
+  const _LegalLinks();
+
+  void _open(BuildContext context, Widget screen) {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme.bodySmall?.copyWith(
+      color: Theme.of(context).colorScheme.primary,
+      fontWeight: FontWeight.w600,
+    );
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Wrap(
+        alignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          TextButton(
+            onPressed: () => _open(context, const TermsOfServiceScreen()),
+            child: Text('Terms of Use', style: style),
+          ),
+          Text('·', style: Theme.of(context).textTheme.bodySmall),
+          TextButton(
+            onPressed: () => _open(context, const PrivacyPolicyScreen()),
+            child: Text('Privacy Policy', style: style),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 class _StatusBanner extends StatelessWidget {
   final IconData icon;

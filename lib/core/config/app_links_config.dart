@@ -1,3 +1,5 @@
+import '../platform/platform_info.dart';
+
 class AppLinksConfig {
   // ═════════════════════════════════════════════════════════════════════════
   // ANDROID - Google Play Store
@@ -28,18 +30,29 @@ class AppLinksConfig {
   /// 2. Once approved for App Store, you'll get your numeric app ID
   /// 3. Update this value with the real ID
   /// Format: numeric ID from App Store Connect
+  /// (App Store Connect → the app → App Information → Apple ID).
   static const String appStoreId = '0000000000';
 
-  ///  Update with real ID
+  /// False until [appStoreId] holds the real ID. Until then iPhone hides
+  /// Rate / Share / Copy link, which would open a page that doesn't exist.
+  static const bool hasAppStoreId = appStoreId != '0000000000';
 
   /// Production App Store URL - Use when app is published
   static const String appStoreUrlProduction =
-      'https://apps.apple.com/app/lifeflow/id0000000000';
-
-  ///Update ID
+      'https://apps.apple.com/app/lifeflow/id$appStoreId';
 
   /// Current App Store URL (update based on build phase)
   static const String appStoreUrl = appStoreUrlProduction;
+
+  /// Opens the App Store straight at "Write a Review".
+  static const String appStoreReviewUrl = '$appStoreUrl?action=write-review';
+
+  /// The store page for the phone the app is running on.
+  static String get currentStoreUrl =>
+      PlatformInfo.isIOS ? appStoreUrl : playStoreUrl;
+
+  /// Whether Rate / Share / Copy link can point at a real store page.
+  static bool get canLinkToStore => !PlatformInfo.isIOS || hasAppStoreId;
 
   // ═════════════════════════════════════════════════════════════════════════
   // WEB
@@ -63,14 +76,18 @@ class AppLinksConfig {
     return isIOS ? appStoreUrl : playStoreUrl;
   }
 
-  /// Generate share message with both store links
+  /// Generate share message with the store link for this phone. (An iPhone
+  /// build must not mention Android or Google Play.)
   static String getShareMessage() {
+    final download = PlatformInfo.isIOS
+        ? 'iPhone: $appStoreUrl'
+        : 'Android: $playStoreUrl';
     return '''Check out LifeFlow - Your Personal Life Manager!
 
 Track expenses, bills, tasks, services all in one app. Stay organized and never miss a payment or deadline.
 
 Download now:
-Android: $playStoreUrl
+$download
 
 #LifeFlow #PersonalFinance #Productivity''';
   }
