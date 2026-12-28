@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/widgets/floating_nav_bar.dart';
 import '../services/app_update_service.dart';
+import '../services/notifications/card_reminder_service.dart';
 import 'dashboard/dashboard_screen.dart';
 import 'money/money_screen.dart';
 import 'bills/bills_screen.dart';
@@ -16,7 +17,8 @@ class MainNavigation extends ConsumerStatefulWidget {
   ConsumerState<MainNavigation> createState() => _MainNavigationState();
 }
 
-class _MainNavigationState extends ConsumerState<MainNavigation> {
+class _MainNavigationState extends ConsumerState<MainNavigation>
+    with WidgetsBindingObserver {
   final List<Widget> _screens = const [
     DashboardScreen(),
     MoneyScreen(),
@@ -56,10 +58,28 @@ class _MainNavigationState extends ConsumerState<MainNavigation> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    // Card payment reminders follow the latest balances.
+    CardReminderService.instance.refresh();
     // Once the app is open (after unlock), offer a waiting Play update.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) AppUpdateService.instance.checkAndPrompt(context);
     });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// Leaving the app: re-plan card reminders so amounts added in this
+  /// session (purchases, payments) are in them.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) {
+      CardReminderService.instance.refresh();
+    }
   }
 
   @override

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/repositories/account_repository.dart';
 import '../../data/models/account.dart';
+import '../../services/notifications/card_reminder_service.dart';
 
 class AccountsState {
   final List<Account> accounts;
@@ -107,11 +108,15 @@ class AccountsState {
 }
 
 class AccountsController extends StateNotifier<AccountsState> {
-  AccountsController({AccountRepository? accountRepo})
+  AccountsController({AccountRepository? accountRepo, this.onLoaded})
     : _repo = accountRepo ?? AccountRepository(),
       super(const AccountsState());
 
   final AccountRepository _repo;
+
+  /// Runs after each successful load — the app uses it to re-plan the
+  /// credit card payment reminders from the fresh balances.
+  final void Function()? onLoaded;
 
   Future<void> loadData() async {
     state = state.copyWith(isLoading: true, error: null);
@@ -133,6 +138,7 @@ class AccountsController extends StateNotifier<AccountsState> {
         archived: archived,
         isLoading: false,
       );
+      onLoaded?.call();
     } catch (e) {
       state = state.copyWith(isLoading: false, error: e.toString());
     }
@@ -172,5 +178,6 @@ class AccountsController extends StateNotifier<AccountsState> {
 
 final accountsProvider =
     StateNotifierProvider<AccountsController, AccountsState>(
-      (ref) => AccountsController(),
+      (ref) =>
+          AccountsController(onLoaded: CardReminderService.instance.refresh),
     );

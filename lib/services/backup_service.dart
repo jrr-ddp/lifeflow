@@ -830,6 +830,7 @@ class BackupService {
     'creditLimit': a.creditLimit,
     'statementClosingDay': a.statementClosingDay,
     'paymentDueDay': a.paymentDueDay,
+    'cardRemindersOff': a.cardRemindersOff,
     'color': a.color,
     'iconKey': a.iconKey,
     'notes': a.notes,
@@ -1149,6 +1150,7 @@ class BackupService {
       ..creditLimit = (json['creditLimit'] as num?)?.toDouble()
       ..statementClosingDay = json['statementClosingDay'] as int?
       ..paymentDueDay = json['paymentDueDay'] as int?
+      ..cardRemindersOff = json['cardRemindersOff'] as bool? ?? false
       ..color = json['color'] as int? ?? 0xFF2196F3
       ..iconKey = json['iconKey'] ?? 'bank'
       ..notes = json['notes'] as String?

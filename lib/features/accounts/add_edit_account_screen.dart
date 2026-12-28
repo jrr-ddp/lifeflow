@@ -39,6 +39,9 @@ class _AddEditAccountScreenState extends ConsumerState<AddEditAccountScreen> {
   String _iconKey = 'account_balance';
   bool _loading = false;
 
+  /// Credit cards: statement and due-date payment reminders.
+  bool _cardReminders = true;
+
   static const List<int> _presetColors = [
     0xFF4A6FA5, // Blue
     0xFF5E8F78, // Green
@@ -76,6 +79,7 @@ class _AddEditAccountScreenState extends ConsumerState<AddEditAccountScreen> {
       _currency = account.currency;
       _color = account.color;
       _iconKey = account.iconKey;
+      _cardReminders = !account.cardRemindersOff;
       // Opening balance, or for a card: the amount already owed.
       if (account.initialBalance != 0) {
         _initialBalanceController.text = account.initialBalance.toStringAsFixed(
@@ -142,8 +146,8 @@ class _AddEditAccountScreenState extends ConsumerState<AddEditAccountScreen> {
             : _digitsController.text.trim()
         ..updatedAt = DateTime.now();
 
-        account.initialBalance =
-            double.tryParse(_initialBalanceController.text) ?? 0;
+      account.initialBalance =
+          double.tryParse(_initialBalanceController.text) ?? 0;
       if (_type != AccountType.creditCard) {
         account.creditLimit = null;
         account.statementClosingDay = null;
@@ -158,6 +162,7 @@ class _AddEditAccountScreenState extends ConsumerState<AddEditAccountScreen> {
         account.paymentDueDay = _dueDayController.text.trim().isEmpty
             ? null
             : int.tryParse(_dueDayController.text);
+        account.cardRemindersOff = !_cardReminders;
       }
 
       final repo = AccountRepository();
@@ -417,6 +422,23 @@ class _AddEditAccountScreenState extends ConsumerState<AddEditAccountScreen> {
                           ),
                         ),
                       ],
+                    ),
+                    const SizedBox(height: 8),
+                    Material(
+                      type: MaterialType.transparency,
+                      child: SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        value: _cardReminders,
+                        onChanged: (v) => setState(() => _cardReminders = v),
+                        secondary: const Icon(
+                          Icons.notifications_active_outlined,
+                        ),
+                        title: const Text('Payment reminders'),
+                        subtitle: const Text(
+                          'On statement day, 3 days before the due day and on '
+                          'the due day. Needs the payment due day.',
+                        ),
+                      ),
                     ),
                   ],
                 ],

@@ -19,6 +19,7 @@ import '../../data/models/account.dart';
 import '../../data/models/transfer.dart';
 import '../../data/repositories/account_repository.dart';
 import '../../data/repositories/transfer_repository.dart';
+import '../../services/default_account_service.dart';
 import 'account_balance.dart';
 
 class AddTransferScreen extends ConsumerStatefulWidget {
@@ -28,7 +29,21 @@ class AddTransferScreen extends ConsumerStatefulWidget {
   /// Pass an existing transfer to edit it.
   final Transfer? transfer;
 
-  const AddTransferScreen({super.key, this.fromAccount, this.transfer});
+  /// Pre-select this account as the "to" account — used by a card payment
+  /// reminder to open a payment into that card. "From" then defaults to the
+  /// default account (or another non-card account) in the same currency.
+  final int? toAccountId;
+
+  /// Amount to fill in when creating (e.g. the card statement amount).
+  final double? initialAmount;
+
+  const AddTransferScreen({
+    super.key,
+    this.fromAccount,
+    this.transfer,
+    this.toAccountId,
+    this.initialAmount,
+  });
 
   @override
   ConsumerState<AddTransferScreen> createState() => _AddTransferScreenState();
@@ -63,6 +78,8 @@ class _AddTransferScreenState extends ConsumerState<AddTransferScreen> {
       _noteController.text = widget.transfer!.note ?? '';
       _date = widget.transfer!.date;
       _currency = widget.transfer!.currency;
+    } else if (widget.initialAmount != null && widget.initialAmount! > 0) {
+      _amountController.text = widget.initialAmount!.toStringAsFixed(2);
     }
     _loadAccounts();
   }
@@ -84,8 +101,30 @@ class _AddTransferScreenState extends ConsumerState<AddTransferScreen> {
       final balances = <int, double>{
         for (final a in accounts) a.id: await repo.getBalance(a.id),
       };
+      // Paying a card from a reminder: the card is "to"; "from" is the
+      // default account when it fits, else the first non-card account in
+      // the same currency.
+      Account? payTo;
+      Account? payFrom;
+      if (t == null && widget.toAccountId != null) {
+        for (final a in accounts) {
+          if (a.id == widget.toAccountId) payTo = a;
+        }
+        if (payTo != null) {
+          final card = payTo;
+          bool fits(Account a) =>
+              a.id != card.id &&
+              a.currency == card.currency &&
+              a.type != AccountType.creditCard;
+          final def = await DefaultAccountService.getEffectiveDefault(accounts);
+          payFrom = def != null && fits(def)
+              ? def
+              : accounts.where(fits).firstOrNull;
+        }
+      }
       if (!mounted) return;
       _balances = balances;
+      if (payTo != null) _currency = payTo.currency;
       setState(() {
         _accounts = accounts;
         _loadingAccounts = false;
@@ -102,6 +141,14 @@ class _AddTransferScreenState extends ConsumerState<AddTransferScreen> {
               (a) => a.id == widget.transfer!.toAccountId,
             );
           } catch (_) {}
+        } else if (payTo != null) {
+          _toAccount = payTo;
+          _fromAccount =
+              payFrom ??
+              accounts.firstWhere(
+                (a) => a.id != payTo!.id,
+                orElse: () => payTo!,
+              );
         } else {
           // Create mode: resolve fromAccount by ID from the freshly loaded list.
           // widget.fromAccount is a different object instance (from accountsProvider),

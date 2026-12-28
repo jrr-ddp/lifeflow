@@ -970,6 +970,8 @@ If you pay more than you owe, the card shows "Credit" instead — that amount co
 
 Pay your card with a Transfer from your bank, not as an expense: the purchases were already counted when you made them.
 
+Card payment reminders: set the statement closing day and payment due day on the card (Edit card). LifeFlow then reminds you at 9 AM on statement day, 3 days before the due day and on the due day, with the amount still to pay. Tap a reminder to record the payment. No reminder comes once the statement is paid or the card owes nothing. Turn them off per card with "Payment reminders".
+
 Two things are deliberately left out of the balance:
 • Pending transactions (recurring items awaiting confirmation)
 • Transactions in a currency other than the account's own currency — LifeFlow never auto-converts

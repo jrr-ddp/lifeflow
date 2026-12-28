@@ -2,13 +2,7 @@ import 'package:isar_community/isar.dart';
 
 part 'account.g.dart';
 
-enum AccountType {
-  bankAccount,
-  savings,
-  creditCard,
-  cash,
-  wallet,
-}
+enum AccountType { bankAccount, savings, creditCard, cash, wallet }
 
 @Collection(accessor: 'accounts')
 class Account {
@@ -42,6 +36,12 @@ class Account {
 
   @Name('pdd')
   int? paymentDueDay;
+
+  /// Credit cards: true when the user turned off the statement / due-date
+  /// payment reminders. Stored as "off" so existing cards start with
+  /// reminders on.
+  @Name('crx')
+  bool cardRemindersOff = false;
 
   @Name('arc')
   bool isArchived = false;

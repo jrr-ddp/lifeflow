@@ -22,22 +22,23 @@ const AccountSchema = CollectionSchema(
     r'ca': PropertySchema(id: 2, name: r'ca', type: IsarType.dateTime),
     r'cl': PropertySchema(id: 3, name: r'cl', type: IsarType.double),
     r'col': PropertySchema(id: 4, name: r'col', type: IsarType.long),
-    r'cur': PropertySchema(id: 5, name: r'cur', type: IsarType.string),
-    r'ib': PropertySchema(id: 6, name: r'ib', type: IsarType.double),
-    r'ik': PropertySchema(id: 7, name: r'ik', type: IsarType.string),
-    r'l4': PropertySchema(id: 8, name: r'l4', type: IsarType.string),
-    r'n': PropertySchema(id: 9, name: r'n', type: IsarType.string),
-    r'no': PropertySchema(id: 10, name: r'no', type: IsarType.string),
-    r'pdd': PropertySchema(id: 11, name: r'pdd', type: IsarType.long),
-    r'scd': PropertySchema(id: 12, name: r'scd', type: IsarType.long),
+    r'crx': PropertySchema(id: 5, name: r'crx', type: IsarType.bool),
+    r'cur': PropertySchema(id: 6, name: r'cur', type: IsarType.string),
+    r'ib': PropertySchema(id: 7, name: r'ib', type: IsarType.double),
+    r'ik': PropertySchema(id: 8, name: r'ik', type: IsarType.string),
+    r'l4': PropertySchema(id: 9, name: r'l4', type: IsarType.string),
+    r'n': PropertySchema(id: 10, name: r'n', type: IsarType.string),
+    r'no': PropertySchema(id: 11, name: r'no', type: IsarType.string),
+    r'pdd': PropertySchema(id: 12, name: r'pdd', type: IsarType.long),
+    r'scd': PropertySchema(id: 13, name: r'scd', type: IsarType.long),
     r't': PropertySchema(
-      id: 13,
+      id: 14,
       name: r't',
       type: IsarType.byte,
       enumMap: _AccounttypeEnumValueMap,
     ),
-    r'u': PropertySchema(id: 14, name: r'u', type: IsarType.string),
-    r'ua': PropertySchema(id: 15, name: r'ua', type: IsarType.dateTime),
+    r'u': PropertySchema(id: 15, name: r'u', type: IsarType.string),
+    r'ua': PropertySchema(id: 16, name: r'ua', type: IsarType.dateTime),
   },
 
   estimateSize: _accountEstimateSize,
@@ -131,17 +132,18 @@ void _accountSerialize(
   writer.writeDateTime(offsets[2], object.createdAt);
   writer.writeDouble(offsets[3], object.creditLimit);
   writer.writeLong(offsets[4], object.color);
-  writer.writeString(offsets[5], object.currency);
-  writer.writeDouble(offsets[6], object.initialBalance);
-  writer.writeString(offsets[7], object.iconKey);
-  writer.writeString(offsets[8], object.lastDigits);
-  writer.writeString(offsets[9], object.name);
-  writer.writeString(offsets[10], object.notes);
-  writer.writeLong(offsets[11], object.paymentDueDay);
-  writer.writeLong(offsets[12], object.statementClosingDay);
-  writer.writeByte(offsets[13], object.type.index);
-  writer.writeString(offsets[14], object.uid);
-  writer.writeDateTime(offsets[15], object.updatedAt);
+  writer.writeBool(offsets[5], object.cardRemindersOff);
+  writer.writeString(offsets[6], object.currency);
+  writer.writeDouble(offsets[7], object.initialBalance);
+  writer.writeString(offsets[8], object.iconKey);
+  writer.writeString(offsets[9], object.lastDigits);
+  writer.writeString(offsets[10], object.name);
+  writer.writeString(offsets[11], object.notes);
+  writer.writeLong(offsets[12], object.paymentDueDay);
+  writer.writeLong(offsets[13], object.statementClosingDay);
+  writer.writeByte(offsets[14], object.type.index);
+  writer.writeString(offsets[15], object.uid);
+  writer.writeDateTime(offsets[16], object.updatedAt);
 }
 
 Account _accountDeserialize(
@@ -156,20 +158,21 @@ Account _accountDeserialize(
   object.createdAt = reader.readDateTime(offsets[2]);
   object.creditLimit = reader.readDoubleOrNull(offsets[3]);
   object.color = reader.readLong(offsets[4]);
-  object.currency = reader.readString(offsets[5]);
-  object.initialBalance = reader.readDouble(offsets[6]);
+  object.cardRemindersOff = reader.readBool(offsets[5]);
+  object.currency = reader.readString(offsets[6]);
+  object.initialBalance = reader.readDouble(offsets[7]);
   object.id = id;
-  object.iconKey = reader.readString(offsets[7]);
-  object.lastDigits = reader.readStringOrNull(offsets[8]);
-  object.name = reader.readString(offsets[9]);
-  object.notes = reader.readStringOrNull(offsets[10]);
-  object.paymentDueDay = reader.readLongOrNull(offsets[11]);
-  object.statementClosingDay = reader.readLongOrNull(offsets[12]);
+  object.iconKey = reader.readString(offsets[8]);
+  object.lastDigits = reader.readStringOrNull(offsets[9]);
+  object.name = reader.readString(offsets[10]);
+  object.notes = reader.readStringOrNull(offsets[11]);
+  object.paymentDueDay = reader.readLongOrNull(offsets[12]);
+  object.statementClosingDay = reader.readLongOrNull(offsets[13]);
   object.type =
-      _AccounttypeValueEnumMap[reader.readByteOrNull(offsets[13])] ??
+      _AccounttypeValueEnumMap[reader.readByteOrNull(offsets[14])] ??
       AccountType.bankAccount;
-  object.uid = reader.readString(offsets[14]);
-  object.updatedAt = reader.readDateTime(offsets[15]);
+  object.uid = reader.readString(offsets[15]);
+  object.updatedAt = reader.readDateTime(offsets[16]);
   return object;
 }
 
@@ -191,28 +194,30 @@ P _accountDeserializeProp<P>(
     case 4:
       return (reader.readLong(offset)) as P;
     case 5:
-      return (reader.readString(offset)) as P;
+      return (reader.readBool(offset)) as P;
     case 6:
-      return (reader.readDouble(offset)) as P;
+      return (reader.readString(offset)) as P;
     case 7:
-      return (reader.readString(offset)) as P;
+      return (reader.readDouble(offset)) as P;
     case 8:
-      return (reader.readStringOrNull(offset)) as P;
-    case 9:
       return (reader.readString(offset)) as P;
-    case 10:
+    case 9:
       return (reader.readStringOrNull(offset)) as P;
+    case 10:
+      return (reader.readString(offset)) as P;
     case 11:
-      return (reader.readLongOrNull(offset)) as P;
+      return (reader.readStringOrNull(offset)) as P;
     case 12:
       return (reader.readLongOrNull(offset)) as P;
     case 13:
+      return (reader.readLongOrNull(offset)) as P;
+    case 14:
       return (_AccounttypeValueEnumMap[reader.readByteOrNull(offset)] ??
               AccountType.bankAccount)
           as P;
-    case 14:
-      return (reader.readString(offset)) as P;
     case 15:
+      return (reader.readString(offset)) as P;
+    case 16:
       return (reader.readDateTime(offset)) as P;
     default:
       throw IsarError('Unknown property with id $propertyId');
@@ -882,6 +887,16 @@ extension AccountQueryFilter
           upper: upper,
           includeUpper: includeUpper,
         ),
+      );
+    });
+  }
+
+  QueryBuilder<Account, Account, QAfterFilterCondition> cardRemindersOffEqualTo(
+    bool value,
+  ) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'crx', value: value),
       );
     });
   }
@@ -2259,6 +2274,18 @@ extension AccountQuerySortBy on QueryBuilder<Account, Account, QSortBy> {
     });
   }
 
+  QueryBuilder<Account, Account, QAfterSortBy> sortByCardRemindersOff() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'crx', Sort.asc);
+    });
+  }
+
+  QueryBuilder<Account, Account, QAfterSortBy> sortByCardRemindersOffDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'crx', Sort.desc);
+    });
+  }
+
   QueryBuilder<Account, Account, QAfterSortBy> sortByCurrency() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'cur', Sort.asc);
@@ -2454,6 +2481,18 @@ extension AccountQuerySortThenBy
     });
   }
 
+  QueryBuilder<Account, Account, QAfterSortBy> thenByCardRemindersOff() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'crx', Sort.asc);
+    });
+  }
+
+  QueryBuilder<Account, Account, QAfterSortBy> thenByCardRemindersOffDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'crx', Sort.desc);
+    });
+  }
+
   QueryBuilder<Account, Account, QAfterSortBy> thenByCurrency() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'cur', Sort.asc);
@@ -2631,6 +2670,12 @@ extension AccountQueryWhereDistinct
     });
   }
 
+  QueryBuilder<Account, Account, QDistinct> distinctByCardRemindersOff() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'crx');
+    });
+  }
+
   QueryBuilder<Account, Account, QDistinct> distinctByCurrency({
     bool caseSensitive = true,
   }) {
@@ -2745,6 +2790,12 @@ extension AccountQueryProperty
   QueryBuilder<Account, int, QQueryOperations> colorProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'col');
+    });
+  }
+
+  QueryBuilder<Account, bool, QQueryOperations> cardRemindersOffProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'crx');
     });
   }
 

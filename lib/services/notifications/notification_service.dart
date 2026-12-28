@@ -9,6 +9,8 @@ import '../../app/navigator_key.dart';
 import '../../data/models/bill.dart';
 import '../../data/models/task_item.dart';
 import '../../data/models/service_record.dart';
+import '../../features/accounts/add_transfer_screen.dart';
+import '../../features/accounts/card_reminders.dart';
 import '../../features/money/quick_add_screen.dart';
 
 /// Returns the next [DateTime] at which [time] occurs at or after [now] —
@@ -80,7 +82,9 @@ class NotificationService {
       final launchDetails = await _notifications
           .getNotificationAppLaunchDetails();
       if (launchDetails?.didNotificationLaunchApp ?? false) {
-        _handleNotificationPayload(launchDetails?.notificationResponse?.payload);
+        _handleNotificationPayload(
+          launchDetails?.notificationResponse?.payload,
+        );
       }
 
       // 3. Request permissions (Android 13+ / iOS)
@@ -170,6 +174,16 @@ class NotificationService {
 
     await androidImpl.createNotificationChannel(
       const AndroidNotificationChannel(
+        _cardChannelId,
+        _cardChannelName,
+        description: 'Credit card statement day and payment due date reminders',
+        importance: Importance.high,
+        playSound: true,
+      ),
+    );
+
+    await androidImpl.createNotificationChannel(
+      const AndroidNotificationChannel(
         'services_channel',
         'Service Reminders',
         description: 'Reminders for upcoming services',
@@ -242,9 +256,24 @@ class NotificationService {
   }
 
   /// Routes a tapped notification's payload to the right in-app action.
-  /// Currently only the daily expense reminder needs this — task/bill/service
-  /// notifications just open the app normally with no special routing.
+  /// The daily expense reminder opens Quick Add; a card payment reminder
+  /// opens a transfer to that card with the amount filled in. Task, bill and
+  /// service notifications just open the app normally.
   void _handleNotificationPayload(String? payload) {
+    final cardPay = parseCardReminderPayload(payload);
+    if (cardPay != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        rootNavigatorKey.currentState?.push(
+          MaterialPageRoute<void>(
+            builder: (_) => AddTransferScreen(
+              toAccountId: cardPay.cardId,
+              initialAmount: cardPay.amount,
+            ),
+          ),
+        );
+      });
+      return;
+    }
     if (payload != _dailyReminderPayload) return;
     // Wait for the current frame (and any splash/auth screen already queued)
     // rather than pushing immediately — the navigator may not have a route
@@ -659,6 +688,52 @@ class NotificationService {
         ),
         androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
         payload: 'bill_${bill.id}',
+      );
+    }
+  }
+
+  // ── Credit card payment reminders ──────────────────────────────────────────
+
+  static const String _cardChannelId = 'card_reminders_channel';
+  static const String _cardChannelName = 'Card Payment Reminders';
+
+  /// Cancels every scheduled card payment reminder and schedules [plans]
+  /// instead (see `CardReminderService`).
+  Future<void> replaceCardReminders(List<CardReminder> plans) async {
+    if (!_initialized) await initialize(askPermissions: false);
+
+    final pending = await _notifications.pendingNotificationRequests();
+    for (final p in pending) {
+      if (parseCardReminderPayload(p.payload) != null) {
+        await _notifications.cancel(p.id);
+      }
+    }
+
+    const details = NotificationDetails(
+      android: AndroidNotificationDetails(
+        _cardChannelId,
+        _cardChannelName,
+        importance: Importance.high,
+        priority: Priority.high,
+        icon: '@mipmap/ic_launcher',
+        playSound: true,
+      ),
+      iOS: DarwinNotificationDetails(
+        presentAlert: true,
+        presentBadge: true,
+        presentSound: true,
+      ),
+    );
+
+    for (final r in plans) {
+      await _notifications.zonedSchedule(
+        r.notificationId,
+        r.title,
+        r.body,
+        tz.TZDateTime.from(r.when, tz.local),
+        details,
+        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+        payload: r.payload,
       );
     }
   }
