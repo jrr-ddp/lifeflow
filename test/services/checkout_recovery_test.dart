@@ -29,7 +29,7 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
       calls.add(call.method);
-      if (call.method == 'syncPurchases') {
+      if (call.method == 'syncPurchasesForResult') {
         throw PlatformException(code: syncFailure ?? '10', message: 'Test error');
       }
       if (call.method == 'getOfferings') {
@@ -65,7 +65,7 @@ void main() {
       await expectLater(PurchaseService.instance.purchase(product),
           throwsA(isA<CheckoutException>()));
     }
-    expect(calls.where((m) => m == 'syncPurchases'), hasLength(2));
+    expect(calls.where((m) => m == 'syncPurchasesForResult'), hasLength(2));
     expect(calls.any((m) => m.startsWith('purchase')), isFalse);
   });
 

@@ -52,6 +52,10 @@ void main() {
             // Stop at checkout; no real store purchase takes place in this test.
             throw PlatformException(code: '1', message: 'Purchase cancelled');
           }
+          if (call.method == 'syncPurchasesForResult') {
+            // RevenueCat answers a sync with the customer's current status.
+            return response;
+          }
           return null;
         });
   });

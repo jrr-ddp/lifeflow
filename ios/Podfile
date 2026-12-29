@@ -1,6 +1,10 @@
-# iOS 13 is the oldest iPhone system LifeFlow supports (matches the Xcode
+# iOS 15 is the oldest iPhone system LifeFlow supports (matches the Xcode
 # project's IPHONEOS_DEPLOYMENT_TARGET).
 platform :ios, '15.0'
+
+# LifeFlow never asks to track users (no App Tracking Transparency prompt), so
+# Firebase Analytics is linked without the advertising identifier (IDFA).
+$FirebaseAnalyticsWithoutAdIdSupport = true
 
 # CocoaPods analytics sends network stats synchronously affecting flutter build latency.
 ENV['COCOAPODS_DISABLE_STATS'] = 'true'
